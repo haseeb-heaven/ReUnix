@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /* /usr/lib/calendar produces an egrep -f file
    that will select today's and tomorrow's
    calendar entries, with special weekend provisions

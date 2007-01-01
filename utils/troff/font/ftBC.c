@@ -1,4 +1,6 @@
-char XXw[256-32] {	/*XX*/
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
+char XXw[256-32] = {	/*XX*/
 12,	 /*space*/
 11,	 /*!*/
 0,	 /*"*/

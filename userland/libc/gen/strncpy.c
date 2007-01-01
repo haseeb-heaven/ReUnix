@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * Copy s2 to s1, truncating or null-padding to always copy n bytes
  * return s1

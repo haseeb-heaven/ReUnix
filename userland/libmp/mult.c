@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include <mp.h>
 mult(a,b,c) struct mint *a,*b,*c;
 {	struct mint x,y,z;

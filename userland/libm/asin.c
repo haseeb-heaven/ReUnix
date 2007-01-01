@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
 	asin(arg) and acos(arg) return the arcsin, arccos,
 	respectively of their arguments.

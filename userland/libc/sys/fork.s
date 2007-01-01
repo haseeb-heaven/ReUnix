@@ -1,26 +1,27 @@
-/ C library -- fork
+// UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details.
+// Changes: Copyright (c) 1999 Robert Nordier. All rights reserved.
 
-/ pid = fork();
-/
-/ pid == 0 in child process; pid == -1 means error return
-/ in child, parents id is in par_uid if needed
+// C library -- fork
+
+// pid = fork();
+//
+// pid == 0 in child process; pid == -1 means error return
+// in child, parents id is in par_uid if needed
 
 .globl	_fork, _par_uid
 .globl	cerror
-.fork = 2.
+.set	.fork,2
 
 _fork:
-	mov	r5,-(sp)
-	mov	sp,r5
-	sys	.fork
-		br 1f
-	bec	2f
+	mov	$.fork,eax
+	int	$0x30
+	jmp	1f
+	jnc	2f
 	jmp	cerror
 1:
-	mov	r0,_par_uid
-	clr	r0
+	mov	eax,_par_uid
+	xor	eax,eax
 2:
-	mov	(sp)+,r5
-	rts	pc
-.bss
-_par_uid: .=.+2
+	ret
+
+.comm	_par_uid,4

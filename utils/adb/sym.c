@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 #
 /*
  *
@@ -6,23 +9,24 @@
  */
 
 #include "defs.h"
+#include "a.out.h"
 
 
 MSG		BADFIL;
 
 SYMTAB		symbol;
 BOOL		localok;
-INT		lastframe;
+ADDR		lastframe;
 SYMSLAVE		*symvec;
-POS		maxoff;
-L_INT		maxstor;
+ADDR		maxoff;
+ADDR		maxstor;
 
 /* symbol management */
 L_INT		symbas;
 L_INT		symcnt;
 L_INT		symnum;
-L_INT		localval;
-char		symrqd -1;
+ADDR		localval;
+char		symrqd = -1;
 SYMTAB		symbuf[SYMSIZ];
 SYMPTR		symnxt;
 SYMPTR		symend;
@@ -54,20 +58,17 @@ valpr(v,idsp)
 }
 
 localsym(cframe)
-L_INT cframe;
+ADDR cframe;
 {
 	INT symflg;
-	WHILE nextsym() ANDF localok
-		ANDF symbol.symc[0]!='~'
-		ANDF (symflg=symbol.symf)!=037
-	DO IF symflg>=2 ANDF symflg<=4
+	WHILE nextsym()
+		ANDF symbol.symc[0]!='_'
+		ANDF (symflg=symbol.symf)!=N_FN
+	DO IF symflg>=N_TEXT ANDF symflg<=(N_BSS|N_EXT)
 	   THEN localval=symbol.symv;
 		return(TRUE);
-	   ELIF symflg==1
-	   THEN localval=leng(shorten(cframe)+symbol.symv);
-		return(TRUE);
-	   ELIF symflg==20 ANDF lastframe
-	   THEN localval=leng(lastframe+2*symbol.symv-10);
+	   ELIF symflg==N_ABS
+	   THEN localval=cframe+symbol.symv;
 		return(TRUE);
 	   FI
 	OD
@@ -77,8 +78,8 @@ psymoff(v,type,s)
 L_INT v; int type; char *s;
 {
 	POS		w;
-	w = findsym(shorten(v),type);
-	IF w >= maxoff
+	IF (v!=0) THEN w = findsym(v,type); FI
+	IF v==0 ORF w >= maxoff ORF (shorten(v)<maxoff ANDF w!=0)
 	THEN printf(LPRMODE,v);
 	ELSE printf("%.8s", symbol.symc);
 	     IF w THEN printf(OFFMODE,w); FI
@@ -86,19 +87,20 @@ L_INT v; int type; char *s;
 	printf(s);
 }
 
-POS	findsym(svalue,type)
-POS	svalue;
+POS
+findsym(svalue,type)
+L_INT	svalue;
 INT	type;
 {
 	L_INT		diff, value, symval, offset;
 	INT		symtyp;
 	REG SYMSLAVE	*symptr;
 	SYMSLAVE	*symsav;
-	value=svalue; diff = 0377777L; symsav=0;
+	value=svalue; diff = 0x7fffffffL; symsav=0;
 	IF type!=NSYM ANDF (symptr=symvec)
 	THEN	WHILE diff ANDF (symtyp=symptr->typslave)!=ESYM
-		DO  IF symtyp==type
-		    THEN symval=leng(symptr->valslave);
+		DO  IF (type==0 ORF symtyp==type)
+		    THEN symval=symptr->valslave;
 			 IF value-symval<diff
 			    ANDF value>=symval
 			 THEN diff = value-symval;
@@ -114,7 +116,7 @@ INT	type;
 			read(fsym,&symbol,SYMTABSIZ);
 		FI
 	FI
-	return(shorten(diff));
+	return(diff);
 }
 
 nextsym()
@@ -155,7 +157,8 @@ symread()
 {
 	INT		symlen;
 
-	IF (symlen=read(fsym,symbuf,sizeof symbuf))>=SYMTABSIZ
+	symlen=read(fsym,symbuf,sizeof symbuf);
+	IF symlen>=SYMTABSIZ
 	THEN	symnxt = symbuf;
 		symend = &symbuf[symlen/SYMTABSIZ];
 		return(TRUE);

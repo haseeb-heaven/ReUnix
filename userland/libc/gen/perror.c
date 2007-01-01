@@ -1,11 +1,13 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * Print the error indicated
  * in the cerror cell.
  */
 
-int	errno;
-int	sys_nerr;
-char	*sys_errlist[];
+extern int errno;
+extern int sys_nerr;
+extern char *sys_errlist[];
 perror(s)
 char *s;
 {

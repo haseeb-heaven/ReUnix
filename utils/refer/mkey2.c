@@ -1,7 +1,9 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # include "stdio.h"
 # include "ctype.h"
 
-	static int eof 0;
+	static int eof = 0;
 	static long lp, lim;
 	static int alph, used, prevc;
 	static char *p, key[20];
@@ -68,8 +70,8 @@ long grec (s, f)
 	FILE *f;
 {
 	char tm[200];
-	int curtype 0;
-	long len 0L, tlen 0L;
+	int curtype = 0;
+	long len = 0L, tlen = 0L;
 	extern int wholefile;
 	if (eof) return(0);
 	*s = 0;
@@ -95,7 +97,7 @@ long grec (s, f)
 trimnl(ln)
 	char *ln;
 {
-register char *p ln;
+register char *p = ln;
 while (*p) p++;
 p--;
 if (*p == '\n') *p=0;

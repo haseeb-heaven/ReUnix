@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 #
 /*
  *
@@ -6,27 +9,28 @@
  */
 
 #include "defs.h"
+#include "a.out.h"
+struct user u;
+L_INT		u_stk[1024];
 
 
 MSG		LONGFIL;
 MSG		NOTOPEN;
-MSG		A68BAD;
-MSG		A68LNK;
 MSG		BADMOD;
 
 MAP		txtmap;
 MAP		datmap;
 
 SYMTAB		symbol;
-INT		lastframe;
-INT		callpc;
+ADDR		lastframe;
+ADDR		callpc;
 
 INT		infile;
 INT		outfile;
 CHAR		*lp;
-INT		maxoff;
-INT		maxpos;
-INT		octal;
+L_INT		maxoff;
+L_INT		maxpos;
+INT		radix;
 
 /* symbol management */
 L_INT		localval;
@@ -34,23 +38,24 @@ L_INT		localval;
 /* breakpoints */
 BKPTR		bkpthead;
 
-REGLIST reglist [] {
-		"ps", ps,
-		"pc", pc,
-		"sp", sp,
-		"r5", r5,
-		"r4", r4,
-		"r3", r3,
-		"r2", r2,
-		"r1", r1,
-		"r0", r0,
+REGLIST reglist [] = {
+		"efl", EFL,
+		"eip", EIP,
+		"eax", EAX,
+		"ebx", EBX,
+		"ecx", ECX,
+		"edx", EDX,
+		"esi", ESI,
+		"edi", EDI,
+		"ebp", EBP,
+		"esp", ESP,
+		"cs", CS,
+		"ds", DS,
+		"es", ES,
+		"ss", SS
 };
 
-INT		frnames[] { 0, 3, 4, 5, 1, 2 };
-
 char		lastc;
-POS		corhdr[];
-POS		*endhdr;
 
 INT		fcor;
 STRING		errflg;
@@ -67,7 +72,7 @@ INT		adrflg;
 L_INT		cntval;
 INT		cntflg;
 
-STRING		signals[] {
+STRING		signals[] = {
 		"",
 		"hangup",
 		"interrupt",
@@ -85,6 +90,7 @@ STRING		signals[] {
 		"alarm call",
 		"terminated",
 };
+#define MAXSIG 15
 
 
 
@@ -97,9 +103,9 @@ printtrace(modif)
 	POS		dynam;
 	REG BKPTR	bkptr;
 	CHAR		hi, lo;
-	INT		word;
+	ADDR		word;
 	STRING		comptr;
-	L_INT		argp, frame, link;
+	ADDR		argp, frame, link;
 	SYMPTR		symp;
 
 	IF cntflg==0 THEN cntval = -1; FI
@@ -138,11 +144,12 @@ printtrace(modif)
 		}
 		break;
 
-	    case 'o':
-		octal = TRUE; break;
-
 	    case 'd':
-		octal = FALSE; break;
+		if (adrflg) {
+			if (adrval<2 || adrval>16) {printf("must have 2 <= radix <= 16"); break;}
+			printf("radix=%d base ten",radix=adrval);
+		}
+		break;
 
 	    case 'q': case 'Q': case '%':
 		done();
@@ -181,24 +188,20 @@ printtrace(modif)
 		printregs();
 		return;
 
-	    case 'f': case 'F':
-		printfregs(modif=='F');
-		return;
-
 	    case 'c': case 'C':
-		frame=(adrflg?adrval:endhdr[r5])&EVEN; lastframe=0;
-		callpc=(adrflg?get(frame+2,DSP):endhdr[pc]);
+		frame=adrflg?adrval:u_stk[FP]; lastframe=0;
+		callpc=adrflg?get(frame+4,DSP):u_stk[PC];
 		WHILE cntval--
 		DO	chkerr();
 			narg = findroutine(frame);
 			printf("%.8s(", symbol.symc);
-			argp = frame+4;
+			argp = frame+8;
 			IF --narg >= 0
-			THEN	printf("%o", get(argp, DSP));
+			THEN	printf("%R", get(argp, DSP));
 			FI
 			WHILE --narg >= 0
-			DO	argp += 2;
-				printf(",%o", get(argp, DSP));
+			DO	argp += 4;
+				printf(",%R", get(argp, DSP));
 			OD
 			prints(")\n");
 
@@ -206,12 +209,12 @@ printtrace(modif)
 			THEN WHILE localsym(frame)
 			     DO word=get(localval,DSP);
 				printf("%8t%.8s:%10t", symbol.symc);
-				IF errflg THEN prints("?\n"); errflg=0; ELSE printf("%o\n",word); FI
+				IF errflg THEN prints("?\n"); errflg=0; ELSE printf("%R\n",word); FI
 			     OD
 			FI
 
 			lastframe=frame;
-			frame=get(frame, DSP)&EVEN;
+			frame=get(frame, DSP);
 			IF frame==0 THEN break; FI
 		OD
 		break;
@@ -219,54 +222,14 @@ printtrace(modif)
 	    /*print externals*/
 	    case 'e': case 'E':
 		symset();
-		WHILE (symp=symget())
+		WHILE symp=symget()
 		DO chkerr();
-		   IF (symp->symf)==043 ORF (symp->symf)==044
-		   THEN printf("%.8s:%12t%o\n", symp->symc, get(leng(symp->symv),DSP));
+		   IF symp->symf==(N_DATA|N_EXT) ORF symp->symf==(N_BSS|N_EXT)
+		   THEN printf("%.8s:%12t%R\n", symp->symc, get(symp->symv,DSP));
 		   FI
 		OD
 		break;
 
-	    case 'a': case 'A':
-		frame=(adrflg ? adrval : endhdr[r4]);
-
-		WHILE cntval--
-		DO chkerr();
-		   stat=get(frame,DSP); dynam=get(frame+2,DSP); link=get(frame+4,DSP);
-		   IF modif=='A'
-		   THEN printf("%8O:%8t%-8o,%-8o,%-8o",frame,stat,dynam,link);
-		   FI
-		   IF stat==1 THEN break; FI
-		   IF errflg THEN error(A68BAD); FI
-
-		   IF get(link-4,ISP)!=04767
-		   THEN IF get(link-2,ISP)!=04775
-			THEN error(A68LNK);
-			ELSE /*compute entry point of routine*/
-			     prints(" ? ");
-			FI
-		   ELSE printf("%8t");
-		        valpr(name=shorten(link)+get(link-2,ISP),ISYM);
-			name=get(leng(name-2),ISP);
-			printf("%8t\""); limit=8;
-			REP word=get(leng(name),DSP); name += 2;
-			    lo=word&LOBYTE; hi=(word>>8)&LOBYTE;
-			    printc(lo); printc(hi);
-			PER lo ANDF hi ANDF limit-- DONE
-			printc('"');
-		   FI
-		   limit=4; i=6; printf("%24targs:%8t");
-		   WHILE limit--
-		   DO printf("%8t%o",get(frame+i,DSP)); i += 2; OD
-		   printc(EOR);
-
-		   frame=dynam;
-		OD
-		errflg=0;
-		flushbuf();
-		break;
-
-	    /*set default c frame*/
 	    /*print breakpoints*/
 	    case 'b': case 'B':
 		printf("breakpoints\ncount%8tbkpt%24tcommand\n");
@@ -291,38 +254,23 @@ STRING	s; MAP *amap;
 	int file;
 	file=amap->ufd;
 	printf("%s%12t`%s'\n",s,(file<0 ? "-" : (file==fcor ? corfil : symfil)));
-	printf("b1 = %-16Q",amap->b1);
-	printf("e1 = %-16Q",amap->e1);
-	printf("f1 = %-16Q",amap->f1);
-	printf("\nb2 = %-16Q",amap->b2);
-	printf("e2 = %-16Q",amap->e2);
-	printf("f2 = %-16Q",amap->f2);
+	printf("b1 = %-16R",amap->b1);
+	printf("e1 = %-16R",amap->e1);
+	printf("f1 = %-16R",amap->f1);
+	printf("\nb2 = %-16R",amap->b2);
+	printf("e2 = %-16R",amap->e2);
+	printf("f2 = %-16R",amap->f2);
 	printc(EOR);
-}
-
-printfregs(longpr)
-{
-	REG i;
-	L_REAL f;
-
-	printf("fpsr	%o\n", corhdr[0].fpsr);
-	FOR i=0; i<FRMAX; i++
-	DO	IF corhdr[0].fpsr&FD ORF longpr	/* long mode */
-		THEN	f = corhdr[0].Lfr[frnames[i]];
-		ELSE	f = corhdr[0].Sfr[frnames[i]];
-		FI
-		printf("fr%-8d%-32.18f\n", i, f);
-	OD
 }
 
 printregs()
 {
 	REG REGPTR	p;
-	INT		v;
+	L_INT		v;
 
-	FOR p=reglist; p < &reglist[9]; p++
-	DO	printf("%s%8t%o%8t", p->rname, v=endhdr[p->roffs]);
-		valpr(v,(p->roffs==pc?ISYM:DSYM));
+	FOR p=reglist; p < &reglist[14]; p++
+	DO	printf("%s%6t%R %16t", p->rname, v=u_stk[p->roffs]);
+		valpr(v,(p->roffs==EIP?ISYM:DSYM));
 		printc(EOR);
 	OD
 	printpc();
@@ -332,27 +280,38 @@ getreg(regnam)
 {
 	REG REGPTR	p;
 	REG STRING	regptr;
+	CHAR	*olp;
 	CHAR		regnxt;
-	regnxt=readchar();
-	FOR p=reglist; p<&reglist[9]; p++
+
+	olp=lp;
+	FOR p=reglist; p < &reglist[24]; p++
 	DO	regptr=p->rname;
-		IF (regnam == *regptr++) ANDF (regnxt == *regptr)
-		THEN	return(p->roffs);
+		IF (regnam == *regptr++)
+		THEN
+			WHILE *regptr
+			DO IF (regnxt=readchar()) != *regptr++
+				THEN --regptr; break;
+				FI
+			OD
+			IF *regptr
+			THEN lp=olp;
+			ELSE return(p->roffs);
+			FI
 		FI
 	OD
-	lp--;
+	lp=olp;
 	return(0);
 }
 
 printpc()
 {
-	dot=endhdr[pc];
+	dot=u_stk[PC];
 	psymoff(dot,ISYM,":%16t"); printins(0,ISP,chkget(dot,ISP));
 	printc(EOR);
 }
 
 sigprint()
 {
-	prints(signals[signo]);
+	IF (signo>=0) ANDF (signo<=MAXSIG) THEN prints(signals[signo]); FI
 }
 

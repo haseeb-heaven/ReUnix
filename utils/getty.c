@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #
 /*
  * getty -- adapt to terminal speed on dialup, and call login

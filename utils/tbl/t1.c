@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* t1.c: main control and input switching */
 #
 # include "t..c"

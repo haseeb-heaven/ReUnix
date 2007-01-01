@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* t9.c: write lines for tables over 200 lines */
 # include "t..c"
 static useln;

@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #include "../h/param.h"
 #include "../h/systm.h"
 #include "../h/dir.h"
@@ -7,22 +10,19 @@
 #include "../h/seg.h"
 
 #define	EBIT	1		/* user error bit in PS: C-bit */
-#define	SETD	0170011		/* SETD instruction */
-#define	SYS	0104400		/* sys (trap) instruction */
-#define	USER	020		/* user-mode flag added to dev */
-#define	MEMORY	((physadr)0177740) /* 11/70 "memory" subsystem */
+#define	USER	0200		/* user-mode flag added to dev */
 
 /*
  * Offsets of the user's registers relative to
  * the saved r0. See reg.h
  */
-char	regloc[9] =
+char	regloc[10] =
 {
-	R0, R1, R2, R3, R4, R5, R6, R7, RPS
+	EAX, EDX, ECX, EBX, ESI, EDI, EBP, ESP, EIP, EFL
 };
 
 /*
- * Called from l40.s or l45.s when a processor trap occurs.
+ * Called from mch.s when a processor trap occurs.
  * The arguments are the words saved on the system stack
  * by the hardware and software during the trap processing.
  * Their order is dictated by the hardware and the details
@@ -31,111 +31,82 @@ char	regloc[9] =
  * get copied back on return.
  * dev is the kind of trap that occurred.
  */
-trap(dev, sp, r1, nps, r0, pc, ps)
-int *pc;
-dev_t dev;
+trap(tr)
+struct trap tr;
 {
 	register i;
 	register *a;
 	register struct sysent *callp;
-	int (*fetch)();
 	time_t syst;
+	int osp;
 
 	syst = u.u_stime;
 	u.u_fpsaved = 0;
-	if ((ps&UMODE) == UMODE)
-		dev |= USER;
-	u.u_ar0 = &r0;
-	switch(minor(dev)) {
+	if (USERMODE(tr.cs))
+		tr.dev |= USER;
+	u.u_ar0 = &tr.eax;
+	switch(minor(tr.dev)) {
 
 	/*
 	 * Trap not expected.
 	 * Usually a kernel mode bus error.
-	 * The numbers printed are used to
-	 * find the hardware PS/PC as follows.
-	 * (all numbers in octal 18 bits)
-	 *	address_of_saved_ps =
-	 *		(ka6*0100) + aps - 0140000;
-	 *	address_of_saved_pc =
-	 *		address_of_saved_ps - 2;
 	 */
 	default:
-		printf("ka6 = %o\n", ka6->r[0]);
-		printf("aps = %o\n", &ps);
-		printf("pc = %o ps = %o\n", pc, ps);
-		printf("trap type %o\n", dev);
+		printf("eax=%x ecx=%x edx=%x ebx=%x\n",
+		u.u_ar0[EAX], u.u_ar0[ECX], u.u_ar0[EDX], u.u_ar0[EBX]);
+		printf("esp=%x ebp=%x esi=%x edi=%x\n",
+		tr.esp, u.u_ar0[EBP], u.u_ar0[ESI], u.u_ar0[EDI]);
+		printf("cr0=%x  cr2=%x  cr3=%x\n",
+			ld_cr0(), ld_cr2(), ld_cr3());
+		printf("eip=%x  eflags=%x  err=%x\n",
+			tr.eip, tr.efl, tr.err);
+		printf("trap type %x\n", tr.dev);
 		panic("trap");
 
-	case 0+USER: /* bus error */
+	case 0+USER: /* divide error */
+	case 4+USER: /* overflow exception */
+	case 5+USER: /* bound range exceeded */
+		i = SIGFPT;
+		break;
+
+	case 1+USER: /* debug exception */
+	case 3+USER: /* breakpoint exception */
+		i = SIGTRC;
+		tr.efl &= ~TBIT;
+		break;
+
+	case 6+USER: /* invalid opcode */
+	case 9+USER: /* coprocessor segment overrun */
+		i = SIGINS;
+		break;
+
+	case 7+USER: /* device not available */
+		panic("fpu not available"); /* XXX */
+		break;
+
+	case 8+USER: /* double fault */
+	case 10+USER: /* invalid tss */
+	case 11+USER: /* segment not present */
+	case 12+USER: /* stack fault exception */
+	case 13+USER: /* general protection exception */
 		i = SIGBUS;
 		break;
 
 	/*
-	 * If illegal instructions are not
-	 * being caught and the offending instruction
-	 * is a SETD, the trap is ignored.
-	 * This is because C produces a SETD at
-	 * the beginning of every program which
-	 * will trap on CPUs without 11/45 FPU.
+	 * If the user SP is below the stack segment,
+	 * grow the stack automatically.
 	 */
-	case 1+USER: /* illegal instruction */
-		if(fuiword((caddr_t)(pc-1)) == SETD && u.u_signal[SIGINS] == 0)
+	case 14+USER: /* page fault */
+		osp = tr.esp;
+		if (grow((unsigned)osp))
 			goto out;
-		i = SIGINS;
+		i = SIGSEG;
 		break;
 
-	case 2+USER: /* bpt or trace */
-		i = SIGTRC;
-		ps &= ~TBIT;
-		break;
-
-	case 3+USER: /* iot */
-		i = SIGIOT;
-		break;
-
-	case 5+USER: /* emt */
-		i = SIGEMT;
-		break;
-
-	case 6+USER: /* sys call */
-		u.u_error = 0;
-		ps &= ~EBIT;
-		a = pc;
-		callp = &sysent[fuiword((caddr_t)(a-1))&077];
-		if (callp == sysent) { /* indirect */
-			a = (int *)fuiword((caddr_t)(a));
-			pc++;
-			i = fuword((caddr_t)a);
-			a++;
-			if ((i & ~077) != SYS)
-				i = 077;	/* illegal */
-			callp = &sysent[i&077];
-			fetch = fuword;
-		} else {
-			pc += callp->sy_narg - callp->sy_nrarg;
-			fetch = fuiword;
-		}
-		for (i=0; i<callp->sy_nrarg; i++)
-			u.u_arg[i] = u.u_ar0[regloc[i]];
-		for(; i<callp->sy_narg; i++)
-			u.u_arg[i] = (*fetch)((caddr_t)a++);
-		u.u_dirp = (caddr_t)u.u_arg[0];
-		u.u_r.r_val1 = u.u_ar0[R0];
-		u.u_r.r_val2 = u.u_ar0[R1];
-		u.u_ap = u.u_arg;
-		if (save(u.u_qsav)) {
-			if (u.u_error==0)
-				u.u_error = EINTR;
-		} else {
-			(*callp->sy_call)();
-		}
-		if(u.u_error) {
-			ps |= EBIT;
-			u.u_ar0[R0] = u.u_error;
-		} else {
-			u.u_ar0[R0] = u.u_r.r_val1;
-			u.u_ar0[R1] = u.u_r.r_val2;
-		}
+	/*
+	 * Allow process switch
+	 */
+	case 15+USER:
 		goto out;
 
 	/*
@@ -146,80 +117,47 @@ dev_t dev;
 	 * to the current process to be picked
 	 * up later.
 	 */
-	case 8: /* floating exception */
+	case 16: /* floating point error */
 		stst(&u.u_fper);	/* save error code */
 		psignal(u.u_procp, SIGFPT);
 		return;
 
-	case 8+USER:
+	case 16+USER:
 		i = SIGFPT;
 		stst(&u.u_fper);
 		break;
 
-	/*
-	 * If the user SP is below the stack segment,
-	 * grow the stack automatically.
-	 * This relies on the ability of the hardware
-	 * to restart a half executed instruction.
-	 * On the 11/40 this is not the case and
-	 * the routine backup/l40.s may fail.
-	 * The classic example is on the instruction
-	 *	cmp	-(sp),-(sp)
-	 */
-	case 9+USER: /* segmentation exception */
-	{
-	int	osp;
-
-		osp = sp;
-		if(backup(u.u_ar0) == 0)
-			if(grow((unsigned)osp))
-				goto out;
-		i = SIGSEG;
-		break;
-	}
-
-	/*
-	 * The code here is a half-hearted
-	 * attempt to do something with all
-	 * of the 11/70 parity registers.
-	 * In fact, there is little that
-	 * can be done.
-	 */
-	case 10:
-	case 10+USER:
-		printf("parity\n");
-		if(cputype == 70) {
-			for(i=0; i<4; i++)
-				printf("%o ", MEMORY->r[i]);
-			printf("\n");
-			MEMORY->r[2] = -1;
-			if(dev & USER) {
-				i = SIGBUS;
-				break;
-			}
+	case 48+USER: /* sys call */
+		u.u_error = 0;
+		tr.efl &= ~EBIT;
+		a = (int *)(tr.esp + 4);
+		callp = &sysent[tr.eax & 077];
+		for(i = 0; i<callp->sy_narg; i++)
+			u.u_arg[i] = fuword((caddr_t)a++);
+		u.u_dirp = (caddr_t)u.u_arg[0];
+		u.u_r.r_val1 = 0;
+		u.u_r.r_val2 = 0;
+		u.u_ap = u.u_arg;
+		if (save(u.u_qsav)) {
+			if (u.u_error==0)
+				u.u_error = EINTR;
+		} else {
+			(*callp->sy_call)();
 		}
-		panic("parity");
-
-	/*
-	 * Allow process switch
-	 */
-	case USER+12:
+		if(u.u_error) {
+			tr.efl |= EBIT;
+			u.u_ar0[EAX] = u.u_error;
+		} else {
+			u.u_ar0[EAX] = u.u_r.r_val1;
+			u.u_ar0[EDX] = u.u_r.r_val2;
+		}
 		goto out;
-
-	/*
-	 * Locations 0-2 specify this style trap, since
-	 * DEC hardware often generates spurious
-	 * traps through location 0.  This is a
-	 * symptom of hardware problems and may
-	 * represent a real interrupt that got
-	 * sent to the wrong place.  Watch out
-	 * for hangs on disk completion if this message appears.
-	 */
-	case 15:
-	case 15+USER:
-		printf("Random interrupt ignored\n");
-		return;
 	}
+	/*
+	 * If you run elaborate /bin/sh scripts, you'll
+	 * probably want to disable the following line.
+	 */
+	printf("** SIGNAL %d **\n", i);
 	psignal(u.u_procp, i);
 
 out:
@@ -230,9 +168,17 @@ out:
 	if (runrun)
 		qswtch();
 	if(u.u_prof.pr_scale)
-		addupc((caddr_t)pc, &u.u_prof, (int)(u.u_stime-syst));
+		addupc((caddr_t)tr.eip, &u.u_prof, (int)(u.u_stime-syst));
 	if (u.u_fpsaved)
 		restfp(&u.u_fps);
+}
+
+/*
+ * stray interrupt
+ */
+stray(dev)
+{
+	printf("stray interrupt %d ignored\n", dev & ~0x20);
 }
 
 /*

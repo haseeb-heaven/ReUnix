@@ -1,4 +1,6 @@
-char Cw[256-32] {	/*Comm I news Condensed made to look like II*/
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
+char Cw[256-32] = {	/*Comm I news Condensed made to look like II*/
 12,	 /*space*/
 8,	 /*!*/
 0,	 /*"*/

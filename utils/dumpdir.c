@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #define MAXINO	3000
 #define BITS	8
 #define MAXXTR	60

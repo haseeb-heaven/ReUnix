@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * This routine converts time as follows.
  * The epoch is 0000 Jan 1 1970 GMT.

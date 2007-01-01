@@ -58,3 +58,14 @@ reviewable patch, and record the change in `HISTORICAL_CHANGES.md`.
 
 The ignored `reunix-materials/` directory still holds the upstream mirror,
 the V7/x86 port, and the boot images used for emulator testing.
+
+## V7/x86 port overlay
+
+After the V7 base import, files from Robert Nordier's V7/x86 port
+(`reunix-materials/extracted/v7x86-source/source-tree/`, v7x86-0.8a) were
+overlaid on top. Only x86-port files (additions/replacements needed for the
+IA-32 port) were applied; PDP-11-only kernel configuration/assembly/drivers
+not present in V7/x86 were removed from the x86 kernel tree.
+
+See `THIRD_PARTY.md` and `docs/SOURCE_LAYERS.md` for the V7/x86 port
+provenance and licensing.

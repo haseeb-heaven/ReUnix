@@ -1,23 +1,11 @@
-/ C library -- umount
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-.globl	_umount
-.globl	cerror
-indir	= 0
-.umount = 22.
-.comm	_errno,2
+		.globl _umount, cerror
+_umount:	mov $22,eax
+                int $0x30
+                jc 1f
+		xor eax,eax
+                ret
 
-_umount:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(sp),0f
-	sys	indir; 9f
-	bec	1f
-	jmp	cerror
-1:
-	clr	r0
-	mov	(sp)+,r5
-	rts	pc
-
-.data
-9:
-	sys	.umount; 0:..
+1:            	jmp cerror

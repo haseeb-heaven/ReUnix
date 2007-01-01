@@ -52,7 +52,7 @@ cc -c -O /usr/src/libc/gen/sleep.c
 cc -c -O /usr/src/libc/gen/timezone.c
 cc -c -O /usr/src/libc/gen/ttyslot.c
 cc -c -O /usr/src/libc/gen/ttyname.c
-cc -c /usr/src/libc/gen/abort.s
+cc -c -O /usr/src/libc/gen/abort.c
 cc -c -O /usr/src/libc/gen/abs.c
 cc -c -O /usr/src/libc/gen/atof.c
 cc -c -O /usr/src/libc/gen/atoi.c
@@ -64,14 +64,13 @@ cc -c -O /usr/src/libc/gen/malloc.c
 cc -c -O /usr/src/libc/gen/ecvt.c
 cc -c -O /usr/src/libc/gen/errlst.c
 cc -c /usr/src/libc/gen/fakcu.s
-cc -c /usr/src/libc/gen/fakfp.s
-cc -c /usr/src/libc/gen/frexp11.s
+cc -c /usr/src/libc/gen/frexp87.s
 cc -c -O /usr/src/libc/gen/isatty.c
-cc -c -O /usr/src/libc/gen/l3.c
-cc -c /usr/src/libc/gen/ldexp11.s
+cc -Dx86 -c -O /usr/src/libc/gen/l3.c
+cc -c /usr/src/libc/gen/ldexp87.s
 cc -c /usr/src/libc/gen/ldfps.s
 cc -c -O /usr/src/libc/gen/mktemp.c
-cc -c /usr/src/libc/gen/modf11.s
+cc -c /usr/src/libc/gen/modf87.s
 cc -c -O /usr/src/libc/gen/mpx.c
 cc -c -O /usr/src/libc/gen/mon.c
 cc -c -O /usr/src/libc/gen/nlist.c
@@ -101,9 +100,9 @@ cc -c /usr/src/libc/sys/chown.s
 cc -c /usr/src/libc/sys/close.s
 cc -c /usr/src/libc/sys/creat.s
 cc -c /usr/src/libc/sys/dup.s
-cc -c /usr/src/libc/sys/execl.s
+cc -c -O /usr/src/libc/sys/execl.c
 cc -c /usr/src/libc/sys/execle.s
-cc -c /usr/src/libc/sys/execv.s
+cc -c -O /usr/src/libc/sys/execv.c
 cc -c /usr/src/libc/sys/execve.s
 cc -c /usr/src/libc/sys/exit.s
 cc -c /usr/src/libc/sys/fork.s
@@ -142,12 +141,5 @@ cc -c /usr/src/libc/sys/unlink.s
 cc -c /usr/src/libc/sys/utime.s
 cc -c /usr/src/libc/sys/wait.s
 cc -c /usr/src/libc/sys/write.s
-cc -c /usr/src/libc/crt/aldiv.s
-cc -c /usr/src/libc/crt/almul.s
-cc -c /usr/src/libc/crt/alrem.s
 cc -c /usr/src/libc/crt/cerror.s
-cc -c /usr/src/libc/crt/ldiv.s
-cc -c /usr/src/libc/crt/lmul.s
-cc -c /usr/src/libc/crt/lrem.s
 cc -c /usr/src/libc/crt/mcount.s
-cc -c /usr/src/libc/crt/csv.s

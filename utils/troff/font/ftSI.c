@@ -1,4 +1,6 @@
-char SIw[256-32] {	/*SI Stymie Medium Italic*/
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
+char SIw[256-32] = {	/*SI Stymie Medium Italic*/
 12,	 /*space*/
 11,	 /*!*/
 0,	 /*"*/

@@ -1,15 +1,6 @@
-/ C library -- _exit
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-/ _exit(code)
-/ code is return in r0 to system
-/ Same as plain exit, for user who want to define their own exit.
-
-.globl	__exit
-.exit = 1.
-
-__exit:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(r5),r0
-	sys	.exit
-
+                .globl __exit
+__exit:		mov $1,eax
+		int $0x30

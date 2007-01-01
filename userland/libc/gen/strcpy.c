@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * Copy string s2 to s1.  s1 must be large enough.
  * return s1

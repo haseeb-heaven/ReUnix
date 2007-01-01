@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /*
 **	print symbol tables for
 **	object or archive files
@@ -104,8 +107,7 @@ char **argv;
 			if (BADMAG)		/* archive element not in  */
 				continue;	/* proper format - skip it */
 			o = (long)exp.a_text + exp.a_data;
-			if ((exp.a_flag & 01) == 0)
-				o *= 2;
+			o += exp.a_trsize + exp.a_drsize;
 			fseek(fi, o, 1);
 			n = exp.a_syms / sizeof(struct nlist);
 			if (n == 0) {
@@ -144,10 +146,6 @@ char **argv;
 
 				case N_FN:
 					c = 'f';
-					break;
-
-				case N_REG:
-					c = 'r';
 					break;
 				}
 				if (undef_flg && c!='u')

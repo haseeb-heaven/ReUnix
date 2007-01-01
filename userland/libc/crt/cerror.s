@@ -1,12 +1,13 @@
-/ C return sequence which
-/ sets errno, returns -1.
+// UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details.
+// Changes: Copyright (c) 1999 Robert Nordier. All rights reserved.
 
-.globl	cerror
-.comm	_errno,2
+// C return sequence which
+// sets errno, returns -1.
+
+.globl	cerror, _errno
+.comm	_errno,4
 
 cerror:
-	mov	r0,_errno
-	mov	$-1,r0
-	mov	r5,sp
-	mov	(sp)+,r5
-	rts	pc
+	mov	eax,_errno
+	mov	$-1,eax
+	ret

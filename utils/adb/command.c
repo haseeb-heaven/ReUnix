@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 #
 /*
  *
@@ -23,14 +26,15 @@ INT		mkfault;
 STRING		errflg;
 
 CHAR		lastc;
-CHAR		eqformat[128] "o";
-CHAR		stformat[128] "o\"= \"^i";
-POS		*endhdr;
+CHAR		eqformat[128] = "z";
+CHAR		stformat[128] = "X\"= \"^i";
+struct user u;
+L_INT		u_stk[1024];
 
 L_INT		dot;
 L_INT		ditto;
 INT		dotinc;
-INT		lastcom '=';
+INT		lastcom = '=';
 L_INT		var[];
 L_INT		locval;
 L_INT		locmsk;
@@ -86,7 +90,7 @@ CHAR		defcom;
 		goto trystar;
 
 	    case '=':
-		itype=NSP; ptype=ASYM;
+		itype=NSP; ptype=0;
 		goto trypr;
 
 	    case '?':
@@ -129,13 +133,11 @@ CHAR		defcom;
 			case 'l':
 			    /*search for exp*/
 			    IF eqcom THEN error(BADEQ); FI
-			    dotinc=2; savdot=dot;
+			    dotinc=(longpr?4:2); savdot=dot;
 			    expr(1); locval=expv;
 			    IF expr(0) THEN locmsk=expv; ELSE locmsk = -1L; FI
-			    LOOP w=leng(get(dot,itype));
-				 IF longpr
-				 THEN w=itol(w,get(inkdot(2),itype));
-				 FI
+				IF !longpr THEN locmsk &= 0xFFFF; locval &= 0xFFFF; FI
+			    LOOP w=get(dot,itype);
 				 IF errflg ORF mkfault ORF (w&locmsk)==locval THEN break; FI
 				 dot=inkdot(dotinc);
 			    POOL
@@ -154,8 +156,8 @@ CHAR		defcom;
 				 errflg=0; dot=savdot;
 				 IF longpr
 				 THEN put(dot,itype,expv);
+				 ELSE put(dot,itype,itol(get(dot+2,itype),expv));
 				 FI
-				 put((longpr?inkdot(2):dot),itype,shorten(expv));
 				 savdot=dot;
 				 printf("=%8t"); exform(1,wformat,itype,ptype);
 				 newline();
@@ -177,8 +179,8 @@ CHAR		defcom;
 	    case '>':
 		lastcom=0; savc=rdc();
 		IF regptr=getreg(savc)
-		THEN endhdr[regptr]=shorten(dot);
-		     ptrace(WUREGS,pid,2*(512+regptr),endhdr[regptr]);
+		THEN u_stk[regptr]=dot;
+		     ptrace(WUREGS,pid,2*(512+regptr),u_stk[regptr]);
 		ELIF (modifier=varchk(savc)) != -1
 		THEN	var[modifier]=dot;
 		ELSE	error(BADVAR);
@@ -187,7 +189,7 @@ CHAR		defcom;
 
 	    case '!':
 		lastcom=0;
-		unox(); break;
+		shell(); break;
 
 	    case '$':
 		lastcom=0;

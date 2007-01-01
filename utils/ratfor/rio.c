@@ -1,9 +1,11 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include "r.h"
 #define	BUFSIZE	512
 char	ibuf[BUFSIZE];
 char	*ip = ibuf;
 
-char	type[] {
+char	type[] = {
 	0,	CRAP,	CRAP,	CRAP,	CRAP,	CRAP,	CRAP,	CRAP,
 	CRAP,	'\t',	'\n',	CRAP,	CRAP,	CRAP,	CRAP,	CRAP,
 	CRAP,	CRAP,	CRAP,	CRAP,	CRAP,	CRAP,	CRAP,	CRAP,

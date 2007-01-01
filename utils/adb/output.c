@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #
 /*
  *
@@ -6,15 +8,19 @@
  */
 
 #include "defs.h"
+#include <stdio.h>
 
+char *ecvt(), *ctime();
 
 INT		mkfault;
 INT		infile;
-INT		outfile 1;
-INT		maxpos;
+INT		outfile = 1;
+L_INT		maxpos;
+L_INT		maxoff;
+INT		radix = 16;
 
 CHAR		printbuf[MAXLIN];
-CHAR		*printptr printbuf;
+CHAR		*printptr = printbuf;
 CHAR		*digitptr;
 
 
@@ -32,9 +38,9 @@ eqstr(s1, s2)
 }
 
 length(s)
-	STRING		s;
+	REG STRING		s;
 {
-	INT		n 0;
+	INT		n = 0;
 	WHILE *s++ DO n++; OD
 	return(n);
 }
@@ -97,7 +103,7 @@ printf(fmat,a1)
 	L_INT		lx;
 	CHAR		digits[64];
 
-	fptr = fmat; vptr = &a1;
+	fptr = fmat; dptr = (L_INT *)&a1; vptr = (INT *)&a1;
 
 	WHILE c = *fptr++
 	DO  IF c!='%'
@@ -106,7 +112,7 @@ printf(fmat,a1)
 		 width=convert(&fptr);
 		 IF *fptr=='.' THEN fptr++; prec=convert(&fptr); ELSE prec = -1; FI
 		 digitptr=digits;
-		 dptr=rptr=vptr; lx = *dptr; x = *vptr++;
+		 rptr=(L_REAL *)dptr; x = shorten(lx = *dptr++);
 		 s=0;
 		 switch (c = *fptr++) {
 
@@ -114,11 +120,15 @@ printf(fmat,a1)
 		    case 'u':
 			printnum(x,c,10); break;
 		    case 'o':
-			printoct(0,x,0); break;
+			printoct(itol(0,x),0); break;
 		    case 'q':
 			lx=x; printoct(lx,-1); break;
 		    case 'x':
-			printdbl(0,x,c,16); break;
+			printdbl(itol(0,x),c,16); break;
+			case 'r':
+			printdbl(lx=x,c,radix); break;
+			case 'R':
+			printdbl(lx,c,radix); vptr++; break;
 		    case 'Y':
 			printdate(lx); vptr++; break;
 		    case 'D':
@@ -133,7 +143,7 @@ printf(fmat,a1)
 		    case 'c':
 			printc(x); break;
 		    case 's':
-			s=x; break;
+			s=(STRING)lx; break;
 		    case 'f':
 		    case 'F':
 			vptr += 7;
@@ -157,14 +167,14 @@ printf(fmat,a1)
 		    case 't':
 			IF c=='T'
 			THEN width=x;
-			ELSE vptr--;
+			ELSE dptr--;
 			FI
 			IF width
 			THEN width -= charpos()%width;
 			FI
 			break;
 		    default:
-			printc(c); vptr--;
+			printc(c); dptr--;
 		}
 
 		IF s==0
@@ -249,7 +259,7 @@ printoct(o,s)
 	     FI
 	FI
 	FOR i=0;i<=11;i++
-	DO digs[i] = po&7; po =>> 3; OD
+	DO digs[i] = po&7; po >>= 3; OD
 	digs[10] &= 03; digs[11]=0;
 	FOR i=11;i>=0;i--
 	DO IF digs[i] THEN break; FI OD
@@ -257,27 +267,40 @@ printoct(o,s)
 	DO *digitptr++=digs[i]+'0'; OD
 }
 
-printdbl(lx,ly,fmat,base)
-INT lx, ly; char fmat; int base;
-{	int digs[20]; int *dptr; char k;
+printdbl(lxy,fmat,base)
+L_INT lxy; char fmat; int base;
+{	int *dptr; char k;
+#ifndef MULD2
+	char digs[64];
+	register char *cp1;
+	cp1=digs; if ((lxy&0xFFFF0000L)==0xFFFF0000L) {*cp1++='-'; lxy= -lxy;}
+	sprintf(cp1,base==16 ? "%X" : "%D",lxy);
+	cp1=digs; while (*digitptr++= *cp1++); --digitptr;
+#else
+	int digs[20];
 	L_REAL f ,g; long q;
 	dptr=digs;
-	IF fmat!='D'
-	THEN	f=leng(lx); f *= itol(1,0); f += leng(ly);
-		IF fmat=='x' THEN *digitptr++='#'; FI
-	ELSE	f=itol(lx,ly);
+	IF fmat=='D' ORF fmat=='r'
+	THEN	f=itol(lx,ly);
 		IF f<0 THEN *digitptr++='-'; f = -f; FI
+	ELSE
+		IF lx==-1
+		THEN *digitptr++='-'; f=leng(-ly);
+		ELSE f=leng(lx); f *= itol(1,0); f += leng(ly);
+		FI
+		IF fmat=='x' THEN *digitptr++='#'; FI
 	FI
 	WHILE f
 	DO  q=f/base; g=q;
 	    *dptr++ = f-g*base;
 	    f=q;
 	OD
-	IF dptr==digs THEN *dptr++=0; FI
+	IF dptr==digs ORF dptr[-1]>9 THEN *dptr++=0; FI
 	WHILE dptr!=digs
 	DO  k = *--dptr;
 	    *digitptr++ = (k+(k<=9 ? '0' : 'a'-10));
 	OD
+#endif
 }
 
 iclose()
@@ -296,7 +319,7 @@ oclose()
 
 endline()
 {
-	IF charpos()>=maxpos
+	IF maxpos<=charpos()
 	THEN printf("\n");
 	FI
 }

@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * Compare strings:  s1>s2: >0  s1==s2: 0  s1<s2: <0
  */

@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 shell (n, comp, exch)
 	int (*comp)(), (*exch)();
 /* SORTS UP.  IF THERE ARE NO EXCHANGES (IEX=0) ON A SWEEP

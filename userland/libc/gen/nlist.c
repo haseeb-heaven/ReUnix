@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #include <a.out.h>
 int a_magic[] = {A_MAGIC1, A_MAGIC2, A_MAGIC3, A_MAGIC4, 0};
 #define SPACE 100		/* number of symbols read at a time */
@@ -14,6 +17,8 @@ struct nlist *list;
 
 	for(p = list; p->n_name[0]; p++) {
 		p->n_type = 0;
+		p->n_other = 0;
+		p->n_desc = 0;
 		p->n_value = 0;
 	}
 	f = open(name, 0);
@@ -26,8 +31,8 @@ struct nlist *list;
 		close(f);
 		return(-1);
 	}
-	sa = buf.a_text + (long)buf.a_data;
-	if(buf.a_flag != 1) sa *= 2;
+	sa = (long)buf.a_text + buf.a_data + buf.a_trsize +
+	    buf.a_drsize;
 	sa += sizeof buf;
 	lseek(f, sa, 0);
 	n = buf.a_syms;
@@ -43,6 +48,8 @@ struct nlist *list;
 				for(i=0;i<8;i++)
 					if(p->n_name[i] != q->n_name[i]) goto cont;
 				p->n_value = q->n_value;
+				p->n_desc = q->n_desc;
+				p->n_other = q->n_other;
 				p->n_type = q->n_type;
 				break;
 		cont:		;

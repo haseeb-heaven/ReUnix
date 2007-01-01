@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2006 Robert Nordier. All rights reserved. */
+
 #include <sys/types.h>
 #include <sys/stat.h>
 #include "tdef.h"
@@ -388,6 +391,7 @@ cvtime(){
 		for(i=0;i<12;){
 			if(v.dy<=ms[i]){
 				v.mo = i+1;
+				v.yr %= 100;
 				return;
 			}
 			v.dy -= ms[i++];

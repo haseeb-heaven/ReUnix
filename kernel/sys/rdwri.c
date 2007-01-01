@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #include "../h/param.h"
 #include "../h/systm.h"
 #include "../h/inode.h"
@@ -183,15 +186,9 @@ register n;
 	  ((int)cp&(NBPW-1)) == 0 &&
 	  ((int)u.u_base&(NBPW-1)) == 0) {
 		if (flag==B_WRITE)
-			if (u.u_segflg==0)
-				t = copyin(u.u_base, (caddr_t)cp, n);
-			else
-				t = copyiin(u.u_base, (caddr_t)cp, n);
+			t = copyin(u.u_base, (caddr_t)cp, n);
 		else
-			if (u.u_segflg==0)
-				t = copyout((caddr_t)cp, u.u_base, n);
-			else
-				t = copyiout((caddr_t)cp, u.u_base, n);
+			t = copyout((caddr_t)cp, u.u_base, n);
 		if (t) {
 			u.u_error = EFAULT;
 			return;
@@ -200,7 +197,7 @@ register n;
 		u.u_offset += n;
 		u.u_count -= n;
 		return;
-	}
+	} /* XXX even addresses */
 	if (flag==B_WRITE) {
 		do {
 			if ((t = cpass()) < 0)

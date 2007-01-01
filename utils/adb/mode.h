@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include "machine.h"
 /*
  *	UNIX debugger
@@ -6,7 +8,8 @@
 #define MAXCOM	64
 #define MAXARG	32
 #define LINSIZ	256
-TYPE	int		INT;
+TYPE	long	ADDR;
+TYPE	short	INT;
 TYPE	int		VOID;
 TYPE	long int	L_INT;
 TYPE	float		REAL;
@@ -44,8 +47,8 @@ struct symslave {
 };
 
 struct bkpt {
-	INT	loc;
-	INT	ins;
+	ADDR	loc;
+	ADDR	ins;
 	INT	count;
 	INT	initcnt;
 	INT	flag;

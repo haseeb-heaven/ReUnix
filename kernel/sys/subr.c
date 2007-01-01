@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #include "../h/param.h"
 #include "../h/systm.h"
 #include "../h/conf.h"
@@ -128,12 +131,11 @@ daddr_t bn;
 passc(c)
 register c;
 {
-	register id;
 
-	if((id = u.u_segflg) == 1)
+	if(u.u_segflg)
 		*u.u_base = c;
 	else
-		if(id?suibyte(u.u_base, c):subyte(u.u_base, c) < 0) {
+		if(subyte(u.u_base, c) < 0) {
 			u.u_error = EFAULT;
 			return(-1);
 		}
@@ -152,14 +154,14 @@ register c;
  */
 cpass()
 {
-	register c, id;
+	register c;
 
 	if(u.u_count == 0)
 		return(-1);
-	if((id = u.u_segflg) == 1)
+	if(u.u_segflg)
 		c = *u.u_base;
 	else
-		if((c = id==0?fubyte(u.u_base):fuibyte(u.u_base)) < 0) {
+		if((c = fubyte(u.u_base)) < 0) {
 			u.u_error = EFAULT;
 			return(-1);
 		}
@@ -185,20 +187,4 @@ nodev()
  */
 nulldev()
 {
-}
-
-/*
- * copy count bytes from from to to.
- */
-bcopy(from, to, count)
-caddr_t from, to;
-register count;
-{
-	register char *f, *t;
-
-	f = from;
-	t = to;
-	do
-		*t++ = *f++;
-	while(--count);
 }

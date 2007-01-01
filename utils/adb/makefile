@@ -1,4 +1,4 @@
-CFLAGS = -i -O
+CFLAGS = -O
 
 all:	adb
 
@@ -10,12 +10,16 @@ cp:	adb
 	cp adb /bin/adb
 	rm adb *.o
 
-adb:	access.o command.o expr.o findfn.o
-adb:	format.o input.o opset.o main.o
-adb:	message.o output.o pcs.o print.o
-adb:	runpcs.o setup.o sym.o
-adb:;	cc -o adb -i *.o
+OBJS =	access.o command.o expr.o findfn.o\
+	format.o input.o opset.o optab.o main.o\
+	message.o output.o pcs.o print.o\
+	runpcs.o setup.o sym.o
 
+adb: $(OBJS)
+	cc -o adb $(OBJS)
+
+clean:
+	rm -f adb $(OBJS)
 
 access.o:	defs.h
 command.o:	defs.h

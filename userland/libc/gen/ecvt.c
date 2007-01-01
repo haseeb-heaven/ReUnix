@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  *	ecvt converts to decimal
  *	the number of digits is specified by ndigit

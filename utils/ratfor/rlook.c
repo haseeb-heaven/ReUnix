@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #define NULL 0
 #define EOS 0
 #define	HSHSIZ	101

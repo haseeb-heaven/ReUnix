@@ -1,26 +1,7 @@
-/ C library -- getgid, getegid
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-/ gid = getgid();
-
-.globl	_getgid
-.getgid = 47.
-
-_getgid:
-	mov	r5,-(sp)
-	mov	sp,r5
-	sys	.getgid
-	mov	(sp)+,r5
-	rts	pc
-
-/ gid = getegid();
-/ returns effective gid
-
-.globl	_getegid
-
-_getegid:
-	mov	r5,-(sp)
-	mov	sp,r5
-	sys	.getgid
-	mov	r1,r0
-	mov	(sp)+,r5
-	rts	pc
+                .globl _getgid
+_getgid:	mov $47,eax
+                int $0x30
+                ret

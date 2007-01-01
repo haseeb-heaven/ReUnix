@@ -1,11 +1,12 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2006 Robert Nordier. All rights reserved. */
+
 #
 # include <stdio.h>
-# include <ctype.h>
 # include <signal.h>
 
 /* cc command */
 
-# define MAXINC 10
 # define MAXFIL 100
 # define MAXLIB 100
 # define MAXOPT 100
@@ -13,8 +14,6 @@ char	*tmp0;
 char	*tmp1;
 char	*tmp2;
 char	*tmp3;
-char	*tmp4;
-char	*tmp5;
 char	*outfile;
 # define CHSPACE 1000
 char	ts[CHSPACE+50];
@@ -27,21 +26,15 @@ int	pflag;
 int	sflag;
 int	cflag;
 int	eflag;
-int	exflag;
 int	oflag;
+int	vflag;
 int	proflag;
-int	noflflag;
-char	*chpass ;
-char	*npassname ;
-char	pass0[20] = "/lib/c0";
-char	pass1[20] = "/lib/c1";
-char	pass2[20] = "/lib/c2";
-char	passp[20] = "/lib/cpp";
+char	pass0[] = "/lib/cc/em_cemcom";
+char	pass1[] = "/lib/cc/em_opt";
+char	pass2[] = "/lib/cc/i386cg";
 char	*pref = "/lib/crt0.o";
 char	*copy();
 char	*setsuf();
-char	*strcat();
-char	*strcpy();
 
 main(argc, argv)
 char *argv[]; 
@@ -50,10 +43,10 @@ char *argv[];
 	char *savetsp;
 	char *assource;
 	char **pv, *ptemp[MAXOPT], **pvt;
-	int nc, nl, i, j, c, f20, nxo, na;
+	int nc, nl, i, j, c, nxo, na;
 	int idexit();
 
-	i = nc = nl = f20 = nxo = 0;
+	i = nc = nl = nxo = 0;
 	setbuf(stdout, (char *)NULL);
 	pv = ptemp;
 	while(++i < argc) {
@@ -79,31 +72,15 @@ char *argv[];
 		case 'p':
 			proflag++;
 			break;
-		case 'E':
-			exflag++;
 		case 'P':
 			pflag++;
-			*pv++ = argv[i];
 		case 'c':
 			cflag++;
 			break;
-
-		case 'f':
-			noflflag++;
-			if (npassname || chpass)
-				error("-f overwrites earlier option", (char *)NULL);
-			npassname = "/lib/f";
-			chpass = "1";
+		case 'v':
+			vflag++;
 			break;
 
-		case '2':
-			if(argv[i][2] == '\0')
-				pref = "/lib/crt2.o";
-			else {
-				pref = "/lib/crt20.o";
-				f20 = 1;
-			}
-			break;
 		case 'D':
 		case 'I':
 		case 'U':
@@ -114,26 +91,11 @@ char *argv[];
 				--pv;
 			}
 			break;
-		case 't':
-			if (chpass)
-				error("-t overwrites earlier option", (char *)NULL);
-			chpass = argv[i]+2;
-			if (chpass[0]==0)
-				chpass = "012p";
-			break;
-
-		case 'B':
-			if (npassname)
-				error("-B overwrites earlier option", (char *)NULL);
-			npassname = argv[i]+2;
-			if (npassname[0]==0)
-				npassname = "/usr/src/cmd/c/o";
-			break;
 		} 
 		else {
 passa:
 			t = argv[i];
-			if((c=getsuf(t))=='c' || c=='s'|| exflag) {
+			if((c=getsuf(t))=='c' || c=='s') {
 				clist[nc++] = t;
 				if (nc>=MAXFIL) {
 					error("Too many source files", (char *)NULL);
@@ -152,34 +114,7 @@ passa:
 			}
 		}
 	}
-	if (npassname && chpass ==0)
-		chpass = "012p";
-	if (chpass && npassname==0)
-		npassname = "/usr/src/cmd/c/";
-	if (chpass)
-		for (t=chpass; *t; t++) {
-			switch (*t) {
-			case '0':
-				strcpy (pass0, npassname);
-				strcat (pass0, "c0");
-				continue;
-			case '1':
-				strcpy (pass1, npassname);
-				strcat (pass1, "c1");
-				continue;
-			case '2':
-				strcpy (pass2, npassname);
-				strcat (pass2, "c2");
-				continue;
-			case 'p':
-				strcpy (passp, npassname);
-				strcat (passp, "cpp");
-				continue;
-			}
-		}
-	if (noflflag)
-		pref = proflag ? "/lib/fmcrt0.o" : "/lib/fcrt0.o";
-	else if (proflag)
+	if (proflag)
 		pref = "/lib/mcrt0.o";
 	if(nc==0)
 		goto nocom;
@@ -195,6 +130,8 @@ passa:
 			tmp0[9]++;
 		}
 	}
+	else
+		tmp0 = "";
 	if (signal(SIGINT, SIG_IGN) != SIG_IGN)
 		signal(SIGINT, idexit);
 	if (signal(SIGTERM, SIG_IGN) != SIG_IGN)
@@ -202,10 +139,6 @@ passa:
 	(tmp1 = copy(tmp0))[8] = '1';
 	(tmp2 = copy(tmp0))[8] = '2';
 	(tmp3 = copy(tmp0))[8] = '3';
-	if (oflag)
-		(tmp5 = copy(tmp0))[8] = '5';
-	if (pflag==0)
-		(tmp4 = copy(tmp0))[8] = '4';
 	pvt = pv;
 	for (i=0; i<nc; i++) {
 		if (nc>1)
@@ -217,78 +150,69 @@ passa:
 		else
 			assource = tmp3;
 		if (pflag)
-			tmp4 = setsuf(clist[i], 'i');
+			tmp1 = setsuf(clist[i], 'i');
 		savetsp = tsp;
-		av[0] = "cpp";
-		av[1] = clist[i];
-		av[2] = exflag ? "-" : tmp4;
-		na = 3;
+		av[0] = "em_cemcom";
+		av[1] = "-Dunix";
+		av[2] = "-Di386";
+		av[3] = "-D__ACK";
+		av[4] = "-D__V7x86__";
+		av[5] = "-Vw4.4i4.4p4.4f4.4s2.2l4.4d8.4";
+		av[6] = "-Vr";
+		av[7] = "-L";
+		na = 8;
 		for(pv=ptemp; pv <pvt; pv++)
 			av[na++] = *pv;
-		av[na++]=0;
-		if (callsys(passp, av)) {
-			cflag++;
-			eflag++;
-			continue;
-		}
-		av[1] = tmp4;
-		tsp = savetsp;
-		av[0]= "c0";
-		if (pflag) {
-			cflag++;
-			continue;
-		}
-		av[2] = tmp1;
-		av[3] = tmp2;
-		if (proflag) {
-			av[4] = "-P";
-			av[5] = 0;
-		} 
-		else
-			av[4] = 0;
+		av[na++] = "-I/usr/include";
+		av[na++] = clist[i];
+		av[na++] = tmp1;
+		av[na] = 0;
 		if (callsys(pass0, av)) {
 			cflag++;
 			eflag++;
 			continue;
 		}
-		av[0] = "c1";
-		av[1] = tmp1;
-		av[2] = tmp2;
-		if (sflag)
-			assource = tmp3 = setsuf(clist[i], 's');
-		av[3] = tmp3;
-		if (oflag)
-			av[3] = tmp5;
+		tsp = savetsp;
+		if (pflag) {
+			cflag++;
+			continue;
+		}
+		av[0] = "em_opt";
+		av[1] = "-m10";
+		av[2] = tmp1;
+		av[3] = tmp2;
 		av[4] = 0;
 		if(callsys(pass1, av)) {
 			cflag++;
 			eflag++;
 			continue;
 		}
-		if (oflag) {
-			av[0] = "c2";
-			av[1] = tmp5;
-			av[2] = tmp3;
-			av[3] = 0;
-			if (callsys(pass2, av)) {
-				unlink(tmp3);
-				tmp3 = assource = tmp5;
-			} 
-			else
-				unlink(tmp5);
-		}
+		if (sflag)
+			assource = tmp3 = setsuf(clist[i], 's');
+		av[0] = "i386cg";
+		av[1] = "-Ffltused";
+		na = 2;
+		if (proflag)
+			av[na++] = "-P";
+		av[na++] = tmp2;
+		av[na++] = tmp3;
+		av[na] = 0;
+		if (callsys(pass2, av)) {
+			cflag++;
+			eflag++;
+			continue;
+		} 
 		if (sflag)
 			continue;
 assemble:
 		av[0] = "as";
-		av[1] = "-u";
+		av[1] = "-A";
 		av[2] = "-o";
 		av[3] = setsuf(clist[i], 'o');
 		av[4] = assource;
 		av[5] = 0;
 		cunlink(tmp1);
 		cunlink(tmp2);
-		cunlink(tmp4);
 		if (callsys("/bin/as", av) > 1) {
 			cflag++;
 			eflag++;
@@ -299,24 +223,16 @@ nocom:
 	if (cflag==0 && nl!=0) {
 		i = 0;
 		av[0] = "ld";
-		av[1] = "-X";
-		av[2] = pref;
-		j = 3;
-		if (noflflag) {
-			j = 4;
-			av[3] = "-lfpsim";
-		}
+		av[1] = pref;
+		j = 2;
 		if (outfile) {
 			av[j++] = "-o";
 			av[j++] = outfile;
 		}
 		while(i<nl)
 			av[j++] = llist[i++];
-		if(f20)
-			av[j++] = "-l2";
-		else {
-			av[j++] = "-lc";
-		}
+		av[j++] = "-lc";
+		av[j++] = "-lem";
 		av[j++] = 0;
 		eflag |= callsys("/bin/ld", av);
 		if (nc==1 && nxo==1 && eflag==0)
@@ -338,8 +254,6 @@ dexit()
 		cunlink(tmp2);
 		if (sflag==0)
 			cunlink(tmp3);
-		cunlink(tmp4);
-		cunlink(tmp5);
 		cunlink(tmp0);
 	}
 	exit(eflag);
@@ -348,8 +262,8 @@ dexit()
 error(s, x)
 char *s, *x;
 {
-	fprintf(exflag?stderr:stdout, s, x);
-	putc('\n', exflag? stderr : stdout);
+	fprintf(stdout, s, x);
+	putc('\n', stdout);
 	cflag++;
 	eflag++;
 }
@@ -394,8 +308,14 @@ char *as;
 callsys(f, v)
 char f[], *v[]; 
 {
-	int t, status;
+	int i, t, status;
 
+	if (vflag) {
+		printf("%s", f);
+		for (i = 1; v[i]; i++)
+			printf(" %s", v[i]);
+		putchar('\n');
+	}
 	if ((t=fork())==0) {
 		execv(f, v);
 		printf("Can't find %s\n", f);

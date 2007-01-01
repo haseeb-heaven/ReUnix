@@ -1,6 +1,8 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* t3.c: interpret commands affecting whole table */
 # include "t..c"
-struct optstr {char *optnam; int *optadd;} options [] {
+struct optstr {char *optnam; int *optadd;} options [] = {
 	"expand", &expflg,
 	"EXPAND", &expflg,
 	"center", &ctrflg,

@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #include "../h/param.h"
 #include "../h/systm.h"
 #include "../h/callo.h"
@@ -14,8 +17,6 @@
  * the real time clock interrupt.
  *
  * Functions:
- *	reprime clock
- *	copy *switches to display
  *	implement callouts
  *	maintain user/system times
  *	maintain date
@@ -25,26 +26,14 @@
  *	jab the scheduler
  */
 
-clock(dev, sp, r1, nps, r0, pc, ps)
-dev_t dev;
-caddr_t pc;
+clock(tr)
+struct trap tr;
 {
 	register struct callo *p1, *p2;
 	register struct proc *pp;
 	int a;
 	extern caddr_t waitloc;
 
-	/*
-	 * restart clock
-	 */
-
-	lks->r[0] = 0115;
-
-	/*
-	 * display register
-	 */
-
-	display();
 	/*
 	 * callouts
 	 * if none, just continue
@@ -59,9 +48,9 @@ caddr_t pc;
 	p2->c_time--;
 
 	/*
-	 * if ps is high, just return
+	 * if saved pl is high, just return
 	 */
-	if (BASEPRI(ps))
+	if (BASEPRI(tr.pl))
 		goto out;
 
 	/*
@@ -90,15 +79,15 @@ caddr_t pc;
 	 */
 out:
 	a = dk_busy&07;
-	if (USERMODE(ps)) {
+	if (USERMODE(tr.cs)) {
 		u.u_utime++;
 		if(u.u_prof.pr_scale)
-			addupc(pc, &u.u_prof, 1);
+			addupc(tr.eip, &u.u_prof, 1);
 		if(u.u_procp->p_nice > NZERO)
 			a += 8;
 	} else {
 		a += 16;
-		if (pc == waitloc)
+		if ((caddr_t)tr.eip == waitloc)
 			a += 8;
 		u.u_stime++;
 	}
@@ -107,7 +96,7 @@ out:
 	if(++pp->p_cpu == 0)
 		pp->p_cpu--;
 	if(++lbolt >= HZ) {
-		if (BASEPRI(ps))
+		if (BASEPRI(tr.pl))
 			return;
 		lbolt -= HZ;
 		++time;

@@ -1,4 +1,6 @@
-char Lw[256-32] {	/*L Geneva Light*/
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
+char Lw[256-32] = {	/*L Geneva Light*/
 12,	 /*space*/
 11,	 /*!*/
 0,	 /*"*/

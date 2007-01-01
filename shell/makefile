@@ -1,4 +1,4 @@
-CFLAGS = -n -s -O
+CFLAGS = -O
 
 all:	sh
 
@@ -22,7 +22,7 @@ fault.o:	brkincr.h
 main.o:		brkincr.h
 stak.o:		brkincr.h
 
-sh:;		cc -o sh -n -s *.o
+sh:;		cc -o sh *.o
 
 newsys:;	:newsys file=msg; make sh
 install:;	:install

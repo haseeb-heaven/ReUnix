@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * Reads standard graphics input
  * Makes a plot on a 200 dot-per-inch 11" wide
@@ -24,8 +26,8 @@ int	linmod	= SOLID;
 int	again;
 int	done1;
 char	chrtab[][16];
-int	plotcom[]	{ 0200, 0, 0};
-int	eotcom[]		{ 0210, 0, 0};
+int	plotcom[]	= { 0200, 0, 0};
+int	eotcom[] 	= { 0210, 0, 0};
 char	blocks	[NB][BSIZ];
 int	obuf[264];
 int	lastx;

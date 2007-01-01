@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #include "../h/param.h"
 #include "../h/systm.h"
 #include "../h/dir.h"
@@ -375,8 +378,6 @@ iodone(bp)
 register struct buf *bp;
 {
 
-	if(bp->b_flags&B_MAP)
-		mapfree(bp);
 	bp->b_flags |= B_DONE;
 	if (bp->b_flags&B_ASYNC)
 		brelse(bp);
@@ -392,14 +393,8 @@ register struct buf *bp;
 clrbuf(bp)
 struct buf *bp;
 {
-	register *p;
-	register c;
 
-	p = bp->b_un.b_words;
-	c = BSIZE/sizeof(int);
-	do
-		*p++ = 0;
-	while (--c);
+	bzero(bp->b_un.b_addr, BSIZE);
 	bp->b_resid = 0;
 }
 
@@ -425,12 +420,11 @@ register count;
 		bp->b_flags = B_BUSY | B_PHYS | rdflg;
 		bp->b_dev = swapdev;
 		tcount = count;
-		if (tcount >= 01700)	/* prevent byte-count wrap */
-			tcount = 01700;
+		if (tcount >= 037)	/* workaround for hd */
+			tcount = 037;
 		bp->b_bcount = ctob(tcount);
 		bp->b_blkno = swplo+blkno;
-		bp->b_un.b_addr = (caddr_t)(coreaddr<<6);
-		bp->b_xmem = (coreaddr>>10) & 077;
+		bp->b_un.b_addr = (caddr_t)(PHY + ctob(coreaddr));
 		(*bdevsw[major(swapdev)].d_strategy)(bp);
 		spl6();
 		while((bp->b_flags&B_DONE)==0)
@@ -478,8 +472,6 @@ loop:
  *	  header owned exclusively by the device for this purpose
  *	The device number
  *	Read/write flag
- * Essentially all the work is computing physical addresses and
- * validating them.
  */
 physio(strat, bp, dev, rw)
 register struct buf *bp;
@@ -487,32 +479,29 @@ int (*strat)();
 {
 	register unsigned base;
 	register int nb;
-	int ts;
+	int eb;
 
 	base = (unsigned)u.u_base;
 	/*
-	 * Check odd base, odd count, and address wraparound
+	 * Check address wraparound or zero u.u_count.
 	 */
-	if (base&01 || u.u_count&01 || base>=base+u.u_count)
+	if (base>=base+u.u_count)
 		goto bad;
-	ts = (u.u_tsize+127) & ~0177;
-	if (u.u_sep)
-		ts = 0;
-	nb = (base>>6) & 01777;
+	nb = base>>PGSH;
+	eb = (base+u.u_count-1)>>PGSH;
 	/*
-	 * Check overlap with text. (ts and nb now
-	 * in 64-byte clicks)
+	 * Check that transfer is entirely within the data
+	 * plus stack area: not overlapping text or beyond
+	 * stack.
 	 */
-	if (nb < ts)
+	if (nb < u.u_tsize || eb >= 1024)
 		goto bad;
 	/*
 	 * Check that transfer is either entirely in the
 	 * data or in the stack: that is, either
-	 * the end is in the data or the start is in the stack
-	 * (remember wraparound was already checked).
+	 * the end is in the data or the start is in the stack.
 	 */
-	if ((((base+u.u_count)>>6)&01777) >= ts+u.u_dsize
-	    && nb < 1024-u.u_ssize)
+	if (eb > u.u_tsize+u.u_dsize && nb < 1024-u.u_ssize)
 		goto bad;
 	spl6();
 	while (bp->b_flags&B_BUSY) {
@@ -521,13 +510,7 @@ int (*strat)();
 	}
 	bp->b_flags = B_BUSY | B_PHYS | rw;
 	bp->b_dev = dev;
-	/*
-	 * Compute physical address by simulating
-	 * the segmentation hardware.
-	 */
-	ts = (u.u_sep? UDSA: UISA)->r[nb>>7] + (nb&0177);
-	bp->b_un.b_addr = (caddr_t)((ts<<6) + (base&077));
-	bp->b_xmem = (ts>>10) & 077;
+	bp->b_un.b_addr = (caddr_t)(PHY + physaddr(base));
 	bp->b_blkno = u.u_offset >> BSHIFT;
 	bp->b_bcount = u.u_count;
 	bp->b_error = 0;

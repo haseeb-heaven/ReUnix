@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # include "e.h"
 #define	MAXLINE	1200	/* maximum input line */
 

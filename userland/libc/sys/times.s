@@ -1,15 +1,10 @@
-/ C library -- times
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-.globl	_times
-.times	= 43.
+		.globl _times, cerror
+_times:		mov $43,eax
+                int $0x30
+                jc 1f
+                ret
 
-_times:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(r5),0f
-	sys	0; 9f
-	mov	(sp)+,r5
-	rts	pc
-.data
-9:
-	sys	.times; 0:..
+1:            	jmp cerror

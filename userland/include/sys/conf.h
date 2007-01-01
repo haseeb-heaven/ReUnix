@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /*
  * Declaration of block device
  * switch. Each entry (row) is
@@ -23,7 +26,7 @@ extern struct cdevsw
 	int	(*d_open)();
 	int	(*d_close)();
 	int	(*d_read)();
-	char	*(*d_write)();
+	int	(*d_write)();
 	int	(*d_ioctl)();
 	int	(*d_stop)();
 	struct tty *d_ttys;

@@ -1,27 +1,7 @@
-/ C library -- getuid, geteuid
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-/ uid = getuid();
-
-.globl	_getuid
-.getuid = 24.
-
-_getuid:
-	mov	r5,-(sp)
-	mov	sp,r5
-	sys	.getuid
-	mov	(sp)+,r5
-	rts	pc
-
-
-/ uid = geteuid();
-/  returns effective uid
-
-.globl	_geteuid
-
-_geteuid:
-	mov	r5,-(sp)
-	mov	sp,r5
-	sys	.getuid
-	mov	r1,r0
-	mov	(sp)+,r5
-	rts	pc
+                .globl _getuid
+_getuid:	mov $24,eax
+                int $0x30
+                ret

@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 /*
  * Print system stuff
  */
@@ -7,7 +10,9 @@
 #include <sys/conf.h>
 #include <sys/tty.h>
 
-char	*fcore	= "/dev/mem";
+#define kaddr(x)  ((unsigned)(x) & 0xffffff)
+
+char	*fcore	= "/dev/kmem";
 char	*fnlist	= "/unix";
 int	fc;
 
@@ -122,12 +127,12 @@ doinode()
 		if (ip->i_count)
 			nin++;
 	printf("%d active inodes\n", nin);
-	printf("   LOC  FLAGS  CNT DEVICE   INO   MODE NLK UID  SIZE/DEV\n");
+	printf("   LOC FLAGS  CNT DEVICE   INO   MODE NLK UID  SIZE/DEV\n");
 	loc = setup[SINODE].value;
 	for (ip = xinode; ip < &xinode[NINODE]; ip++, loc += sizeof(xinode[0])) {
 		if (ip->i_count == 0)
 			continue;
-		printf("%7.1o ", loc);
+		printf("%6x ", kaddr(loc));
 		putf(ip->i_flag&ILOCK, 'L');
 		putf(ip->i_flag&IUPD, 'U');
 		putf(ip->i_flag&IACC, 'A');
@@ -176,17 +181,17 @@ dotext()
 	for (xp = xtext; xp < &xtext[NTEXT]; xp++, loc+=sizeof(xtext[0])) {
 		if (xp->x_iptr == NULL)
 			continue;
-		printf("%7.1o", loc);
-		printf(" ");
+		printf("%6x", kaddr(loc));
+		printf("  ");
 		putf(xp->x_flag&XTRC, 'T');
 		putf(xp->x_flag&XWRIT, 'W');
 		putf(xp->x_flag&XLOAD, 'L');
 		putf(xp->x_flag&XLOCK, 'K');
 		putf(xp->x_flag&XWANT, 'w');
 		printf("%5u", xp->x_daddr);
-		printf("%7.1o", xp->x_caddr);
+		printf("  %5x", xp->x_caddr);
 		printf("%5d", xp->x_size);
-		printf("%8.1o", xp->x_iptr);
+		printf("%7x ", kaddr(xp->x_iptr));
 		printf("%4d", xp->x_count&0377);
 		printf("%4d", xp->x_ccount);
 		printf("\n");
@@ -211,7 +216,7 @@ doproc()
 	for (loc=setup[SPROC].value,pp=xproc; pp<&xproc[NPROC]; pp++,loc+=sizeof(xproc[0])) {
 		if (pp->p_stat==0 && allflg==0)
 			continue;
-		printf("%6o", loc);
+		printf("%6x", kaddr(loc));
 		printf("%2d", pp->p_stat);
 		printf("%3o", pp->p_flag);
 		printf("%5d", pp->p_pri);
@@ -225,9 +230,9 @@ doproc()
 		printf("%6d", pp->p_ppid);
 		printf("%5o", pp->p_addr);
 		printf("%5o", pp->p_size);
-		printf("%7o", pp->p_wchan);
-		printf("%7o", pp->p_link);
-		printf("%7o", pp->p_textp);
+		printf("%7x", kaddr(pp->p_wchan));
+		printf("%7x", kaddr(pp->p_link));
+		printf("%7x", kaddr(pp->p_textp));
 		printf(" %u", pp->p_clktim);
 		printf("\n");
 	}
@@ -294,7 +299,7 @@ dousr()
 	register struct user *up;
 	register i;
 
-	lseek(fc, ubase<<6, 0);
+	lseek(fc, ubase<<12, 0);
 	read(fc, (char *)&xu, sizeof(xu));
 	up = &xu.rxu;
 	printf("rsav %.1o %.1o\n", up->u_rsav[0], up->u_rsav[1]);
@@ -308,20 +313,7 @@ dousr()
 	printf("dirp %.1o\n", up->u_dirp);
 	printf("dent %d %.14s\n", up->u_dent.d_ino, up->u_dent.d_name);
 	printf("pdir %.1o\n", up->u_pdir);
-	printf("dseg");
-	for (i=0; i<8; i++)
-		printf("%8.1o", up->u_uisa[i]);
-	printf("\n    ");
-	for (i=0; i<8; i++)
-		printf("%8.1o", up->u_uisd[i]);
-	if (up->u_sep) {
-		printf("\ntseg");
-		for (i=8; i<16; i++)
-			printf("%8.1o", up->u_uisa[i]);
-		printf("\n    ");
-		for (i=8; i<16; i++)
-			printf("%8.1o", up->u_uisd[i]);
-	}
+	/* XXX print page tables? */
 	printf("\nfile");
 	for (i=0; i<10; i++)
 		printf("%8.1o", up->u_ofile[i]);
@@ -382,12 +374,12 @@ dofil()
 	for (fp=xfile,loc=setup[SFIL].value; fp < &xfile[NFILE]; fp++,loc+=sizeof(xfile[0])) {
 		if (fp->f_count==0)
 			continue;
-		printf("%7.1o ", loc);
+		printf("%7x ", kaddr(loc));
 		putf(fp->f_flag&FREAD, 'R');
 		putf(fp->f_flag&FWRITE, 'W');
 		putf(fp->f_flag&FPIPE, 'P');
 		printf("%4d", mask(fp->f_count));
-		printf("%8.1o", fp->f_inode);
+		printf("   %6x", kaddr(fp->f_inode));
 		printf(" %ld\n", fp->f_un.f_offset);
 	}
 }

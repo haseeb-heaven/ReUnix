@@ -1,4 +1,6 @@
-char SBw[256-32] {	/*SB Stymie Bold*/
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
+char SBw[256-32] = {	/*SB Stymie Bold*/
 12,	 /*space*/
 13,	 /*!*/
 0,	 /*"*/

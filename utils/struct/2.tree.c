@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include <stdio.h>
 #
 /* use inarc, dom, and head to build tree representing structure of program.

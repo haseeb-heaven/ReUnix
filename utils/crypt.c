@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  *	A one-rotor machine designed along the lines of Enigma
  *	but considerably trivialized.

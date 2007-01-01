@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # include <stdio.h>
 
 /*	Through, `my' refers to the program, `your' to the player */
@@ -87,7 +89,7 @@ deal( hand, n ) HAND hand; {
 		}
 	}
 
-char *cname[] {
+char *cname[] = {
 	"NOMORE!!!",
 	"A",
 	"2",
@@ -177,7 +179,7 @@ main( argc, argv ) char * argv[]; {
 
 /*	print instructions */
 
-char *inst[] {
+char *inst[] = {
 	"`Go Fish' is a childrens' card game.",
 	"The Object is to accumulate `books' of 4 cards",
 	"with the same face value.",

@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * six-byte packet header for asynch lines.
  * headers for other devices take up the same

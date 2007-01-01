@@ -1,15 +1,18 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /*
  * tunable variables
  */
 
-#define	NBUF	29		/* size of buffer cache */
+#define	NBUF	251		/* size of buffer cache */
 #define	NINODE	200		/* number of in core inodes */
 #define	NFILE	175		/* number of in core file structures */
 #define	NMOUNT	8		/* number of mountable file systems */
 #define	MAXMEM	(64*32)		/* max core per process - first # is Kw */
 #define	MAXUPRC	25		/* max processes per user */
-#define	SSIZE	20		/* initial stack size (*64 bytes) */
-#define	SINCR	20		/* increment of stack (*64 bytes) */
+#define	SSIZE	1		/* initial stack size (*4096 bytes) */
+#define	SINCR	1		/* increment of stack (*4096 bytes) */
 #define	NOFILE	20		/* max open files per process */
 #define	CANBSIZ	256		/* max size of typewriter line */
 #define	CMAPSIZ	50		/* size of core allocation area */
@@ -46,10 +49,7 @@
  */
 
 #define	NSIG	17
-/*
- * No more than 16 signals (1-16) because they are
- * stored in bits in a word.
- */
+
 #define	SIGHUP	1	/* hangup */
 #define	SIGINT	2	/* interrupt (rubout) */
 #define	SIGQUIT	3	/* quit (FS) */
@@ -80,8 +80,7 @@
 #define	BSHIFT	9		/* LOG2(BSIZE) */
 #define	NMASK	0177		/* NINDIR-1 */
 #define	NSHIFT	7		/* LOG2(NINDIR) */
-#define	USIZE	16		/* size of user block (*64) */
-#define	UBASE	0140000		/* abs. addr of user block */
+#define	USIZE	2		/* size of user block etc. (*4096) */
 #define	NULL	0
 #define	CMASK	0		/* default mask for file creation */
 #define	NODEV	(dev_t)(-1)
@@ -91,18 +90,14 @@
 #define	NICINOD	100		/* number of superblock inodes */
 #define	NICFREE	50		/* number of superblock free blocks */
 #define	INFSIZE	138		/* size of per-proc info for users */
-#define	CBSIZE	14		/* number of chars in a clist block */
-#define	CROUND	017		/* clist rounding: sizeof(int *) + CBSIZE - 1*/
+#define	CBSIZE	28		/* number of chars in a clist block */
+#define	CROUND	037		/* clist rounding: sizeof(int *) + CBSIZE - 1*/
 
 /*
  * Some macros for units conversion
  */
-/* Core clicks (64 bytes) to segments and vice versa */
-#define	ctos(x)	((x+127)/128)
-#define stoc(x) ((x)*128)
-
-/* Core clicks (64 bytes) to disk blocks */
-#define	ctod(x)	((x+7)>>3)
+/* Core clicks (4096 bytes) to disk blocks */
+#define	ctod(x)	((x)<<3)
 
 /* inumber to disk address */
 #define	itod(x)	(daddr_t)((((unsigned)x+15)>>3))
@@ -111,10 +106,10 @@
 #define	itoo(x)	(int)((x+15)&07)
 
 /* clicks to bytes */
-#define	ctob(x)	(x<<6)
+#define	ctob(x)	(x<<12)
 
 /* bytes to clicks */
-#define	btoc(x)	((((unsigned)x+63)>>6))
+#define	btoc(x)	((((unsigned)x+4095)>>12))
 
 /* major part of a device */
 #define	major(x)	(int)(((unsigned)x>>8))
@@ -128,17 +123,23 @@
 typedef	struct { int r[1]; } *	physadr;
 typedef	long		daddr_t;
 typedef char *		caddr_t;
-typedef	unsigned int	ino_t;
+typedef	unsigned short	ino_t;
 typedef	long		time_t;
-typedef	int		label_t[6];	/* regs 2-7 */
-typedef	int		dev_t;
+typedef	int		label_t[6];	/* 5 regs and eip */
+typedef	short		dev_t;
 typedef	long		off_t;
 
 /*
  * Machine-dependent bits and macros
  */
-#define	UMODE	0170000		/* usermode bits */
-#define	USERMODE(ps)	((ps & UMODE)==UMODE)
+#define PGSH  12
+#define PGSZ  4096
 
-#define	INTPRI	0340		/* Priority bits */
-#define	BASEPRI(ps)	((ps & INTPRI) != 0)
+#define USTK  0x400000
+#define PHY   0x40000000
+
+#define KBASE 0x7fc00000
+#define KSTK  0x7ffa0000
+
+#define	USERMODE(cs)	(((cs)&0xffff)!=0x10)
+#define	BASEPRI(pl)	((pl)!=0xffff)

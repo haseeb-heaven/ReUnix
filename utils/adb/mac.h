@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #
 /*
  *	UNIX debugger
@@ -44,4 +46,3 @@
 #define SP	' '
 #define TB	'\t'
 #define NL	'\n'
-#define EOF	0

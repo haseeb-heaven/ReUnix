@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #ifdef debug
 #define ASSERT(p) if(!(p))botch("p");else
 botch(s)
@@ -10,12 +12,6 @@ char *s;
 #define ASSERT(p)
 #endif
 
-/*	avoid break bug */
-#ifdef pdp11
-#define GRANULE 64
-#else
-#define GRANULE 0
-#endif
 /*	C storage allocator
  *	circular first-fit strategy
  *	works with noncontiguous, but monotonically linked, arena
@@ -26,35 +22,38 @@ char *s;
  *	pointers to blocks must have BUSY bit 0
  *	bit in ptr is 1 for busy, 0 for idle
  *	gaps in arena are merely noted as busy blocks
- *	last block of arena (pointed to by alloct) is empty and
+ *	last block of arena is empty and
  *	has a pointer to first
  *	idle blocks are coalesced during space search
  *
  *	a different implementation may need to redefine
- *	ALIGN, NALIGN, BLOCK, BUSY, INT
+ *	ALIGN, NALIGN, BLOCK, FRAG, BUSY, INT
  *	where INT is integer type to which a pointer can be cast
+ *	and BLOCK and FRAG are multiples of WORD
 */
 #define INT int
 #define ALIGN int
 #define NALIGN 1
 #define WORD sizeof(union store)
-#define BLOCK 1024	/* a multiple of WORD*/
+#define BLOCK 1024
+#define FRAG 32
 #define BUSY 1
 #define NULL 0
 #define testbusy(p) ((INT)(p)&BUSY)
 #define setbusy(p) (union store *)((INT)(p)|BUSY)
 #define clearbusy(p) (union store *)((INT)(p)&~BUSY)
 
-union store { union store *ptr;
+union store {
+	      union store *ptr;
 	      ALIGN dummy[NALIGN];
 	      int calloc;	/*calloc clears an array of integers*/
 };
 
-static	union store allocs[2];	/*initial arena*/
-static	union store *allocp;	/*search ptr*/
-static	union store *alloct;	/*arena top*/
+static	union store alloca;	/* initial arena */
+static	union store *allocb = &alloca;	/*arena base*/
+static	union store *allocp = &alloca;	/*search ptr*/
 static	union store *allocx;	/*for benefit of realloc*/
-char	*sbrk();
+extern	char *sbrk();
 
 char *
 malloc(nbytes)
@@ -64,20 +63,15 @@ unsigned nbytes;
 	register nw;
 	static temp;	/*coroutines assume no auto*/
 
-	if(allocs[0].ptr==0) {	/*first time*/
-		allocs[0].ptr = setbusy(&allocs[1]);
-		allocs[1].ptr = setbusy(&allocs[0]);
-		alloct = &allocs[1];
-		allocp = &allocs[0];
-	}
 	nw = (nbytes+WORD+WORD-1)/WORD;
-	ASSERT(allocp>=allocs && allocp<=alloct);
-	ASSERT(allock());
-	for(p=allocp; ; ) {
+	ASSERT(allock(allocp));
+	for(; ; ) {	/* done at most twice */
+		p = allocp;
+		if(alloca.ptr!=0)		/*C can't initialize union*/
 		for(temp=0; ; ) {
 			if(!testbusy(p->ptr)) {
 				while(!testbusy((q=p->ptr)->ptr)) {
-					ASSERT(q>p&&q<alloct);
+					ASSERT(q>p);
 					p->ptr = q->ptr;
 				}
 				if(q>=p+nw && p+nw>=p)
@@ -85,33 +79,30 @@ unsigned nbytes;
 			}
 			q = p;
 			p = clearbusy(p->ptr);
-			if(p>q)
-				ASSERT(p<=alloct);
-			else if(q!=alloct || p!=allocs) {
-				ASSERT(q==alloct&&p==allocs);
-				return(NULL);
-			} else if(++temp>1)
-				break;
+			if(p <= q) {
+				if(p != allocb)
+					return(NULL);
+				if(++temp>1)
+					break;
+			}
 		}
 		temp = ((nw+BLOCK/WORD)/(BLOCK/WORD))*(BLOCK/WORD);
-		q = (union store *)sbrk(0);
-		if(q+temp+GRANULE < q) {
+		p = (union store *)sbrk(0);
+		if(p+temp <= p)
 			return(NULL);
+		for(;;) {
+			q = (union store *)sbrk(temp*WORD);
+			if((INT)q != -1) 
+				break;
+			temp -= FRAG/WORD;
+			if(temp <= nw)
+				return(NULL);
 		}
-		q = (union store *)sbrk(temp*WORD);
-		if((INT)q == -1) {
-			return(NULL);
-		}
-		ASSERT(q>alloct);
-		alloct->ptr = q;
-		if(q!=alloct+1)
-			alloct->ptr = setbusy(alloct->ptr);
-		alloct = q->ptr = q+temp-1;
-		alloct->ptr = setbusy(allocs);
+		ialloc((char *)q, (unsigned)temp*WORD);
+		allocp = allocb;
 	}
 found:
 	allocp = p + nw;
-	ASSERT(allocp<=alloct);
 	if(q>allocp) {
 		allocx = allocp->ptr;
 		allocp->ptr = p->ptr;
@@ -123,16 +114,53 @@ found:
 /*	freeing strategy tuned for LIFO allocation
 */
 free(ap)
-register char *ap;
+char *ap;
 {
 	register union store *p = (union store *)ap;
 
-	ASSERT(p>clearbusy(allocs[1].ptr)&&p<=alloct);
-	ASSERT(allock());
 	allocp = --p;
+	ASSERT(allock(allocp));
 	ASSERT(testbusy(p->ptr));
 	p->ptr = clearbusy(p->ptr);
-	ASSERT(p->ptr > allocp && p->ptr <= alloct);
+	ASSERT(p->ptr > allocp);
+}
+
+/* ialloc(q, nbytes) inserts a block that did not come
+ * from malloc into the arena
+ *
+ * q points to new block
+ * r points to last of new block
+ * p points to last cell of arena before new block
+ * s points to first cell of arena after new block
+*/
+ialloc(qq, nbytes)
+char *qq;
+unsigned nbytes;
+{
+	register union store *p, *q, *s;
+	union store *r;
+
+	q = (union store *)qq;
+	r = q + (nbytes/WORD) - 1;
+	q->ptr = r;
+	if(alloca.ptr==0)		/*C can't initialize union*/
+		alloca.ptr = &alloca;
+	for(p=allocb; ; p=s) {
+		s = clearbusy(p->ptr);
+		if(s==allocb)
+			break;
+		ASSERT(s>p);
+		if(s>r) {
+			if(p<q)
+				break;
+			else
+				ASSERT(p>r);
+		}
+	}
+	p->ptr = q==p+1? q: setbusy(q);
+	r->ptr = s==r+1? s: setbusy(s);
+	if(allocb > q)
+		allocb = q;
 }
 
 /*	realloc(p, nbytes) reallocates a block obtained from malloc()
@@ -142,21 +170,24 @@ register char *ap;
 */
 
 char *
-realloc(p, nbytes)
-register union store *p;
+realloc(pp, nbytes)
+char *pp;
 unsigned nbytes;
 {
 	register union store *q;
+	register union store *p = (union store *)pp;
 	union store *s, *t;
 	register unsigned nw;
 	unsigned onw;
 
+	ASSERT(allock(p-1));
 	if(testbusy(p[-1].ptr))
 		free((char *)p);
 	onw = p[-1].ptr - p;
 	q = (union store *)malloc(nbytes);
 	if(q==NULL || q==p)
 		return((char *)q);
+	ASSERT(q<p||q>p[-1].ptr);
 	s = p;
 	t = q;
 	nw = (nbytes+WORD-1)/WORD;
@@ -164,26 +195,36 @@ unsigned nbytes;
 		onw = nw;
 	while(onw--!=0)
 		*t++ = *s++;
+	ASSERT(clearbusy(q[-1].ptr)-q==nw);
 	if(q<p && q+nw>=p)
 		(q+(q+nw-p))->ptr = allocx;
+	ASSERT(allock(q-1));
 	return((char *)q);
 }
 
 #ifdef debug
-allock()
+/*	allock((char*)p-2) returns 1 if the arena is
+ *	consistent and p points to a (busy or free)
+ *	block in the arena, otherwise 0
+ */
+allock(q)
+union store *q;
 {
 #ifdef longdebug
-	register union store *p;
+	register union store *p, *r;
 	int x;
 	x = 0;
-	for(p= &allocs[0]; clearbusy(p->ptr) > p; p=clearbusy(p->ptr)) {
-		if(p==allocp)
+	p = allocb;
+	if(alloca.ptr==0)
+		return(1);
+	for( ; (r=clearbusy(p->ptr)) > p; p=r) {
+		if(p==q)
 			x++;
 	}
-	ASSERT(p==alloct);
-	return(x==1|p==allocp);
+	return(r==allocb&(x==1|p==q));
 #else
-	return(1);
+	return(q>=allocb);
 #endif
 }
 #endif
+

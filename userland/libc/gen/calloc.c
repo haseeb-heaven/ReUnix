@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*	calloc - allocate and clear memory block
 */
 #define CHARPERINT (sizeof(int)/sizeof(char))

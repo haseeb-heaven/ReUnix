@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #define	BUFSIZ	512
 #define	_NFILE	20
 # ifndef FILE

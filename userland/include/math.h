@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 extern double fabs(), floor(), ceil(), fmod(), ldexp();
 extern double sqrt(), hypot(), atof();
 extern double sin(), cos(), tan(), asin(), acos(), atan(), atan2();

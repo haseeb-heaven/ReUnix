@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 char	dayw[] = {
 	" S  M Tu  W Th  F  S"
 };

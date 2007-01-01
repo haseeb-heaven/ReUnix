@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #
 /*
  * general TTY subroutines
@@ -14,7 +17,7 @@
 #include "../h/reg.h"
 #include "../h/conf.h"
 
-char	partab[];
+extern char	partab[];
 
 
 /*
@@ -712,6 +715,8 @@ register struct tty *tp;
 		spl5();
 		while (tp->t_outq.c_cc > TTHIWAT) {
 			ttstart(tp);
+			if (tp->t_outq.c_cc == 0)
+				break;
 			tp->t_state |= ASLEEP;
 			if (tp->t_chan) 
 				return((caddr_t)&tp->t_outq);

@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* t5.c: read data for table */
 # include "t..c"
 gettbl()

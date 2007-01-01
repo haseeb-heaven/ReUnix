@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*	join F1 F2 on stuff */
 
 #include	<stdio.h>

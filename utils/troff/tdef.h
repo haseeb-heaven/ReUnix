@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #define	MAXPTR	(char *)-1	/* max value of any pointer variable */
 #ifdef NROFF	/*NROFF*/
 #define EM t.Em

@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # define NUMC 128
 # define NUMS 3
 # define	NUMA	8

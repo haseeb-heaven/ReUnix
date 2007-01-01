@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # include "stdio.h"
 extern char *comname; /* "/usr/lib/eign" */
 int wholefile = 0;
@@ -5,7 +7,7 @@ int keycount = 100;
 int labels = 1;
 int minlen = 3;
 extern int comcount;
-char *iglist "XYZ#";
+char *iglist = "XYZ#";
 
 main (argc,argv)
 	char *argv[];
@@ -20,7 +22,7 @@ main (argc,argv)
 
 int i;
 char *name, qn[200];
-char *inlist 0;
+char *inlist = 0;
 
 FILE *f, *ff;
 

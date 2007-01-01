@@ -1,13 +1,16 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 #
 /*
- *	UNIX/INTERDATA debugger
+ *	UNIX/i386 debugger
  */
 
 /* unix parameters */
 #define DBNAME "adb\n"
-#define LPRMODE "%Q"
-#define OFFMODE "+%o"
-#define TXTRNDSIZ 8192L
+#define LPRMODE "%R"
+#define OFFMODE "+%R"
+#define TXTRNDSIZ 4096L
 
 TYPE	unsigned TXTHDR[8];
 TYPE	unsigned SYMV;
@@ -15,13 +18,11 @@ TYPE	unsigned SYMV;
 /* symbol table in a.out file */
 struct symtab {
 	char	symc[8];
-	int	symf;
+	char	symf;
+	char	sympad[3];
 	SYMV	symv;
 };
 #define SYMTABSIZ (sizeof (struct symtab))
 
-#define SYMCHK 047
-#define SYMTYPE(symflg) (( symflg>=041 || (symflg>=02 && symflg<=04))\
-				?  ((symflg&07)>=3 ? DSYM : (symflg&07))\
-				: NSYM\
-			)
+#define SYMCHK 057
+#define SYMTYPE(symflg) ((symflg)&1 && (symflg)!=037 ? DSYM : NSYM)

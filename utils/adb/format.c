@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 #
 /*
  *
@@ -16,15 +19,22 @@ SYMTAB		symbol;
 
 INT		mkfault;
 CHAR		*lp;
-INT		maxoff;
-INT		sigint;
-INT		sigqit;
+L_INT		maxoff;
+ADDR		sigint;
+ADDR		sigqit;
 STRING		errflg;
-CHAR		lastc;
+CHAR		lastc,peekc;
 L_INT		dot;
 INT		dotinc;
+L_INT		expv;
 L_INT		var[];
 
+
+STRING		fphack;
+rdfp()
+{
+	return(lastc= *fphack++);
+}
 
 scanform(icount,ifp,itype,ptype)
 L_INT		icount;
@@ -34,23 +44,20 @@ STRING		ifp;
 	CHAR		modifier;
 	INT		fcount, init=1;
 	L_INT		savdot;
+	BOOL exact;
 
 	WHILE icount
 	DO  fp=ifp;
-	    IF init==0 ANDF findsym(shorten(dot),ptype)==0 ANDF maxoff
+	    savdot=dot; init=0;
+
+	    IF init==0 ANDF (exact=(findsym(dot,ptype)==0)) ANDF maxoff
 	    THEN printf("\n%.8s:%16t",symbol.symc);
 	    FI
-	    savdot=dot; init=0;
 
 	    /*now loop over format*/
 	    WHILE *fp ANDF errflg==0
-	    DO  IF digit(modifier = *fp)
-		THEN fcount=0;
-		     WHILE digit(modifier = *fp++)
-		     DO fcount *= 10;
-			fcount += modifier-'0';
-		     OD
-		     fp--;
+	    DO  IF (fphack=fp, getnum(rdfp))
+		THEN fcount=expv; fp= --fphack; peekc=0;
 		ELSE fcount=1;
 		FI
 
@@ -73,7 +80,8 @@ STRING		ifp;
 	OD
 }
 
-STRING	exform(fcount,ifp,itype,ptype)
+STRING
+exform(fcount,ifp,itype,ptype)
 INT		fcount;
 STRING		ifp;
 {
@@ -86,25 +94,25 @@ STRING		ifp;
 	STRING		fp;
 	CHAR		c, modifier, longpr;
 	L_REAL		fw;
-	struct{
+	struct lr {
 		L_INT	sa;
 		INT	sb,sc;
 	};
 
 	WHILE fcount>0
 	DO	fp = ifp; c = *fp;
-		longpr=(c>='A')&(c<='Z')|(c=='f');
+		longpr=(c>='A')&(c<='Z')|(c=='f')|(c=='4');
 		IF itype==NSP ORF *fp=='a'
 		THEN wx=dot; w=dot;
 		ELSE w=get(dot,itype);
 		     IF longpr
-		     THEN wx=itol(w,get(inkdot(2),itype));
+		     THEN wx=itol(get(inkdot(2),itype),w);
 		     ELSE wx=w;
 		     FI
 		FI
 		IF c=='F'
-		THEN fw.sb=get(inkdot(4),itype);
-		     fw.sc=get(inkdot(6),itype);
+		THEN ((struct lr *)&fw)->sb=get(inkdot(4),itype);
+		     ((struct lr *)&fw)->sc=get(inkdot(6),itype);
 		FI
 		IF errflg THEN return(fp); FI
 		IF mkfault THEN error(0); FI
@@ -147,6 +155,17 @@ STRING		ifp;
 		    case 'b': case 'B':
 			printf("%-8o", w&LOBYTE); dotinc=1; break;
 
+			case '1':
+			printf("%-8r", w&LOBYTE); dotinc=1; break;
+
+			case '2':
+		    case 'w':
+			printf("%-8r", w); break;
+
+			case '4':
+		    case 'W':
+			printf("%-16R", wx); break;
+
 		    case 's': case 'S':
 			savdot=dot; dotinc=1;
 			WHILE (c=get(dot,itype)&LOBYTE) ANDF errflg==0
@@ -175,11 +194,9 @@ STRING		ifp;
 			printf("%-16Q", wx); break;
 
 		    case 'o':
-		    case 'w':
 			printf("%-8o", w); break;
 
 		    case 'O':
-		    case 'W':
 			printf("%-16O", wx); break;
 
 		    case 'i':
@@ -190,18 +207,16 @@ STRING		ifp;
 
 		    case 'D':
 			printf("%-16D", wx); break;
-
 		    case 'f':
 			fw = 0;
-			fw.sa = wx;
+			((struct lr *)&fw)->sa = wx;
 			printf("%-16.9f", fw);
 			dotinc=4; break;
 
 		    case 'F':
-			fw.sa = wx;
+			((struct lr *)&fw)->sa = wx;
 			printf("%-32.18F", fw);
 			dotinc=8; break;
-
 		    case 'n': case 'N':
 			printc('\n'); dotinc=0; break;
 
@@ -232,10 +247,10 @@ STRING		ifp;
 	return(fp);
 }
 
-unox()
+shell()
 {
 	INT		rc, status, unixpid;
-	STRING		argp lp;
+	STRING		argp = lp;
 
 	WHILE lastc!=EOR DO rdc(); OD
 	IF (unixpid=fork())==0

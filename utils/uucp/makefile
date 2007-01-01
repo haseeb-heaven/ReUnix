@@ -1,5 +1,5 @@
 CC=cc
-LFLAGS=-s -i
+LFLAGS=-s
 CFLAGS=-O
 LIBS=
 FRC=

@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #include "../h/param.h"
 #include "../h/systm.h"
 #include "../h/dir.h"
@@ -10,6 +13,8 @@
 #include "../h/seg.h"
 #include "../h/conf.h"
 #include "../h/buf.h"
+
+extern int kend;
 
 /*
  * Initialization code.
@@ -35,7 +40,7 @@ main()
 	 * set up system process
 	 */
 
-	proc[0].p_addr = ka6->r[0];
+	proc[0].p_addr = btoc(kend) + 7; /* XXX */
 	proc[0].p_size = USIZE;
 	proc[0].p_stat = SRUN;
 	proc[0].p_flag |= SLOAD|SSYS;
@@ -105,7 +110,8 @@ iinit()
 	fp->s_flock = 0;
 	fp->s_ilock = 0;
 	fp->s_ronly = 0;
-	time = fp->s_time;
+	if (time == 0)
+		time = fp->s_time;
 }
 
 /*

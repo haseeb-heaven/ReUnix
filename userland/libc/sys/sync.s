@@ -1,9 +1,7 @@
-.globl	_sync
-.sync = 36.
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-_sync:
-	mov	r5,-(sp)
-	mov	sp,r5
-	sys	.sync
-	mov	(sp)+,r5
-	rts	pc
+                .globl _sync
+_sync:		mov $36,eax
+		int $0x30
+		ret

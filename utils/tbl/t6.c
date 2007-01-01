@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* t6.c: compute tab stops */
 # define tx(a) (a>0 && a<128)
 # include "t..c"

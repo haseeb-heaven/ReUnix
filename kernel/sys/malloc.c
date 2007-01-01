@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #include "../h/param.h"
 #include "../h/systm.h"
 #include "../h/map.h"
@@ -8,7 +11,7 @@
  * space.
  * In a map, the addresses are increasing and the
  * list is terminated by a 0 size.
- * The core map unit is 64 bytes; the swap map unit
+ * The core map unit is 4096 bytes; the swap map unit
  * is 512 bytes.
  * Algorithm is first-fit.
  */

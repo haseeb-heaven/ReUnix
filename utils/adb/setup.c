@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 #
 /*
  *
@@ -31,17 +34,16 @@ L_INT		entrypt;
 
 INT		argcount;
 INT		signo;
-POS		corhdr[512];
-POS		*endhdr &corhdr[512];
+struct user u;
+L_INT		u_stk[1024];
 
-STRING		symfil	"a.out";
-STRING		corfil	"core";
+STRING		symfil	= "a.out";
+STRING		corfil	= "core";
 
 #define TXTHDRSIZ	(sizeof(txthdr))
 
 setsym()
 {
-	INT		relflg;
 	INT		symval, symflg;
 	SYMSLAVE	*symptr;
 	SYMPTR		symp;
@@ -51,7 +53,7 @@ setsym()
 	txtmap.ufd=fsym;
 	IF read(fsym, txthdr, TXTHDRSIZ)==TXTHDRSIZ
 	THEN	magic=txthdr[0];
-		IF magic!=0411 ANDF magic!=0410 ANDF magic!=0407 ANDF magic!=0405
+		IF magic!=0410 ANDF magic!=0407
 		THEN	magic=0;
 		ELSE	symnum=txthdr[4]/SYMTABSIZ;
 			txtsiz=txthdr[1];
@@ -64,19 +66,18 @@ setsym()
 			txtmap.e2=txtmap.b2+(magic==0407?symbas:datsiz);
 			txtmap.f2 = TXTHDRSIZ+(magic==0407?0:txtmap.e1);
 			entrypt=txthdr[5];
-			relflg=txthdr[7];
-			IF relflg!=1 THEN symbas =<< 1; FI
-			symbas += TXTHDRSIZ;
+			symbas += txthdr[6]+txthdr[7]+TXTHDRSIZ;
 
 			/* set up symvec */
-			symvec=sbrk(shorten((1+symnum))*sizeof (SYMSLAVE));
-			IF (symptr=symvec)==-1
+			symvec=(SYMSLAVE *)sbrk(shorten((1+symnum))*sizeof (SYMSLAVE));
+			IF (symptr=symvec)==(SYMSLAVE *)-1
 			THEN	printf("%s\n",BADNAM);
-				symptr=symvec=sbrk(sizeof (SYMSLAVE));
+				symptr=symvec=(SYMSLAVE *)sbrk(sizeof (SYMSLAVE));
 			ELSE	symset();
 				WHILE (symp=symget()) ANDF errflg==0
-				DO  symval=symp->symv; symflg=symp->symf;
-				    symptr->valslave=symval;
+				DO 
+				    symflg=symp->symf;
+				    symptr->valslave=symp->symv;
 				    symptr->typslave=SYMTYPE(symflg);
 				    symptr++;
 				OD
@@ -89,19 +90,30 @@ setsym()
 
 setcor()
 {
+	INT 	ok;
+
 	fcor=getfile(corfil,2);
 	datmap.ufd=fcor;
-	IF read(fcor, corhdr, ctob(USIZE))==ctob(USIZE)
-	THEN	txtsiz = corhdr->u_tsize << 6;
-		datsiz = corhdr->u_dsize << 6;
-		stksiz = corhdr->u_ssize << 6;
+	ok = 0;
+	IF read(fcor, &u, sizeof(u))==sizeof(u)
+	THEN
+		lseek(fcor, ctob(1), 0);
+		IF read(fcor, u_stk, sizeof(u_stk))==sizeof(u_stk)
+		THEN ok = 1;
+		FI
+	FI
+	IF ok
+	THEN	txtsiz = ctob(u.u_tsize);
+		datsiz = ctob(u.u_dsize);
+		stksiz = ctob(u.u_ssize);
 		datmap.b1 = datbas = (magic==0410?round(txtsiz,TXTRNDSIZ):0);
 		datmap.e1=(magic==0407?txtsiz:datmap.b1)+datsiz;
 		datmap.f1 = ctob(USIZE);
 		datmap.b2 = maxstor-stksiz;
 		datmap.e2 = maxstor;
 		datmap.f2 = ctob(USIZE)+(magic==0410?datsiz:datmap.e1);
-		IF magic ANDF magic!=corhdr[0].u_exdata.ux_mag
+		signo = u_stk[1024-7];
+		IF magic ANDF magic!=u.u_exdata.ux_mag
 		THEN	printf("%s\n",BADMAG);
 		FI
 	ELSE	datmap.e1 = maxfile;

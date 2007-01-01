@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /*
  * The I node is the focus of all
  * file activity in unix. There is a unique
@@ -36,15 +39,19 @@ struct	inode
 	off_t	i_size;		/* size of file */
 	union {
 		struct {
-			daddr_t i_addr[NADDR];	/* if normal file/directory */
-			daddr_t	i_lastr;	/* last logical block read (for read-ahead) */
-		};
+			daddr_t addr[NADDR];	/* if normal file/directory */
+			daddr_t	lastr;		/* last logical block read (for read-ahead) */
+		} i_s0;
 		struct	{
-			daddr_t	i_rdev;			/* i_addr[0] */
-			struct	group	i_group;	/*  multiplexor group file */
-		};
+			daddr_t	rdev;		/* i_addr[0] */
+			struct	group	group;	/*  multiplexor group file */
+		} i_s1;
 	} i_un;
 };
+#define i_addr   i_s0.addr
+#define i_lastr  i_s0.lastr
+#define i_rdev   i_s1.rdev
+#define i_group  i_s1.group
 
 
 extern struct inode inode[];	/* The inode table itself */

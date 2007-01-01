@@ -1,59 +1,38 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 #include <stdio.h>
 
 #define CHAR	01
 #define BLOCK	02
-#define INTR	04
-#define EVEN	010
-#define KL	020
 #define ROOT	040
 #define	SWAP	0100
 #define	PIPE	0200
 
 char	*btab[] =
 {
-	"rk",
-	"rp",
-	"rf",
-	"tm",
-	"tc",
-	"hs",
-	"hp",
-	"ht",
-	"rl",
+	"hd",
+	"fd",
+	"md",
 	0
 };
 char	*ctab[] =
 {
 	"console",
-	"pc",
-	"lp",
-	"dc",
-	"dh",
-	"dp",
-	"dj",
-	"dn",
 	"mem",
-	"rk",
-	"rf",
-	"rp",
-	"tm",
-	"hs",
-	"hp",
-	"ht",
-	"du",
 	"tty",
-	"rl",
+	"sr",
+	"hd",
+	"fd",
+	"md",
+	"cd",
 	0
 };
 struct tab
 {
 	char	*name;
 	int	count;
-	int	address;
 	int	key;
-	char	*codea;
-	char	*codeb;
-	char	*codec;
 	char	*coded;
 	char	*codee;
 	char	*codef;
@@ -61,370 +40,61 @@ struct tab
 } table[] =
 {
 	"console",
-	-1, 60, CHAR+INTR+KL,
-	"	klin; br4\n	klou; br4\n",
-	".globl	_klrint\nklin:	jsr	r0,call; jmp _klrint\n",
-	".globl	_klxint\nklou:	jsr	r0,call; jmp _klxint\n",
+	-1, CHAR,
 	"",
-	"	klopen, klclose, klread, klwrite, klioctl, nulldev, 0,",
+	"	scopen, scclose, scread, scwrite, scioctl, nulldev, 0,",
 	"",
-	"int	klopen(), klclose(), klread(), klwrite(), klioctl();",
+	"int	scopen(), scclose(), scread(), scwrite(), scioctl();",
 
 	"mem",
-	-1, 300, CHAR,
-	"",
-	"",
-	"",
+	-1, CHAR,
 	"",
 	"	nulldev, nulldev, mmread, mmwrite, nodev, nulldev, 0, ",
 	"",
 	"int	mmread(), mmwrite();",
 
-	"pc",
-	0, 70, CHAR+INTR,
-	"	pcin; br4\n	pcou; br4\n",
-	".globl	_pcrint\npcin:	jsr	r0,call; jmp _pcrint\n",
-	".globl	_pcpint\npcou:	jsr	r0,call; jmp _pcpint\n",
-	"",
-	"	pcopen, pcclose, pcread, pcwrite, nodev, nulldev, 0, ",
-	"",
-	"int	pcopen(), pcclose(), pcread(), pcwrite();",
-
-	"clock",
-	-2, 100, INTR,
-	"	kwlp; br6\n",
-	".globl	_clock\n",
-	"kwlp:	jsr	r0,call; jmp _clock\n",
-	"",
-	"",
-	"",
-	"",
-
-	"parity",
-	-1, 114, INTR,
-	"	trap; br7+7.		/ 11/70 parity\n",
-	"",
-	"",
-	"",
-	"",
-	"",
-	"",
-
-/*
- * 110 unused
- * 114 memory parity
- * 120 XY plotter
- * 124 DR11-B
- * 130 AD01 & RL01
-*/
-
-	"rl",
-	0, 130, BLOCK+CHAR+INTR,
-	"	rlio; br5\n",
-	".globl	_rlintr\n",
-	"rlio:	jsr	r0,call; jmp _rlintr\n",
-	"	nulldev, nulldev, rlstrategy, &rltab,",
-	"	rlopen, rlclose, rlread, rlwrite, nodev, nulldev, 0,",
-	"int	rlstrategy();\nstruct	buf	rltab;",
-	"int	rlopen(), rlclose(), rlread(), rlwrite();",
-
-/*
- * 134 AFC11
- * 140 AA11
- * 144 AA11
- * 150-174 unused
- */
-
-	"lp",
-	0, 200, CHAR+INTR,
-	"	lpou; br4\n",
-	"",
-	".globl	_lpint\nlpou:	jsr	r0,call; jmp _lpint\n",
-	"",
-	"	lpopen, lpclose, nodev, lpwrite, nodev, nulldev, 0,",
-	"",
-	"int	lpopen(), lpclose(), lpwrite();",
-
-	"rf",
-	0, 204, BLOCK+CHAR+INTR,
-	"	rfio; br5\n",
-	".globl	_rfintr\n",
-	"rfio:	jsr	r0,call; jmp _rfintr\n",
-	"	nulldev, nulldev, rfstrategy, &rftab, ",
-	"	nulldev, nulldev, rfread, rfwrite, nodev, nulldev, 0,",
-	"int	rfstrategy();\nstruct	buf	rftab;",
-	"int	rfread(), rfwrite();",
-
-	"hs",
-	0, 204, BLOCK+CHAR+INTR,
-	"	hsio; br5\n",
-	".globl	_hsintr\n",
-	"hsio:	jsr	r0,call; jmp _hsintr\n",
-	"	nulldev, nulldev, hsstrategy, &hstab, ",
-	"	nulldev, nulldev, hsread, hswrite, nodev, nulldev, 0,",
-	"int	hsstrategy();\nstruct	buf	hstab;",
-	"int	hsread(), hswrite();",
-
-/*
- * 210 RC
- */
-
-	"tc",
-	0, 214, BLOCK+INTR,
-	"	tcio; br6\n",
-	".globl	_tcintr\n",
-	"tcio:	jsr	r0,call; jmp _tcintr\n",
-	"	nulldev, tcclose, tcstrategy, &tctab,",
-	"",
-	"int	tcstrategy(), tcclose();\nstruct	buf	tctab;",
-	"",
-
-	"rk",
-	0, 220, BLOCK+CHAR+INTR,
-	"	rkio; br5\n",
-	".globl	_rkintr\n",
-	"rkio:	jsr	r0,call; jmp _rkintr\n",
-	"	nulldev, nulldev, rkstrategy, &rktab,",
-	"	nulldev, nulldev, rkread, rkwrite, nodev, nulldev, 0,",
-	"int	rkstrategy();\nstruct	buf	rktab;",
-	"int	rkread(), rkwrite();",
-
-	"tm",
-	0, 224, BLOCK+CHAR+INTR,
-	"	tmio; br5\n",
-	".globl	_tmintr\n",
-	"tmio:	jsr	r0,call; jmp _tmintr\n",
-	"	tmopen, tmclose, tmstrategy, &tmtab, ",
-	"	tmopen, tmclose, tmread, tmwrite, nodev, nulldev, 0,",
-	"int	tmopen(), tmclose(), tmstrategy();\nstruct	buf	tmtab;",
-	"int	tmread(), tmwrite();",
-
-	"ht",
-	0, 224, BLOCK+CHAR+INTR,
-	"	htio; br5\n",
-	".globl	_htintr\n",
-	"htio:	jsr	r0,call; jmp _htintr\n",
-	"	htopen, htclose, htstrategy, &httab,",
-	"	htopen, htclose, htread, htwrite, nodev, nulldev, 0,",
-	"int	htopen(), htclose(), htstrategy();\nstruct	buf	httab;",
-	"int	htread(), htwrite();",
-
-	"cr",
-	0, 230, CHAR+INTR,
-	"	crin; br6\n",
-	"",
-	".globl	_crint\ncrin:	jsr	r0,call; jmp _crint\n",
-	"",
-	"	cropen, crclose, crread, nodev, nodev, nulldev, 0,",
-	"",
-	"int	cropen(), crclose(), crread();",
-
-/*
- * 234 UDC11
- */
-
-	"rp",
-	0, 254, BLOCK+CHAR+INTR,
-	"	rpio; br5\n",
-	".globl	_rpintr\n",
-	"rpio:	jsr	r0,call; jmp _rpintr\n",
-	"	nulldev, nulldev, rpstrategy, &rptab,",
-	"	nulldev, nulldev, rpread, rpwrite, nodev, nulldev, 0,",
-	"int	rpstrategy();\nstruct	buf	rptab;",
-	"int	rpread(), rpwrite();",
-
-	"hp",
-	0, 254, BLOCK+CHAR+INTR,
-	"	hpio; br5\n",
-	".globl	_hpintr\n",
-	"hpio:	jsr	r0,call; jmp _hpintr\n",
-	"	nulldev, nulldev, hpstrategy, &hptab,",
-	"	nulldev, nulldev, hpread, hpwrite, nodev, nulldev, 0,",
-	"int	hpstrategy();\nstruct	buf	hptab;",
-	"int	hpread(), hpwrite();",
-
-/*
- * 260 TA11
- * 264-274 unused
- */
-
-	"dc",
-	0, 308, CHAR+INTR,
-	"	dcin; br5+%d.\n	dcou; br5+%d.\n",
-	".globl	_dcrint\ndcin:	jsr	r0,call; jmp _dcrint\n",
-	".globl	_dcxint\ndcou:	jsr	r0,call; jmp _dcxint\n",
-	"",
-	"	dcopen, dcclose, dcread, dcwrite, dcioctl, nulldev, dc11,",
-	"",
-	"int	dcopen(), dcclose(), dcread(), dcwrite(), dcioctl();\nstruct	tty	dc11[];",
-
-	"kl",
-	0, 308, INTR+KL,
-	"	klin; br4+%d.\n	klou; br4+%d.\n",
-	"",
-	"",
-	"",
-	"",
-	"",
-	"",
-
-	"dp",
-	0, 308, CHAR+INTR,
-	"	dpin; br6+%d.\n	dpou; br6+%d.\n",
-	".globl	_dprint\ndpin:	jsr	r0,call; jmp _dprint\n",
-	".globl	_dpxint\ndpou:	jsr	r0,call; jmp _dpxint\n",
-	"",
-	"	dpopen, dpclose, dpread, dpwrite, nodev, nulldev, 0,",
-	"",
-	"int	dpopen(), dpclose(), dpread(), dpwrite();",
-
-/*
- * DM11-A
- */
-
-	"dn",
-	0, 304, CHAR+INTR,
-	"	dnou; br5+%d.\n",
-	"",
-	".globl	_dnint\ndnou:	jsr	r0,call; jmp _dnint\n",
-	"",
-	"	dnopen, dnclose, nodev, dnwrite, nodev, nulldev, 0,",
-	"",
-	"int	dnopen(), dnclose(), dnwrite();",
-
-	"dhdm",
-	0, 304, INTR,
-	"	dmin; br4+%d.\n",
-	"",
-	".globl	_dmint\ndmin:	jsr	r0,call; jmp _dmint\n",
-	"",
-	"",
-	"",
-	"",
-
-/*
- * DR11-A+
- * DR11-C+
- * PA611+
- * PA611+
- * DT11+
- * DX11+
- */
-
-	"dl",
-	0, 308, INTR+KL,
-	"	klin; br4+%d.\n	klou; br4+%d.\n",
-	"",
-	"",
-	"",
-	"",
-	"",
-	"",
-
-/*
- * DJ11
- */
-
-	"dh",
-	0, 308, CHAR+INTR+EVEN,
-	"	dhin; br5+%d.\n	dhou; br5+%d.\n",
-	".globl	_dhrint\ndhin:	jsr	r0,call; jmp _dhrint\n",
-	".globl	_dhxint\ndhou:	jsr	r0,call; jmp _dhxint\n",
-	"",
-	"	dhopen, dhclose, dhread, dhwrite, dhioctl, dhstop, dh11,",
-	"",
-	"int	dhopen(), dhclose(), dhread(), dhwrite(), dhioctl(), dhstop();\nstruct	tty	dh11[];",
-
-/*
- * GT40
- * LPS+
- * DQ11
- * KW11-W
- */
-
-	"du",
-	0, 308, CHAR+INTR,
-	"	duin; br6+%d.\n	duou; br6+%d.\n",
-	".globl	_durint\nduin:	jsr	r0,call; jmp _durint\n",
-	".globl	_duxint\nduou:	jsr	r0,call; jmp _duxint\n",
-	"",
-	"	duopen, duclose, duread, duwrite, nodev, nulldev, 0,",
-	"",
-	"int	duopen(), duclose(), duread(), duwrite();",
-
 	"tty",
-	1, 0, CHAR,
-	"",
-	"",
-	"",
+	1, CHAR,
 	"",
 	"	syopen, nulldev, syread, sywrite, sysioctl, nulldev, 0,",
 	"",
 	"int	syopen(), syread(), sywrite(), sysioctl();",
 
-	0
-};
+	"sr",
+	0, CHAR,
+	"",
+	"	sropen, srclose, srread, srwrite, srioctl, nulldev, sr,",
+	"",
+	"int	sropen(), srclose(), srread(), srwrite(), srioctl();\nstruct	tty	sr[];",
 
-char	*stra[] =
-{
-	"/ low core",
-	"",
-	".data",
-	"ZERO:",
-	"",
-	"br4 = 200",
-	"br5 = 240",
-	"br6 = 300",
-	"br7 = 340",
-	"",
-	". = ZERO+0",
-	"	br	1f",
-	"	4",
-	"",
-	"/ trap vectors",
-	"	trap; br7+0.		/ bus error",
-	"	trap; br7+1.		/ illegal instruction",
-	"	trap; br7+2.		/ bpt-trace trap",
-	"	trap; br7+3.		/ iot trap",
-	"	trap; br7+4.		/ power fail",
-	"	trap; br7+5.		/ emulator trap",
-	"	start;br7+6.		/ system  (overlaid by 'trap')",
-	"",
-	". = ZERO+40",
-	".globl	start, dump",
-	"1:	jmp	start",
-	"	jmp	dump",
-	"",
-	0,
-};
+	"hd",
+	0, BLOCK+CHAR,
+	"	hdopen,  nulldev, hdstrategy, &hdtab,",
+	"	hdopen, nulldev, hdread, hdwrite, nodev, nulldev, 0,",
+	"int	hdopen(), hdstrategy();\nstruct	buf	hdtab;",
+	"int	hdread(), hdwrite();",
 
-char	*strb[] =
-{
-	"",
-	". = ZERO+240",
-	"	trap; br7+7.		/ programmed interrupt",
-	"	trap; br7+8.		/ floating point",
-	"	trap; br7+9.		/ segmentation violation",
-	0
-};
+	"fd",
+	0, BLOCK+CHAR,
+	"	nulldev, nulldev, fdstrategy, &fdtab, ",
+	"	nulldev, nulldev, fdread, fdwrite, nodev, nulldev, 0,",
+	"int	fdstrategy();\nstruct	buf	fdtab;",
+	"int	fdread(), fdwrite();",
 
-char	*strc[] =
-{
-	"",
-	"/ floating vectors",
-	". = ZERO+300",
-	0,
-};
+	"md",
+	0, BLOCK+CHAR,
+	"	nulldev, nulldev, mdstrategy, &mdtab, ",
+	"	nulldev, nulldev, mdread, mdwrite, nodev, nulldev, 0,",
+	"int	mdstrategy();\nstruct	buf	mdtab;",
+	"int	mdread(), mdwrite();",
 
-char	*strd[] =
-{
+	"cd",
+	0, CHAR,
 	"",
-	"//////////////////////////////////////////////////////",
-	"/		interface code to C",
-	"//////////////////////////////////////////////////////",
+	"	nulldev, nulldev, cdread, nodev, nodev, nulldev, 0,",
 	"",
-	".text",
-	".globl	call, trap",
+	"int	cdread();",
+
 	0
 };
 
@@ -475,9 +145,9 @@ char	strg[] =
 {
 "	0\n\
 };\n\
-int	rootdev	= makedev(%d, %d);\n\
-int	swapdev	= makedev(%d, %d);\n\
-int	pipedev = makedev(%d, %d);\n\
+dev_t	rootdev	= makedev(%d, %d);\n\
+dev_t	swapdev	= makedev(%d, %d);\n\
+dev_t	pipedev = makedev(%d, %d);\n\
 int	nldisp = %d;\n\
 daddr_t	swplo	= %ld;\n\
 int	nswap	= %l;\n\
@@ -553,64 +223,10 @@ main()
 {
 	register struct tab *p;
 	register char *q;
-	int i, n, ev, nkl;
+	int i, n, ev;
 	int flagf, flagb, dumpht;
 
 	while(input());
-
-/*
- * pass1 -- create interrupt vectors
- */
-	nkl = 0;
-	flagf = flagb = 1;
-	freopen("l.s", "w", stdout);
-	puke(stra);
-	ev = 0;
-	for(p=table; p->name; p++)
-	if(p->count != 0 && p->key & INTR) {
-		if(p->address>240 && flagb) {
-			flagb = 0;
-			puke(strb);
-		}
-		if(p->address >= 300) {
-			if(flagf) {
-				ev = 0;
-				flagf = 0;
-				puke(strc);
-			}
-			if(p->key & EVEN && ev & 07) {
-				printf("	.=.+4\n");
-				ev += 4;
-			}
-			printf("/%s %o\n", p->name, 0300+ev);
-		} else
-			printf("\n. = ZERO+%d\n", p->address);
-		n = p->count;
-		if(n < 0)
-			n = -n;
-		for(i=0; i<n; i++) {
-			if(p->key & KL) {
-				printf(p->codea, nkl, nkl);
-				nkl++;
-			} else
-				printf(p->codea, i, i);
-			if (p->address<300)
-				fprintf(stderr, "%s at %d\n", p->name, p->address+4*i);
-			else
-				fprintf(stderr, "%s at %o\n", p->name, 0300+ev);
-			ev += p->address - 300;
-		}
-	}
-	if(flagb)
-		puke(strb);
-	puke(strd);
-	for(p=table; p->name; p++)
-	if(p->count != 0 && p->key & INTR)
-		printf("\n%s%s", p->codeb, p->codec);
-
-/*
- * pass 2 -- create configuration table
- */
 
 	freopen("c.c", "w", stdout);
 	/*
@@ -685,19 +301,6 @@ main()
 	printf(strg2);
 	if(rootmaj < 0)
 		fprintf(stderr, "No root device given\n");
-	freopen("mch0.s", "w", stdout);
-	dumpht = 0;
-	for (i=0; table[i].name; i++) {
-		if (equal(table[i].name, "ht") && table[i].count)
-			dumpht = 1;
-	}
-	if (dumpht) {
-		printf("HTDUMP = 1\n");
-		printf("TUDUMP = 0\n");
-	} else {
-		printf("HTDUMP = 0\n");
-		printf("TUDUMP = 1\n");
-	}
 }
 
 puke(s, a)
@@ -736,7 +339,7 @@ input()
 			return(1);
 		}
 		q->count += count;
-		if(q->address < 300 && q->count > 1) {
+		if(q->count > 1) {
 			q->count = 1;
 			fprintf(stderr, "%s: only one\n", keyw);
 		}

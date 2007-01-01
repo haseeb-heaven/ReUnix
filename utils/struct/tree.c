@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # include "y.tab.h"
 #include "b.h"
 #include <stdio.h>
@@ -36,9 +38,9 @@ struct node *treenode;
 	free(treenode);
 	}
 
-int compop[]	{	'&',	'|',	'<',	'>',	xxeq,	xxle,	xxne,	xxge};
-int notop[]	{	'|',	'&',	xxge,	xxle,	xxne,	'>',	xxeq,	'<'};
-char *opstring[]	{ "||",  "&&",	">=",	"<=", "!=",	">",	"==",	"<"};
+int compop[] =	{	'&',	'|',	'<',	'>',	xxeq,	xxle,	xxne,	xxge};
+int notop[] =	{	'|',	'&',	xxge,	xxle,	xxne,	'>',	xxeq,	'<'};
+char *opstring[] =	{ "||",  "&&",	">=",	"<=", "!=",	">",	"==",	"<"};
 
 checkneg(tree,neg)		/* eliminate nots if possible */
 struct node *tree;

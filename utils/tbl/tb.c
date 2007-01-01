@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* tb.c: check which entries exist, also storage allocation */
 # include "t..c"
 checkuse()

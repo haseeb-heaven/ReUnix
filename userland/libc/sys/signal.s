@@ -1,89 +1,84 @@
-/ C library -- signal
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-/ signal(n, 0); /* default action on signal(n) */
-/ signal(n, odd); /* ignore signal(n) */
-/ signal(n, label); /* goto label on signal(n) */
-/ returns old label, only one level.
+.set NSIG,17
 
-rtt	= 6
-.signal	= 48.
-.globl	_signal, cerror
+.set .signal,48
+.globl  _signal, cerror
 
-_signal:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(r5),r1
-	cmp	r1,$NSIG
-	bhis	2f
-	mov	6(r5),r0
-	mov	r1,0f
-	asl	r1
-	mov	dvect(r1),-(sp)
-	mov	r0,dvect(r1)
-	mov	r0,0f+2
-	beq	1f
-	bit	$1,r0
-	bne	1f
-	asl	r1
-	add	$tvect,r1
-	mov	r1,0f+2
-1:
-	sys	0; 9f
-	bes	3f
-	bit	$1,r0
-	beq	1f
-	mov	r0,(sp)
-1:
-	mov	(sp)+,r0
-	mov	(sp)+,r5
-	rts	pc
-2:
-	mov	$22.,r0		/ EINVAL
-3:
-	jmp	cerror
+_signal:	mov 0x4(esp),edx
+		cmp $NSIG,edx
+		jae 2f
+		mov 0x8(esp),eax
+		shl $2,edx
+		mov dvect(edx),ecx
+		mov eax,dvect(edx)
+		cmp $1,eax
+		jbe 1f
+		add $tvect,edx
+		mov edx,0x8(esp)
+1:		mov $.signal,eax
+		int $0x30
+		jc 3f
+		cmp $1,eax
+		jne 1f
+		mov eax,ecx
+1:		mov ecx,eax
+		ret
+		
+2:		mov $22,eax			// EINVAL
+3:		jmp cerror
 
-NSIG = 0
-tvect:
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
-	jsr	r0,1f; NSIG=NSIG+1
+tvect:		push $0x00
+		jmp 1f
+		push $0x01
+		jmp 1f
+		push $0x02
+		jmp 1f
+		push $0x03
+		jmp 1f
+		push $0x04
+		jmp 1f
+		push $0x05
+		jmp 1f
+		push $0x06
+		jmp 1f
+		push $0x07
+		jmp 1f
+		push $0x08
+		jmp 1f
+		push $0x09
+		jmp 1f
+		push $0x0a
+		jmp 1f
+		push $0x0b
+		jmp 1f
+		push $0x0c
+		jmp 1f
+		push $0x0d
+		jmp 1f
+		push $0x0e
+		jmp 1f
+		push $0x0f
+		jmp 1f
+		push $0x10
 
-1:
-	mov	r1,-(sp)
-	mov	r2,-(sp)
-	mov	r3,-(sp)
-	mov	r4,-(sp)
-	sub	$tvect+4,r0
-	asr	r0
-	mov	r0,-(sp)
-	asr	(sp)
-	jsr	pc,*dvect(r0)
-	tst	(sp)+
-	mov	(sp)+,r4
-	mov	(sp)+,r3
-	mov	(sp)+,r2
-	mov	(sp)+,r1
-	mov	(sp)+,r0
-	rtt
-.data
-9:
-	sys	.signal; 0:..; ..
-.bss
-dvect:	.=.+[NSIG*2]
+1:		pushf
+		push eax
+		push ecx
+		push edx
+		push ebx
+		mov 0x14(esp),eax
+		push eax
+		shl $2,eax
+		call *dvect(eax)
+		add $0x4,esp
+		pop ebx
+		pop edx
+		pop ecx
+		pop eax
+		popf
+		lea 4(esp),esp
+		ret
+
+		.lcomm dvect,NSIG*4

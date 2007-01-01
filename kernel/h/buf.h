@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /*
  * Each buffer in the pool is usually doubly linked into 2 lists:
  * the device with which it is currently associated (always)
@@ -28,14 +31,12 @@ struct buf
 	dev_t	b_dev;			/* major+minor device name */
 	unsigned b_bcount;		/* transfer count */
 	union {
-	    caddr_t b_addr;		/* low order core address */
-	    int	*b_words;		/* words for clearing */
+	    caddr_t b_addr;		/* core address */
 	    struct filsys *b_filsys;	/* superblocks */
 	    struct dinode *b_dino;	/* ilist */
 	    daddr_t *b_daddr;		/* indirect block */
 	} b_un;
 	daddr_t	b_blkno;		/* block # on device */
-	char	b_xmem;			/* high order core address */
 	char	b_error;		/* returned after I/O */
 	unsigned int b_resid;		/* words not transferred after error */
 };
@@ -51,8 +52,7 @@ extern struct buf bfreelist;		/* head of available list */
 #define	B_DONE	02	/* transaction finished */
 #define	B_ERROR	04	/* transaction aborted */
 #define	B_BUSY	010	/* not on av_forw/back list */
-#define	B_PHYS	020	/* Physical IO potentially using UNIBUS map */
-#define	B_MAP	040	/* This block has the UNIBUS map allocated */
+#define	B_PHYS	020	/* physical I/O */
 #define	B_WANTED 0100	/* issue wakeup when BUSY goes off */
 #define	B_AGE	0200	/* delayed write for correct aging */
 #define	B_ASYNC	0400	/* don't wait for I/O completion */

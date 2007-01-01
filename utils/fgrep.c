@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * fgrep -- print all lines containing any of a set of keywords
  *
@@ -7,7 +9,8 @@
  *		2 - some error
  */
 
-#include <stdio.h>
+#include "stdio.h"
+# include "ctype.h"
 
 #define	MAXSIZ 6000
 #define QSIZE 400
@@ -20,9 +23,10 @@ struct words {
 } w[MAXSIZ], *smax, *q;
 
 long	lnum;
-int	bflag, cflag, fflag, lflag, nflag, vflag, xflag;
+int	bflag, cflag, fflag, lflag, nflag, vflag, xflag, yflag;
 int	hflag	= 1;
 int	sflag;
+int	retcode = 0;
 int	nfile;
 long	blkno;
 int	nsucc;
@@ -77,8 +81,11 @@ char **argv;
 			xflag++;
 			continue;
 
+		case 'y':
+			yflag++;
+			continue;
 		default:
-			fprintf(stderr, "egrep: unknown flag\n");
+			fprintf(stderr, "fgrep: unknown flag\n");
 			continue;
 		}
 out:
@@ -87,7 +94,7 @@ out:
 	if (fflag) {
 		wordf = fopen(*argv, "r");
 		if (wordf==NULL) {
-			fprintf(stderr, "egrep: can't open %s\n", *argv);
+			fprintf(stderr, "fgrep: can't open %s\n", *argv);
 			exit(2);
 		}
 	}
@@ -106,15 +113,18 @@ out:
 		execute(*argv);
 		argv++;
 	}
-	exit(nsucc == 0);
+	exit(retcode != 0 ? retcode : nsucc == 0);
 }
 
+# define ccomp(a,b) (yflag ? lca(a)==lca(b) : a==b)
+# define lca(x) (isupper(x) ? tolower(x) : x)
 execute(file)
 char *file;
 {
-	register char *p;
 	register struct words *c;
 	register ccount;
+	register char ch;
+	register char *p;
 	char buf[1024];
 	int f;
 	int failed;
@@ -122,7 +132,8 @@ char *file;
 	if (file) {
 		if ((f = open(file, 0)) < 0) {
 			fprintf(stderr, "fgrep: can't open %s\n", file);
-			exit(2);
+			retcode = 2;
+			return;
 		}
 	}
 	else f = 0;
@@ -144,7 +155,7 @@ char *file;
 			blkno += ccount;
 		}
 		nstate:
-			if (c->inp == *p) {
+			if (ccomp(c->inp, *p)) {
 				c = c->nst;
 			}
 			else if (c->link != 0) {
@@ -157,7 +168,7 @@ char *file;
 				if (c==0) {
 					c = w;
 					istate:
-					if (c->inp == *p) {
+					if (ccomp(c->inp ,  *p)) {
 						c = c->nst;
 					}
 					else if (c->link != 0) {
@@ -303,6 +314,7 @@ cfail() {
 	struct words *queue[QSIZE];
 	struct words **front, **rear;
 	struct words *state;
+	int bstart;
 	register char c;
 	register struct words *s;
 	s = w;
@@ -321,6 +333,7 @@ init:	if ((s->inp) != 0) {
 			front = queue;
 		else front++;
 	cloop:	if ((c = s->inp) != 0) {
+			bstart = 0;
 			*rear = (q = s->nst);
 			if (front < rear)
 				if (rear >= &queue[QSIZE-1])
@@ -330,14 +343,21 @@ init:	if ((s->inp) != 0) {
 			else
 				if (++rear == front) overflo();
 			state = s->fail;
-		floop:	if (state == 0) state = w;
+		floop:	if (state == 0) {
+				state = w;
+				bstart = 1;
+			}
 			if (state->inp == c) {
-				q->fail = state->nst;
+			qloop:	q->fail = state->nst;
 				if ((state->nst)->out == 1) q->out = 1;
-				continue;
+				if ((q = q->link) != 0) goto qloop;
 			}
 			else if ((state = state->link) != 0)
 				goto floop;
+			else if(bstart == 0){
+				state = 0;
+				goto floop;
+			}
 		}
 		if ((s = s->link) != 0)
 			goto cloop;

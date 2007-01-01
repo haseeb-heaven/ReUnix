@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 int	bflg;
 int	dflg;
 int	tflg;
@@ -11,6 +14,11 @@ struct
 	unsigned	value;
 } nl[] = {
 	"_dk_busy", 0, 0,
+	"_dk_time", 0, 0,
+	"_dk_numb", 0, 0,
+	"_dk_wds",  0, 0,
+	"_tk_nin",  0, 0,
+	"_tk_nout", 0, 0,
 	"_io_info", 0, 0,
 	"\0\0\0\0\0\0\0\0", 0, 0
 };
@@ -78,7 +86,7 @@ char *argv[];
 	if(tflg)
 		printf("         TTY");
 	if (bflg==0)
-	printf("   RF                RK                RP                  PERCENT\n");
+	printf("   HD                FD                CD                  PERCENT\n");
 	if(tflg)
 		printf("   tin  tout");
 	if (bflg==0)
@@ -87,7 +95,17 @@ char *argv[];
 
 loop:
 	lseek(mf, (long)nl[0].value, 0);
-	read(mf, (char *)&s, sizeof s);
+	read(mf, (char *)&s.busy, sizeof s.busy);
+	lseek(mf, (long)nl[1].value, 0);
+	read(mf, (char *)s.etime, sizeof s.etime);
+	lseek(mf, (long)nl[2].value, 0);
+	read(mf, (char *)s.numb, sizeof s.numb);
+	lseek(mf, (long)nl[3].value, 0);
+	read(mf, (char *)s.wds, sizeof s.wds);
+	lseek(mf, (long)nl[4].value, 0);
+	read(mf, (char *)&s.tin, sizeof s.tin);
+	lseek(mf, (long)nl[5].value, 0);
+	read(mf, (char *)&s.tout, sizeof s.tout);
 	for(i=0; i<40; i++) {
 		t = s.etime[i];
 		s.etime[i] -= s1.etime[i];
@@ -141,9 +159,9 @@ contin:
 
 /* usec per word for the various disks */
 double	xf[] = {
-	16.0,	/* RF */
-	11.1,	/* RK03/05 */
-	2.48,	/* RP06 */
+	1.0,	/* RF */
+	1.0,	/* RK03/05 */
+	1.0,	/* RP06 */
 };
 
 stats(dn)
@@ -238,24 +256,24 @@ double t;
 	for (i=0; i<32; i++)
 		if (i&01)
 			sum += s.etime[i];
-	printf("%6.2f RF active\n", sum/t);
+	printf("%6.2f HD active\n", sum/t);
 	sum = 0;
 	for (i=0; i<32; i++)
 		if (i&02)
 			sum += s.etime[i];
-	printf("%6.2f RK active\n", sum/t);
+	printf("%6.2f FD active\n", sum/t);
 	sum = 0;
 	for (i=0; i<32; i++)
 		if (i&04)
 			sum += s.etime[i];
-	printf("%6.2f RP active\n", sum/t);
+	printf("%6.2f CD active\n", sum/t);
 }
 
 biostats()
 {
 register i;
 
-	lseek(mf,(long)nl[1].value, 0);
+	lseek(mf,(long)nl[6].value, 0);
 	read(mf, (char *)&io_info, sizeof(io_info));
 	printf("%D\t%D\t%D\t%D\n",
 	 io_info.nread-io_delta.nread, io_info.nreada-io_delta.nreada,

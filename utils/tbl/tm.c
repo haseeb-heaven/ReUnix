@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* tm.c: split numerical fields */
 # include "t..c"
 maknew(str)

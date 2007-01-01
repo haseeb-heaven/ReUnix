@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  *  daemon0.c -- dem_setup() and logerr() routines for spider and
  *			and dataphone dpd and fget daemons.

@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * Simulate typesetter on 4014
 */
@@ -411,7 +413,7 @@ getch(){
 	return(*ap++);
 }
 
-char *asctab[128] {
+char *asctab[128] = {
 "\0",	/*blank*/
 "h",	/*h*/
 "t",	/*t*/

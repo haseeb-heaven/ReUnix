@@ -13,17 +13,17 @@ cmp:	spell
 	rm spell
 
 spell: spell.c
-	cc -i -s -O spell.c -o spell
+	cc -s -O spell.c -o spell
 spellin: spellin.c
-	cc -i -O -s spellin.c -o spellin
+	cc -O -s spellin.c -o spellin
 spellout: spellout.c
-	cc -i -O -s spellout.c -o spellout
+	cc -O -s spellout.c -o spellout
 
 hlist: /usr/dict/words spellin
-	spellin </usr/dict/words >hlist
+	./spellin </usr/dict/words >hlist
 hlista: american local hlist spellin
-	(cat american local)|spellin hlist >hlista
+	(cat american local)|./spellin hlist >hlista
 hlistb: british local hlist spellin
-	(cat british local)|spellin hlist >hlistb
+	(cat british local)|./spellin hlist >hlistb
 hstop: stop spellin
-	spellin <stop >hstop
+	./spellin <stop >hstop

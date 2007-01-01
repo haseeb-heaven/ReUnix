@@ -1,19 +1,11 @@
-/ error = stime(&long)
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-.globl	_stime
-.globl	cerror
-.stime = 25.
+		.globl _stime, cerror
+_stime:		mov $25,eax
+                int $0x30
+                jc 1f
+		xor eax,eax
+                ret
 
-_stime:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(sp),r1
-	mov	(r1)+,r0
-	mov	(r1),r1
-	sys	.stime
-	bec	1f
-	jmp	cerror
-1:
-	clr	r0
-	mov	(sp)+,r5
-	rts	pc
+1:            	jmp cerror

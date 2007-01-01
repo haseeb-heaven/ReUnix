@@ -1,19 +1,11 @@
-/ C library-- nice
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-/ error = nice(hownice)
+		.globl _nice, cerror
+_nice:		mov $34,eax
+                int $0x30
+                jc 1f
+		xor eax,eax
+                ret
 
-.globl	_nice,
-.globl	cerror
-.nice = 34.
-
-_nice:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(sp),r0
-	sys	.nice
-	bec	1f
-	jmp	cerror
-1:
-	clr	r0
-	mov	(sp)+,r5
-	rts	pc
+1:            	jmp cerror

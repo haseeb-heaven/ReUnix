@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #include "../h/param.h"
 #include "../h/systm.h"
 #include "../h/seg.h"
@@ -30,6 +33,7 @@ unsigned x1;
 	register c;
 	register unsigned int *adx;
 	char *s;
+	int d;
 
 	adx = &x1;
 loop:
@@ -39,7 +43,14 @@ loop:
 		putchar(c);
 	}
 	c = *fmt++;
-	if(c == 'd' || c == 'u' || c == 'o' || c == 'x')
+	if (c == 'd') {
+		d = *adx;
+		if (d < 0) {
+			putchar('-');
+			d = -d;
+		}
+		printn((long)d, 10);
+	} else if (c == 'u' || c == 'o' || c == 'x')
 		printn((long)*adx, c=='o'? 8: (c=='x'? 16:10));
 	else if(c == 's') {
 		s = (char *)*adx;
@@ -57,9 +68,9 @@ loop:
  * Print an unsigned integer in base b.
  */
 printn(n, b)
-long n;
+unsigned long n;		/* XXX */
 {
-	register long a;
+	register unsigned long a;	/* XXX */
 
 	if (n<0) {	/* shouldn't happen */
 		putchar('-');

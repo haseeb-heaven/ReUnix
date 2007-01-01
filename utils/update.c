@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * Update the file system every 30 seconds.
  * For cache benefit, open certain system directories.

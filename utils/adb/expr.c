@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 #
 /*
  *
@@ -17,22 +20,23 @@ MSG		NOADR;
 MSG		BADLOC;
 
 SYMTAB		symbol;
-INT		lastframe;
-INT		savlastf;
-L_INT		savframe;
-INT		savpc;
-INT		callpc;
+ADDR		lastframe;
+ADDR		savlastf;
+ADDR		savframe;
+ADDR		savpc;
+ADDR		callpc;
 
 
 
 CHAR		*lp;
-INT		octal;
+INT		radix;
 STRING		errflg;
 L_INT		localval;
 CHAR		isymbol[8];
 
-CHAR		lastc;
-POS		*endhdr;
+CHAR		lastc,peekc;
+struct user u;
+L_INT		u_stk[1024];
 
 L_INT		dot;
 L_INT		ditto;
@@ -53,7 +57,7 @@ expr(a)
 	WHILE rc
 	DO  lhs = expv;
 
-	    switch (readchar()) {
+	    switch ((int)readchar()) {
 
 		    case '+':
 			term(a|1); expv += lhs; break;
@@ -90,7 +94,7 @@ expr(a)
 term(a)
 {	/* item | monadic item | (expr) | */
 
-	switch (readchar()) {
+	switch ((int)readchar()) {
 
 		    case '*':
 			term(a|1); expv=chkget(expv,DSP); return(1);
@@ -119,11 +123,10 @@ term(a)
 
 item(a)
 {	/* name [ . local ] | number | . | ^ | <var | <register | 'x | | */
-	INT		base, d, frpt, regptr;
+	INT		base, d, regptr;
 	CHAR		savc;
 	BOOL		hex;
 	L_INT		frame;
-	UNION{REAL r; L_INT i;} real;
 	SYMPTR		symp;
 
 	hex=FALSE;
@@ -132,15 +135,17 @@ item(a)
 	IF symchar(0)
 	THEN	readsym();
 		IF lastc=='.'
-		THEN	frame=endhdr[r5]&EVEN; lastframe=0; callpc=endhdr[pc];
+		THEN	frame=u_stk[FP]; lastframe=0;
+			callpc=u_stk[PC];
 			WHILE errflg==0
 			DO  savpc=callpc;
-			    findroutine(frame);
+				findsym(callpc,ISYM);
 			    IF  eqsym(symbol.symc,isymbol,'~')
 			    THEN break;
 			    FI
+				callpc=get(frame+16, DSP);
 			    lastframe=frame;
-			    frame=get(frame,DSP)&EVEN;
+			    frame=get(frame+12,DSP)&EVEN;
 			    IF frame==0
 			    THEN error(NOCFN);
 			    FI
@@ -156,33 +161,12 @@ item(a)
 		lp--;
 
 
-	ELIF digit(lastc) ORF (hex=TRUE, lastc=='#' ANDF hexdigit(readchar()))
-	THEN	expv = 0;
-		base = (lastc == '0' ORF octal ? 8 : (hex ? 16 : 10));
-		WHILE (hex ? hexdigit(lastc) : digit(lastc))
-		DO  expv *= base;
-		    IF (d=convdig(lastc))>=base THEN error(BADSYN); FI
-		    expv += d; readchar();
-		    IF expv==0 ANDF (lastc=='x' ORF lastc=='X')
-		    THEN hex=TRUE; base=16; readchar();
-		    FI
-		OD
-		IF lastc=='.' ANDF (base==10 ORF expv==0) ANDF !hex
-		THEN	real.r=expv; frpt=0; base=10;
-			WHILE digit(readchar())
-			DO	real.r *= base; frpt++;
-				real.r += lastc-'0';
-			OD
-			WHILE frpt--
-			DO	real.r /= base; OD
-			expv = real.i;
-		FI
-		lp--;
-
+	ELIF getnum(readchar)
+	THEN ;
 	ELIF lastc=='.'
 	THEN	readchar();
 		IF symchar(0)
-		THEN	lastframe=savlastf; callpc=savpc; findroutine(savframe);
+		THEN	lastframe=savlastf; callpc=savpc;
 			chkloc(savframe);
 		ELSE	expv=dot;
 		FI
@@ -200,7 +184,7 @@ item(a)
 	ELIF lastc=='<'
 	THEN	savc=rdc();
 		IF regptr=getreg(savc)
-		THEN	expv=endhdr[regptr];
+		THEN	expv=u_stk[regptr];
 		ELIF (base=varchk(savc)) != -1
 		THEN	expv=var[base];
 		ELSE	error(BADVAR);
@@ -210,7 +194,7 @@ item(a)
 	THEN	d=4; expv=0;
 		WHILE quotchar()
 		DO  IF d--
-		    THEN IF d==1 THEN expv =<<16; FI
+		    THEN IF d==1 THEN expv <<=16; FI
 			 expv |= ((d&1)?lastc:lastc<<8);
 		    ELSE error(BADSYN);
 		    FI
@@ -224,6 +208,44 @@ item(a)
 }
 
 /* service routines for expression reading */
+getnum(rdf) int (*rdf)();
+{
+	INT base,d,frpt;
+	BOOL hex;
+	UNION{REAL r; L_INT i;} real;
+	IF digit(lastc) ORF (hex=TRUE, lastc=='#' ANDF hexdigit((*rdf)()))
+	THEN	expv = 0;
+		base = (hex ? 16 : radix);
+		WHILE (base>10 ? hexdigit(lastc) : digit(lastc))
+		DO  expv = (base==16 ? expv<<4 : expv*base);
+		    IF (d=convdig(lastc))>=base THEN error(BADSYN); FI
+		    expv += d; (*rdf)();
+		    IF expv==0
+		    THEN IF (lastc=='x' ORF lastc=='X')
+				 THEN hex=TRUE; base=16; (*rdf)();
+				 ELIF (lastc=='t' ORF lastc=='T')
+			     THEN hex=FALSE; base=10; (*rdf)();
+		    	 ELIF (lastc=='o' ORF lastc=='O')
+		    	 THEN hex=FALSE; base=8; (*rdf)();
+				 FI
+		    FI
+		OD
+		IF lastc=='.' ANDF (base==10 ORF expv==0) ANDF !hex
+		THEN	real.r=expv; frpt=0; base=10;
+			WHILE digit((*rdf)())
+			DO	real.r *= base; frpt++;
+				real.r += lastc-'0';
+			OD
+			WHILE frpt--
+			DO	real.r /= base; OD
+			expv = real.i;
+		FI
+		peekc=lastc;
+/*		lp--; */
+		return(1);
+	ELSE return(0);
+	FI
+}
 
 readsym()
 {
@@ -309,5 +331,7 @@ CHAR		c;
 		DO s3[i] = *s2++; OD
 
 		return(eqstr(s1,s3));
+	ELSE
+		return(0);
 	FI
 }

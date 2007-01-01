@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #include <stdio.h>
 #include <sys/param.h>
 #include <sys/filsys.h>
@@ -6,8 +9,8 @@
 daddr_t	blkno	= 1;
 char	*dargv[] = {
 	0,
-	"/dev/rp0",
-	"/dev/rp3",
+	"/dev/hd0a",
+	"/dev/hd0e",
 	0
 };
 

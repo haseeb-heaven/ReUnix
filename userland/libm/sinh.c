@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
 	sinh(arg) returns the hyperbolic sine of its floating-
 	point argument.

@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #define FATAL 0
 #define NFATAL 1
 #define BLK sizeof(struct blk)

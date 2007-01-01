@@ -1,4 +1,6 @@
-char SMw[256-32] {	/*SM Stymie Medium*/
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
+char SMw[256-32] = {	/*SM Stymie Medium*/
 12,	 /*space*/
 11,	 /*!*/
 0,	 /*"*/

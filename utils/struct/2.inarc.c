@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include <stdio.h>
 #
 /* find forward in-arcs for each node, pretending that arcs which jump into a loop 

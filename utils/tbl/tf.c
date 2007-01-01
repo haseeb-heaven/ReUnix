@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* tf.c: save and restore fill mode around table */
 # include "t..c"
 savefill()

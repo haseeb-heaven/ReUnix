@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 struct	passwd { /* see getpwent(3) */
 	char	*pw_name;
 	char	*pw_passwd;

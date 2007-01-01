@@ -11,6 +11,6 @@ cp:	all
 	rm yacc *.o
 
 yacc: y1.o y2.o y3.o y4.o
-	cc -i -s -o yacc y?.o
+	cc -n -s -o yacc y?.o
 
 y1.o y2.o y3.o y4.o: dextern files

@@ -1,5 +1,7 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*modified for Commercial II*/
-char UDw[256-32] {	/*Utica Demibold widths (Utica == Futura)*/
+char UDw[256-32] = {	/*Utica Demibold widths (Utica == Futura)*/
 12,	 /*space*/
 11,	 /*!*/
 0,	 /*"*/

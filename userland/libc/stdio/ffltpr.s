@@ -1,4 +1,7 @@
-/ C library-- fake floating output
+// UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details.
+// Changes: Copyright (c) 1999 Robert Nordier. All rights reserved.
+
+// C library-- fake floating output
 
 .globl	pfloat
 .globl	pscien
@@ -7,6 +10,7 @@
 pfloat:
 pscien:
 pgen:
-	add	$8,r4
-	movb	$'?,(r3)+
-	rts	pc
+	add	$0x8,ebx
+	movb	$'?',al
+	stosb
+	ret

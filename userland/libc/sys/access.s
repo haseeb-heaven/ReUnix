@@ -1,26 +1,10 @@
-/ access(file, request)
-/  test ability to access file in all indicated ways
-/  1 - read
-/  2 - write
-/  4 - execute
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-.globl	_access
-.globl	csv, cret
-.comm	_errno,2
+		.globl _access, cerror
+_access:	mov $33,eax
+                int $0x30
+                jc 1f
+                ret
 
-.access = 33.
-
-_access:
-	jsr	r5,csv
-	mov	4(r5),0f+2
-	mov	6(r5),0f+4
-	clr	r0
-	sys	0; 0f
-.data
-0:	sys	.access; ..; ..
-.text
-	bec	1f
-	mov	r0,_errno
-	mov	$-1,r0
-1:
-	jmp	cret
+1:            	jmp cerror

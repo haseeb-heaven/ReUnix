@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2006 Robert Nordier. All rights reserved. */
+
 #include "tdef.h"
 #include <sgtty.h>
 extern
@@ -42,7 +45,7 @@ int plotmode;
 ptinit(){
 	register i, j;
 	register char **p;
-	char *q;
+	char *q, *s;
 	int x[8];
 	extern char *setbrk();
 
@@ -56,9 +59,13 @@ ptinit(){
 	read(i,(char *)&t.bset,j = sizeof(int)*((int *)&t.zzz - &t.bset));
 	x[2] -= j;
 	q = setbrk(x[2]);
-	lseek(i,(long)t.twinit+8*sizeof(int),0);
+	s = MAXPTR;
+	for (p = &t.twinit; p < &t.zzz; p++)
+		if (*p && s > *p)
+			s = *p;
+	lseek(i,(long)s+8*sizeof(int),0);
 	i = read(i,q,x[2]);
-	j = q - t.twinit;
+	j = q - s;
 	for(p = &t.twinit; p < &t.zzz; p++){
 		if(*p)*p += j;else *p = "";
 	}

@@ -1,25 +1,26 @@
-/ C library -- execle
+// UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details.
+// Changes: Copyright (c) 1999 Robert Nordier. All rights reserved.
 
-/ execle(file, arg1, arg2, ... , 0, env);
-/
+// C library -- execle
+
+// execle(file, arg1, arg2, ... , 0, env);
+//
 
 .globl	_execle
-.globl	cerror
-.exece	= 59.
+.globl	_execve
 
 _execle:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(r5),0f
-	mov	r5,r0
-	add	$6,r0
-	mov	r0,0f+2
+	push	ebp
+	mov	esp,ebp
+	push	8(ebp)
+	lea	12(ebp),eax
+	push	eax
 1:
-	tst	(r0)+
-	bne	1b
-	mov	(r0),0f+4
-	sys	0; 9f
-	jmp	cerror
-.data
-9:
-	sys	.exece; 0:..; ..; ..
+	mov	(eax),ecx
+	add	$4,eax
+	test	ecx,ecx
+	jnz	1b
+	push	(eax)
+	call	_execve
+	leave
+	ret

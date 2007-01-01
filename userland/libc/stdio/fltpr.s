@@ -1,4 +1,7 @@
-/ C library-- floating output
+// UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details.
+// Changes: Copyright (c) 1999 Robert Nordier. All rights reserved.
+
+// C library-- floating output
 
 .globl	pfloat
 .globl	pscien
@@ -9,121 +12,152 @@
 .globl	_fcvt
 .globl	_gcvt
 
-fltused:		/ force loading
+fltused:		// force loading
 
 pgen:
-	mov	r3,-(sp)
-	mov	r0,-(sp)
-	tst	r2
-	bne	1f
-	mov	$6,(sp)
+	push	ebx
+	push	edi
+	push	eax
+	test	ecx,ecx
+	jne	1f
+	movl	$6,(esp)
 1:
-	movf	(r4)+,fr0
-	movf	fr0,-(sp)
-	jsr	pc,_gcvt
-	add	$8+2+2,sp
+	fldl	(ebx)
+	sub	$8,esp
+	fstpl	(esp)
+	call	_gcvt
+	add	$8+4+4,esp
+	xor	al,al
 1:
-	tstb	(r3)+
-	bne	1b
-	dec	r3
-	rts	pc
+	scasb
+	jne	1b
+	dec	edi
+	pop	ebx
+	add	$8,ebx
+	ret
 
 pfloat:
-	mov	$sign,-(sp)
-	mov	$decpt,-(sp)
-	tst	r2
-	bne	1f
-	mov	$6,r0
+	push	ebx
+	push	$sign
+	push	$decpt
+	test	ecx,ecx
+	jne	1f
+	mov	$6,eax
 1:
-	mov	r0,-(sp)
-	mov	r0,ndigit
-	movf	(r4)+,fr0
-	movf	fr0,-(sp)
-	jsr	pc,_fcvt
-	add	$8+2+2+2,sp
-	tst	sign
-	beq	1f
-	movb	$'-,(r3)+
+	push	eax
+	mov	eax,ndigit
+	fldl	(ebx)
+	sub	$8,esp
+	fstpl	(esp)
+	call	_fcvt
+	add	$8+4+4+4,esp
+	push	esi
+	mov	eax,esi
+	cmpb	$0,sign
+	je	1f
+	mov	$'-',al
+	stosb
 1:
-	mov	decpt,r2
-	bgt	1f
-	movb	$'0,(r3)+
-1:
-	mov	r2,r1
-	ble	1f
+	mov	decpt,ecx
+	test	ecx,ecx
+	jg	2f
+	mov	$'0',al
+	stosb
+	jmp	1f
 2:
-	movb	(r0)+,(r3)+
-	sob	r1,2b
+	movsb
+	loop	2b
 1:
-	mov	ndigit,r1
-	beq	1f
-	movb	$'.,(r3)+
+	mov	ndigit,edx
+	test	edx,edx
+	je	1f
+	mov	$'.',al
+	stosb
 1:
-	neg	r2
-	ble	1f
+	mov	decpt,ecx
+	neg	ecx
+	jle	1f
+	mov	$'0',al
 2:
-	dec	r1
-	blt	1f
-	movb	$'0,(r3)+
-	sob	r2,2b
+	dec	edx
+	jl	1f
+	stosb
+	loop	2b
 1:
-	tst	r1
-	ble	2f
+	test	edx,edx
+	jle	2f
 1:
-	movb	(r0)+,(r3)+
-	sob	r1,1b
+	movsb
+	dec	edx
+	jnz	1b
 2:
-	rts	pc
+	pop	esi
+	pop	ebx
+	add	$8,ebx
+	ret
 
 pscien:
-	mov	$sign,-(sp)
-	mov	$decpt,-(sp)
-	mov	r0,-(sp)
-	mov	r0,ndigit
-	tst	r2
-	bne	1f
-	mov	$6,(sp)
+	push	ebx
+	push	$sign
+	push	$decpt
+	push	eax
+	mov	eax,ndigit
+	test	ecx,ecx
+	jne	1f
+	movl	$6,(esp)
 1:
-	movf	(r4)+,fr0
-	movf	fr0,-(sp)
-	jsr	pc,_ecvt
-	add	$8+2+2+2,sp
-	tst	sign
-	beq	1f
-	movb	$'-,(r3)+
+	fldl	(ebx)
+	sub	$8,esp
+	fstpl	(esp)
+	call	_ecvt
+	add	$8+4+4+4,esp
+	push	esi
+	mov	eax,esi
+	cmpb	$0,sign
+	je	1f
+	mov	$'-',al
+	stosb
 1:
-	cmpb	(r0),$'0
-	bne	1f
-	inc	decpt
+	cmpb	$'0',(edi)
+	jne	1f
+	incl	decpt
 1:
-	movb	(r0)+,(r3)+
-	movb	$'.,(r3)+
-	mov	ndigit,r1
-	dec	r1
-	ble	1f
+	movsb
+	mov	$'.',al
+	stosb
+	mov	ndigit,ecx
+	dec	ecx
+	jle	1f
 2:
-	movb	(r0)+,(r3)+
-	sob	r1,2b
+	movsb
+	loop	2b
 1:
-	movb	$'e,(r3)+
-	mov	decpt,r2
-	dec	r2
-	mov	r2,r1
-	bge	1f
-	movb	$'-,(r3)+
-	neg	r1
-	br	2f
+	mov	$'e',al
+	stosb
+	mov	decpt,edx
+	dec	edx			// sub $1,ecx
+	jge	1f
+	mov	$'-',al
+	neg	edx
+	jmp	2f
 1:
-	movb	$'+,(r3)+
+	mov	$'+',al
 2:
-	clr	r0
-	div	$10.,r0
-	add	$'0,r0
-	movb	r0,(r3)+
-	add	$'0,r1
-	movb	r1,(r3)+
-	rts	pc
-.data
-sign:	.=.+2
-ndigit:	.=.+2
-decpt:	.=.+2
+	stosb
+	xor	eax,eax
+	xchg	edx,eax
+	mov	$10,ecx
+	div	ecx
+	add	$'0',al
+	stosb
+	mov	edx,eax
+	add	$'0',al
+	stosb
+	pop	esi
+	pop	ebx
+	add	$8,ebx
+	ret
+
+.lcomm	sign,4
+.lcomm	ndigit,4
+.lcomm	decpt,4

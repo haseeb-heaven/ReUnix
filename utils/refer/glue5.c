@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # include "stdio.h"
 # include "ctype.h"
 /*
@@ -29,7 +31,7 @@ int	xargc;
 char	**xargv;
 int	numwords;
 int	nfound;
-static int flag 0;
+static int flag = 0;
 
 
 fgrep(argc, argv)

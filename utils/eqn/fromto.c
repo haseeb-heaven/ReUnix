@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # include "e.h"
 
 fromto(p1, p2, p3) int p1, p2, p3; {

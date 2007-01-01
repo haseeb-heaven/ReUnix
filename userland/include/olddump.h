@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #define MAXSIZE	500		/* max size in blocks of dumped files */
 #define NILIST	100		/* max files extracted at once */
 #define BFACT	20		/* tape blocking factor */

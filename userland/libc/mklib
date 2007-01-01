@@ -65,14 +65,13 @@ malloc.o \
 ecvt.o \
 errlst.o \
 fakcu.o \
-fakfp.o \
-frexp11.o \
+frexp87.o \
 isatty.o \
 l3.o \
-ldexp11.o \
+ldexp87.o \
 ldfps.o \
 mktemp.o \
-modf11.o \
+modf87.o \
 mon.o \
 mpx.o \
 nlist.o \
@@ -143,12 +142,5 @@ unlink.o \
 utime.o \
 wait.o \
 write.o \
-aldiv.o \
-almul.o \
-alrem.o \
 cerror.o \
-ldiv.o \
-lmul.o \
-lrem.o \
-mcount.o \
-csv.o
+mcount.o

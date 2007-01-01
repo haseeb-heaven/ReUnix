@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* tu.c: draws horizontal lines */
 # include "t..c"
 makeline(i,c,lintype)

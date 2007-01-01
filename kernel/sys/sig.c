@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #include "../h/param.h"
 #include "../h/systm.h"
 #include "../h/dir.h"
@@ -86,7 +89,7 @@ issig()
 	p = u.u_procp;
 	while(p->p_sig) {
 		n = fsig(p);
-		if((u.u_signal[n]&1) == 0 || (p->p_flag&STRC))
+		if(u.u_signal[n] != 1 || (p->p_flag&STRC))
 			return(n);
 		p->p_sig &= ~(1<<(n-1));
 	}
@@ -215,8 +218,11 @@ core()
 		itrunc(ip);
 		u.u_offset = 0;
 		u.u_base = (caddr_t)&u;
-		u.u_count = ctob(USIZE);
+		u.u_count = ctob(1);
 		u.u_segflg = 1;
+		writei(ip);
+		u.u_base = (caddr_t)&u + ctob(2);
+		u.u_count = ctob(1);
 		writei(ip);
 		s = u.u_procp->p_size - USIZE;
 		estabur((unsigned)0, s, (unsigned)0, 0, RO);
@@ -241,9 +247,9 @@ unsigned sp;
 	register struct proc *p;
 	register a;
 
-	if(sp >= -ctob(u.u_ssize))
+	if(sp > USTK - ctob(u.u_ssize))
 		return(0);
-	si = (-sp)/64 - u.u_ssize + SINCR;
+	si = (USTK - sp) / 4096 - u.u_ssize + SINCR;
 	if(si <= 0)
 		return(0);
 	if(estabur(u.u_tsize, u.u_dsize, u.u_ssize+si, u.u_sep, RO))
@@ -268,10 +274,10 @@ ptrace()
 {
 	register struct proc *p;
 	register struct a {
-		int	data;
+		int	req;
 		int	pid;
 		int	*addr;
-		int	req;
+		int	data;
 	} *uap;
 
 	uap = (struct a *)u.u_ap;
@@ -324,13 +330,8 @@ procxmt()
 	switch (i) {
 
 	/* read user I */
-	case 1:
-		if (fuibyte((caddr_t)ipc.ip_addr) == -1)
-			goto error;
-		ipc.ip_data = fuiword((caddr_t)ipc.ip_addr);
-		break;
-
 	/* read user D */
+	case 1:
 	case 2:
 		if (fubyte((caddr_t)ipc.ip_addr) == -1)
 			goto error;
@@ -340,9 +341,9 @@ procxmt()
 	/* read u */
 	case 3:
 		i = (int)ipc.ip_addr;
-		if (i<0 || i >= ctob(USIZE))
+		if (i<0 || i >= ctob(USIZE+1))
 			goto error;
-		ipc.ip_data = ((physadr)&u)->r[i>>1];
+		ipc.ip_data = ((physadr)&u)->r[i>>2];
 		break;
 
 	/* write user I */
@@ -357,8 +358,8 @@ procxmt()
 			xp->x_iptr->i_flag &= ~ITEXT;
 		}
 		estabur(u.u_tsize, u.u_dsize, u.u_ssize, u.u_sep, RW);
-		i = suiword((caddr_t)ipc.ip_addr, 0);
-		suiword((caddr_t)ipc.ip_addr, ipc.ip_data);
+		i = suword((caddr_t)ipc.ip_addr, 0);
+		suword((caddr_t)ipc.ip_addr, ipc.ip_data);
 		estabur(u.u_tsize, u.u_dsize, u.u_ssize, u.u_sep, RO);
 		if (i<0)
 			goto error;
@@ -376,15 +377,14 @@ procxmt()
 	/* write u */
 	case 6:
 		i = (int)ipc.ip_addr;
-		p = (int *)&((physadr)&u)->r[i>>1];
-		if (p >= (int *)&u.u_fps && p < (int *)&u.u_fps.u_fpregs[6])
+		p = (int *)&((physadr)&u)->r[i>>2];
+		if (p >= (int *)&u.u_fps && p < (int *)&u.u_segflg)
 			goto ok;
 		for (i=0; i<8; i++)
 			if (p == &u.u_ar0[regloc[i]])
 				goto ok;
-		if (p == &u.u_ar0[RPS]) {
-			ipc.ip_data |= 0170000;	/* assure user space */
-			ipc.ip_data &= ~0340;	/* priority 0 */
+		if (p == &u.u_ar0[EFL]) {
+			/* XXX */
 			goto ok;
 		}
 		goto error;
@@ -396,10 +396,10 @@ procxmt()
 	/* set signal and continue */
 	/*  one version causes a trace-trap */
 	case 9:
-		u.u_ar0[RPS] |= TBIT;
+		u.u_ar0[EFL] |= TBIT;
 	case 7:
 		if ((int)ipc.ip_addr != 1)
-			u.u_ar0[PC] = (int)ipc.ip_addr;
+			u.u_ar0[EIP] = (int)ipc.ip_addr;
 		u.u_procp->p_sig = 0;
 		if (ipc.ip_data)
 			psignal(u.u_procp, ipc.ip_data);

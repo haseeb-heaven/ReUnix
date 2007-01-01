@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #define	PBLKSIZ	512
 #define	DBLKSIZ	8192
 #define	BYTESIZ	8

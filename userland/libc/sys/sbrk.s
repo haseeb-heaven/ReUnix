@@ -1,45 +1,30 @@
-/old = sbrk(increment);
-/
-/sbrk gets increment more core, and returns a pointer
-/	to the beginning of the new core area
-/
-.globl	_sbrk, _brk
-.globl	_end, cerror
-.break = 17.
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-_sbrk:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(r5),0f
-	beq	1f
-	add	nd,0f
-	sys	0; 9f
-	bec	1f
-	jmp	cerror
-1:
-	mov	nd,r0
-	add	4(r5),nd
-	mov	(sp)+,r5
-	rts	pc
+.globl _sbrk, _brk
+.globl _end, cerror
+.set .break,17
 
-/ brk(value)
-/ as described in man2.
-/ returns 0 for ok, -1 for error.
+_sbrk:		mov 0x4(esp),ecx
+		jecxz 1f
+		mov nd,eax
+		add eax,0x4(esp)
+		mov $.break,eax
+		int $0x30
+		jc 2f
+1:		mov nd,eax
+		add ecx,nd
+		ret
 
-_brk:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(r5),0f
-	sys	0; 9f
-	bec	1f
-	jmp	cerror
-1:
-	mov	4(r5),nd
-	clr	r0
-	mov	(sp)+,r5
-	rts	pc
+2:            	jmp cerror
 
-.data
-9:
-	sys	.break; 0:..
-nd:	_end
+_brk:		mov $.break,eax
+                int $0x30
+                jc 2b
+		mov 0x4(esp),eax
+		mov eax,nd
+		xor eax,eax
+		ret
+
+		.data
+nd:		.long _end

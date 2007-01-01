@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #define maxlsw		10	/* max number of switches and labels per statement */
 #define implicit 0L		/* "label" of following line so all flow can be treated as jump to label */
 struct lablist	{long labelt;  struct lablist *nxtlab; };

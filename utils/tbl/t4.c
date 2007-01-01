@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* t4.c: read table specification */
 # include "t..c"
 int oncol;

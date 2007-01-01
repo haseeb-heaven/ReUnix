@@ -1,17 +1,40 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /*
  * Location of the users' stored
- * registers relative to R0.
+ * registers relative to R0 (EAX for the x86).
  * Usage is u.u_ar0[XX].
  */
-#define	R0	(0)
-#define	R1	(-2)
-#define	R2	(-9)
-#define	R3	(-8)
-#define	R4	(-7)
-#define	R5	(-6)
-#define	R6	(-3)
-#define	R7	(1)
-#define	PC	(1)
-#define	RPS	(2)
+#define	EAX	(0)
+#define	ECX	(-1)
+#define	EDX	(-2)
+#define	EBX	(-3)
+#define	ESP	(8)
+#define	EBP	(-9)
+#define	ESI	(-4)
+#define	EDI	(-5)
+#define	EIP	(5)
+#define	EFL	(7)
 
-#define	TBIT	020		/* PS trace bit */
+#define	TBIT	0x100		/* EFLAGS trap flag */
+
+struct trap {
+    int dev;
+    int pl;
+    int edi;
+    int esi;
+    int ebx;
+    int edx;
+    int ecx;
+    int eax;
+    int ds;
+    int es;
+    int num;
+    int err;
+    int eip;
+    int cs;
+    int efl;
+    int esp;
+    int ss;
+};

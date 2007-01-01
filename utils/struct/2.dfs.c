@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include <stdio.h>
 #
 /* depth-first search used to identify back edges, unreachable nodes;

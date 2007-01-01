@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #
 /*
  *
@@ -11,7 +13,7 @@ INT		mkfault;
 CHAR		line[LINSIZ];
 INT		infile;
 CHAR		*lp;
-CHAR		lastc EOR;
+CHAR		peekc,lastc = EOR;
 INT		eof;
 
 /* input routines */
@@ -32,7 +34,7 @@ rdc()
 readchar()
 {
 	IF eof
-	THEN	lastc=EOF;
+	THEN	lastc=0;
 	ELSE	IF lp==0
 		THEN	lp=line;
 			REP eof = read(infile,lp,1)==0;
@@ -40,7 +42,9 @@ readchar()
 			PER eof==0 ANDF *lp++!=EOR DONE
 			*lp=0; lp=line;
 		FI
-		IF lastc = *lp THEN lp++; FI
+		IF lastc = peekc THEN peekc=0;
+		ELIF lastc = *lp THEN lp++;
+		FI
 	FI
 	return(lastc);
 }
@@ -77,5 +81,4 @@ STRING		deformat;
 	lp--;
 	IF fptr!=deformat THEN *fptr++ = '\0'; FI
 }
-
 

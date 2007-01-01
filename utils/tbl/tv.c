@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* tv.c: draw vertical lines */
 # include "t..c"
 drawvert(start,end, c, lwid)

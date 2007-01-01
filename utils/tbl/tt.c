@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* tt.c: subroutines for drawing horizontal lines */
 # include "t..c"
 ctype(il, ic)

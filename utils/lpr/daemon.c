@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  *  daemon.c -- main control routines for spider and phone dpd daemons,
  *			and for line printer daemon.

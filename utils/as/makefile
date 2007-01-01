@@ -1,19 +1,19 @@
-all:	as as2
+CFLAGS = -O
 
-cmp:	as as2
+OBJS = as.o lookup.o mntbl.o optbl.o potbl.o rmtbl.o token.o
+
+all:	as
+
+cmp:	as
 	cmp as /bin/as
-	cmp as2 /lib/as2
-	rm as as2 a.out
+	rm as *.o
 
-cp:	as as2
+cp:	as
 	cp as /bin/as
-	cp as2 /lib/as2
-	rm as as2 a.out
+	rm as *.o
 
-as:
-	as /usr/include/sys.s as1?.s
-	ld -n -s a.out -o as
+as: $(OBJS)
+	cc $(CFLAGS) -o as $(OBJS)
 
-as2:
-	as /usr/include/sys.s as2?.s
-	ld -n -s a.out -o as2
+clean:
+	rm -f as $(OBJS)

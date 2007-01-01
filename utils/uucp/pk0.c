@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #define USER	1
 #include <stdio.h>
 #include <sys/pk.p>

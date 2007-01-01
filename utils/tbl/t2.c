@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* t2.c:  subroutine sequencing for one table */
 # include "t..c"
 tableput()

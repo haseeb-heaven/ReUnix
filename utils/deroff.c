@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 char *xxxvers = "\nDeroff Version 1.02    24 July 1978\n";
 
 

@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include <mp.h>
 mdiv(a,b,q,r) MINT *a,*b,*q,*r;
 {	MINT x,y;

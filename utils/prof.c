@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /*
  *  Print execution profile
  */
@@ -105,9 +108,7 @@ char **argv;
 		fprintf(stderr, "%s: bad format\n", namfil);
 		done();
 	}
-	symoff = (long)xbuf.a_text + xbuf.a_data;
-	if ((xbuf.a_flag&01) == 0)
-		symoff *= 2;
+	symoff = (long)xbuf.a_text + xbuf.a_data + xbuf.a_trsize + xbuf.a_drsize;
 	fseek(nfile, symoff+sizeof(xbuf), 0);
 	if((pfile = fopen("mon.out","r")) == NULL) {
 		fprintf(stderr, "No mon.out\n");

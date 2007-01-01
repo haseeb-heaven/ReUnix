@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 #
 /*
  *
@@ -14,10 +17,10 @@ INT		mkfault;
 INT		executing;
 INT		infile;
 CHAR		*lp;
-INT		maxoff;
-INT		maxpos;
-INT		sigint;
-INT		sigqit;
+L_INT		maxoff;
+L_INT		maxpos;
+ADDR		sigint;
+ADDR		sigqit;
 INT		wtflag;
 L_INT		maxfile;
 L_INT		maxstor;
@@ -26,7 +29,7 @@ L_INT		datsiz;
 L_INT		datbas;
 L_INT		stksiz;
 STRING		errflg;
-INT		exitflg;
+L_INT		exitflg;
 INT		magic;
 L_INT		entrypt;
 
@@ -41,11 +44,13 @@ CHAR		printbuf[];
 CHAR		*printptr;
 
 
-L_INT	round(a,b)
-L_INT		a, b;
+L_INT
+round(a,b)
+REG L_INT a, b;
 {
-	L_INT		w;
-	w = ((a+b-1)/b)*b;
+	REG L_INT w;
+	w = (a/b)*b;
+	IF a!=w THEN w += b; FI
 	return(w);
 }
 
@@ -80,10 +85,8 @@ main(argc, argv)
 REG STRING	*argv;
 REG INT		argc;
 {
-	maxfile=1L<<24; maxstor=1L<<16;
+	maxfile=1L<<24; maxstor=1L<<22;
 
-	gtty(0,&adbtty);
-	gtty(0,&usrtty);
 	WHILE argc>1
 	DO	IF eqstr("-w",argv[1])
 		THEN	wtflag=2; argc--; argv++;
@@ -106,7 +109,7 @@ REG INT		argc;
 	var[VART] = txtsiz;
 
 	IF (sigint=signal(SIGINT,01))!=01
-	THEN	sigint=fault; signal(SIGINT,fault);
+	THEN	sigint=(ADDR)fault; signal(SIGINT,fault);
 	FI
 	sigqit=signal(SIGQUIT,1);
 	setjmp(erradb);
@@ -116,7 +119,7 @@ REG INT		argc;
 	LOOP	flushbuf();
 		IF errflg
 		THEN printf("%s\n",errflg);
-		     exitflg=errflg;
+		     exitflg=(L_INT)errflg;
 		     errflg=0;
 		FI
 		IF mkfault

@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include "tdef.h"
 char obuf[OBUFSZ];
 char *obufp = obuf;

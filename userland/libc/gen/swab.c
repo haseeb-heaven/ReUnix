@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * Swap bytes in 16-bit [half-]words
  * for going between the 11 and the interdata

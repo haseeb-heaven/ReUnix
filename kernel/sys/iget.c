@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #include "../h/param.h"
 #include "../h/systm.h"
 #include "../h/mount.h"
@@ -106,9 +109,9 @@ register struct dinode *dp;
 	p2 = (char *)dp->di_addr;
 	for(i=0; i<NADDR; i++) {
 		*p1++ = *p2++;
+		*p1++ = *p2++;
+		*p1++ = *p2++;
 		*p1++ = 0;
-		*p1++ = *p2++;
-		*p1++ = *p2++;
 	}
 }
 
@@ -175,11 +178,11 @@ time_t *ta, *tm;
 		p2 = (char *)ip->i_un.i_addr;
 		for(i=0; i<NADDR; i++) {
 			*p1++ = *p2++;
+			*p1++ = *p2++;
+			*p1++ = *p2++;
 			if(*p2++ != 0 && (ip->i_mode&IFMT)!=IFMPC
 			   && (ip->i_mode&IFMT)!=IFMPB)
 				printf("iaddress > 2^24\n");
-			*p1++ = *p2++;
-			*p1++ = *p2++;
 		}
 		if(ip->i_flag&IACC)
 			dp->di_atime = *ta;

@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* te.c: error message control, input line count */
 # include "t..c"
 error(s)

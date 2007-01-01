@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include <stdio.h>
 #include <mp.h>
 m_in(a,b,f) MINT *a; FILE *f;

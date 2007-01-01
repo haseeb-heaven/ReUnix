@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include <stdio.h>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -132,7 +134,7 @@ loop:
 	strcpy(realword,wbuf);
 	for(j=0;j<i;word[j++]='.');
 }
-long int freq[]
+long int freq[] =
 {	42066,	9228,	24412,	14500,	55162,
 	6098,	11992,	12648,	48241,	639,
 	2944,	33351,	15545,	35618,	36211,

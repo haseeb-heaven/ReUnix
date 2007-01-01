@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #
 
 /*
@@ -16,7 +18,7 @@ struct room
 	int	flag;
 } room[NROOM];
 
-char	*intro[]
+char	*intro[] =
 {
 	"\n",
 	"Welcome to 'Hunt the Wumpus.'\n",
@@ -156,20 +158,20 @@ setup:
 	for(i=0; i<NPIT; ) {
 		p = &room[rnum(NROOM)];
 		if((p->flag&PIT) == 0) {
-			p->flag =| PIT;
+			p->flag |= PIT;
 			i++;
 		}
 	}
 	for(i=0; i<NBAT; ) {
 		p = &room[rnum(NROOM)];
 		if((p->flag&(PIT|BAT)) == 0) {
-			p->flag =| BAT;
+			p->flag |= BAT;
 			i++;
 		}
 	}
 	i = rnum(NROOM);
 	wloc = i;
-	room[i].flag =| WUMP;
+	room[i].flag |= WUMP;
 	for(;;) {
 		i = rnum(NROOM);
 		if((room[i].flag&(PIT|BAT|WUMP)) == 0) {
@@ -267,11 +269,11 @@ again:
 
 mwump:
 	p = &room[wloc];
-	p->flag =& ~WUMP;
+	p->flag &= ~WUMP;
 	i = rnum(NTUNN+1);
 	if(i != NTUNN)
 		wloc = p->tunn[i];
-	room[wloc].flag =| WUMP;
+	room[wloc].flag |= WUMP;
 	goto loop;
 
 done:

@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 #
 /*
  * sed -- stream  editor
@@ -113,7 +116,7 @@ union	reptr {
 		char	pfl;
 		char	inar;
 		char	negfl;
-	};
+	} r1;
 	struct reptr2 {
 		char	*ad1;
 		char	*ad2;
@@ -125,7 +128,7 @@ union	reptr {
 		char	pfl;
 		char	inar;
 		char	negfl;
-	};
+	} r2;
 } ptrspace[PTRSIZE], *rep;
 
 

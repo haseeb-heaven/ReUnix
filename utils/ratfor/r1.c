@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include "r.h"
 
 #define	wasbreak	brkused[brkptr]==1 || brkused[brkptr]==3

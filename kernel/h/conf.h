@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /*
  * Declaration of block device
  * switch. Each entry (row) is
@@ -37,7 +40,7 @@ extern struct linesw
 	int	(*l_open)();
 	int	(*l_close)();
 	int	(*l_read)();
-	char	*(*l_write)();
+	int	(*l_write)();
 	int	(*l_ioctl)();
 	int	(*l_rint)();
 	int	(*l_rend)();

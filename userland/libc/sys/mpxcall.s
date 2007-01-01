@@ -1,18 +1,10 @@
-.globl _mpxcall, cerror
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-_mpxcall:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(r5),0f
-	mov	6(r5),0f+2
-call:
-	sys	0; 9f
-	bec	1f
-	jmp	cerror
-1:
-	mov	(sp)+,r5
-	rts	pc
-.data
-9:
-	sys	56.; 0:..; ..
+		.globl _mpxcall, cerror
+_mpxcall:	mov $56,eax
+                int $0x30
+                jc 1f
+                ret
 
+1:            	jmp cerror

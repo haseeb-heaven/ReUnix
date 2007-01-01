@@ -1,24 +1,11 @@
-/ C library -- mount
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-/ error = mount(dev, file, flag)
+		.globl _mount, cerror
+_mount:		mov $21,eax
+                int $0x30
+                jc 1f
+		xor eax,eax
+                ret
 
-.globl	_mount,
-.globl	cerror
-.mount = 21.
-
-_mount:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(sp),0f
-	mov	6(sp),0f+2
-	mov	8(sp),0f+4
-	sys	0; 9f
-	bec	1f
-	jmp	cerror
-1:
-	clr	r0
-	mov	(sp)+,r5
-	rts	pc
-.data
-9:
-	sys	.mount; 0:..; ..; ..
+1:            	jmp cerror

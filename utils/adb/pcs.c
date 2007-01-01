@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #
 /*
  *
@@ -19,8 +21,7 @@ BKPTR		bkpthead;
 
 CHAR		*lp;
 CHAR		lastc;
-POS		corhdr[512];
-POS		*endhdr;
+struct user u;
 
 INT		signo;
 L_INT		dot;
@@ -45,14 +46,14 @@ subpcs(modif)
 
 	    /* delete breakpoint */
 	    case 'd': case 'D':
-		IF (bkptr=scanbkpt(shorten(dot)))
+		IF (bkptr=scanbkpt(dot))
 		THEN bkptr->flag=0; return;
 		ELSE error(NOBKPT);
 		FI
 
 	    /* set breakpoint */
 	    case 'b': case 'B':
-		IF (bkptr=scanbkpt(shorten(dot)))
+		IF (bkptr=scanbkpt(dot))
 		THEN bkptr->flag=0;
 		FI
 		FOR bkptr=bkpthead; bkptr; bkptr=bkptr->nxtbkpt
@@ -61,7 +62,7 @@ subpcs(modif)
 		   FI
 		OD
 		IF bkptr==0
-		THEN IF (bkptr=sbrk(sizeof *bkptr)) == -1
+		THEN IF (bkptr=(BKPTR)sbrk(sizeof *bkptr)) == (BKPTR)-1
 		     THEN error(SZBKPT);
 		     ELSE bkptr->nxtbkpt=bkpthead;
 			  bkpthead=bkptr;
@@ -95,9 +96,10 @@ subpcs(modif)
 
 	    /* single step */
 	    case 's': case 'S':
-		runmode=SINGLE;
 		IF pid
-		THEN execsig=getsig(signo);
+		THEN
+			runmode=SINGLE;
+			execsig=getsig(signo);
 		ELSE setup(); loopcnt--;
 		FI
 		break;

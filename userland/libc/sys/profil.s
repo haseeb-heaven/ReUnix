@@ -1,18 +1,7 @@
-/ profil
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-.globl	_profil
-.prof = 44.
-
-_profil:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(r5),0f
-	mov	6(r5),0f+2
-	mov	10(r5),0f+4
-	mov	12(r5),0f+6
-	sys	0; 9f
-	mov	(sp)+,r5
-	rts	pc
-.data
-9:
-	sys	.prof; 0:..; ..; ..; ..
+		.globl _profil
+_profil:	mov $44,eax
+                int $0x30
+                ret

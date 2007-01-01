@@ -1,5 +1,5 @@
 M=/usr/src/cmd/mip
-LOAD1=-i -s
+LOAD1=-s
 LOAD2=-s -n
 CFLAGS=-O
 

@@ -1,12 +1,7 @@
-/ C library - alarm
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-.globl	_alarm
-.alarm = 27.
-
-_alarm:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(r5),r0
-	sys	.alarm
-	mov	(sp)+,r5
-	rts	pc
+                .globl _alarm
+_alarm:		mov $27,eax
+                int $0x30
+                ret

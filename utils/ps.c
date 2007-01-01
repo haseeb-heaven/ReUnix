@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /*
  *	ps - process status
  *	examine and print certain things about processes
@@ -16,7 +19,7 @@ struct nlist nl[] = {
 	{ "_proc" },
 	{ "_swapdev" },
 	{ "_swplo" },
-	{ "" },
+	{ NULL },
 };
 
 struct	proc mproc;
@@ -51,6 +54,7 @@ main(argc, argv)
 char **argv;
 {
 	int i;
+	struct nlist *n;
 	char *ap;
 	int uid, puid;
 
@@ -106,6 +110,10 @@ bbreak:
 		fprintf(stderr, "No namelist\n");
 		exit(1);
 	}
+	/* XXX */
+	for (n = nl; *n->n_name; n++)
+		if (n->n_value != 0)
+			n->n_value = n->n_value - 0x7fc00000 + 0x10000;
 	coref = "/dev/mem";
 	if(kflg)
 		coref = "/usr/sys/core";
@@ -131,7 +139,7 @@ bbreak:
 	getdev();
 	uid = getuid();
 	if (lflg)
-	printf(" F S UID   PID  PPID CPU PRI NICE  ADDR  SZ  WCHAN TTY TIME CMD\n"); else
+	printf(" F S UID   PID  PPID CPU PRI NICE ADDR  SZ  WCHAN TTY TIME CMD\n"); else
 		if (chkpid==0) printf("   PID TTY TIME CMD\n");
 	for (i=0; i<NPROC; i++) {
 		read(mem, (char *)&mproc, sizeof mproc);
@@ -242,12 +250,12 @@ prcom(puid)
 	}
 	printf("%6u", mproc.p_pid);
 	if (lflg) {
-		printf("%6u%4d%4d%5d%6o%4d", mproc.p_ppid, mproc.p_cpu&0377,
+		printf("%6u%4d%4d%5d%5x%4d", mproc.p_ppid, mproc.p_cpu&0377,
 			mproc.p_pri,
 			mproc.p_nice,
-			mproc.p_addr, (mproc.p_size+7)>>3);
+			mproc.p_addr, mproc.p_size);
 		if (mproc.p_wchan)
-			printf("%7o", mproc.p_wchan);
+			printf("%7x", (unsigned)mproc.p_wchan & 0xffffff);
 		else
 			printf("       ");
 	}

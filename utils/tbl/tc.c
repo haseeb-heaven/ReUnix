@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
  /* tc.c: find character not in table to delimit fields */
 # include "t..c"
 choochar()

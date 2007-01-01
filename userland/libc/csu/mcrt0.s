@@ -1,8 +1,10 @@
-/ C runtime startoff including monitoring
+// UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details.
+// Changes: Copyright (c) 1999 Robert Nordier. All rights reserved.
 
-cbufs	= 300.
-exit	= 1
-write	= 4
+// C runtime startoff including monitoring
+
+.set	cbufs,300
+.set	exit,1
 
 .globl	_monitor
 .globl	_sbrk
@@ -15,70 +17,59 @@ write	= 4
 
 
 start:
-	setd
-	mov	2(sp),r0
-	clr	-2(r0)
-	mov	sp,r0
-	sub	$4,sp
-	mov	4(sp),(sp)
-	tst	(r0)+
-	mov	r0,2(sp)
-1:
-	tst	(r0)+
-	bne	1b
-	cmp	r0,*2(sp)
-	blo	1f
-	tst	-(r0)
-1:
-	mov	r0,4(sp)
-	mov	r0,_environ
-
-	mov	$_etext,r1
-	sub	$eprol,r1
-	add	$7,r1
-	ash	$-3,r1
-	bic	$!17777,r1
-	mov	$cbufs,-(sp)
-	add	$3*[cbufs+1],r1
-	mov	r1,-(sp)
-	asl	r1
-	mov	r1,-(sp)
-	jsr	pc,_sbrk
-	tst	(sp)+
-	cmp	r0,$-1
-	beq	9f
-	mov	r0,-(sp)
-	add	$6,r0
-	mov	r0,countbase
-	mov	$_etext,-(sp)
-	mov	$eprol,-(sp)
-	jsr	pc,_monitor
-	add	$10.,sp
-	jsr	pc,_main
-	cmp	(sp)+,(sp)+
-	mov	r0,(sp)
-	jsr	pc,_exit
+	cld
+	mov	(esp),ecx
+	lea	4(esp),ebx
+	lea	4(ebx,ecx,4),eax
+	mov	eax,(esp)
+	mov	eax,_environ
+	push	ebx
+	push	ecx
+	mov	$_etext,ebx
+	sub	$eprol,ebx
+	add	$7,ebx
+	shr	$3,ebx
+	push	$cbufs
+	shl	ebx
+	add	$8*cbufs+12,ebx
+	push	ebx
+	push	ebx
+	call	_sbrk
+	pop	ecx
+	cmp	$-1,eax
+	je	9f
+	push	eax
+	add	$12,eax
+	mov	eax,countbase
+	push	$_etext
+	push	$eprol
+	call	_monitor
+	add	$20,esp
+	call	_main
+	add	$8,esp
+	mov	eax,(esp)
+	call	_exit
 
 9:
-	mov	$2,r0
-	sys	write; 8f; 9f-8f
+	push	$9f-8f
+	push	$8f
+	push	$2
+	call	_write
+	add	$12,esp
 
-.data; 8: <No space for monitor buffer\n>; 9:.even; .text
+.data; 8:.asciz "No space for monitor buffer\n"; 9:.align 4; .text
 
 _exit:
-	mov	r5,-(sp)
-	mov	sp,r5
-	jsr	pc,__cleanup
-	clr	-(sp)
-	jsr	pc,_monitor
-	tst	(sp)+
-	mov	4(r5),r0
-	sys	exit
+	push	ebp
+	mov	esp,ebp
+	call	__cleanup
+	push	$0
+	call	_monitor
+	pop	ecx
+	pop	ebp
+	mov	$exit,eax
+	int	$0x30
 eprol:
-.bss
-_environ:
-	.=.+2
-countbase:
-	.=.+2
-.data
-	.=.+2
+
+.comm	_environ,4
+.comm	countbase,4

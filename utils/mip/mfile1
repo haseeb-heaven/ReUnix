@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
 
 # include "macdefs"
 # include "manifest"
@@ -78,7 +80,7 @@ union ndu {
 		int cdim, csiz;
 		NODE *left;
 		NODE * right;
-		};
+		} in;
 	
 	struct {
 		/* this structure is the same as above,
@@ -89,7 +91,7 @@ union ndu {
 		int cdim, csiz;
 		CONSZ lval;
 		int rval;
-		};
+		} tn;
 	
 	struct {
 		/* this structure is used when a floating point constant
@@ -98,7 +100,7 @@ union ndu {
 		TWORD type;
 		int cdim, csiz;
 		double dval;
-		};
+		} fpn;
 
 	};
 # endif

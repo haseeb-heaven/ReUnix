@@ -1,4 +1,6 @@
-char W10[256-32] {	/*Genevia Regular Italic (GI) widths #803-033B*/
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
+char W10[256-32] = {	/*Genevia Regular Italic (GI) widths #803-033B*/
 13,	 /*space*/
 13,	 /*!*/
 0,	 /*"*/

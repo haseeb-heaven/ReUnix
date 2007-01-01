@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include <sys/param.h>
 #include <sys/tty.h>
 #include <sys/mx.h>

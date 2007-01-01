@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /* UNIX DEPENDENT PROCEDURES */
 
 
@@ -444,9 +447,8 @@ if( objhead.a_magic != A_MAGIC1 &&
     objhead.a_magic != A_MAGIC3 &&
     objhead.a_magic != A_MAGIC4 )
 		fatal1("%s is not an object module", arhead.ar_name);
-skip = objhead.a_text + objhead.a_data;
-if(! objhead.a_flag )
-	skip *= 2;
+skip = objhead.a_text + objhead.a_data + objhead.a_trsize +
+    objhead.a_drsize;
 fseek(arfd, skip, 1);
 }
 

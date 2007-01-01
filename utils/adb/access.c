@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 #
 /*
  *
@@ -39,7 +42,7 @@ L_INT		adr;
 POS	chkget(n, space)
 L_INT		n;
 {
-	REG INT		w;
+	REG L_INT	w;
 
 	w = get(n, space);
 	chkerr();
@@ -49,19 +52,16 @@ L_INT		n;
 access(mode,adr,space,value)
 L_INT	adr;
 {
-	INT		w, w1, pmode, rd, file;
+	INT	pmode,rd,file;
+	ADDR	w;
 	rd = mode==RD;
 
 	IF space == NSP THEN return(0); FI
 
 	IF pid		/* tracing on? */
-	THEN IF (adr&01) ANDF !rd THEN error(ODDADR); FI
+	THEN
 	     pmode = (space&DSP?(rd?RDUSER:WDUSER):(rd?RIUSER:WIUSER));
-	     w = ptrace(pmode, pid, shorten(adr&~01), value);
-	     IF adr&01
-	     THEN w1 = ptrace(pmode, pid, shorten(adr+1), value);
-		  w = (w>>8)&LOBYTE | (w1<<8);
-	     FI
+	     w = ptrace(pmode, pid, adr, value);
 	     IF errno
 	     THEN errflg = (space&DSP ? BADDAT : BADTXT);
 	     FI
@@ -76,7 +76,7 @@ L_INT	adr;
 	FI
 	file=(space&DSP?datmap.ufd:txtmap.ufd);
 	IF longseek(file,adr)==0 ORF
-	   (rd ? read(file,&w,2) : write(file,&value,2)) < 1
+	   (rd ? read(file,&w,sizeof(w)) : write(file,&value,sizeof(w))) < 1
 	THEN	errflg=(space&DSP?BADDAT:BADTXT);
 	FI
 	return(w);
@@ -100,7 +100,7 @@ chkmap(adr,space)
 }
 
 within(adr,lbd,ubd)
-L_INT	adr, lbd, ubd;
+POS	adr, lbd, ubd;
 {
 	return(adr>=lbd && adr<ubd);
 }

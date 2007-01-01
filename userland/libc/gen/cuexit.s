@@ -1,16 +1,16 @@
-/ C library -- exit
+// UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details.
+// Changes: Copyright (c) 1999 Robert Nordier. All rights reserved.
 
-/ exit(code)
-/ code is return in r0 to system
+// C library -- exit
+
+// exit(code)
+// code is returned to system
 
 .globl	_exit
 .globl	__cleanup
-exit = 1
+.set exit,1
 
 _exit:
-	mov	r5,-(sp)
-	mov	sp,r5
-	jsr	pc,__cleanup
-	mov	4(r5),r0
-	sys	exit
-
+	call	__cleanup
+	mov	$exit,eax
+	int	$0x30

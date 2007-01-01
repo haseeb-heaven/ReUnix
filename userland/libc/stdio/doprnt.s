@@ -1,11 +1,14 @@
-/ C library -- conversions
+// UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details.
+// Changes: Copyright (c) 1999 Robert Nordier. All rights reserved.
 
-width=-8.
-formp=-10.
-rjust=-12.
-ndfnd=-14.
-ndigit=-16.
-zfill=-18.
+// C library -- conversions
+
+.set width,-16
+.set rjust,-20
+.set ndfnd,-24
+.set ndigit,-28
+.set zfill,-32
+
 .globl	__doprnt
 
 .globl	pfloat
@@ -13,311 +16,285 @@ zfill=-18.
 .globl	pgen
 
 .globl	__strout
-.globl	csv
-.globl	cret
 
 __doprnt:
-	jsr	r5,csv
-	sub	$128.+12.,sp
-	mov	4(r5),formp(r5)		/ format
-	mov	6(r5),r4
+	push	ebp
+	mov	esp,ebp
+	push	ebx			// XXX
+	push	esi
+	push	edi
+	sub	$128+20,esp
+	mov	0x08(ebp),esi
+	mov	0x0c(ebp),ebx
+	cld
 loop:
-	mov	sp,r3
-	mov	formp(r5),r1
+	mov	esp,edi
 2:
-	movb	(r1)+,r2
-	beq	2f
-	cmp	r2,$'%
-	beq	2f
-	movb	r2,(r3)+
-	br	2b
+	lodsb
+	testb	al,al
+	jz	2f
+	cmpb	$'%',al
+	je	2f
+	stosb
+	jmp	2b
 2:
-	mov	r1,formp(r5)
-	cmp	r3,sp
-	beq	2f
-	mov	sp,r0
-	mov	8(r5),-(sp)
-	clr	-(sp)
-	mov	r3,-(sp)
-	sub	r0,(sp)
-	mov	r0,-(sp)
-	jsr	pc,__strout
-	add	$8,sp
+	cmp	edi,esp
+	je	2f
+	mov	esp,ecx
+	push 	ebx
+	push	eax
+	pushl	0x10(ebp)
+	push	$0
+	push	edi
+	sub	ecx,(esp)
+	push	ecx
+	call	__strout
+	add	$0x10,esp
+	pop	eax
+	pop	ebx
 2:
-	tst	r2
-	bne	2f
-	jmp	cret
+	testb	al,al
+	jnz	2f
+	add	$128+20,esp
+	pop	edi
+	pop	esi
+	pop	ebx
+	pop	ebp
+	ret
+
 2:
-	mov	sp,r3
+	mov	esp,edi
 2:
-	clr	rjust(r5)
-	clr	ndigit(r5)
-	mov	$' ,zfill(r5)
-	cmpb	*formp(r5),$'-
-	bne	2f
-	inc	formp(r5)
-	inc	rjust(r5)
+	movb	$0,rjust(ebp)
+	movl	$0,ndigit(ebp)
+	movl	$' ',zfill(ebp)
+	cmpb	$'-',(esi)
+	jne	2f
+	incb	rjust(ebp)
+	inc	esi
 2:
-	cmpb	*formp(r5),$'0
-	bne	2f
-	mov	$'0,zfill(r5)
+	cmpb	$'0',(esi)
+	jne	2f
+	movb	$'0',zfill(ebp)
 2:
-	jsr	r3,gnum
-	mov	r1,width(r5)
-	clr	ndfnd(r5)
-	cmp	r0,$'.
-	bne	1f
-	jsr	r3,gnum
-	mov	r1,ndigit(r5)
+	call	gnum
+	mov	edx,width(ebp)
+	movl	$0,ndfnd(ebp)
+	cmpb	$'.',al
+	jne	1f
+	call	gnum
+	mov	edx,ndigit(ebp)
 1:
-	mov	$swtab,r1
-1:
-	mov	(r1)+,r2
-	bne	2f
-	movb	r0,(r3)+
+	push	edi
+	mov	$swtab1,edi
+	mov	$16,ecx
+	repne
+	scasb
+	pop	edi
+	jne	2f
+	jmp	*swtab(,ecx,4)
+2:
+	stosb
 	jmp	prbuf
-2:
-	cmp	r0,(r1)+
-	bne	1b
-	jmp	(r2)
 	.data
 swtab:
-	decimal;	'd
-	octal;		'o
-	hex;		'x
-	float;		'f
-	scien;		'e
-	general;	'g
-	charac;		'c
-	string;		's
-	longorunsg;	'l
-	longorunsg;	'L
-	unsigned;	'u
-	remote;		'r
-	long;		'D
-	loct;		'O
-	lhex;		'X
-	lunsigned;	'U
-	0;  0
+	.long	decimal 		// 'd'
+	.long	octal			// 'o'
+	.long	hex			// 'x'
+	.long	float			// 'f'
+	.long	scien			// 'e'
+	.long	general 		// 'g'
+	.long	charac			// 'c'
+	.long	string			// 's'
+	.long	longorunsg		// 'l'
+	.long	longorunsg		// 'L'
+	.long	unsigned		// 'u'
+	.long	remote			// 'r'
+	.long	ldec			// 'D'
+	.long	loct			// 'O'
+	.long	lhex			// 'X'
+	.long	lunsigned		// 'U'
+swtab1:
+	.ascii	"UXODruLlscgefxod"
 	.text
 
 general:
-	mov	ndigit(r5),r0
-	mov	ndfnd(r5),r2
-	jsr	pc,pgen
-	jbr	prbuf
+	mov	ndigit(ebp),eax
+	mov	ndfnd(ebp),ecx
+	call	pgen
+	jmp	prbuf
 
-longorunsg:
-	movb	*formp(r5),r0
-	inc	formp(r5)
-	cmp	r0,$'o
-	beq	loct
-	cmp	r0,$'x
-	beq	lhex
-	cmp	r0,$'d
-	beq	long
-	cmp	r0,$'u
-	beq	lunsigned
-	dec	formp(r5)
-	br	unsigned
-
-octal:
-	clr	r0
-	br	1f
 loct:
-	mov	(r4)+,r0
-1:
-	mov	$8.,r2
-	br	2f
-
-hex:
-	clr	r0
-	br	1f
+octal:
+	mov	$8,ecx
+	jmp	compute
 
 lhex:
-	mov	(r4)+,r0
-1:
-	mov	$16.,r2
-2:
-	mov	(r4)+,r1
-	br	compute
+hex:
+	mov	$16,ecx
+	jmp	compute
 
+ldec:
 decimal:
-	mov	(r4)+,r1
-	sxt	r0
-	bmi	3f
-	br	2f
+	mov	$10,ecx
+	mov	(ebx),edx
+	test	edx,edx
+	jns	compute1
+	neg	edx
+	movb	$'-',al
+	stosb
+	jmp	compute1
 
-unsigned:
-	clr	r0
-	br	1f
-
-long:
-	mov	(r4)+,r0
-	bge	1f
-	mov	(r4)+,r1
-3:
-	neg	r0
-	neg	r1
-	sbc	r0
-	movb	$'-,(r3)+
-	br	2f
+longorunsg:
+	lodsb
+	cmpb	$'o',al
+	je	loct
+	cmpb	$'x',al
+	je	lhex
+	cmpb	$'d',al
+	je	ldec
+	cmpb	$'u',al
+	je	lunsigned
+	dec	esi
 
 lunsigned:
-	mov	(r4)+,r0
-1:
-	mov	(r4)+,r1
-2:
-	mov	$10.,r2
+unsigned:
+	mov	$10,ecx
 
-/
-/ Algorithm courtesy Keith Davis
-/
 compute:
-	mov	r5,-(sp)
-	mov	r4,-(sp)
-	mov	r0,r4
-	mov	ndigit(r5),r0
-	mov	r1,r5
-	ashc	$0,r4
-	beq	1f
-	tst	r0
-	beq	1f
-	movb	$'0,(r3)+
+	mov	(ebx),edx
+
+compute1:
+	add	$0x4,ebx
+	test	edx,edx
+	jz	1f
+	cmpl	$0,ndigit(ebp)
+	je	1f
+	movb	$'0',al
+	stosb
 1:
-	jsr	pc,1f
-	mov	(sp)+,r4
-	mov	(sp)+,r5
-	br	prbuf
+	call	1f
+	jmp	prbuf
 
 1:
-	clr	r0
-	mov	r4,r1
-	beq	2f
-	div	r2,r0
-	mov	r0,r4
-	mov	r1,r0
+	mov	edx,eax
 2:
-	mov	r5,r1
-	asl	r2
-	div	r2,r0
-	asr	r2
-	asl	r0
-	cmp	r2,r1
-	bgt	2f
-	sub	r2,r1
-	inc	r0
-2:
-	mov	r1,-(sp)
-	mov	r0,r5
-	bne	2f
-	tst	r4
-	beq	1f
-2:
-	jsr	pc,1b
+	xor	edx,edx
+	div	ecx
+	push	edx
+	test	eax,eax
+	jz	1f
+	call	2b
 1:
-	mov	(sp)+,r0
-	add	$'0,r0
-	cmp	r0,$'9
-	ble	1f
-	add	$'a-'0-10.,r0
-1:
-	movb	r0,(r3)+
-	rts	pc
-	
+	pop	eax
+	cmpb	$10,al
+	sbbb	$0x69,al
+	das
+	orb	$0x20,al
+	stosb
+	ret
+
 charac:
-	mov	$' ,zfill(r5)
-	mov	(r4)+,r0
-	bic	$!377,r0
-	beq	prbuf
-	movb	r0,(r3)+
-	br	prbuf
+	movb	$' ',zfill(ebp)
+	movb	(ebx),al
+	add	$0x4,ebx
+	testb	al,al
+	jz	prbuf
+	stosb
+	jmp	prbuf
 
 string:
-	mov	$' ,zfill(r5)
-	mov	ndigit(r5),r1
-	mov	(r4),r2
-	mov	r2,r3
-	bne	1f
-	mov	$nulstr,r2
-	mov	r2,r3
-	mov	r2,(r4)
+	movb	$' ',zfill(ebp)
+	mov	ndigit(ebp),ecx
+	mov	(ebx),edi
+	test	edi,edi
+	jnz	1f
+	mov	$nulstr,edi
+	mov	edi,(ebx)
 1:
-	tstb	(r2)+
-	beq	1f
-	inc	r3
-	sob	r1,1b
+	cmpb	$0,(edi)
+	je	1f
+	inc	edi
+	loop	1b
 1:
-	mov	(r4)+,r2
-	br	prstr
+	mov	(ebx),ecx
+	add	$0x4,ebx
+	jmp	prstr
 
 float:
-	mov	ndigit(r5),r0
-	mov	ndfnd(r5),r2
-	jsr	pc,pfloat
-	br	prbuf
+	mov	ndigit(ebp),eax
+	mov	ndfnd(ebp),ecx
+	call	pfloat
+	jmp	prbuf
 
 scien:
-	mov	ndigit(r5),r0
-	inc	r0
-	tst	ndfnd(r5)
-	bne	1f
-	mov	$7,r0
+	mov	ndigit(ebp),eax
+	inc	eax
+	cmpl	$0,ndfnd(ebp)
+	jne	1f
+	mov	$7,eax
 1:
-	mov	pc,r2
-	jsr	pc,pscien
-	br	prbuf
+	call	pscien
+	jmp	prbuf
 
 remote:
-	mov	(r4)+,r4
-	mov	(r4)+,formp(r5)
+	mov	(ebx),ebx
+	mov	(ebx),esi
 	jmp	loop
 
 prbuf:
-	mov	sp,r2
+	mov	esp,ecx
+
 prstr:
-	sub	r2,r3
-	mov	width(r5),r1
-	sub	r3,r1
-	bge	1f
-	clr	r1
+	sub	ecx,edi
+	mov	width(ebp),edx
+	sub	edi,edx
+	jge	1f
+	xor	edx,edx
 1:
-	tst	rjust(r5)
-	bne	1f
-	neg	r1
+	cmpb	$0,rjust(ebp)
+	jne	1f
+	neg	edx
 1:
-	mov	zfill(r5),-(sp)
-	mov	8(r5),-(sp)
-	mov	r1,-(sp)
-	mov	r3,-(sp)
-	mov	r2,-(sp)
-	jsr	pc,__strout
-	add	$10.,sp
+	push	ebx
+	pushl	zfill(ebp)
+	pushl	0x10(ebp)
+	push	edx
+	push	edi
+	push	ecx
+	call	__strout
+	add	$0x14,esp
+	pop	ebx
 	jmp	loop
 
 gnum:
-	clr	ndfnd(r5)
-	clr	r1
+	xor	edx,edx
+	mov	edx,ndfnd(ebp)
 1:
-	movb	*formp(r5),r0
-	inc	formp(r5)
-	sub	$'0,r0
-	cmp	r0,$'*-'0
-	bne	2f
-	mov	(r4)+,r0
-	br	3f
+	xor	eax,eax
+	lodsb
+	subb	$'0',al
+	cmpb	$'*'-'0',al
+	jne	2f
+	mov	(ebx),eax
+	add	$0x4,ebx
+	jmp	3f
 2:
-	cmp	r0,$9.
-	bhi	1f
+	cmpb	$9,al
+	ja	1f
+
 3:
-	inc	ndfnd(r5)
-	mul	$10.,r1
-	add	r0,r1
-	br	1b
+	incl	ndfnd(ebp)
+	mov	edx,ecx
+	shl	$0x2,edx
+	add	ecx,edx
+	shl	edx
+	add	eax,edx
+	jmp	1b
 1:
-	add	$'0,r0
-	rts	r3
+	addb	$'0',al
+	ret
 
 .data
 nulstr:
-	<(null)\0>
+	.ascii	"(null)\0"

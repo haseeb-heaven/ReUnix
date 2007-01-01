@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  *	getenv(name)
  *	returns ptr to value associated with name, if any, else NULL

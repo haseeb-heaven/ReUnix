@@ -1,11 +1,13 @@
-ldfps = 170100^tst
-/
-/ ldfps(number);
+// UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details.
+// Changes: Copyright (c) 1999 Robert Nordier. All rights reserved.
+
+//
+// ldfps(number);
 
 .globl	_ldfps
 _ldfps:
-	mov	r5,-(sp)
-	mov	sp,r5
-	ldfps	4(r5)
-	mov	(sp)+,r5
-	rts	pc
+	push	ebp
+	mov	esp,ebp
+	fldl	8(ebp)
+	pop	ebp
+	ret

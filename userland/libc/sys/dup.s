@@ -1,28 +1,12 @@
-/ C library -- dup
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-/	f = dup(of [ ,nf])
-/	f == -1 for error
+		.globl _dup, _dup2, cerror
+_dup2:		orl $0100,0x4(esp)
 
-.globl	_dup,_dup2
-.globl	cerror
-.dup = 41.
+_dup:		mov $41,eax
+                int $0x30
+                jc 1f
+                ret
 
-_dup2:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(r5),r0
-	bis	$100,r0
-	br	1f
-
-_dup:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(r5),r0
-1:
-	mov	6(r5),r1
-	sys	.dup
-	bec	1f
-	jmp	cerror
-1:
-	mov	(sp)+,r5
-	rts	pc
+1:            	jmp cerror

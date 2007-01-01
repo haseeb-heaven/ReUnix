@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # include <stdio.h>
 
 #
@@ -12,13 +14,13 @@ int j;
 int l;
 int m;
 int count;
-int red[]     {0,2,0,0,0,0,0,0,0,0,0,0,5,
+int red[] =   {0,2,0,0,0,0,0,0,0,0,0,0,5,
 		 0,0,0,0,3,0,5,0,0,0,0,0,
 		 0,0,0,0,0,0};
-int white[]   {0,2,0,0,0,0,0,0,0,0,0,0,5,
+int white[] = {0,2,0,0,0,0,0,0,0,0,0,0,5,
 		 0,0,0,0,3,0,5,0,0,0,0,0,
 		 0,0,0,0,0,0};
-int probability[]{0,11,12,13,14,15,16,
+int probability[] = {0,11,12,13,14,15,16,
 		    06,05,04,03,02,01};
 int imoves;
 int goodmoves[MAXGMOV] ;
@@ -199,7 +201,7 @@ int *player,startrow,endrow;
 	int sum;
 	sum=0;
 	while(startrow<=endrow)
-	sum=+player[startrow++];
+	sum+=player[startrow++];
 	return(sum);
 }
 /*
@@ -438,7 +440,7 @@ int *player,*playee,k,*prob;
 	    q=newtry+31;
 	    p=newtry+25;
 	    for(n=6;p<q;n--)
-		sum=+ *p++ * n;	/*remove pieces, but just barely*/
+		sum+= *p++ * n;	/*remove pieces, but just barely*/
 	}
 	if(level!='b'){
 	    r=newtry+25-first;	/*singles past this point can't be hit*/
@@ -446,11 +448,11 @@ int *player,*playee,k,*prob;
 		if(*p++ == 1)sum--;	/*singles are bad after 1st 6 points
 					  if they can be hit*/
 	    q=newtry+3;
-	    for(p=newtry;p<q;)sum=- *p++;  /*bad to be on 1st three points*/
+	    for(p=newtry;p<q;)sum-= *p++;  /*bad to be on 1st three points*/
 	}
 
 	for(n=1;n<=4;n++)
-	    *prob=+ n*getprob(newtry,newother,6*n-5,6*n);
+	    *prob+= n*getprob(newtry,newother,6*n-5,6*n);
 	return(sum);
 }
 instructions()
@@ -495,7 +497,7 @@ int *player,*playee,start,finish;
 	    if(player[start]==1){
 		for(k=1;k<=12;k++){
 		    if((n=25-start-k)<0)break;
-		    if(playee[n]!=0)sum=+probability[k];
+		    if(playee[n]!=0)sum+=probability[k];
 		}
 	    }
 	}
@@ -562,7 +564,7 @@ char c1,c2;
 	}
 }
 
-int rrno 0;
+int rrno = 0;
 
 srand(){
 	rrno = _look( 0x40000 );
@@ -570,8 +572,8 @@ srand(){
 	}
 
 rand(){
-	rrno =* 0106273;
-	rrno =+ 020202;
+	rrno *= 0106273;
+	rrno += 020202;
 	return( rrno & 077777 );
 	}
 

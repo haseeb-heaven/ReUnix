@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 2007 Robert Nordier. All rights reserved. */
+
 #
 /*
  *
@@ -10,7 +13,7 @@
 #include	"mac.h"
 #include	"mode.h"
 
-MSG		version = "\nVERSION sys117	DATE 1978 Dec 27 16:37:44\n";
+MSG		version = "\nVERSION V7/x86	DATE 1998 Dec 10 12:53:08\n";
 
 MSG		BADMOD	=  "bad modifier";
 MSG		BADCOM	=  "bad command";
@@ -27,8 +30,6 @@ MSG		BADTXT	=  "text address not found";
 MSG		BADDAT	=  "data address not found";
 MSG		ODDADR	=  "odd address";
 MSG		EXBKPT	=  "too many breakpoints";
-MSG		A68BAD	=  "bad a68 frame";
-MSG		A68LNK	=  "bad a68 link";
 MSG		ADWRAP	=  "address wrap around";
 MSG		BADEQ	=  "unexpected `='";
 MSG		BADWAIT	=  "wait error: process disappeared!";

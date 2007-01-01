@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 char *xxxvers =  "\nMAKE.  VERSION 2.58     14 MARCH 1979\n" ;
 
 /*

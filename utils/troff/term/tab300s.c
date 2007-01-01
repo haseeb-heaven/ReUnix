@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #define INCH 240
 /*
 DASI300S
@@ -31,7 +33,7 @@ struct {
 	char *left;
 	char *codetab[256-32];
 	int zzz;
-	} t {
+	} t = {
 /*bset*/	0,
 /*breset*/	0177420,
 /*Hor*/		INCH/60,

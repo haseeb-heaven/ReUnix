@@ -1,4 +1,4 @@
-CFLAGS=-n -s -O -DNROFF
+CFLAGS=-O -DNROFF
 NFILES=n1.o n2.o n3.o n4.o n5.o n6.o n7.o n8.o n9.o n10.o ni.o nii.o ntab.o hytab.o suftab.o
 
 nroff:	$(NFILES)
@@ -21,12 +21,10 @@ nii.o:	tdef.h d.h v.h tw.h s.h
 
 hytab.o:	hytab.c
 	cc -S hytab.c
-	ed hytab.s <textscript
 	as -o hytab.o hytab.s
 	rm hytab.s
 
 suftab.o:	suftab.c
 	cc -S suftab.c
-	ed suftab.s <textscript
 	as -o suftab.o suftab.s
 	rm suftab.s

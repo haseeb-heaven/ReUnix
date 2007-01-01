@@ -1,11 +1,7 @@
-/ getpid -- get process ID
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-.globl	_getpid
-.getpid	= 20.
-
-_getpid:
-	mov	r5,-(sp)
-	mov	sp,r5
-	sys	.getpid
-	mov	(sp)+,r5
-	rts	pc
+                .globl _getpid
+_getpid:	mov $20,eax
+                int $0x30
+                ret

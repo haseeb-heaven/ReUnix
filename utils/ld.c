@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /*
  *  link editor
  */
@@ -6,23 +9,34 @@
 #include "sys/types.h"
 #include "sys/stat.h"
 
+#include <stdio.h>
+
+extern char *malloc();
+
+union bwl {
+	char b;
+	short w;
+	int l;
+};
+
 /*	Layout of a.out file :
  *
- *	header of 8 words	magic number 405, 407, 410, 411
+ *	header of 8 words	magic number 407 or 410
  *				text size	)
- *				data size	) in bytes but even
+ *				data size	) in bytes
  *				bss size	)
  *				symbol table size
  *				entry point
- *				{unused}
- *				flag set if no relocation
+ *				text relocation size
+ *				data relocation size
  *
  *
- *	header:		0
- *	text:		16
- *	data:		16+textsize
- *	relocation:	16+textsize+datasize
- *	symbol table:	16+2*(textsize+datasize) or 16+textsize+datasize
+ *	header:			0
+ *	text:			32
+ *	data:			32 + text
+ *	text relocation:	32 + text + data
+ *	data relocation:	32 + text + data + trsize
+ *	symbol table:		32 + text + data + trsize + drsize
  *
  */
 #define TRUE	1
@@ -35,22 +49,18 @@
 #define	NMAGIC	0410
 #define	IMAGIC	0411
 
-#define	EXTERN	040
+#define	EXTERN	01
 #define	UNDEF	00
-#define	ABS	01
-#define	TEXT	02
-#define	DATA	03
-#define	BSS	04
-#define	COMM	05	/* internal use only */
+#define	ABS	02
+#define	TEXT	04
+#define	DATA	06
+#define	BSS	010
+#define	COMM	012	/* internal use only */
 
-#define	RABS	00
-#define	RTEXT	02
-#define	RDATA	04
-#define	RBSS	06
+#define RPC	01
+#define RLEN	06
 #define	REXT	010
 
-#define NOVLY	16
-#define	RELFLG	01
 #define	NROUT	256
 #define	NSYM	1103
 #define	NSYMPR	1000
@@ -66,24 +76,12 @@ struct tab
 } tab[TABSZ];
 int tnum;
 
-
-/* overlay management */
-int	vindex;
-struct overlay {
-	int	argsav;
-	int	symsav;
-	struct liblist	*libsav;
-	char	*vname;
-	int	ctsav, cdsav, cbsav;
-	int	offt, offd, offb, offs;
-} vnodes[NOVLY];
-
 /* input management */
 struct page {
 	int	nuser;
 	int	bno;
 	int	nibuf;
-	int	buff[256];
+	int	buff[128];
 } page[2];
 
 struct {
@@ -117,13 +115,19 @@ struct {
 	int	bsize;
 	int	ssize;
 	int	entry;
-	int	pad;
-	int	relflg;
+	int	trsize;
+	int	drsize;
 } filhdr;
 
+struct relinf {
+	int	addr;
+	short	value;
+	char	spare;
+	char	flags;
+};
 
 /* one entry for each archive member referenced;
- * set in first pass; needs restoring for overlays
+ * set in first pass
  */
 struct liblist {
 	long	loc;
@@ -137,7 +141,8 @@ struct liblist	*libp = liblist;
 struct symbol {
 	char	sname[8];
 	char	stype;
-	char	spare;
+	char	sother;
+	short	sdesc;
 	int	svalue;
 };
 
@@ -172,7 +177,6 @@ int	nflag;		/* pure procedure */
 int	Oflag;		/* set magic # to 0405 (overlay) */
 int	dflag;		/* define common even with rflag */
 int	iflag;		/* I/D space separated */
-int	vflag;		/* overlays used */
 
 int	ofilfnd;
 char	*ofilename = "l.out";
@@ -184,11 +188,16 @@ int	tsize;
 int	dsize;
 int	bsize;
 int	ssize;
+int	trsize;
+int	drsize;
 
 /* symbol relocation; both passes */
 int	ctrel;
 int	cdrel;
 int	cbrel;
+
+/* start address of all text; 0 unless given by -T */
+int	tbase;
 
 int	errlev;
 int	delarg	= 4;
@@ -200,7 +209,7 @@ struct buf {
 	int	fildes;
 	int	nleft;
 	int	*xnext;
-	int	iobuf[256];
+	int	iobuf[128];
 };
 struct buf	toutb;
 struct buf	doutb;
@@ -263,22 +272,6 @@ char **argv;
 					entrypt = lastsym;
 				continue;
 
-			case 'v':
-				if (++c >= argc)
-					error(2, "-v: arg missing");
-				vflag=TRUE;
-				vscan = vindex; 
-				found=FALSE;
-				while (--vscan>=0 && found==FALSE)
-					found = eq(vnodes[vscan].vname, *p);
-				if (found) {
-					endload(c, argv);
-					restore(vscan);
-				} else
-					record(c, *p);
-				p++;
-				continue;
-
 			case 'D':
 				if (++c >= argc)
 					error(2, "-D: arg missing");
@@ -286,6 +279,14 @@ char **argv;
 				if (dsize>num)
 					error(2, "-D: too small");
 				dsize = num;
+				continue;
+
+			case 'T':
+				if (++c >= argc)
+					error(2, "-T: arg missing");
+				if (tsize!=0)
+					error(2, "-T: too late");
+				tbase = htoi(*p++);
 				continue;
 
 			case 'l':
@@ -348,6 +349,26 @@ char **argv;
 	endload(argc, argv);
 }
 
+htoi(p)
+	register char *p;
+{
+	register int c, n;
+
+	n = 0;
+	while (c = *p++) {
+		n <<= 4;
+		if (c >= '0' && c <= '9')
+			n += c - '0';
+		else if (c >= 'A' && c <= 'F')
+			n += 10 + (c - 'A');
+		else if (c >= 'a' && c <= 'f')
+			n += 10 + (c - 'a');
+		else
+			error(2, "badly formed hex number");
+	}
+	return (n);
+}
+
 /* used after pass 1 */
 int	nsym;
 int	torigin;
@@ -373,15 +394,12 @@ char **argv;
 			for (i=1; ap[i]; i++) {
 			switch (ap[i]) {
 			case 'D':
-				for (dnum = atoi(*p); dorigin<dnum; dorigin += 2) {
+				for (dnum = atoi(*p); dorigin<dnum; dorigin += 4)
 					putw(0, &doutb);
-					if (rflag)
-						putw(0, &droutb);
-				}
+			case 'T':
 			case 'u':
 			case 'e':
 			case 'o':
-			case 'v':
 				++c; 
 				++p;
 
@@ -401,47 +419,6 @@ char **argv;
 	finishout();
 }
 
-record(c, nam)
-int c; 
-char *nam;
-{
-	register struct overlay *v;
-
-	v = &vnodes[vindex++];
-	v->argsav = c;
-	v->symsav = symindex;
-	v->libsav = libp;
-	v->vname = nam;
-	v->offt = tsize; 
-	v->offd = dsize; 
-	v->offb = bsize; 
-	v->offs = ssize;
-	v->ctsav = ctrel; 
-	v->cdsav = cdrel; 
-	v->cbsav = cbrel;
-}
-
-restore(vscan)
-int vscan;
-{
-	register struct overlay *v;
-	register int saved;
-
-	v = &vnodes[vscan];
-	vindex = vscan+1;
-	libp = v->libsav;
-	ctrel = v->ctsav; 
-	cdrel = v->cdsav; 
-	cbrel = v->cbsav;
-	tsize = v->offt; 
-	dsize = v->offd; 
-	bsize = v->offb; 
-	ssize = v->offs;
-	saved = v->symsav;
-	while (symindex>saved)
-		*symhash[--symindex]=0;
-}
-
 /* scan file to find defined symbols */
 load1arg(acp)
 char *acp;
@@ -459,7 +436,7 @@ char *acp;
 	case 1:
 		nloc = 1;
 		while ( step(nloc))
-			nloc += (archdr.asize + sizeof(archdr) + 1) >> 1;
+			nloc += (archdr.asize + sizeof(archdr) + 1) >> 2;
 		break;
 
 	/* table of contents */
@@ -477,8 +454,8 @@ char *acp;
 	/* out of date table of contents */
 	case 3:
 		error(0, "out of date (warning)");
-		for(nloc = 1+((archdr.asize+sizeof(archdr)+1) >> 1); step(nloc);
-			nloc += (archdr.asize + sizeof(archdr) + 1) >> 1);
+		for(nloc = 1+((archdr.asize+sizeof(archdr)+1) >> 2); step(nloc);
+			nloc += (archdr.asize + sizeof(archdr) + 1) >> 2);
 		break;
 	}
 	close(infil);
@@ -493,8 +470,8 @@ long nloc;
 		libp++;
 		return(0);
 	}
-	mget((int *)&archdr, sizeof archdr);
-	if (load1(1, nloc + (sizeof archdr) / 2)) {
+	mget(&text, (int *)&archdr, sizeof archdr);
+	if (load1(1, nloc + (sizeof archdr) / 4)) {
 		libp->loc = nloc;
 		libp++;
 	}
@@ -512,7 +489,7 @@ ldrand()
 		sp = *pp;
 		if (sp->stype != EXTERN+UNDEF)
 			continue;
-		step(tab[i].cloc >> 1);
+		step(tab[i].cloc >> 2);
 	}
 	return(oldp != libp);
 }
@@ -521,10 +498,10 @@ add(a,b,s)
 int a, b;
 char *s;
 {
-	long r;
+	int r;
 
-	r = (long)(unsigned)a + (unsigned)b;
-	if (r >= 0200000)
+	r = (unsigned)a + (unsigned)b;
+	if (r < 0)
 		error(1,s);
 	return(r);
 }
@@ -545,18 +522,21 @@ long loc;
 	ndef = 0;
 	nloc = sizeof cursym;
 	savindex = symindex;
-	if ((filhdr.relflg&RELFLG)==1) {
+#if 0
+	if (filhdr.trsize+filhdr.drsize==0) {
 		error(1, "No relocation bits");
 		return(0);
 	}
-	loc += (sizeof filhdr)/2 + filhdr.tsize + filhdr.dsize;
+#endif
+	loc += (sizeof filhdr + filhdr.tsize + filhdr.dsize +
+		filhdr.trsize + filhdr.drsize)/4;
 	dseek(&text, loc, filhdr.ssize);
 	while (text.size > 0) {
-		mget((int *)&cursym, sizeof cursym);
+		mget(&text, (int *)&cursym, sizeof cursym);
 		type = cursym.stype;
 		if (Sflag) {
 			mtype = type&037;
-			if (mtype==1 || mtype>4) {
+			if (mtype==2 || mtype>8) {
 				continue;
 			}
 		}
@@ -586,6 +566,8 @@ long loc;
 		dsize = add(dsize,filhdr.dsize,"data overflow");
 		bsize = add(bsize,filhdr.bsize,"bss overflow");
 		ssize = add(ssize,nloc,"symbol table overflow");
+		trsize = add(trsize,filhdr.trsize,"tr overflow");
+		drsize = add(drsize,filhdr.drsize,"dr overflow");
 		return(1);
 	}
 	/*
@@ -635,7 +617,6 @@ middle()
 		ldrsym(p_end, bsize, EXTERN+BSS);
 		for (sp = symtab; sp<symp; sp++)
 			if (sp->stype==EXTERN+UNDEF && (t = sp->svalue)!=0) {
-				t = (t+1) & ~01;
 				sp->svalue = csize;
 				sp->stype = EXTERN+COMM;
 				csize = add(csize, t, "bss overflow");
@@ -644,11 +625,10 @@ middle()
 	/*
 	 * Now set symbols to their final value
 	 */
-	if (nflag || iflag)
-		tsize = (tsize + 077) & ~077;
-	dorigin = tsize;
+	torigin = tbase;
+	dorigin = tbase + tsize;
 	if (nflag)
-		dorigin = (tsize+017777) & ~017777;
+		dorigin = (dorigin+07777) & ~07777;
 	if (iflag)
 		dorigin = 0;
 	corigin = dorigin + dsize;
@@ -728,11 +708,11 @@ setupout()
 		if (entrypt->stype!=EXTERN+TEXT)
 			error(1, "Entry point not in text");
 		else
-			filhdr.entry = entrypt->svalue | 01;
+			filhdr.entry = entrypt->svalue;
 	} else
 		filhdr.entry=0;
-	filhdr.pad = 0;
-	filhdr.relflg = (rflag==0);
+	filhdr.trsize = rflag ? trsize : 0;
+	filhdr.drsize = rflag ? drsize : 0;
 	mput(&toutb, (int *)&filhdr, sizeof filhdr);
 }
 
@@ -768,9 +748,9 @@ char *acp;
 	} else {	/* scan archive members referenced */
 		for (lp = libp; lp->loc != -1; lp++) {
 			dseek(&text, lp->loc, sizeof archdr);
-			mget((int *)&archdr, sizeof archdr);
+			mget(&text, (int *)&archdr, sizeof archdr);
 			mkfsym(archdr.aname);
-			load2(lp->loc + (sizeof archdr) / 2);
+			load2(lp->loc + (sizeof archdr) / 4);
 		}
 		libp = ++lp;
 	}
@@ -783,7 +763,7 @@ long loc;
 	register struct symbol *sp;
 	register struct local *lp;
 	register int symno;
-	int type, mtype;
+	int type, mtype, offs;
 
 	readhdr(loc);
 	ctrel = torigin;
@@ -795,16 +775,18 @@ long loc;
 	 */
 	lp = local;
 	symno = -1;
-	loc += (sizeof filhdr)/2;
-	dseek(&text, loc + filhdr.tsize + filhdr.dsize, filhdr.ssize);
+	loc += (sizeof filhdr)/4;
+	offs = (filhdr.tsize + filhdr.dsize +
+		filhdr.trsize + filhdr.drsize)/4;
+	dseek(&text, loc + offs, filhdr.ssize);
 	while (text.size > 0) {
 		symno++;
-		mget((int *)&cursym, sizeof cursym);
+		mget(&text, (int *)&cursym, sizeof cursym);
 		symreloc();
 		type = cursym.stype;
 		if (Sflag) {
 			mtype = type&037;
-			if (mtype==1 || mtype>4) continue;
+			if (mtype==2 || mtype>8) continue;
 		}
 		if ((type&EXTERN) == 0) {
 			if (!sflag&&!xflag&&(!Xflag||cursym.sname[0]!='L'))
@@ -817,7 +799,8 @@ long loc;
 			if (lp >= &local[NSYMPR])
 				error(2, "Local symbol overflow");
 			lp->locindex = symno;
-			lp++->locsymbol = sp;
+			lp->locsymbol = sp;
+			lp++;
 			continue;
 		}
 		if (cursym.stype!=sp->stype || cursym.svalue!=sp->svalue) {
@@ -826,99 +809,84 @@ long loc;
 		}
 	}
 	dseek(&text, loc, filhdr.tsize);
-	dseek(&reloc, loc + half(filhdr.tsize + filhdr.dsize), filhdr.tsize);
-	load2td(lp, ctrel, &toutb, &troutb);
-	dseek(&text, loc+half(filhdr.tsize), filhdr.dsize);
-	dseek(&reloc, loc+filhdr.tsize+half(filhdr.dsize), filhdr.dsize);
-	load2td(lp, cdrel, &doutb, &droutb);
+	dseek(&reloc, loc + quart(filhdr.tsize + filhdr.dsize), filhdr.trsize);
+	load2td(lp, ctrel, ctrel - tbase, &toutb, &troutb);
+	dseek(&text, loc+quart(filhdr.tsize), filhdr.dsize);
+	dseek(&reloc, loc + quart(filhdr.tsize + filhdr.dsize + filhdr.trsize), filhdr.drsize);
+	load2td(lp, cdrel, cdrel - tbase, &doutb, &droutb);
 	torigin += filhdr.tsize;
 	dorigin += filhdr.dsize;
 	borigin += filhdr.bsize;
 }
 
-load2td(lp, creloc, b1, b2)
+load2td(lp, creloc, pos, b1, b2)
 struct local *lp;
 struct buf *b1, *b2;
 {
-	register r, t;
-	register struct symbol *sp;
+	struct relinf r;
+	struct symbol *sp;
+	union bwl *fix;
+	char *td;
+	int n, v;
 
-	for (;;) {
-		/*
-			 * The pickup code is copied from "get" for speed.
-			 */
-
-		/* next text or data word */
-		if (--text.size <= 0) {
-			if (text.size < 0)
+	n = text.size << 2;
+	if (n == 0)
+		return;
+	td = malloc(n);
+	if (td == 0)
+		error(2, "no core");
+	mget(&text, td, n);
+	while (reloc.size > 0) {
+		mget(&reloc, (int *)&r, sizeof r);
+		if ((r.flags & REXT) == 0)
+			switch (r.value) {
+			case TEXT:
+				v = ctrel;
 				break;
-			text.size++;
-			t = get(&text);
-		} else if (--text.nibuf < 0) {
-			text.nibuf++;
-			text.size++;
-			t = get(&text);
-		} else
-			t = *text.ptr++;
-
-		/* next relocation word */
-		if (--reloc.size <= 0) {
-			if (reloc.size < 0)
-				error(2, "Relocation error");
-			reloc.size++;
-			r = get(&reloc);
-		} else if (--reloc.nibuf < 0) {
-			reloc.nibuf++;
-			reloc.size++;
-			r = get(&reloc);
-		} else
-			r = *reloc.ptr++;
-
-		switch (r&016) {
-
-		case RTEXT:
-			t += ctrel;
-			break;
-
-		case RDATA:
-			t += cdrel;
-			break;
-
-		case RBSS:
-			t += cbrel;
-			break;
-
-		case REXT:
-			sp = lookloc(lp, r);
-			if (sp->stype==EXTERN+UNDEF) {
-				r = (r&01) + ((nsym+(sp-symtab))<<4) + REXT;
+			case DATA:
+				v = cdrel;
+				break;
+			case BSS:
+				v = cbrel;
 				break;
 			}
-			t += sp->svalue;
-			r = (r&01) + ((sp->stype-(EXTERN+ABS))<<1);
+		else {
+			sp = lookloc(lp, r.value);
+			v = sp->svalue;
+			if (sp->stype==EXTERN+UNDEF)
+				r.value = nsym+(sp-symtab);
+			else {
+				r.value = sp->stype-(EXTERN+ABS);
+				r.flags &= ~REXT;
+			}
+		}
+		if (r.flags & RPC)
+		    v -= creloc;
+		fix = (union bwl *)(td + r.addr);
+		switch ((r.flags & RLEN) >> 1) {
+		case 0:
+			fix->b += v;
+			break;
+		case 1:
+			fix->w += v;
+			break;
+		case 2:
+			fix->l += v;
 			break;
 		}
-		if (r&01)
-			t -= creloc;
-		putw(t, b1);
-		if (rflag)
-			putw(r, b2);
+		if (rflag) {
+			r.addr += pos;
+			mput(b2, (int *)&r, sizeof r);
+		}
 	}
+	mput(b1, td, n);
+	free(td);
 }
 
 finishout()
 {
 	register n, *p;
 
-	if (nflag||iflag) {
-		n = torigin;
-		while (n&077) {
-			n += 2;
-			putw(0, &toutb);
-			if (rflag)
-				putw(0, &troutb);
-		}
-	}
 	copy(&doutb);
 	if (rflag) {
 		copy(&troutb);
@@ -949,7 +917,7 @@ struct buf *buf;
 	flush(buf);
 	lseek(f = buf->fildes, (long)0, 0);
 	while ((n = read(f, (char *)doutb.iobuf, sizeof(doutb.iobuf))) > 1) {
-		n >>= 1;
+		n >>= 2;
 		p = (int *)doutb.iobuf;
 		do
 			putw(*p++, &toutb);
@@ -970,29 +938,30 @@ char *s;
 	mput(&soutb, (int *)&cursym, sizeof cursym);
 }
 
-mget(aloc, an)
+mget(sp, aloc, an)
+struct stream *sp;
 int *aloc;
 {
 	register *loc, n;
 	register *p;
 
 	n = an;
-	n >>= 1;
+	n >>= 2;
 	loc = aloc;
-	if ((text.nibuf -= n) >= 0) {
-		if ((text.size -= n) > 0) {
-			p = text.ptr;
+	if ((sp->nibuf -= n) >= 0) {
+		if ((sp->size -= n) > 0) {
+			p = sp->ptr;
 			do
 				*loc++ = *p++;
 			while (--n);
-			text.ptr = p;
+			sp->ptr = p;
 			return;
 		} else
-			text.size += n;
+			sp->size += n;
 	}
-	text.nibuf += n;
+	sp->nibuf += n;
 	do {
-		*loc++ = get(&text);
+		*loc++ = get(sp);
 	} 
 	while (--n);
 }
@@ -1005,7 +974,7 @@ int *aloc;
 	register n;
 
 	loc = aloc;
-	n = an>>1;
+	n = an>>2;
 	do {
 		putw(*loc++, buf);
 	} 
@@ -1021,8 +990,8 @@ struct stream *asp;
 	/* register */ long b, o;
 	int n;
 
-	b = aloc >> 8;
-	o = aloc & 0377;
+	b = aloc >> 7;
+	o = aloc & 0177;
 	sp = asp;
 	--sp->pno->nuser;
 	if ((p = &page[0])->bno!=b && (p = &page[1])->bno!=b)
@@ -1031,25 +1000,25 @@ struct stream *asp;
 				if (page[0].bno < page[1].bno)
 					p = &page[0];
 			p->bno = b;
-			lseek(infil, (aloc & ~0377L) << 1, 0);
-			if ((n = read(infil, (char *)p->buff, 512)>>1) < 0)
+			lseek(infil, (aloc & ~0177L) << 2, 0);
+			if ((n = read(infil, (char *)p->buff, 512)>>2) < 0)
 				n = 0;
 			p->nibuf = n;
-	} else
-		error(2, "No pages");
+		} else
+			error(2, "No pages");
 	++p->nuser;
 	sp->bno = b;
 	sp->pno = p;
 	sp->ptr = p->buff + o;
 	if (s != -1)
-		sp->size = half(s);
+		sp->size = quart(s);
 	if ((sp->nibuf = p->nibuf-o) <= 0)
 		sp->size = 0;
 }
 
-half(i)
+quart(i)
 {
-	return((i>>1)&077777);
+	return((i>>2)&07777777777);
 }
 
 get(asp)
@@ -1059,7 +1028,7 @@ struct stream *asp;
 
 	sp = asp;
 	if (--sp->nibuf < 0) {
-		dseek(sp, (long)(sp->bno + 1) << 8, -1);
+		dseek(sp, (long)(sp->bno + 1) << 7, -1);
 		--sp->nibuf;
 	}
 	if (--sp->size <= 0) {
@@ -1102,15 +1071,15 @@ char *acp;
 	page[0].nuser = page[1].nuser = 0;
 	text.pno = reloc.pno = (struct page *)&fpage;
 	fpage.nuser = 2;
-	dseek(&text, 0L, 2);
+	dseek(&text, 0L, 4);
 	if (text.size <= 0)
 		error(2, premeof);
 	if(get(&text) != ARCMAGIC)
-		return(0);	/* regualr file */
+		return(0);	/* regular file */
 	dseek(&text, 1L, sizeof archdr);	/* word addressing */
 	if(text.size <= 0)
 		return(1);	/* regular archive */
-	mget((int *)&archdr, sizeof archdr);
+	mget(&text, (int *)&archdr, sizeof archdr);
 	if(strncmp(archdr.aname, goodnm, 14) != 0)
 		return(1);	/* regular archive */
 	else {
@@ -1230,7 +1199,7 @@ struct local *alp;
 	register sn;
 
 	lp = alp;
-	sn = (r>>4) & 07777;
+	sn = r;
 	for (clp = local; clp<lp; clp++)
 		if (clp->locindex == sn)
 			return(clp->locsymbol);
@@ -1243,15 +1212,15 @@ long loc;
 	register st, sd;
 
 	dseek(&text, loc, sizeof filhdr);
-	mget((int *)&filhdr, sizeof filhdr);
+	mget(&text, (int *)&filhdr, sizeof filhdr);
 	if (filhdr.fmagic != FMAGIC)
 		error(2, "Bad format");
-	st = (filhdr.tsize+01) & ~01;
+	st = (filhdr.tsize+010) & ~010;
 	filhdr.tsize = st;
 	cdrel = -st;
-	sd = (filhdr.dsize+01) & ~01;
+	sd = (filhdr.dsize+010) & ~010;
 	cbrel = - (st+sd);
-	filhdr.bsize = (filhdr.bsize+01) & ~01;
+	filhdr.bsize = (filhdr.bsize+010) & ~010;
 }
 
 cp8c(from, to)
@@ -1265,16 +1234,6 @@ char *from, *to;
 	while ((*t++ = *f++) && t<te);
 	while (t<te)
 		*t++ = 0;
-}
-
-eq(s1, s2)
-char *s1; 
-char *s2;
-{
-	while (*s1==*s2++)
-		if ((*s1++)==0)
-			return(TRUE);
-	return(FALSE);
 }
 
 putw(w, b)

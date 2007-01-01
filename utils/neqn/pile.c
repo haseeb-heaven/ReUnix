@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # include "e.h"
 
 lpile(type, p1, p2) int type, p1, p2; {

@@ -1,19 +1,11 @@
-/ C library -- setuid
+// V7/x86 source code: see www.nordier.com/v7x86 for details.
+// Copyright (c) 1999 Robert Nordier.  All rights reserved.
 
-/ error = setuid(uid);
+		.globl _setuid, cerror
+_setuid:	mov $23,eax
+                int $0x30
+                jc 1f
+		xor eax,eax
+                ret
 
-.globl	_setuid
-.globl	cerror
-.setuid = 23.
-
-_setuid:
-	mov	r5,-(sp)
-	mov	sp,r5
-	mov	4(r5),r0
-	sys	.setuid
-	bec	1f
-	jmp	cerror
-1:
-	clr	r0
-	mov	(sp)+,r5
-	rts	pc
+1:            	jmp cerror

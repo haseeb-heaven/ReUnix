@@ -12,7 +12,7 @@ cmp:	all
 	rm -f tar *.o
 
 tar:	tar.c
-	cc -i -s -O tar.c -o tar
+	cc -s -O tar.c -o tar
 
 v6tar:	tar.o access.o chown.o execl.o ftime.o gtty.o lseek.o stat.o syscall.o time.o
 	cc -i -s -O *.o -o v6tar

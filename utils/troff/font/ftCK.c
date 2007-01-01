@@ -1,5 +1,7 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*modified for Commercial II*/
-char CKw[256-32] {	/*Century Bold Italic widths (CK)*/
+char CKw[256-32] = {	/*Century Bold Italic widths (CK)*/
 12,	 /*space*/
 14,	 /*!*/
 0,	 /*"*/

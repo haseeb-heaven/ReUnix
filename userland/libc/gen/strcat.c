@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * Concatenate s2 on the end of s1.  S1's space must be large enough.
  * Return s1.

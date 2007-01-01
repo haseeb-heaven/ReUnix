@@ -1,7 +1,9 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
  * Century schoolbook -- Commercial II layout; name CS
  */
-char XXw[256-32] {	/*XX*/
+char XXw[256-32] = {	/*XX*/
 12,	 /*space*/
 13,	 /*!*/
 0,	 /*"*/

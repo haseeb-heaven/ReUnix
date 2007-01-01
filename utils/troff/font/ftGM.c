@@ -1,5 +1,7 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*Geneva Medium (similar to Helvetica Medium)*/
-char W11[256-32] {	/*Geneva Medium widths*/
+char W11[256-32] = {	/*Geneva Medium widths*/
 14,	 /*space*/
 14,	 /*!*/
 0,	 /*"*/

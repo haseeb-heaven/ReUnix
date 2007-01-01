@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include "uucp.h"
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -206,7 +208,7 @@ char *name;
 		return(0);
 	if ((s.st_mode & S_IFMT) == S_IFDIR)
 		return(0);
-	return(s.st_nlinks);
+	return(s.st_nlink);
 }
 
 

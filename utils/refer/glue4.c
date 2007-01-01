@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # include "stdio.h"
 # include "ctype.h"
 
@@ -8,7 +10,7 @@ char line[200], *s, argig[100], *cv[50];
 char *inp, inb[500];
 extern char gfile[];
 FILE *qf, *gf;
-int c, oldc 0, alph 0, nv 0;
+int c, oldc = 0, alph = 0, nv = 0;
 int sv0, sv1;
 strcpy (argig, arg); strcat(argig, ".ig");
 strcpy (inp=inb, in);

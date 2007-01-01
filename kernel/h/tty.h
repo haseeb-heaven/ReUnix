@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /*
  * A clist structure is the head
  * of a linked list queue of characters.
@@ -25,13 +28,19 @@ struct clist
  */
 
 struct tc {
-	char	t_intrc;	/* interrupt */
-	char	t_quitc;	/* quit */
-	char	t_startc;	/* start output */
-	char	t_stopc;	/* stop output */
-	char	t_eofc;		/* end-of-file */
-	char	t_brkc;		/* input delimiter (like nl) */
+	char	intrc;		/* interrupt */
+	char	quitc;		/* quit */
+	char	startc;		/* start output */
+	char	stopc;		/* stop output */
+	char	eofc;		/* end-of-file */
+	char	brkc;		/* input delimiter (like nl) */
 };
+#define t_intrc   t_tc.intrc
+#define t_quitc   t_tc.quitc
+#define t_startc  t_tc.startc
+#define t_stopc   t_tc.stopc
+#define t_eofc    t_tc.eofc
+#define t_brkc    t_tc.brkc
 
 struct tty
 {
@@ -56,7 +65,7 @@ struct tty
 	char	t_ispeed;	/* input speed */
 	char	t_ospeed;	/* output speed */
 	union {
-		struct tc;
+		struct tc t_tc;
 		struct clist t_ctlq;
 	} t_un;
 };

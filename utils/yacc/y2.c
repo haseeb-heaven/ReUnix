@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # include "dextern"
 # define IDENTIFIER 257
 # define MARK 258

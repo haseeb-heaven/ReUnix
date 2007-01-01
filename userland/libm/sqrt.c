@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 /*
 	sqrt returns the square root of its floating
 	point argument. Newton's method.

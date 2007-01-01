@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #include <stdio.h>
 #include <mp.h>
 extern MINT *x, *b, *one, *c64, *t45, *z, *q, *r, *two, *t15;

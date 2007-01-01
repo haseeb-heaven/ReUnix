@@ -1,3 +1,5 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 #define	NGROUPS		10	/* number of mpx files permitted at one time */
 #define	NCHANS		20	/* number of channel structures */
 #define	NPORTS		30	/* number of channels to i/o ports */

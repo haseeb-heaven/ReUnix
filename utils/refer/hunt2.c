@@ -1,5 +1,7 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+
 # include "refer..c"
-static int *coord 0;
+static int *coord = 0;
 int hh[50]; extern int *hfreq, hfrflg, hcomp(), hexch();
 extern int prfreqs;
 
@@ -11,7 +13,7 @@ doquery(hpt, nhash, fb, nitem, qitem, master)
 {
 long k;
 union ptr prevdrop;
-int nf 0, best 0, nterm 0, i, g, j;
+int nf = 0, best = 0, nterm = 0, i, g, j;
 int *prevcoord;
 long lp;
 extern int lmaster, colevel, reached;

@@ -23,4 +23,4 @@ sys4.o \
 sys2.o \
 acct.o \
 text.o \
-ureg.o
+utab.o

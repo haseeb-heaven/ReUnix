@@ -1,20 +1,24 @@
-/ count subroutine calls during profiling
+// UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details.
+// Changes: Copyright (c) 1999 Robert Nordier. All rights reserved.
 
-.globl	mcount
-.comm	countbase,2
+// count subroutine calls during profiling
+
+.globl	mcount, countbase
+.comm	countbase,4
 
 mcount:
-	mov	(r0),r1
-	bne	1f
-	mov	countbase,r1
-	beq	2f
-	add	$6,countbase
-	mov	(sp),(r1)+
-	mov	r1,(r0)
+	mov	(eax),edx
+	test	edx,edx
+	jne	1f
+	mov	countbase,edx
+	test	edx,edx
+	je	2f
+	addl	$8,countbase
+	mov	(esp),ecx
+	mov	ecx,(edx)
+	add	$4,edx
+	mov	edx,(eax)
 1:
-	inc	2(r1)
-	bne	2f
-	inc	(r1)
+	incl	(edx)
 2:
-	rts	pc
-
+	ret

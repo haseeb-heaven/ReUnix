@@ -1,3 +1,6 @@
+/* UNIX V7 source code: see /COPYRIGHT or www.tuhs.org for details. */
+/* Changes: Copyright (c) 1999 Robert Nordier. All rights reserved. */
+
 /*
  * The user structure.
  * One allocated per process.
@@ -20,8 +23,7 @@ struct	user
 	int	u_fper;			/* FP error register */
 	int	u_fpsaved;		/* FP regs saved for this proc */
 	struct {
-		int	u_fpsr;		/* FP status register */
-		double	u_fpregs[6];	/* FP registers */
+		char u_fpstat[108];	/* FP state */
 	} u_fps;
 	char	u_segflg;		/* IO flag: 0:user D; 1:system; 2:user I */
 	char	u_error;		/* return error code */
@@ -33,12 +35,14 @@ struct	user
 	int	*u_ap;			/* pointer to arglist */
 	union {				/* syscall return values */
 		struct	{
-			int	r_val1;
-			int	r_val2;
-		};
+			int	val1;
+			int	val2;
+		} u_r0;
 		off_t	r_off;
 		time_t	r_time;
 	} u_r;
+#define r_val1 u_r0.val1
+#define r_val2 u_r0.val2
 	caddr_t	u_base;			/* base address for IO */
 	unsigned int u_count;		/* bytes remaining for IO */
 	off_t	u_offset;		/* offset in file for IO */
@@ -48,8 +52,7 @@ struct	user
 	caddr_t	u_dirp;			/* pathname pointer */
 	struct direct u_dent;		/* current directory entry */
 	struct inode *u_pdir;		/* inode of parent directory of dirp */
-	int	u_uisa[16];		/* prototype of segmentation addresses */
-	int	u_uisd[16];		/* prototype of segmentation descriptors */
+	int	u_utab[4];		/* XXX */
 	struct file *u_ofile[NOFILE];	/* pointers to file structures of open files */
 	char	u_pofile[NOFILE];	/* per-process flags of open files */
 	int	u_arg[5];		/* arguments to current system call */
