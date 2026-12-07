@@ -1,17 +1,17 @@
 # ReUnix V7 acquisition and bring-up plan
 
-This document turns the links in `REUNIX.MD` into a controlled acquisition process. Downloads are kept outside the initial Git history unless their license, size, and provenance are reviewed. Local files live under `vendor/`, which is intentionally ignored by Git.
+This document turns the links in `REUNIX.MD` into a controlled acquisition process. Downloads are kept outside the initial Git history unless their license, size, and provenance are reviewed. Local files live under `reunix-materials/`, which is intentionally ignored by Git.
 
 ## Acquired locally
 
 | Material | Source | Local path | SHA-256 / status |
 |---|---|---|---|
-| V7/x86 source archive | <https://www.nordier.com/v7x86/v7x86-0.8a-all.tar.xz> | `vendor/upstream/v7x86-0.8a-all.tar.xz` | `05236c3635af5cdf1e70bc97b466964fa727e434dd4b80b97d3d85aae84329a7` |
-| V7/x86 reference VM | <https://www.nordier.com/v7x86/releases/v7x86-0.8a-vm.zip> | `vendor/upstream/v7x86-0.8a-vm.zip` | `2813bdab1def102a268576c681313cefc423b5b0db45926d34ce3ae7c29c7b43` |
-| V7 source browser | <https://www.tuhs.org/cgi-bin/utree.pl?file=V7> | `vendor/upstream/v7-reference.html` | `0600eac50d4b9ccb5bfcfaf925a1e44c0cb6aa8b01870069a131ec7b11141e9e` |
-| Nuklear | <https://github.com/Immediate-Mode-UI/Nuklear> | `vendor/third_party/nuklear` | shallow clone; pin commit before use |
-| stb | <https://github.com/nothings/stb> | `vendor/third_party/stb` | shallow clone; pin commit before use |
-| uthash | <https://github.com/troydhanson/uthash> | `vendor/third_party/uthash` | shallow clone; pin commit before use |
+| V7/x86 source archive | <https://www.nordier.com/v7x86/v7x86-0.8a-all.tar.xz> | `reunix-materials/upstream/v7x86-0.8a-all.tar.xz` | `05236c3635af5cdf1e70bc97b466964fa727e434dd4b80b97d3d85aae84329a7` |
+| V7/x86 reference VM | <https://www.nordier.com/v7x86/releases/v7x86-0.8a-vm.zip> | `reunix-materials/upstream/v7x86-0.8a-vm.zip` | `2813bdab1def102a268576c681313cefc423b5b0db45926d34ce3ae7c29c7b43` |
+| V7 source browser | <https://www.tuhs.org/cgi-bin/utree.pl?file=V7> | `reunix-materials/upstream/v7-reference.html` | `0600eac50d4b9ccb5bfcfaf925a1e44c0cb6aa8b01870069a131ec7b11141e9e` |
+| Nuklear | <https://github.com/Immediate-Mode-UI/Nuklear> | `reunix-materials/third_party/nuklear` | shallow clone; pin commit before use |
+| stb | <https://github.com/nothings/stb> | `reunix-materials/third_party/stb` | shallow clone; pin commit before use |
+| uthash | <https://github.com/troydhanson/uthash> | `reunix-materials/third_party/uthash` | shallow clone; pin commit before use |
 
 ## Unavailable link
 
