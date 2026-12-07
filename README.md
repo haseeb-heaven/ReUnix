@@ -28,6 +28,7 @@ ReUnix is a full modern desktop operating-system reimplementation of the origina
 - A graphical desktop, compositor, window manager, terminal, file manager, launcher, and settings tools.
 - The original shell, utilities, process model, filesystem semantics, and command-line workflow.
 - A disciplined C11 codebase with reproducible builds and historical change tracking.
+- A long-term 64-bit evolution plan after the 32-bit foundation reaches stable release quality.
 
 The project is being built in vertical slices: every layer must be bootable, testable, and useful before the next layer expands.
 

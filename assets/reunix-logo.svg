@@ -7,6 +7,6 @@
   <path d="M75 182h93" stroke="#d68b4c" stroke-width="7" stroke-linecap="round"/>
   <text x="252" y="132" fill="#f0ead6" font-family="Georgia,serif" font-size="82" letter-spacing="2">ReUnix</text>
   <text x="258" y="171" fill="#d68b4c" font-family="monospace" font-size="19" letter-spacing="1">UNIX REMASTERED FOR MODERN DESKTOP OS</text>
-  <text x="258" y="198" fill="#9fb3c8" font-family="monospace" font-size="16" letter-spacing="4">V7 · IA-32 · PURE C</text>
+  <text x="258" y="198" fill="#9fb3c8" font-family="monospace" font-size="16" letter-spacing="4">V7 · 32-BIT OS · PURE C</text>
 </svg>
 
