@@ -36,3 +36,6 @@ reunix-materials/
 
 # Local project brief
 REUNIX.MD
+
+# x86 boot image build output
+build-x86/
