@@ -1,0 +1,39 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#include <stdio.h>
+#include <string.h>
+
+#include "test_harness.h"
+
+void ude_test_framebuffer(void);
+
+typedef struct ude_test_entry {
+    const char *name;
+    void (*run)(void);
+} ude_test_entry;
+
+static const ude_test_entry test_entries[] = {
+    {"framebuffer", ude_test_framebuffer},
+};
+
+int main(int argc, char **argv)
+{
+    const char *requested_suite = argc > 1 ? argv[1] : "all";
+    int executed_count = 0;
+
+    for (size_t index = 0; index < sizeof(test_entries) / sizeof(test_entries[0]); index++) {
+        if (strcmp(requested_suite, "all") != 0 &&
+            strcmp(requested_suite, test_entries[index].name) != 0)
+            continue;
+
+        test_entries[index].run();
+        executed_count++;
+    }
+
+    if (executed_count == 0) {
+        fprintf(stderr, "unknown test suite: %s\n", requested_suite);
+        return 2;
+    }
+
+    return ude_test_finish(requested_suite);
+}

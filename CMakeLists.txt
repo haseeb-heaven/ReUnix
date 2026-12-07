@@ -12,6 +12,10 @@ add_executable(reunix-info
 )
 target_include_directories(reunix-info PRIVATE include)
 
+add_subdirectory(gui/ude)
+
 enable_testing()
+add_subdirectory(tests/ude)
+
 add_test(NAME reunix-info-smoke COMMAND reunix-info)
 
