@@ -56,22 +56,39 @@ this scheme.
 
 ## Verified launch record
 
-On 2026-12-08 the upstream `reunix-v7x86-0.8a.iso` was started under
-`qemu-system-x86_64` with a serial log and VGA screendumps:
+On 2026-12-08 the upstream `reunix-v7x86-0.8a.iso` was started headlessly under
+QEMU with a serial log, a monitor socket, and VGA screendumps:
 
 ```sh
-qemu-system-x86_64 -m 512 \
+qemu-system-i386 -M pc -m 16M \
   -cdrom reunix-materials/boot-images/reunix-v7x86-0.8a.iso \
   -boot d -vga std -display none \
-  -serial file:serial.log \
-  -monitor unix:monitor.sock,server,nowait
+  -serial file:/tmp/rxqemu/serial.log \
+  -monitor unix:/tmp/rxqemu/monitor.sock,server,nowait \
+  -pidfile /tmp/rxqemu/qemu.pid -daemonize
 ```
 
-Result: the guest reached the U7/x86 installation menu ("Install? Yes / No"),
-screendumps at 20 s, 60 s, and 100 s were identical, and `serial.log` stayed
-empty because the image drives VGA text output only. This confirms the upstream
-baseline boots; it contains no UDE code and therefore does not demonstrate a
-desktop session.
+Interactive steps were driven over the monitor socket with
+`sendkey` and verified with `screendump`:
+
+| Step | Screenshot | Observed |
+| --- | --- | --- |
+| 15 s after boot | `shot-15s.ppm` | U7/x86 "Info" panel with the "Install? Yes / No" menu |
+| 30 s after boot | `shot-30s.ppm` | Same installer screen, unchanged |
+| `down`, `ret` | `shot-shell.ppm` | "You have chosen to exit", "Exit to shell? Yes / No" |
+| `ret` | `shot-prompt.ppm` | Live Bourne shell prompt `#` |
+| `echo hello-from-v7` | `shot-echo.ppm` | Shell echoed the command and printed `hello-from-v7` |
+
+`serial.log` stayed empty (0 bytes) for the whole session because the image
+drives VGA text output only, so `screendump` is the authoritative evidence
+channel here.
+
+What this proves: the historical V7/x86 baseline boots, the V7 Bourne shell
+runs, and V7 commands execute inside the emulator.
+
+What this does not prove: the image contains no UDE code and no ReUnix code, so
+it demonstrates neither the desktop nor a graphical session. A ReUnix image named
+`reunix-0.0.1-x86.iso` that boots into UDE does not exist yet.
 
 ## Scope guard
 

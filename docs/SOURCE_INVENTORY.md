@@ -1,26 +1,68 @@
-# V7/x86 source inventory
+# Original V7 source inventory
 
-The extracted V7/x86 source archive contains the complete working source boundary needed for the first bring-up. It is local under `reunix-materials/extracted/v7x86-source/source-tree/` and remains ignored until its upstream license and import strategy are reviewed.
+The original Research Unix V7 source is imported directly into the repository
+root so it is easy to read and use. It is marked **Original V7 Unix Code**, not
+ReUnix code.
 
-A separate original-V7 mirror is also held at `reunix-materials/upstream/original-v7-v7-src/`, with an archive at `reunix-materials/upstream/original-v7-v7-src-c791eee.tar`. The mirror reports a case-collision warning on the current case-insensitive host filesystem, so the archive is the lossless preservation artifact for names such as `ssA`/`ssa`.
+| ReUnix path | Original V7 path | Files | Contents |
+| --- | --- | ---: | --- |
+| `kernel/` | `usr/sys/` | 107 | kernel core, system calls, drivers, configuration, kernel headers |
+| `userland/` | `usr/include/`, `usr/src/lib{c,m,dbm,mp,F77,I77,fpsim,plot}/` | 402 | public headers, C library, math and support libraries, startup code, system-call stubs |
+| `utils/` | `usr/src/cmd/` minus `sh/`, plus `usr/src/games/` | 718 | commands, development tools, text processing, games |
+| `shell/` | `usr/src/cmd/sh/` | 31 | the Bourne shell |
+
+Total: 1258 imported source files. Each directory also contains one
+`NOTICE.md` that marks its contents; those four notices are the only files in
+the four directories that are not original V7 code.
 
 ## Kernel and machine layer
 
-- `usr/sys/` — kernel source, device code, configuration, machine headers, and system headers.
-- `usr/boot/` — master boot record and PC boot assembly.
-- `usr/include/` — V7/V7x86 public headers and ABI definitions.
-- `usr/lib/` — system libraries, startup objects, and runtime support.
+- `kernel/sys/` — system-call table (`sysent.c`), system-call implementations
+  (`sys1.c` through `sys4.c`), trap and system-call entry (`trap.c`), process
+  and inode code, pipes, signals, `exec`, and the scheduler.
+- `kernel/dev/` — block and character device drivers.
+- `kernel/h/` — kernel headers, including `param.h`, `systm.h`, and `user.h`.
+- `kernel/conf/` — configuration files and configuration scripts.
+- `kernel/40/` — the V7 `40` bootstrap and link kit.
 
-## Original userland
+## Userland
 
-- `usr/src/cmd/sh/` — original V7 shell source.
-- `usr/src/cmd/` — original commands and development tools, including `as`, `cpp`, `make`, `sed`, `awk`, `lex`, `yacc`, `troff`, and more.
-- `usr/src/libc/` — C runtime and system-call stubs.
-- `usr/src/games/` — historical games and examples.
-- `usr/ucb/` — V7/UCB user programs such as `vi`, `ex`, and `more`.
-- `usr/doc/` and `usr/man/` — historical documentation where included.
+- `userland/include/` — V7 public headers such as `stdio.h`, `sys/`, and
+  `a.out.h`.
+- `userland/libc/` — C runtime, `crt0`, and the `sys/` directory where each
+  assembly file is the userland stub for one system call.
+- `userland/libm/`, `libdbm/`, `libmp/`, `libF77/`, `libI77/`, `libfpsim/`,
+  `libplot/` — the historical support libraries under their original names.
+
+## Commands and shell
+
+- `utils/` — flattened command set. Command directories keep their names, so
+  `awk/` is V7 `usr/src/cmd/awk/` and `games/` is V7 `usr/src/games/`.
+- `shell/` — the flattened Bourne shell sources, including `main.c`, `xec.c`,
+  `expand.c`, and `builtin.c`.
+
+## Pruning rule
+
+Only source code was imported. Compiled objects, old `.a` archives, PDP-11
+executables, prebuilt `unix` kernel images, manuals, dictionaries, and spool
+data were left out. Some upstream files are archives of C source, such as
+`usr/src/libplot/*.c.a`; they are archives rather than plain source and were not
+imported.
+
+## Verification
+
+`vendor/unix-v7/PROVENANCE.md` maps every directory to its V7 source path.
+`vendor/unix-v7/MANIFEST.sha256` lists the SHA-256 digest of all 1258 imported
+files with repository-root-relative paths. Verify the import with:
+
+```sh
+shasum -a 256 -c vendor/unix-v7/MANIFEST.sha256
+```
+
+The `vendor-v7-sources` C test checks the same manifest at test time.
 
 ## Import rule
 
-Import the source as a pristine snapshot first. Build and boot that snapshot before C11 modernization. Keep original files and headers unchanged; place ReUnix changes in downstream copies, new adapters, or reviewable patches. Preserve `COPYRIGHT`, `usr/release/LICENSE`, `README`, and `RELNOTES` alongside the imported source.
-
+Fielded source stays unmodified. Keep every imported file byte-identical to
+upstream, put ReUnix changes in new files, adapters, or reviewable patches, and
+record each change to a historical file in `HISTORICAL_CHANGES.md`.

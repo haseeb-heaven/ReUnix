@@ -46,13 +46,15 @@ The project is being built in vertical slices: every layer must be bootable, tes
 
 ```text
 ReUnix/
-├── kernel/       IA-32 kernel, drivers, interrupts, memory, filesystem
+├── kernel/       Original V7 Unix Code: V7 kernel, system calls, drivers, configuration
+├── userland/     Original V7 Unix Code: V7 headers, C library, support libraries, stubs
+├── utils/        Original V7 Unix Code: V7 commands, tools, games
+├── shell/        Original V7 Unix Code: V7 Bourne shell
 ├── gui/          UDE (Unix Desktop Environment), compositor, windows, terminal, file manager
-├── user/         Modernized and new user-space programs
-├── vendor/       Local upstream sources and reviewed third-party dependencies
 ├── include/      Public C interfaces and version definitions
 ├── src/          Host-side tools and bootstrap utilities
 ├── tests/        Build, behavior, and regression tests
+├── vendor/       Upstream provenance, checksum manifests, reviewed third-party dependencies
 ├── docs/         Architecture, acquisition, bring-up, and historical records
 └── assets/       Project branding and documentation graphics
 ```
@@ -71,7 +73,7 @@ Expected banner:
 ```text
 ReUnix foundation — historical Thompson-Ritchie Kernel attribution
 Desktop and system work derived from historical Unix V7
-Version: 0.0.1-alpha
+Version: 0.0.2-alpha
 Architecture: IA-32
 ```
 

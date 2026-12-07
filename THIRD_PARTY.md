@@ -8,7 +8,18 @@ ReUnix distinguishes new project code from historical and third-party material.
 - V7/x86 source archive: <https://www.nordier.com/v7x86/v7x86-0.8a-all.tar.xz>
 - Original Unix V7 source reference: <https://www.tuhs.org/cgi-bin/utree.pl?file=V7>
 
-The source foundation has not yet been imported into this initial bootstrap. When it is imported, its original copyright and licensing notices will be preserved verbatim and its exact revision will be recorded here.
+## Imported historical foundation
+
+The original Research Unix V7 source tree is imported verbatim at the repository root:
+
+- `kernel/` — V7 kernel, system calls, drivers, configuration, and headers.
+- `userland/` — V7 C library, support libraries, startup code, and public headers.
+- `utils/` — V7 commands, tools, and games.
+- `shell/` — V7 Bourne shell.
+
+The import maps every directory to its V7 source path and records exact upstream revision data in `vendor/unix-v7/PROVENANCE.md`. The `vendor-v7-sources` C test verifies the manifest and the markers on each imported directory.
+
+The original copyright and licensing notices are preserved verbatim inside the imported files. No historical file has been modified during the import; the only files that are not original V7 code are the four `NOTICE.md` markers.
 
 ## New ReUnix code
 

@@ -24,6 +24,23 @@ ReUnix is the project. Unix V7 (Research Unix V7) is the historical lineage it p
 - The current bring-up track is 32-bit x86 only; do not add ARM, x86-64, or architecture abstraction work yet.
 - Do not claim a feature is bootable or functional until it has been tested in the documented environment.
 
+## Repository layout
+
+- `kernel/` — Original V7 Unix Code: V7 kernel, system calls, drivers, configuration, and headers (`usr/sys/`).
+- `userland/` — Original V7 Unix Code: V7 public headers, C library, support libraries, startup code, and system-call stubs.
+- `utils/` — Original V7 Unix Code: V7 commands, tools, and games (`usr/src/cmd/` minus `sh/` and `usr/src/games/`).
+- `shell/` — Original V7 Unix Code: the V7 Bourne shell (`usr/src/cmd/sh/`).
+- `gui/ude/` — ReUnix UDE desktop implementation.
+- `include/reunix/` — public ReUnix C interfaces.
+- `src/` — host-side ReUnix C tools.
+- `tests/` — ReUnix C tests.
+- `vendor/` — upstream provenance boundary and checksum manifests.
+- `demo/` — boot feasibility demo.
+- `assets/` — logo and project assets.
+- `docs/` — plans and technical records.
+
+The historical source directories keep original file names and contents verbatim; each carries a `NOTICE.md` marking it as Original V7 Unix Code. ReUnix code carries a project header such as `/* ReUnix project code; not part of original Research Unix V7. */`.
+
 ## Validation
 
 Run:
@@ -52,7 +69,7 @@ Before every push, review the change with the OpenQodex skill. Check staged diff
 
 - `develop` is the primary working and integration branch.
 - `master` is the stable public branch.
-- Use `feature/*` branches for focused work.
+- Use `feature/*` branches for focused work, for example `feature/<topic>`.
 - Keep commits atomic and use descriptive conventional commit messages.
 - Before editing, register work with Concord when its client is available; before finishing, publish the outcome and test results.
 

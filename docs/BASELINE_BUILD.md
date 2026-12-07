@@ -2,20 +2,43 @@
 
 ## Current ReUnix bootstrap
 
-Passed on the development host:
+Passed on the development host on 2026-12-08:
+
+```sh
+cmake -S . -B build
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
 
 ```text
-cmake -S . -B build
-cmake --build build
-ctest --test-dir build --output-on-failure
-1/1 test passed
+-- ReUnix version 0.0.2-alpha (image reunix-0.0.2-x86.iso)
+100% tests passed out of 11
+```
+
+The same suite runs under plain `make`:
+
+```sh
+make -j4
+make test
+```
+
+```text
+PASS all
+PASS vendor
+```
+
+Coverage is opt-in and uses LLVM source-based instrumentation:
+
+```sh
+cmake -S . -B build-cov -DREUNIX_ENABLE_COVERAGE=ON
+cmake --build build-cov --target coverage
 ```
 
 ## Original V7/x86 source
 
 The V7/x86 `usr/bin/buildall` script is designed to run inside the V7 environment. It expects the historical `ar`, `as`, `cc`, `ld`, `sh`, filesystem layout, and installed `/usr` tree, so it cannot be run as a normal host build script without first booting the V7 image or reconstructing its original cross-build toolchain.
 
-The original source is complete in the local materials kit, including `usr/sys`, `usr/boot`, `usr/src/cmd`, `usr/src/libc`, headers, libraries, shell, utilities, and documentation.
+The original source is now imported at the repository root in `kernel/`, `userland/`, `utils/`, and `shell/`, and checked by `vendor-v7-sources`. Building it still requires the native V7 environment; the import itself is verified, not compiled.
 
 ## C11 modernization probe
 

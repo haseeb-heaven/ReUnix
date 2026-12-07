@@ -4,7 +4,10 @@ ReUnix is built from the original Research Unix lineage outward. The original ke
 
 ## Required layers
 
-1. **Original Research Unix V7** — preserve the historical kernel, shell, commands, libraries, headers, documentation, and userland behavior in a pristine source snapshot. Historical notices remain verbatim.
+1. **Original Research Unix V7** — preserved at the repository root in
+   `kernel/`, `userland/`, `utils/`, and `shell/`, byte-identical to upstream and
+   marked by a `NOTICE.md` in each directory. `vendor/unix-v7/PROVENANCE.md`
+   records the mapping and `vendor/unix-v7/MANIFEST.sha256` records checksums.
 2. **V7/x86 port** — preserve Robert Nordier’s IA-32 boot, compiler, assembly, device, and hardware adaptations separately from original V7.
 3. **ReUnix compatibility and hardware layer** — add C11 modernization, framebuffer, keyboard, mouse, storage, boot, and compatibility code as isolated adapters or new files.
 4. **UDE (Unix Desktop Environment)** — build the desktop, terminal, file manager, launcher, and window manager above the existing V7 process and userland model.

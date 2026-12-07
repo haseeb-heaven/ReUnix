@@ -1,7 +1,7 @@
 # ReUnix + UDE end-to-end implementation plan
 
-> **Status:** materials-ready execution plan for the 32-bit x86 implementation track.
->
+> **Status:** execution plan for the 32-bit x86 implementation track. Progress through 2026-12-08: original V7 source imported into `kernel/`, `userland/`, `utils/`, and `shell/` with provenance checks; UDE core modules (framebuffer, font, compositor, WM, input, themes, host platform, file manager, terminal) implemented in C11 and covered by the CMake and plain-make test suites; end-to-end desktop session test and screenshot evidence added; `0.0.2-alpha` version metadata committed.
+
 > **Product name:** ReUnix
 >
 > **Desktop name:** UDE — Unix Desktop Environment
