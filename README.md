@@ -30,6 +30,8 @@ ReUnix is a full modern desktop operating-system reimplementation of the origina
 - A disciplined C11 codebase with reproducible builds and historical change tracking.
 - A long-term 64-bit evolution plan after the 32-bit foundation reaches stable release quality.
 
+The current implementation and boot materials are strictly for 32-bit x86. Do not add ARM, x86-64, or other architecture support to the current bring-up track.
+
 The project is being built in vertical slices: every layer must be bootable, testable, and useful before the next layer expands.
 
 ## Project direction
@@ -83,6 +85,7 @@ Architecture: IA-32
 7. Validate historical behavior and document every justified deviation.
 
 See [docs/ACQUISITION_PLAN.md](docs/ACQUISITION_PLAN.md) for the complete source acquisition and bring-up plan.
+See [docs/BOOTABLE_IMAGE.md](docs/BOOTABLE_IMAGE.md) for the current ISO, disk-image, and QEMU validation workflow.
 
 ## Attribution
 

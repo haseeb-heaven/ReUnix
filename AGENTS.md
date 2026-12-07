@@ -12,6 +12,7 @@ ReUnix is a pure-C research project focused on preserving Research Unix V7 while
 - Record every historical behavior change in `HISTORICAL_CHANGES.md`.
 - Prefer drivers, adapters, and new files over invasive edits to historical code.
 - Target IA-32 first; do not silently change the architecture to x86-64.
+- The current bring-up track is 32-bit x86 only; do not add ARM, x86-64, or architecture abstraction work yet.
 - Do not claim a feature is bootable or functional until it has been tested in the documented environment.
 
 ## Validation

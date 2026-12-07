@@ -26,6 +26,9 @@ compile_commands.json
 vendor/upstream/*
 vendor/third_party/*
 
+# Complete local bring-up materials; tracked manifest lives in docs.
+reunix-materials/
+
 
 # Local project brief
 REUNIX.MD

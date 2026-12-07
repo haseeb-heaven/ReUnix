@@ -1,0 +1,45 @@
+# ReUnix complete local materials kit
+
+The ignored `reunix-materials/` directory is the local bring-up kit for building and studying ReUnix. It is intentionally excluded from Git because it contains upstream archives, VM images, cloned repositories, and nested metadata. This manifest is the tracked source of truth for what belongs there.
+
+## Required materials
+
+| Material | Source | Expected local location |
+|---|---|---|
+| V7/x86 all-source archive | <https://www.nordier.com/v7x86/v7x86-0.8a-all.tar.xz> | `reunix-materials/upstream/v7x86-0.8a-all.tar.xz` |
+| V7/x86 reference VM | <https://www.nordier.com/v7x86/releases/v7x86-0.8a-vm.zip> | `reunix-materials/upstream/v7x86-0.8a-vm.zip` |
+| V7 source browser snapshot | <https://www.tuhs.org/cgi-bin/utree.pl?file=V7> | `reunix-materials/upstream/v7-reference.html` |
+| Nuklear | <https://github.com/Immediate-Mode-UI/Nuklear> | `reunix-materials/third_party/nuklear/` |
+| stb | <https://github.com/nothings/stb> | `reunix-materials/third_party/stb/` |
+| uthash | <https://github.com/troydhanson/uthash> | `reunix-materials/third_party/uthash/` |
+| klib link from original brief | <https://github.com/WangYicheng/klib> | unavailable: repository returned 404 |
+
+## Bootable outputs
+
+| Output | Local location | Use |
+|---|---|---|
+| V7/x86 ISO | `reunix-materials/boot-images/reunix-v7x86-0.8a.iso` | QEMU CD boot, VM optical media, or physical disc |
+| V7/x86 boot image | `reunix-materials/boot-images/v7x86-0.8a-boot.img` | Legacy boot/image experiments |
+| Reference VM disk | `reunix-materials/extracted/v7x86-vm/v7x86-0.8a-vm/hd0.img` | Reference VM disk for the supplied emulator configs |
+
+## Checksums
+
+Current downloaded archive checksums:
+
+```text
+05236c3635af5cdf1e70bc97b466964fa727e434dd4b80b97d3d85aae84329a7  reunix-materials/upstream/v7x86-0.8a-all.tar.xz
+2813bdab1def102a268576c681313cefc423b5b0db45926d34ce3ae7c29c7b43  reunix-materials/upstream/v7x86-0.8a-vm.zip
+0600eac50d4b9ccb5bfcfaf925a1e44c0cb6aa8b01870069a131ec7b11141e9e  reunix-materials/upstream/v7-reference.html
+```
+
+Before using a new upstream revision, record its exact commit or checksum and inspect its license. Do not execute downloaded files directly on the host; boot VM material only through an isolated, documented QEMU invocation.
+
+## Host prerequisites
+
+- Clang/LLVM and LLD with IA-32 support.
+- CMake and Make.
+- QEMU `qemu-system-i386`.
+- `xz`, `unzip`, Git, and GitHub CLI.
+
+All prerequisites are present on the current development host. The current CMake smoke test is the only automated build in this bootstrap; the V7/x86 baseline must be built and booted in the next bring-up phase.
+
