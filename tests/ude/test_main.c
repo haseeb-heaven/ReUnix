@@ -8,6 +8,7 @@
 void ude_test_compositor(void);
 void ude_test_framebuffer(void);
 void ude_test_platform_and_file_manager(void);
+void ude_test_terminal(void);
 void ude_test_window_manager(void);
 void ude_test_input_queue(void);
 
@@ -20,6 +21,7 @@ static const ude_test_entry test_entries[] = {
     {"compositor", ude_test_compositor},
     {"framebuffer", ude_test_framebuffer},
     {"platform-file-manager", ude_test_platform_and_file_manager},
+    {"terminal", ude_test_terminal},
     {"window-manager", ude_test_window_manager},
     {"input-queue", ude_test_input_queue},
 };

@@ -6,6 +6,7 @@ add_executable(ude-tests
     test_compositor.c
     test_framebuffer.c
     test_platform.c
+    test_terminal.c
     test_wm.c
 )
 
@@ -19,3 +20,4 @@ add_test(NAME ude-window-manager COMMAND ude-tests window-manager)
 add_test(NAME ude-input-queue COMMAND ude-tests input-queue)
 add_test(NAME ude-compositor COMMAND ude-tests compositor)
 add_test(NAME ude-platform-file-manager COMMAND ude-tests platform-file-manager)
+add_test(NAME ude-terminal COMMAND ude-tests terminal)

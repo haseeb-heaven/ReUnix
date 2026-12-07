@@ -18,6 +18,7 @@ UDE_CORE_SOURCES := \
 	gui/ude/font.c \
 	gui/ude/input.c \
 	gui/ude/platform_host.c \
+	gui/ude/terminal.c \
 	gui/ude/theme.c \
 	gui/ude/wm.c
 
@@ -29,6 +30,7 @@ UDE_TEST_SOURCES := \
 	tests/ude/test_harness.c \
 	tests/ude/test_main.c \
 	tests/ude/test_platform.c \
+	tests/ude/test_terminal.c \
 	tests/ude/test_wm.c
 
 UDE_TEST_OBJECTS := $(UDE_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)
