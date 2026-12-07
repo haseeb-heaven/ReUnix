@@ -7,6 +7,7 @@ add_executable(ude-tests
     test_framebuffer.c
     test_platform.c
     test_terminal.c
+    test_version.c
     test_windows.c
     test_wm.c
 )
@@ -15,7 +16,10 @@ target_link_libraries(ude-tests PRIVATE ude_host)
 target_include_directories(ude-tests PRIVATE ${CMAKE_SOURCE_DIR}/include)
 target_compile_definitions(ude-tests PRIVATE
     UDE_TEST_OUTPUT_DIR="${CMAKE_CURRENT_BINARY_DIR}"
+    REUNIX_VERSION_FILE="${CMAKE_SOURCE_DIR}/VERSION"
 )
+
+add_test(NAME reunix-version COMMAND ude-tests version)
 
 
 add_test(NAME ude-framebuffer COMMAND ude-tests framebuffer)

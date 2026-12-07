@@ -1,10 +1,14 @@
 #ifndef REUNIX_VERSION_H
 #define REUNIX_VERSION_H
 
-#define REUNIX_NAME "ReUnix V7"
-#define REUNIX_VERSION "0.1.0"
+#define REUNIX_NAME "ReUnix"
+#define REUNIX_LINEAGE "Unix V7"
+#define REUNIX_VERSION_MAJOR 0
+#define REUNIX_VERSION_MINOR 0
+#define REUNIX_VERSION_PATCH 1
+#define REUNIX_VERSION_STAGE "alpha"
+#define REUNIX_VERSION "0.0.1-alpha"
 #define REUNIX_KERNEL_IDENTITY "Thompson-Ritchie Kernel"
 #define REUNIX_ARCHITECTURE "IA-32"
 
 #endif
-

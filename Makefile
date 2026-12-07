@@ -10,6 +10,7 @@ override CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror
 override CPPFLAGS += -Igui/ude/include -Iinclude -Itests/ude
 override CPPFLAGS += -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE=1
 override CPPFLAGS += -DUDE_TEST_OUTPUT_DIR=\"$(CURDIR)/$(BUILD_DIR)/tests\"
+override CPPFLAGS += -DREUNIX_VERSION_FILE=\"$(CURDIR)/VERSION\"
 
 UDE_CORE_SOURCES := \
 	gui/ude/compositor.c \
@@ -33,6 +34,7 @@ UDE_TEST_SOURCES := \
 	tests/ude/test_main.c \
 	tests/ude/test_platform.c \
 	tests/ude/test_terminal.c \
+	tests/ude/test_version.c \
 	tests/ude/test_windows.c \
 	tests/ude/test_wm.c
 
