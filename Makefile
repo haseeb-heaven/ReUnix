@@ -44,6 +44,8 @@ UDE_TEST_OBJECTS := $(UDE_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)
 
 VENDOR_TEST_SOURCES := \
 	tests/ude/test_harness.c \
+	tests/vendor/sha256.c \
+	tests/vendor/test_sha256.c \
 	tests/vendor/test_v7_sources.c
 
 VENDOR_TEST_OBJECTS := $(VENDOR_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)

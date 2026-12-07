@@ -27,7 +27,7 @@ static void paint_panel(void *context, ude_framebuffer *framebuffer)
 {
     ude_rect panel = ude_rect_make(0, framebuffer->height - UDE_PANEL_HEIGHT, framebuffer->width,
                                    UDE_PANEL_HEIGHT);
-    const char *label = "UDE 0.0.1";
+    const char *label = "UDE 0.0.2";
 
     (void)context;
     ude_fb_fill_rect(framebuffer, panel, (ude_color){16, 24, 34});

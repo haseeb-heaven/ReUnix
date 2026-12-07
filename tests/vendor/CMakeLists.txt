@@ -1,11 +1,16 @@
 # ReUnix project code; not part of original Research Unix V7.
 
 add_executable(vendor-tests
+    sha256.c
+    test_sha256.c
     test_v7_sources.c
     ../ude/test_harness.c
 )
 
-target_include_directories(vendor-tests PRIVATE ../ude)
+target_include_directories(vendor-tests PRIVATE
+    ../ude
+    ${CMAKE_SOURCE_DIR}/tests/vendor
+)
 target_compile_definitions(vendor-tests PRIVATE
     REUNIX_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
 )
