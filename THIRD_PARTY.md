@@ -14,3 +14,7 @@ The source foundation has not yet been imported into this initial bootstrap. Whe
 
 New code in this repository is MIT-licensed unless a file says otherwise. The MIT license does not alter historical or third-party terms.
 
+## Compatibility policy
+
+The listed GUI libraries are optional candidates, not replacements for the original V7 kernel or userland. ReUnixUI may adapt them only when their dependencies fit the 32-bit x86 runtime and their original licenses are preserved.
+

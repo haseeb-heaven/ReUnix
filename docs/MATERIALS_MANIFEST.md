@@ -12,6 +12,7 @@ The ignored `reunix-materials/` directory is the local bring-up kit for building
 | Nuklear | <https://github.com/Immediate-Mode-UI/Nuklear> | `reunix-materials/third_party/nuklear/` |
 | stb | <https://github.com/nothings/stb> | `reunix-materials/third_party/stb/` |
 | uthash | <https://github.com/troydhanson/uthash> | `reunix-materials/third_party/uthash/` |
+| microui | <https://github.com/rxi/microui> | `reunix-materials/third_party/microui/` at commit `0850aba860959c3e75fb3e97120ca92957f9d057` |
 | klib link from original brief | <https://github.com/WangYicheng/klib> | unavailable: repository returned 404 |
 
 ## Bootable outputs
