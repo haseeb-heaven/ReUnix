@@ -11,6 +11,7 @@ override CPPFLAGS += -Igui/ude/include -Iinclude -Itests/ude
 override CPPFLAGS += -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE=1
 override CPPFLAGS += -DUDE_TEST_OUTPUT_DIR=\"$(CURDIR)/$(BUILD_DIR)/tests\"
 override CPPFLAGS += -DREUNIX_VERSION_FILE=\"$(CURDIR)/VERSION\"
+override CPPFLAGS += -DREUNIX_SOURCE_ROOT=\"$(CURDIR)\"
 
 UDE_CORE_SOURCES := \
 	gui/ude/compositor.c \
@@ -41,12 +42,21 @@ UDE_TEST_SOURCES := \
 
 UDE_TEST_OBJECTS := $(UDE_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)
 
+VENDOR_TEST_SOURCES := \
+	tests/ude/test_harness.c \
+	tests/vendor/test_v7_sources.c
+
+VENDOR_TEST_OBJECTS := $(VENDOR_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)
+
 .PHONY: all test clean
 
-all: $(BUILD_DIR)/ude-tests $(BUILD_DIR)/reunix-info
+all: $(BUILD_DIR)/ude-tests $(BUILD_DIR)/vendor-tests $(BUILD_DIR)/reunix-info
 
 $(BUILD_DIR)/ude-tests: $(UDE_CORE_OBJECTS) $(UDE_TEST_OBJECTS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(UDE_CORE_OBJECTS) $(UDE_TEST_OBJECTS)
+
+$(BUILD_DIR)/vendor-tests: $(VENDOR_TEST_OBJECTS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
 
 $(BUILD_DIR)/reunix-info: $(BUILD_DIR)/src/reunix_info.o
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
@@ -55,12 +65,13 @@ $(BUILD_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c -o $@ $<
 
-test: $(BUILD_DIR)/ude-tests
+test: $(BUILD_DIR)/ude-tests $(BUILD_DIR)/vendor-tests
 	@mkdir -p $(BUILD_DIR)/tests
 	$(BUILD_DIR)/ude-tests all
+	$(BUILD_DIR)/vendor-tests
 
 clean:
 	rm -rf $(BUILD_DIR)
 
 -include $(UDE_CORE_OBJECTS:.o=.d) $(UDE_TEST_OBJECTS:.o=.d) \
-	$(BUILD_DIR)/src/reunix_info.d
+	$(VENDOR_TEST_OBJECTS:.o=.d) $(BUILD_DIR)/src/reunix_info.d

@@ -1,0 +1,226 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#include "test_harness.h"
+
+#ifndef REUNIX_SOURCE_ROOT
+#define REUNIX_SOURCE_ROOT "."
+#endif
+
+#define REUNIX_MANIFEST_PATH REUNIX_SOURCE_ROOT "/vendor/unix-v7/MANIFEST.sha256"
+#define REUNIX_MINIMUM_IMPORTED_FILES 1200
+#define REUNIX_MANIFEST_LINE_CAPACITY 1024
+
+static const char *const v7_source_directories[] = {
+    "kernel",
+    "userland",
+    "utils",
+    "shell",
+};
+
+static bool file_exists(const char *path)
+{
+    struct stat information;
+
+    return stat(path, &information) == 0 && S_ISREG(information.st_mode);
+}
+
+static bool file_contains(const char *path, const char *needle)
+{
+    char window[8192];
+    size_t needle_length = strlen(needle);
+    size_t retained_length = 0;
+    FILE *file;
+
+    if (needle_length == 0 || needle_length >= sizeof(window))
+        return false;
+
+    file = fopen(path, "rb");
+    if (file == NULL)
+        return false;
+
+    for (;;) {
+        size_t read_length = fread(window + retained_length, 1, sizeof(window) - 1 - retained_length, file);
+        size_t total_length = retained_length + read_length;
+
+        if (read_length == 0)
+            break;
+
+        window[total_length] = '\0';
+        if (strstr(window, needle) != NULL) {
+            fclose(file);
+            return true;
+        }
+
+        retained_length = total_length < needle_length ? total_length : needle_length - 1;
+        memmove(window, window + total_length - retained_length, retained_length);
+    }
+
+    fclose(file);
+    return false;
+}
+
+static bool read_manifest_path(char *line, char *path, size_t capacity)
+{
+    size_t length = strlen(line);
+    const char *separator;
+
+    while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r'))
+        line[--length] = '\0';
+
+    separator = strstr(line, "  ");
+    if (separator == NULL)
+        return false;
+
+    separator += 2;
+    if ((size_t)(separator - line) >= length || length >= capacity)
+        return false;
+
+    snprintf(path, capacity, "%s", separator);
+    return true;
+}
+
+static void test_manifest_lists_existing_files(void)
+{
+    char line[REUNIX_MANIFEST_LINE_CAPACITY];
+    char path[REUNIX_MANIFEST_LINE_CAPACITY];
+    char full_path[REUNIX_MANIFEST_LINE_CAPACITY * 2];
+    int entry_count = 0;
+    int missing_count = 0;
+    FILE *manifest = fopen(REUNIX_MANIFEST_PATH, "rb");
+
+    UDE_CHECK(manifest != NULL);
+    if (manifest == NULL)
+        return;
+
+    while (fgets(line, sizeof(line), manifest) != NULL) {
+        if (line[0] == '\0' || line[0] == '\n')
+            continue;
+
+        UDE_CHECK(read_manifest_path(line, path, sizeof(path)));
+        entry_count++;
+
+        snprintf(full_path, sizeof(full_path), "%s/%s", REUNIX_SOURCE_ROOT, path);
+        if (!file_exists(full_path))
+            missing_count++;
+    }
+
+    fclose(manifest);
+
+    if (missing_count > 0)
+        fprintf(stderr, "vendor: %d manifest entries are missing on disk\n", missing_count);
+
+    UDE_CHECK_EQUAL_INT(0, missing_count);
+    UDE_CHECK(entry_count >= REUNIX_MINIMUM_IMPORTED_FILES);
+}
+
+static void test_source_directories_are_marked(void)
+{
+    char path[REUNIX_MANIFEST_LINE_CAPACITY];
+
+    for (size_t index = 0;
+         index < sizeof(v7_source_directories) / sizeof(v7_source_directories[0]); index++) {
+        snprintf(path, sizeof(path), "%s/%s/NOTICE.md", REUNIX_SOURCE_ROOT,
+                 v7_source_directories[index]);
+        UDE_CHECK(file_exists(path));
+        UDE_CHECK(file_contains(path, "Original V7 Unix Code"));
+        UDE_CHECK(file_contains(path, "not ReUnix code"));
+    }
+}
+
+static void test_historical_entry_points_are_present(void)
+{
+    char path[REUNIX_MANIFEST_LINE_CAPACITY];
+
+    snprintf(path, sizeof(path), "%s/kernel/sys/sysent.c", REUNIX_SOURCE_ROOT);
+    UDE_CHECK(file_exists(path));
+    UDE_CHECK(file_contains(path, "int\talarm()"));
+
+    snprintf(path, sizeof(path), "%s/kernel/sys/trap.c", REUNIX_SOURCE_ROOT);
+    UDE_CHECK(file_exists(path));
+    UDE_CHECK(file_contains(path, "trap"));
+
+    snprintf(path, sizeof(path), "%s/kernel/sys/sys1.c", REUNIX_SOURCE_ROOT);
+    UDE_CHECK(file_exists(path));
+    UDE_CHECK(file_contains(path, "sys"));
+
+    snprintf(path, sizeof(path), "%s/shell/main.c", REUNIX_SOURCE_ROOT);
+    UDE_CHECK(file_exists(path));
+    UDE_CHECK(file_contains(path, "main("));
+
+    snprintf(path, sizeof(path), "%s/utils/cat.c", REUNIX_SOURCE_ROOT);
+    UDE_CHECK(file_exists(path));
+    UDE_CHECK(file_contains(path, "main("));
+
+    snprintf(path, sizeof(path), "%s/userland/include/stdio.h", REUNIX_SOURCE_ROOT);
+    UDE_CHECK(file_exists(path));
+    UDE_CHECK(file_contains(path, "FILE"));
+
+    snprintf(path, sizeof(path), "%s/userland/libc/sys/write.s", REUNIX_SOURCE_ROOT);
+    UDE_CHECK(file_exists(path));
+    UDE_CHECK(file_contains(path, "write"));
+}
+
+static bool directory_contains_foreign_marker(const char *directory, int *scanned_count)
+{
+    char command[REUNIX_MANIFEST_LINE_CAPACITY * 2];
+    char line[REUNIX_MANIFEST_LINE_CAPACITY];
+    char path[REUNIX_MANIFEST_LINE_CAPACITY * 2];
+    bool found = false;
+
+    snprintf(command, sizeof(command), "find \"%s/%s\" -type f -name 'NOTICE.md' -prune -o -type f -print",
+             REUNIX_SOURCE_ROOT, directory);
+
+    FILE *listing = popen(command, "r");
+
+    if (listing == NULL)
+        return false;
+
+    while (fgets(line, sizeof(line), listing) != NULL) {
+        size_t length = strlen(line);
+
+        while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r'))
+            line[--length] = '\0';
+
+        if (length == 0)
+            continue;
+
+        snprintf(path, sizeof(path), "%s", line);
+        (*scanned_count)++;
+        if (file_contains(path, "ReUnix project code"))
+            found = true;
+    }
+
+    pclose(listing);
+    return found;
+}
+
+static void test_imported_files_carry_no_project_header(void)
+{
+    for (size_t index = 0;
+         index < sizeof(v7_source_directories) / sizeof(v7_source_directories[0]); index++) {
+        int scanned_count = 0;
+
+        UDE_CHECK(!directory_contains_foreign_marker(v7_source_directories[index],
+                                                    &scanned_count));
+        UDE_CHECK(scanned_count > 0);
+    }
+}
+
+void reunix_test_v7_sources(void)
+{
+    test_manifest_lists_existing_files();
+    test_source_directories_are_marked();
+    test_historical_entry_points_are_present();
+    test_imported_files_carry_no_project_header();
+}
+
+int main(void)
+{
+    reunix_test_v7_sources();
+    return ude_test_finish("vendor");
+}
