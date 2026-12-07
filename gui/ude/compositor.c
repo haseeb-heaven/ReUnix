@@ -1,0 +1,224 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#include "ude/ude_compositor.h"
+
+#include <string.h>
+
+#include "ude/ude_font.h"
+
+static void ude_compositor_draw_title_button(ude_framebuffer *framebuffer, ude_rect area,
+                                             ude_wm_hit_region region, ude_color color)
+{
+    int center_x = area.x + area.width / 2;
+    int center_y = area.y + area.height / 2;
+    int half_size = area.width / 4;
+
+    switch (region) {
+    case UDE_WM_HIT_CLOSE_BUTTON:
+        for (int offset = -half_size; offset <= half_size; offset++) {
+            ude_fb_put_pixel(framebuffer, center_x + offset, center_y + offset, color);
+            ude_fb_put_pixel(framebuffer, center_x + offset, center_y - offset, color);
+        }
+        break;
+    case UDE_WM_HIT_MAXIMIZE_BUTTON:
+        ude_fb_draw_outline(framebuffer,
+                            ude_rect_make(center_x - half_size, center_y - half_size,
+                                          half_size * 2 + 1, half_size * 2 + 1),
+                            1, color);
+        break;
+    case UDE_WM_HIT_MINIMIZE_BUTTON:
+        ude_fb_draw_hline(framebuffer, center_x - half_size, center_y + half_size,
+                          half_size * 2 + 1, color);
+        break;
+    default:
+        break;
+    }
+}
+
+static void ude_compositor_draw_resize_corner(ude_framebuffer *framebuffer, ude_window *window,
+                                              ude_color color)
+{
+    ude_rect frame = window->frame;
+    int size = 12;
+
+    if (window->state != UDE_WINDOW_STATE_NORMAL || !window->resizable)
+        return;
+
+    for (int offset = 0; offset < size; offset += 3) {
+        for (int thickness = 0; thickness < 2; thickness++) {
+            ude_fb_put_pixel(framebuffer, frame.x + frame.width - 2 - offset,
+                             frame.y + frame.height - 2 - thickness, color);
+            ude_fb_put_pixel(framebuffer, frame.x + frame.width - 2 - thickness,
+                             frame.y + frame.height - 2 - offset, color);
+        }
+    }
+}
+
+void ude_compositor_init(ude_compositor *compositor, ude_framebuffer *framebuffer,
+                         ude_window_manager *windows, const ude_theme *theme)
+{
+    if (compositor == NULL)
+        return;
+
+    memset(compositor, 0, sizeof(*compositor));
+    compositor->framebuffer = framebuffer;
+    compositor->windows = windows;
+    compositor->theme = theme != NULL ? theme : ude_theme_dark();
+    compositor->full_redraw = true;
+}
+
+void ude_compositor_set_background(ude_compositor *compositor,
+                                   ude_compositor_background_function draw_background,
+                                   void *context)
+{
+    if (compositor == NULL)
+        return;
+
+    compositor->draw_background = draw_background;
+    compositor->background_context = context;
+}
+
+void ude_compositor_set_overlay(ude_compositor *compositor,
+                                ude_compositor_overlay_function draw_overlay, void *context)
+{
+    if (compositor == NULL)
+        return;
+
+    compositor->draw_overlay = draw_overlay;
+    compositor->overlay_context = context;
+}
+
+void ude_compositor_invalidate_all(ude_compositor *compositor)
+{
+    if (compositor == NULL)
+        return;
+
+    compositor->full_redraw = true;
+    compositor->damage_count = 0;
+}
+
+void ude_compositor_mark_damage(ude_compositor *compositor, ude_rect rectangle)
+{
+    ude_rect screen_area;
+
+    if (compositor == NULL || compositor->framebuffer == NULL || ude_rect_is_empty(rectangle))
+        return;
+
+    if (compositor->full_redraw)
+        return;
+
+    screen_area = ude_rect_make(0, 0, compositor->framebuffer->width,
+                                compositor->framebuffer->height);
+    rectangle = ude_rect_intersection(rectangle, screen_area);
+    if (ude_rect_is_empty(rectangle))
+        return;
+
+    if (compositor->damage_count >= UDE_MAX_DAMAGE_REGIONS) {
+        compositor->full_redraw = true;
+        compositor->damage_count = 0;
+        return;
+    }
+
+    compositor->damage_regions[compositor->damage_count++] = rectangle;
+}
+
+int ude_compositor_damage_count(const ude_compositor *compositor)
+{
+    return compositor != NULL ? compositor->damage_count : 0;
+}
+
+void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *window)
+{
+    ude_framebuffer *framebuffer;
+    ude_color title_color;
+    ude_color title_text_color;
+    ude_rect title_area;
+    ude_rect content_area;
+    ude_rect close_area;
+    ude_rect minimize_area;
+    ude_rect maximize_area;
+    int title_scale = 1;
+
+    if (compositor == NULL || compositor->framebuffer == NULL || window == NULL ||
+        !window->in_use)
+        return;
+
+    framebuffer = compositor->framebuffer;
+    title_color = window == ude_wm_active_window(compositor->windows)
+                      ? compositor->theme->title_background
+                      : compositor->theme->title_background_inactive;
+    title_text_color = compositor->theme->title_text;
+
+    ude_fb_fill_rect(framebuffer, window->frame, compositor->theme->window_border);
+    title_area = ude_wm_window_title_area(window);
+    ude_fb_fill_rect(framebuffer, title_area, title_color);
+
+    close_area = ude_wm_close_button_area(window);
+    maximize_area = ude_wm_maximize_button_area(window);
+    minimize_area = ude_wm_minimize_button_area(window);
+
+    ude_compositor_draw_title_button(framebuffer, close_area, UDE_WM_HIT_CLOSE_BUTTON,
+                                     title_text_color);
+    ude_compositor_draw_title_button(framebuffer, maximize_area, UDE_WM_HIT_MAXIMIZE_BUTTON,
+                                     title_text_color);
+    ude_compositor_draw_title_button(framebuffer, minimize_area, UDE_WM_HIT_MINIMIZE_BUTTON,
+                                     title_text_color);
+
+    content_area = ude_wm_window_content_area(window);
+    ude_fb_fill_rect(framebuffer, content_area, compositor->theme->window_background);
+
+    if (window->title[0] != '\0') {
+        int text_y = title_area.y + (title_area.height -
+                                     ude_font_text_height(title_scale)) / 2;
+        int available_width = close_area.x - title_area.x - 12;
+        int maximum_characters = available_width / ude_font_advance(title_scale);
+        char clipped_title[UDE_WINDOW_TITLE_CAPACITY];
+
+        if (maximum_characters < 0)
+            maximum_characters = 0;
+        if (maximum_characters > UDE_WINDOW_TITLE_CAPACITY - 1)
+            maximum_characters = UDE_WINDOW_TITLE_CAPACITY - 1;
+
+        memcpy(clipped_title, window->title, (size_t)maximum_characters);
+        clipped_title[maximum_characters] = '\0';
+        ude_fb_draw_text(framebuffer, title_area.x + 8, text_y, clipped_title, title_text_color,
+                         title_scale, title_area);
+    }
+
+    if (window->draw != NULL)
+        window->draw(window, framebuffer, content_area, window->application_context);
+
+    ude_compositor_draw_resize_corner(framebuffer, window, compositor->theme->text_muted);
+}
+
+void ude_compositor_render(ude_compositor *compositor)
+{
+    ude_framebuffer *framebuffer;
+    ude_rect screen_area;
+    int window_count;
+
+    if (compositor == NULL || compositor->framebuffer == NULL)
+        return;
+
+    framebuffer = compositor->framebuffer;
+    screen_area = ude_rect_make(0, 0, framebuffer->width, framebuffer->height);
+
+    if (compositor->draw_background != NULL)
+        compositor->draw_background(compositor->background_context, framebuffer, screen_area);
+    else
+        ude_fb_fill_rect(framebuffer, screen_area, compositor->theme->desktop_bottom);
+
+    window_count = compositor->windows != NULL
+                       ? ude_wm_visible_window_count(compositor->windows)
+                       : 0;
+    for (int index = 0; index < window_count; index++)
+        ude_compositor_draw_window_frame(compositor,
+                                         ude_wm_visible_window_at(compositor->windows, index));
+
+    if (compositor->draw_overlay != NULL)
+        compositor->draw_overlay(compositor->overlay_context, framebuffer);
+
+    compositor->full_redraw = false;
+    compositor->damage_count = 0;
+    compositor->frame_count++;
+}

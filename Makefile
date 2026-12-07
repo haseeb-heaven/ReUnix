@@ -11,6 +11,7 @@ override CPPFLAGS += -Igui/ude/include -Iinclude -Itests/ude
 override CPPFLAGS += -DUDE_TEST_OUTPUT_DIR=\"$(CURDIR)/$(BUILD_DIR)/tests\"
 
 UDE_CORE_SOURCES := \
+	gui/ude/compositor.c \
 	gui/ude/fb.c \
 	gui/ude/font.c \
 	gui/ude/input.c \
@@ -20,6 +21,7 @@ UDE_CORE_SOURCES := \
 UDE_CORE_OBJECTS := $(UDE_CORE_SOURCES:%.c=$(BUILD_DIR)/%.o)
 
 UDE_TEST_SOURCES := \
+	tests/ude/test_compositor.c \
 	tests/ude/test_framebuffer.c \
 	tests/ude/test_harness.c \
 	tests/ude/test_main.c \

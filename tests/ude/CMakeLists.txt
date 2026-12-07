@@ -3,6 +3,7 @@
 add_executable(ude-tests
     test_harness.c
     test_main.c
+    test_compositor.c
     test_framebuffer.c
     test_wm.c
 )
@@ -15,3 +16,4 @@ target_compile_definitions(ude-tests PRIVATE
 add_test(NAME ude-framebuffer COMMAND ude-tests framebuffer)
 add_test(NAME ude-window-manager COMMAND ude-tests window-manager)
 add_test(NAME ude-input-queue COMMAND ude-tests input-queue)
+add_test(NAME ude-compositor COMMAND ude-tests compositor)

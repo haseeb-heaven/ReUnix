@@ -5,6 +5,7 @@
 
 #include "test_harness.h"
 
+void ude_test_compositor(void);
 void ude_test_framebuffer(void);
 void ude_test_window_manager(void);
 void ude_test_input_queue(void);
@@ -15,6 +16,7 @@ typedef struct ude_test_entry {
 } ude_test_entry;
 
 static const ude_test_entry test_entries[] = {
+    {"compositor", ude_test_compositor},
     {"framebuffer", ude_test_framebuffer},
     {"window-manager", ude_test_window_manager},
     {"input-queue", ude_test_input_queue},
