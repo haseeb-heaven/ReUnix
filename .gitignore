@@ -26,3 +26,6 @@ compile_commands.json
 vendor/upstream/*
 vendor/third_party/*
 
+
+# Local project brief
+REUNIX.MD
