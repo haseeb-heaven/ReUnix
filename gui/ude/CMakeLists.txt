@@ -3,6 +3,9 @@
 add_library(ude_core STATIC
     font.c
     fb.c
+    input.c
+    theme.c
+    wm.c
 )
 
 target_include_directories(ude_core PUBLIC

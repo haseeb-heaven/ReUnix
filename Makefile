@@ -1,0 +1,52 @@
+# ReUnix project code; not part of original Research Unix V7.
+
+CC ?= clang
+BUILD_DIR ?= build-make
+CFLAGS ?= -O2
+CPPFLAGS ?=
+LDFLAGS ?=
+
+override CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror
+override CPPFLAGS += -Igui/ude/include -Iinclude -Itests/ude
+override CPPFLAGS += -DUDE_TEST_OUTPUT_DIR=\"$(CURDIR)/$(BUILD_DIR)/tests\"
+
+UDE_CORE_SOURCES := \
+	gui/ude/fb.c \
+	gui/ude/font.c \
+	gui/ude/input.c \
+	gui/ude/theme.c \
+	gui/ude/wm.c
+
+UDE_CORE_OBJECTS := $(UDE_CORE_SOURCES:%.c=$(BUILD_DIR)/%.o)
+
+UDE_TEST_SOURCES := \
+	tests/ude/test_framebuffer.c \
+	tests/ude/test_harness.c \
+	tests/ude/test_main.c \
+	tests/ude/test_wm.c
+
+UDE_TEST_OBJECTS := $(UDE_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)
+
+.PHONY: all test clean
+
+all: $(BUILD_DIR)/ude-tests $(BUILD_DIR)/reunix-info
+
+$(BUILD_DIR)/ude-tests: $(UDE_CORE_OBJECTS) $(UDE_TEST_OBJECTS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(UDE_CORE_OBJECTS) $(UDE_TEST_OBJECTS)
+
+$(BUILD_DIR)/reunix-info: $(BUILD_DIR)/src/reunix_info.o
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
+
+$(BUILD_DIR)/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c -o $@ $<
+
+test: $(BUILD_DIR)/ude-tests
+	@mkdir -p $(BUILD_DIR)/tests
+	$(BUILD_DIR)/ude-tests all
+
+clean:
+	rm -rf $(BUILD_DIR)
+
+-include $(UDE_CORE_OBJECTS:.o=.d) $(UDE_TEST_OBJECTS:.o=.d) \
+	$(BUILD_DIR)/src/reunix_info.d
