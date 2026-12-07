@@ -21,7 +21,7 @@ ReUnix is a serious operating-system reimplementation: a full, end-to-end effort
 
 ## Mission
 
-ReUnix is not a toy, mock-up, or disposable experiment. Its goal is a usable, bootable, maintainable modern Unix desktop operating system with:
+ReUnix is a full modern desktop operating-system reimplementation of the original Research Unix lineage. Its goal is a usable, bootable, maintainable modern Unix desktop operating system with:
 
 - A genuine V7-descendant kernel and userland.
 - IA-32 boot and hardware support for QEMU and documented real-machine targets.
