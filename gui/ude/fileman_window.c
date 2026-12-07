@@ -1,0 +1,447 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#include "ude/ude_fileman_window.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "ude/ude_font.h"
+
+typedef struct ude_fileman_window {
+    bool in_use;
+    ude_file_manager manager;
+    ude_window *window;
+    ude_fileman_file_open_function open_file;
+    void *open_file_context;
+    int last_click_index;
+    uint64_t last_click_ticks;
+} ude_fileman_window;
+
+typedef enum ude_fileman_button {
+    UDE_FILEMAN_BUTTON_UP = 0,
+    UDE_FILEMAN_BUTTON_HOME,
+    UDE_FILEMAN_BUTTON_REFRESH,
+    UDE_FILEMAN_BUTTON_NEW_DIRECTORY,
+    UDE_FILEMAN_BUTTON_COPY,
+    UDE_FILEMAN_BUTTON_RENAME,
+    UDE_FILEMAN_BUTTON_DELETE,
+    UDE_FILEMAN_BUTTON_COUNT
+} ude_fileman_button;
+
+static const char *fileman_button_labels[UDE_FILEMAN_BUTTON_COUNT] = {
+    "Up", "Home", "Refresh", "New", "Copy", "Rename", "Delete",
+};
+
+static ude_fileman_window fileman_windows[UDE_FILE_MANAGER_WINDOW_CAPACITY];
+
+static int ude_fileman_window_toolbar_height(void)
+{
+    return 46;
+}
+
+static int ude_fileman_window_status_height(void)
+{
+    return 18;
+}
+
+static int ude_fileman_window_row_height(void)
+{
+    return 18;
+}
+
+static ude_rect ude_fileman_window_button_area(ude_rect content_area, int button_index)
+{
+    int cursor_x = content_area.x + 4;
+
+    for (int index = 0; index < button_index; index++) {
+        int label_width = ude_font_text_width(fileman_button_labels[index], 1);
+        cursor_x += label_width + 10 + 4;
+    }
+
+    return ude_rect_make(cursor_x, content_area.y + 24,
+                         ude_font_text_width(fileman_button_labels[button_index], 1) + 10, 18);
+}
+
+static void ude_fileman_window_draw_icon(ude_framebuffer *framebuffer, int x, int y,
+                                         bool directory, ude_color color)
+{
+    if (directory) {
+        ude_fb_fill_rect(framebuffer, ude_rect_make(x, y + 2, 10, 8), color);
+        ude_fb_fill_rect(framebuffer, ude_rect_make(x + 1, y, 4, 2), color);
+        return;
+    }
+
+    ude_fb_draw_outline(framebuffer, ude_rect_make(x, y, 9, 11), 1, color);
+    ude_fb_draw_hline(framebuffer, x + 2, y + 3, 5, color);
+    ude_fb_draw_hline(framebuffer, x + 2, y + 5, 5, color);
+    ude_fb_draw_hline(framebuffer, x + 2, y + 7, 5, color);
+}
+
+static void ude_fileman_window_draw(ude_window *window, ude_framebuffer *framebuffer,
+                                    ude_rect content_area, void *context)
+{
+    ude_fileman_window *fileman_window = (ude_fileman_window *)context;
+    ude_file_manager *manager;
+    ude_rect path_area;
+    ude_rect list_area;
+    ude_rect status_area;
+    int visible_rows;
+    int text_baseline;
+
+    (void)window;
+    if (fileman_window == NULL)
+        return;
+
+    manager = &fileman_window->manager;
+    ude_fb_fill_rect(framebuffer, content_area, (ude_color){246, 248, 251});
+
+    path_area = ude_rect_make(content_area.x + 4, content_area.y + 3, content_area.width - 8, 18);
+    ude_fb_fill_rect(framebuffer, path_area, (ude_color){255, 255, 255});
+    ude_fb_draw_outline(framebuffer, path_area, 1, (ude_color){150, 162, 178});
+    ude_fb_draw_text(framebuffer, path_area.x + 3, path_area.y + 5, manager->current_path,
+                     (ude_color){28, 34, 44}, 1, path_area);
+
+    for (int index = 0; index < UDE_FILEMAN_BUTTON_COUNT; index++) {
+        ude_rect button_area = ude_fileman_window_button_area(content_area, index);
+
+        ude_fb_fill_rect(framebuffer, button_area, (ude_color){214, 224, 236});
+        ude_fb_draw_outline(framebuffer, button_area, 1, (ude_color){120, 134, 152});
+        ude_fb_draw_text(framebuffer, button_area.x + 5,
+                         button_area.y + (button_area.height - ude_font_text_height(1)) / 2,
+                         fileman_button_labels[index], (ude_color){26, 34, 46}, 1, button_area);
+    }
+
+    status_area = ude_rect_make(content_area.x, content_area.y + content_area.height -
+                                                  ude_fileman_window_status_height(),
+                                content_area.width, ude_fileman_window_status_height());
+    list_area = ude_rect_make(content_area.x + 2,
+                              content_area.y + ude_fileman_window_toolbar_height(),
+                              content_area.width - 4,
+                              content_area.height - ude_fileman_window_toolbar_height() -
+                                  ude_fileman_window_status_height());
+
+    ude_fb_fill_rect(framebuffer, list_area, (ude_color){252, 253, 255});
+    visible_rows = list_area.height / ude_fileman_window_row_height();
+    if (visible_rows < 0)
+        visible_rows = 0;
+
+    if (manager->selected_index < manager->scroll_offset)
+        manager->scroll_offset = manager->selected_index;
+    if (manager->selected_index >= manager->scroll_offset + visible_rows)
+        manager->scroll_offset = manager->selected_index - visible_rows + 1;
+    if (manager->scroll_offset < 0)
+        manager->scroll_offset = 0;
+
+    for (int row = 0; row < visible_rows; row++) {
+        int entry_index = manager->scroll_offset + row;
+        ude_directory_entry *entry;
+        ude_rect row_area;
+        ude_color row_text = {30, 38, 50};
+
+        if (entry_index >= manager->entry_count)
+            break;
+
+        entry = &manager->entries[entry_index];
+        row_area = ude_rect_make(list_area.x, list_area.y + row * ude_fileman_window_row_height(),
+                                 list_area.width - 1, ude_fileman_window_row_height());
+
+        if (entry_index == manager->selected_index)
+            ude_fb_fill_rect(framebuffer, row_area, (ude_color){176, 208, 238});
+
+        ude_fileman_window_draw_icon(framebuffer, row_area.x + 4, row_area.y + 3,
+                                     entry->is_directory, row_text);
+        text_baseline = row_area.y + (row_area.height - ude_font_text_height(1)) / 2;
+        ude_fb_draw_text(framebuffer, row_area.x + 20, text_baseline, entry->name, row_text, 1,
+                         row_area);
+
+        char size_text[32];
+        if (entry->is_directory)
+            snprintf(size_text, sizeof(size_text), "<DIR>");
+        else
+            snprintf(size_text, sizeof(size_text), "%u", (unsigned)entry->size);
+        int size_width = ude_font_text_width(size_text, 1);
+        ude_fb_draw_text(framebuffer, row_area.x + row_area.width - size_width - 4,
+                         text_baseline, size_text, (ude_color){86, 98, 116}, 1, row_area);
+    }
+
+    ude_fb_fill_rect(framebuffer, status_area, (ude_color){232, 238, 246});
+    ude_fb_draw_hline(framebuffer, status_area.x, status_area.y, status_area.width,
+                      (ude_color){184, 196, 212});
+    ude_fb_draw_text(framebuffer, status_area.x + 4,
+                     status_area.y + (status_area.height - ude_font_text_height(1)) / 2,
+                     manager->status, (ude_color){54, 66, 84}, 1, status_area);
+
+    if (manager->prompt_active) {
+        const char *prompt_label = "Name:";
+        ude_rect prompt_area = ude_rect_make(content_area.x + 8,
+                                             status_area.y - 26, content_area.width - 16, 24);
+
+        if (manager->prompt_action == UDE_FILE_MANAGER_PROMPT_DELETE)
+            prompt_label = "Confirm:";
+        ude_fb_fill_rect(framebuffer, prompt_area, (ude_color){255, 248, 214});
+        ude_fb_draw_outline(framebuffer, prompt_area, 1, (ude_color){160, 140, 70});
+        ude_fb_draw_text(framebuffer, prompt_area.x + 4, prompt_area.y + 8, prompt_label,
+                         (ude_color){60, 48, 20}, 1, prompt_area);
+        ude_fb_draw_text(framebuffer, prompt_area.x + 52, prompt_area.y + 8, manager->prompt_text,
+                         (ude_color){30, 24, 8}, 1, prompt_area);
+    }
+}
+
+static void ude_fileman_window_activate(ude_fileman_window *fileman_window)
+{
+    const ude_directory_entry *entry;
+    char target_path[UDE_PATH_CAPACITY];
+
+    entry = ude_fileman_selected_entry(&fileman_window->manager);
+    if (entry == NULL)
+        return;
+
+    if (entry->is_directory) {
+        ude_fileman_activate_selection(&fileman_window->manager);
+        return;
+    }
+
+    if (fileman_window->open_file != NULL &&
+        ude_platform_join_path(target_path, sizeof(target_path),
+                               fileman_window->manager.current_path, entry->name)) {
+        if (fileman_window->open_file(fileman_window->open_file_context, target_path))
+            ude_fileman_set_status(&fileman_window->manager, "Opening file");
+        else
+            ude_fileman_set_status(&fileman_window->manager, "No editor is available");
+        return;
+    }
+
+    ude_fileman_set_status(&fileman_window->manager, "No editor is available");
+}
+
+static void ude_fileman_window_press_button(ude_fileman_window *fileman_window, int button_index)
+{
+    ude_file_manager *manager = &fileman_window->manager;
+
+    switch ((ude_fileman_button)button_index) {
+    case UDE_FILEMAN_BUTTON_UP:
+        ude_fileman_go_up(manager);
+        break;
+    case UDE_FILEMAN_BUTTON_HOME:
+        ude_fileman_go_home(manager);
+        break;
+    case UDE_FILEMAN_BUTTON_REFRESH:
+        ude_fileman_refresh(manager);
+        ude_fileman_set_status(manager, "Directory refreshed");
+        break;
+    case UDE_FILEMAN_BUTTON_NEW_DIRECTORY:
+        ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY);
+        break;
+    case UDE_FILEMAN_BUTTON_COPY:
+        ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_COPY);
+        break;
+    case UDE_FILEMAN_BUTTON_RENAME:
+        ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_RENAME);
+        break;
+    case UDE_FILEMAN_BUTTON_DELETE:
+        ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_DELETE);
+        break;
+    case UDE_FILEMAN_BUTTON_COUNT:
+    default:
+        break;
+    }
+}
+
+static bool ude_fileman_window_mouse_down(ude_fileman_window *fileman_window,
+                                          ude_rect content_area, int local_x, int local_y)
+{
+    ude_file_manager *manager = &fileman_window->manager;
+
+    if (local_y >= 24 && local_y < 24 + 20) {
+        for (int index = 0; index < UDE_FILEMAN_BUTTON_COUNT; index++) {
+            ude_rect button_area = ude_fileman_window_button_area(content_area, index);
+            if (ude_rect_contains(button_area, local_x + content_area.x,
+                                  local_y + content_area.y)) {
+                ude_fileman_window_press_button(fileman_window, index);
+                return true;
+            }
+        }
+    }
+
+    int list_top = ude_fileman_window_toolbar_height();
+    if (local_y >= list_top) {
+        int row = (local_y - list_top) / ude_fileman_window_row_height();
+        int entry_index = manager->scroll_offset + row;
+
+        if (entry_index >= 0 && entry_index < manager->entry_count) {
+            uint64_t current_ticks = ude_platform_ticks_milliseconds();
+            bool activate = manager->selected_index == entry_index &&
+                            current_ticks - fileman_window->last_click_ticks < 500;
+
+            ude_fileman_set_selection(manager, entry_index);
+            fileman_window->last_click_index = entry_index;
+            fileman_window->last_click_ticks = current_ticks;
+            if (activate) {
+                ude_fileman_window_activate(fileman_window);
+                fileman_window->last_click_index = -1;
+            }
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool ude_fileman_window_event(ude_window *window, const ude_event *event, void *context)
+{
+    ude_fileman_window *fileman_window = (ude_fileman_window *)context;
+    ude_file_manager *manager;
+    ude_rect content_area;
+
+    (void)window;
+    if (fileman_window == NULL || event == NULL)
+        return false;
+
+    manager = &fileman_window->manager;
+    content_area = ude_wm_window_content_area(window);
+
+    if (event->type == UDE_EVENT_MOUSE_DOWN) {
+        int local_x = event->data.mouse.x - content_area.x;
+        int local_y = event->data.mouse.y - content_area.y;
+        return ude_fileman_window_mouse_down(fileman_window, content_area, local_x, local_y);
+    }
+
+    if (event->type != UDE_EVENT_KEY_DOWN)
+        return false;
+
+    if (manager->prompt_active) {
+        switch (event->data.key.keycode) {
+        case UDE_KEY_ENTER:
+            ude_fileman_apply_prompt(manager);
+            return true;
+        case UDE_KEY_ESCAPE:
+            ude_fileman_cancel_prompt(manager);
+            return true;
+        case UDE_KEY_BACKSPACE:
+            ude_fileman_prompt_backspace(manager);
+            return true;
+        default:
+            if (event->data.key.character != '\0')
+                ude_fileman_prompt_append(manager, event->data.key.character);
+            return true;
+        }
+    }
+
+    switch (event->data.key.keycode) {
+    case UDE_KEY_UP:
+        ude_fileman_set_selection(manager, manager->selected_index - 1);
+        return true;
+    case UDE_KEY_DOWN:
+        ude_fileman_set_selection(manager, manager->selected_index + 1);
+        return true;
+    case UDE_KEY_ENTER:
+        ude_fileman_window_activate(fileman_window);
+        return true;
+    case UDE_KEY_BACKSPACE:
+        ude_fileman_go_up(manager);
+        return true;
+    default:
+        break;
+    }
+
+    switch (event->data.key.character) {
+    case 'n':
+        ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY);
+        return true;
+    case 'c':
+        ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_COPY);
+        return true;
+    case 'm':
+        ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_RENAME);
+        return true;
+    case 'd':
+        ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_DELETE);
+        return true;
+    case 'r':
+        ude_fileman_refresh(manager);
+        return true;
+    case 'h':
+        ude_fileman_go_home(manager);
+        return true;
+    default:
+        return false;
+    }
+}
+
+static void ude_fileman_window_close(ude_window *window, void *context)
+{
+    ude_fileman_window *fileman_window = (ude_fileman_window *)context;
+
+    (void)window;
+    if (fileman_window == NULL)
+        return;
+
+    fileman_window->in_use = false;
+    fileman_window->window = NULL;
+}
+
+void ude_fileman_window_reset(void)
+{
+    memset(fileman_windows, 0, sizeof(fileman_windows));
+}
+
+bool ude_fileman_window_open(ude_window_manager *manager, const char *path,
+                             ude_fileman_file_open_function open_file, void *context)
+{
+    ude_fileman_window *fileman_window = NULL;
+    ude_window *window;
+    int free_index = -1;
+
+    for (int index = 0; index < UDE_FILE_MANAGER_WINDOW_CAPACITY; index++) {
+        if (!fileman_windows[index].in_use) {
+            free_index = index;
+            break;
+        }
+    }
+
+    if (free_index < 0)
+        return false;
+
+    fileman_window = &fileman_windows[free_index];
+    memset(fileman_window, 0, sizeof(*fileman_window));
+    if (!ude_fileman_initialize(&fileman_window->manager, path))
+        return false;
+
+    window = ude_wm_create_window(manager, "Files", ude_rect_make(180, 120, 560, 360),
+                                  UDE_WINDOW_KIND_FILE_MANAGER);
+    if (window == NULL)
+        return false;
+
+    fileman_window->in_use = true;
+    fileman_window->window = window;
+    fileman_window->open_file = open_file;
+    fileman_window->open_file_context = context;
+    fileman_window->last_click_index = -1;
+    window->application_data = fileman_window;
+    window->application_context = fileman_window;
+    window->draw = ude_fileman_window_draw;
+    window->handle_event = ude_fileman_window_event;
+    window->close = ude_fileman_window_close;
+
+    return true;
+}
+
+int ude_fileman_window_count(void)
+{
+    int count = 0;
+
+    for (int index = 0; index < UDE_FILE_MANAGER_WINDOW_CAPACITY; index++) {
+        if (fileman_windows[index].in_use)
+            count++;
+    }
+
+    return count;
+}
+
+const char *ude_fileman_window_path(int index)
+{
+    if (index < 0 || index >= UDE_FILE_MANAGER_WINDOW_CAPACITY || !fileman_windows[index].in_use)
+        return "";
+
+    return fileman_windows[index].manager.current_path;
+}

@@ -1,0 +1,184 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#include "ude/ude_terminal_window.h"
+
+#include <string.h>
+
+#include "ude/ude_font.h"
+#include "ude/ude_terminal.h"
+
+typedef struct ude_terminal_window {
+    bool in_use;
+    ude_terminal terminal;
+    ude_window *window;
+} ude_terminal_window;
+
+static ude_terminal_window terminal_windows[UDE_TERMINAL_WINDOW_CAPACITY];
+
+static void ude_terminal_window_draw(ude_window *window, ude_framebuffer *framebuffer,
+                                     ude_rect content_area, void *context)
+{
+    ude_terminal_window *terminal_window = (ude_terminal_window *)context;
+    ude_color background = {12, 14, 18};
+    ude_color foreground = {214, 226, 238};
+    ude_color muted = {130, 146, 162};
+    int line_height = ude_font_text_height(1) + 1;
+    int visible_rows;
+
+    (void)window;
+    if (terminal_window == NULL)
+        return;
+
+    ude_fb_fill_rect(framebuffer, content_area, background);
+    visible_rows = content_area.height / line_height;
+    if (visible_rows > UDE_TERMINAL_ROWS)
+        visible_rows = UDE_TERMINAL_ROWS;
+
+    for (int row = 0; row < visible_rows; row++) {
+        int source_row = UDE_TERMINAL_ROWS - visible_rows + row;
+        const char *line = ude_terminal_visible_line(&terminal_window->terminal, source_row);
+
+        ude_fb_draw_text(framebuffer, content_area.x + 4, content_area.y + 4 + row * line_height,
+                         line, foreground, 1, content_area);
+    }
+
+    if (terminal_window->terminal.process_started) {
+        int cursor_row = visible_rows - 1;
+        int cursor_x = content_area.x + 4 +
+                       terminal_window->terminal.cursor_column * ude_font_advance(1);
+        int cursor_y = content_area.y + 4 + cursor_row * line_height;
+
+        if (cursor_y + ude_font_text_height(1) < content_area.y + content_area.height)
+            ude_fb_fill_rect(framebuffer, ude_rect_make(cursor_x, cursor_y, 5,
+                                                        ude_font_text_height(1)),
+                             foreground);
+    } else {
+        ude_fb_draw_text(framebuffer, content_area.x + 4,
+                         content_area.y + content_area.height - line_height - 2,
+                         terminal_window->terminal.status, muted, 1, content_area);
+    }
+}
+
+static bool ude_terminal_window_event(ude_window *window, const ude_event *event, void *context)
+{
+    ude_terminal_window *terminal_window = (ude_terminal_window *)context;
+
+    (void)window;
+    if (terminal_window == NULL || event == NULL)
+        return false;
+
+    if (event->type == UDE_EVENT_KEY_DOWN) {
+        ude_terminal_handle_key(&terminal_window->terminal, event->data.key.character);
+        return true;
+    }
+
+    return event->type == UDE_EVENT_MOUSE_DOWN || event->type == UDE_EVENT_MOUSE_UP;
+}
+
+static void ude_terminal_window_close(ude_window *window, void *context)
+{
+    ude_terminal_window *terminal_window = (ude_terminal_window *)context;
+
+    (void)window;
+    if (terminal_window == NULL)
+        return;
+
+    ude_terminal_stop(&terminal_window->terminal);
+    terminal_window->in_use = false;
+    terminal_window->window = NULL;
+}
+
+void ude_terminal_window_reset(void)
+{
+    for (int index = 0; index < UDE_TERMINAL_WINDOW_CAPACITY; index++) {
+        if (terminal_windows[index].in_use)
+            ude_terminal_stop(&terminal_windows[index].terminal);
+    }
+
+    memset(terminal_windows, 0, sizeof(terminal_windows));
+}
+
+static ude_terminal_window *ude_terminal_window_allocate(ude_window_manager *manager,
+                                                         const char *working_directory,
+                                                         const char *command)
+{
+    ude_terminal_window *terminal_window = NULL;
+    int free_index = -1;
+    ude_window *window;
+
+    for (int index = 0; index < UDE_TERMINAL_WINDOW_CAPACITY; index++) {
+        if (!terminal_windows[index].in_use) {
+            free_index = index;
+            break;
+        }
+    }
+
+    if (free_index < 0)
+        return NULL;
+
+    terminal_window = &terminal_windows[free_index];
+    memset(terminal_window, 0, sizeof(*terminal_window));
+    if (!ude_terminal_initialize(&terminal_window->terminal, working_directory)) {
+        terminal_window->in_use = false;
+        return NULL;
+    }
+
+    window = ude_wm_create_window(manager, "Terminal", ude_rect_make(80, 80, 560, 340),
+                                 UDE_WINDOW_KIND_TERMINAL);
+    if (window == NULL) {
+        ude_terminal_stop(&terminal_window->terminal);
+        return NULL;
+    }
+
+    terminal_window->in_use = true;
+    terminal_window->window = window;
+    window->application_data = terminal_window;
+    window->application_context = terminal_window;
+    window->draw = ude_terminal_window_draw;
+    window->handle_event = ude_terminal_window_event;
+    window->close = ude_terminal_window_close;
+
+    if (command != NULL && command[0] != '\0')
+        ude_terminal_send_text(&terminal_window->terminal, command);
+
+    return terminal_window;
+}
+
+bool ude_terminal_window_open(ude_window_manager *manager, const char *working_directory)
+{
+    return ude_terminal_window_allocate(manager, working_directory, NULL) != NULL;
+}
+
+bool ude_terminal_window_run_command(ude_window_manager *manager, const char *working_directory,
+                                     const char *command)
+{
+    return ude_terminal_window_allocate(manager, working_directory, command) != NULL;
+}
+
+int ude_terminal_window_pump_all(void)
+{
+    int total_bytes = 0;
+
+    for (int index = 0; index < UDE_TERMINAL_WINDOW_CAPACITY; index++) {
+        if (!terminal_windows[index].in_use)
+            continue;
+
+        int bytes_read = ude_terminal_pump(&terminal_windows[index].terminal);
+        if (bytes_read > 0)
+            total_bytes += bytes_read;
+    }
+
+    return total_bytes;
+}
+
+int ude_terminal_window_count(void)
+{
+    int count = 0;
+
+    for (int index = 0; index < UDE_TERMINAL_WINDOW_CAPACITY; index++) {
+        if (terminal_windows[index].in_use)
+            count++;
+    }
+
+    return count;
+}

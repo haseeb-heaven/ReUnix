@@ -7,13 +7,16 @@ add_executable(ude-tests
     test_framebuffer.c
     test_platform.c
     test_terminal.c
+    test_windows.c
     test_wm.c
 )
 
 target_link_libraries(ude-tests PRIVATE ude_host)
+target_include_directories(ude-tests PRIVATE ${CMAKE_SOURCE_DIR}/include)
 target_compile_definitions(ude-tests PRIVATE
     UDE_TEST_OUTPUT_DIR="${CMAKE_CURRENT_BINARY_DIR}"
 )
+
 
 add_test(NAME ude-framebuffer COMMAND ude-tests framebuffer)
 add_test(NAME ude-window-manager COMMAND ude-tests window-manager)
@@ -21,3 +24,4 @@ add_test(NAME ude-input-queue COMMAND ude-tests input-queue)
 add_test(NAME ude-compositor COMMAND ude-tests compositor)
 add_test(NAME ude-platform-file-manager COMMAND ude-tests platform-file-manager)
 add_test(NAME ude-terminal COMMAND ude-tests terminal)
+add_test(NAME ude-windows COMMAND ude-tests windows)

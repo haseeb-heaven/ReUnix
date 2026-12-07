@@ -15,8 +15,10 @@ target_include_directories(ude_core PUBLIC
 
 add_library(ude_host STATIC
     fileman.c
+    fileman_window.c
     platform_host.c
     terminal.c
+    terminal_window.c
 )
 
 target_link_libraries(ude_host PUBLIC ude_core)
