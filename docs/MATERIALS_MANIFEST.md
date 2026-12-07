@@ -30,6 +30,8 @@ Current downloaded archive checksums:
 05236c3635af5cdf1e70bc97b466964fa727e434dd4b80b97d3d85aae84329a7  reunix-materials/upstream/v7x86-0.8a-all.tar.xz
 2813bdab1def102a268576c681313cefc423b5b0db45926d34ce3ae7c29c7b43  reunix-materials/upstream/v7x86-0.8a-vm.zip
 0600eac50d4b9ccb5bfcfaf925a1e44c0cb6aa8b01870069a131ec7b11141e9e  reunix-materials/upstream/v7-reference.html
+fd14c2e7186db77cbdbc3c621f6fee872240f5f0f35ff9a2813a4d19e7598a32  reunix-materials/boot-images/reunix-v7x86-0.8a.iso
+47cb6b78be9c768a244e5e2d246eb9e0e5b8fb73aaeb54bccca8540c9a519cb5  reunix-materials/boot-images/v7x86-0.8a-boot.img
 ```
 
 Before using a new upstream revision, record its exact commit or checksum and inspect its license. Do not execute downloaded files directly on the host; boot VM material only through an isolated, documented QEMU invocation.
