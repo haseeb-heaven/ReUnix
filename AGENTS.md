@@ -4,6 +4,15 @@
 
 ReUnix is a pure-C project focused on preserving Research Unix V7 while adding UDE (Unix Desktop Environment), a modern IA-32 graphical desktop. The historical foundation is associated with Dennis M. Ritchie and Ken Thompson. Do not imply that they authored UDE, new drivers, modernization work, or other new components.
 
+## Naming
+
+ReUnix is the project. Unix V7 (Research Unix V7) is the historical lineage it preserves.
+
+- Write "ReUnix" for this project, never "ReUnix V7".
+- Write "Unix V7" or "Research Unix V7" for the historical system.
+- Keep upstream artifact names such as `reunix-v7x86-0.8a.iso` unchanged; they are real filenames, not project names.
+- Do not describe the V7 kernel, V7 userland, or the V7/x86 port as "ReUnix".
+
 ## Required constraints
 
 - New code must be C11. Do not add C++, Rust, Python, JavaScript, or another implementation language.

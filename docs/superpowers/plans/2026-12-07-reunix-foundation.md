@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Establish a public-ready, pure-C ReUnix V7 repository foundation with clear historical attribution, governance, build validation, and branch conventions.
+**Goal:** Establish a public-ready, pure-C ReUnix repository foundation on the Unix V7 lineage with clear historical attribution, governance, build validation, and branch conventions.
 
 **Architecture:** Keep pristine historical inputs under `vendor/`, new C11 code under `kernel/`, `gui/`, and `user/`, and project-wide interfaces under `include/`. The first build is a freestanding-independent C11 bootstrap that validates the repository tooling without claiming to be the V7 kernel.
 
@@ -26,7 +26,7 @@
 - [ ] Add `AGENTS.md` with repository-specific rules and branch policy.
 - [ ] Add SVG logo and reference it from README.
 - [ ] Run `cmake -S . -B build && cmake --build build && ctest --test-dir build --output-on-failure`.
-- [ ] Commit the foundation with `chore: bootstrap ReUnix V7 foundation`.
+- [ ] Commit the foundation with `chore: bootstrap ReUnix foundation`.
 
 ### Task 2: Branches and GitHub publication
 

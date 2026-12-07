@@ -69,8 +69,9 @@ ctest --test-dir build --output-on-failure
 Expected banner:
 
 ```text
-ReUnix V7 foundation — historical Thompson-Ritchie Kernel attribution
-Research Unix V7 reimplementation foundation
+ReUnix foundation — historical Thompson-Ritchie Kernel attribution
+Desktop and system work derived from historical Unix V7
+Version: 0.0.1-alpha
 Architecture: IA-32
 ```
 

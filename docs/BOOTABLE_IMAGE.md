@@ -41,6 +41,38 @@ timeout 12 qemu-system-i386 \
 
 The legacy image is VGA-oriented and may not emit useful serial text. A timeout exit after QEMU starts is only a launch probe; full validation requires an interactive display session. The original instructions state that the V7/x86 boot prompt accepts Enter, then the shell accepts Ctrl-D, and the `guest` account has no password.
 
+## Release image naming
+
+ReUnix release images follow `reunix-<version>-<architecture>.iso`, for example:
+
+```text
+reunix-0.0.1-x86.iso
+```
+
+The version is the numeric part of the root `VERSION` file, so the stage suffix is
+not part of the artifact name. CMake derives the same name in `REUNIX_IMAGE_NAME`.
+Upstream artifacts keep their original names verbatim; they are never renamed into
+this scheme.
+
+## Verified launch record
+
+On 2026-12-08 the upstream `reunix-v7x86-0.8a.iso` was started under
+`qemu-system-x86_64` with a serial log and VGA screendumps:
+
+```sh
+qemu-system-x86_64 -m 512 \
+  -cdrom reunix-materials/boot-images/reunix-v7x86-0.8a.iso \
+  -boot d -vga std -display none \
+  -serial file:serial.log \
+  -monitor unix:monitor.sock,server,nowait
+```
+
+Result: the guest reached the U7/x86 installation menu ("Install? Yes / No"),
+screendumps at 20 s, 60 s, and 100 s were identical, and `serial.log` stayed
+empty because the image drives VGA text output only. This confirms the upstream
+baseline boots; it contains no UDE code and therefore does not demonstrate a
+desktop session.
+
 ## Scope guard
 
 This demo is strictly 32-bit x86. It is a feasibility and baseline test, not the ReUnix desktop. Do not add another architecture until the x86 baseline, kernel boundary, image build, and desktop vertical slice are working.

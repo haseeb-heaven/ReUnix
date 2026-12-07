@@ -1,4 +1,4 @@
-# ReUnix V7 acquisition and bring-up plan
+# ReUnix acquisition and bring-up plan
 
 This document turns the links in `REUNIX.MD` into a controlled acquisition process. Downloads are kept outside the initial Git history unless their license, size, and provenance are reviewed. Local files live under `reunix-materials/`, which is intentionally ignored by Git.
 
