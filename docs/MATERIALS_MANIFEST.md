@@ -9,6 +9,7 @@ The ignored `reunix-materials/` directory is the local bring-up kit for building
 | V7/x86 all-source archive | <https://www.nordier.com/v7x86/v7x86-0.8a-all.tar.xz> | `reunix-materials/upstream/v7x86-0.8a-all.tar.xz` |
 | V7/x86 reference VM | <https://www.nordier.com/v7x86/releases/v7x86-0.8a-vm.zip> | `reunix-materials/upstream/v7x86-0.8a-vm.zip` |
 | V7 source browser snapshot | <https://www.tuhs.org/cgi-bin/utree.pl?file=V7> | `reunix-materials/upstream/v7-reference.html` |
+| Original V7 source mirror | <https://github.com/calmsacibis995/v7-src> | `reunix-materials/upstream/original-v7-v7-src/` at commit `c791eee8388f2b1c272ad838f017ef50f3a56e3d`; repository metadata reports no SPDX license |
 | Nuklear | <https://github.com/Immediate-Mode-UI/Nuklear> | `reunix-materials/third_party/nuklear/` |
 | stb | <https://github.com/nothings/stb> | `reunix-materials/third_party/stb/` |
 | uthash | <https://github.com/troydhanson/uthash> | `reunix-materials/third_party/uthash/` |
@@ -31,6 +32,7 @@ Current downloaded archive checksums:
 05236c3635af5cdf1e70bc97b466964fa727e434dd4b80b97d3d85aae84329a7  reunix-materials/upstream/v7x86-0.8a-all.tar.xz
 2813bdab1def102a268576c681313cefc423b5b0db45926d34ce3ae7c29c7b43  reunix-materials/upstream/v7x86-0.8a-vm.zip
 0600eac50d4b9ccb5bfcfaf925a1e44c0cb6aa8b01870069a131ec7b11141e9e  reunix-materials/upstream/v7-reference.html
+89491b6858a23621dbc6e86fa5c3d2f6a19a73595faed4d435347805b2b31dad  reunix-materials/upstream/original-v7-v7-src-c791eee.tar
 fd14c2e7186db77cbdbc3c621f6fee872240f5f0f35ff9a2813a4d19e7598a32  reunix-materials/boot-images/reunix-v7x86-0.8a.iso
 47cb6b78be9c768a244e5e2d246eb9e0e5b8fb73aaeb54bccca8540c9a519cb5  reunix-materials/boot-images/v7x86-0.8a-boot.img
 ```

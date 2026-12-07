@@ -2,6 +2,8 @@
 
 The extracted V7/x86 source archive contains the complete working source boundary needed for the first bring-up. It is local under `reunix-materials/extracted/v7x86-source/source-tree/` and remains ignored until its upstream license and import strategy are reviewed.
 
+A separate original-V7 mirror is also held at `reunix-materials/upstream/original-v7-v7-src/`, with an archive at `reunix-materials/upstream/original-v7-v7-src-c791eee.tar`. The mirror reports a case-collision warning on the current case-insensitive host filesystem, so the archive is the lossless preservation artifact for names such as `ssA`/`ssa`.
+
 ## Kernel and machine layer
 
 - `usr/sys/` — kernel source, device code, configuration, machine headers, and system headers.
