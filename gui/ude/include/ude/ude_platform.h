@@ -1,0 +1,85 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#ifndef UDE_PLATFORM_H
+#define UDE_PLATFORM_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define UDE_PATH_CAPACITY 256
+#define UDE_DIRECTORY_ENTRY_CAPACITY 128
+#define UDE_ERROR_CAPACITY 160
+
+typedef struct ude_directory_entry {
+    char name[UDE_PATH_CAPACITY];
+    uint32_t inode;
+    uint32_t mode;
+    uint32_t size;
+    bool is_directory;
+    bool is_regular;
+    bool is_link;
+} ude_directory_entry;
+
+typedef struct ude_path_information {
+    char name[UDE_PATH_CAPACITY];
+    uint32_t inode;
+    uint32_t mode;
+    uint32_t size;
+    uint32_t owner_identifier;
+    bool is_directory;
+    bool is_regular;
+    bool is_link;
+} ude_path_information;
+
+typedef struct ude_process {
+    int identifier;
+    int input_descriptor;
+    int output_descriptor;
+    bool alive;
+    int exit_status;
+} ude_process;
+
+typedef struct ude_system_information {
+    char system_name[64];
+    char release[64];
+    char machine[64];
+    char login_name[64];
+    uint32_t user_identifier;
+    uint64_t total_memory_bytes;
+} ude_system_information;
+
+const char *ude_platform_name(void);
+uint64_t ude_platform_ticks_milliseconds(void);
+void ude_platform_sleep_milliseconds(int milliseconds);
+void ude_platform_format_clock(char *buffer, size_t capacity);
+
+bool ude_platform_get_working_directory(char *path, size_t capacity);
+bool ude_platform_get_home_directory(char *path, size_t capacity);
+bool ude_platform_join_path(char *destination, size_t capacity, const char *directory,
+                            const char *name);
+bool ude_platform_parent_path(const char *path, char *destination, size_t capacity);
+bool ude_platform_is_simple_name(const char *name);
+
+int ude_platform_list_directory(const char *path, ude_directory_entry *entries, int capacity,
+                                char *error, size_t error_capacity);
+bool ude_platform_get_path_information(const char *path, ude_path_information *information,
+                                       char *error, size_t error_capacity);
+bool ude_platform_create_directory(const char *path, char *error, size_t error_capacity);
+bool ude_platform_remove_file(const char *path, char *error, size_t error_capacity);
+bool ude_platform_remove_directory(const char *path, char *error, size_t error_capacity);
+bool ude_platform_rename_path(const char *from_path, const char *to_path, char *error,
+                              size_t error_capacity);
+bool ude_platform_copy_file(const char *from_path, const char *to_path, char *error,
+                            size_t error_capacity);
+
+bool ude_platform_spawn_shell(ude_process *process, const char *working_directory, char *error,
+                              size_t error_capacity);
+int ude_platform_process_read(ude_process *process, char *buffer, size_t capacity);
+int ude_platform_process_write(ude_process *process, const char *buffer, size_t length);
+bool ude_platform_process_alive(ude_process *process);
+void ude_platform_process_close(ude_process *process);
+
+bool ude_platform_get_system_information(ude_system_information *information);
+
+#endif

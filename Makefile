@@ -8,13 +8,16 @@ LDFLAGS ?=
 
 override CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror
 override CPPFLAGS += -Igui/ude/include -Iinclude -Itests/ude
+override CPPFLAGS += -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE=1
 override CPPFLAGS += -DUDE_TEST_OUTPUT_DIR=\"$(CURDIR)/$(BUILD_DIR)/tests\"
 
 UDE_CORE_SOURCES := \
 	gui/ude/compositor.c \
 	gui/ude/fb.c \
+	gui/ude/fileman.c \
 	gui/ude/font.c \
 	gui/ude/input.c \
+	gui/ude/platform_host.c \
 	gui/ude/theme.c \
 	gui/ude/wm.c
 
@@ -25,6 +28,7 @@ UDE_TEST_SOURCES := \
 	tests/ude/test_framebuffer.c \
 	tests/ude/test_harness.c \
 	tests/ude/test_main.c \
+	tests/ude/test_platform.c \
 	tests/ude/test_wm.c
 
 UDE_TEST_OBJECTS := $(UDE_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)
