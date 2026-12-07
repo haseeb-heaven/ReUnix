@@ -1,11 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 240" role="img" aria-labelledby="title desc">
   <title id="title">ReUnix logo</title>
-  <desc id="desc">A dark blue Unix-inspired terminal mark with a copper R and the ReUnix wordmark.</desc>
+  <desc id="desc">ReUnix — Unix remastered for modern Desktop OS.</desc>
   <rect width="800" height="240" rx="28" fill="#0b1320"/>
   <rect x="28" y="28" width="184" height="184" rx="22" fill="#12263a" stroke="#d68b4c" stroke-width="6"/>
   <path d="M72 166V74h58c28 0 45 15 45 38 0 18-10 30-28 35l36 19h-36l-32-17h-13v17H72Zm30-43h26c12 0 19-4 19-12s-7-12-19-12h-26v24Z" fill="#f0ead6"/>
   <path d="M75 182h93" stroke="#d68b4c" stroke-width="7" stroke-linecap="round"/>
-  <text x="252" y="142" fill="#f0ead6" font-family="Georgia,serif" font-size="82" letter-spacing="2">ReUnix</text>
-  <text x="258" y="181" fill="#d68b4c" font-family="monospace" font-size="22" letter-spacing="5">V7 · IA-32 · C</text>
+  <text x="252" y="132" fill="#f0ead6" font-family="Georgia,serif" font-size="82" letter-spacing="2">ReUnix</text>
+  <text x="258" y="171" fill="#d68b4c" font-family="monospace" font-size="19" letter-spacing="1">UNIX REMASTERED FOR MODERN DESKTOP OS</text>
+  <text x="258" y="198" fill="#9fb3c8" font-family="monospace" font-size="16" letter-spacing="4">V7 · IA-32 · PURE C</text>
 </svg>
 

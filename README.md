@@ -1,12 +1,35 @@
-# ReUnix
+# ReUnix — Unix remastered for modern Desktop OS
 
-![ReUnix logo](assets/reunix-logo.svg)
+<p align="center">
+  <img src="assets/reunix-logo.svg" alt="ReUnix — Unix remastered for modern Desktop OS" width="760">
+</p>
 
-ReUnix is a research project to preserve the spirit and behavior of Research Unix Version 7 while building a small modern graphical desktop environment for IA-32. The historical foundation is Unix V7 by Dennis M. Ritchie and Ken Thompson; ReUnixUI, its drivers, modernization work, and all new components are developed separately and are not attributed to them.
+<p align="center">
+  <strong>A complete, end-to-end modern Unix operating-system project in pure C.</strong><br>
+  Preserving the original Unix philosophy while delivering a practical IA-32 desktop system.
+</p>
 
-## Current status
+<p align="center">
+  <a href="https://github.com/haseeb-heaven/ReUnix/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/haseeb-heaven/ReUnix/ci.yml?branch=develop&style=for-the-badge&logo=github" alt="CI status"></a>
+  <a href="https://github.com/haseeb-heaven/ReUnix/stargazers"><img src="https://img.shields.io/github/stars/haseeb-heaven/ReUnix?style=for-the-badge&logo=github&color=gold" alt="GitHub stars"></a>
+  <a href="https://github.com/haseeb-heaven/ReUnix/blob/develop/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/language-C11-00599C?style=for-the-badge&logo=c&logoColor=white" alt="C11">
+  <img src="https://img.shields.io/badge/target-IA--32-orange?style=for-the-badge" alt="IA-32 target">
+</p>
 
-This repository contains the initial pure-C11 foundation, documentation, build checks, and project governance. The complete V7/x86 import, boot baseline, and ReUnixUI implementation are planned phases. No GUI or kernel replacement is claimed by this bootstrap.
+ReUnix is a serious operating-system reimplementation: a full, end-to-end effort to preserve the spirit and behavior of Research Unix Version 7 while building a modern desktop OS around that foundation. The historical foundation is Unix V7 by Dennis M. Ritchie and Ken Thompson; ReUnixUI, its drivers, modernization work, and all new components are developed separately and are not attributed to them.
+
+## Mission
+
+ReUnix is not a toy, mock-up, or disposable experiment. Its goal is a usable, bootable, maintainable modern Unix desktop operating system with:
+
+- A genuine V7-descendant kernel and userland.
+- IA-32 boot and hardware support for QEMU and documented real-machine targets.
+- A graphical desktop, compositor, window manager, terminal, file manager, launcher, and settings tools.
+- The original shell, utilities, process model, filesystem semantics, and command-line workflow.
+- A disciplined C11 codebase with reproducible builds and historical change tracking.
+
+The project is being built in vertical slices: every layer must be bootable, testable, and useful before the next layer expands.
 
 ## Project direction
 
@@ -16,7 +39,22 @@ This repository contains the initial pure-C11 foundation, documentation, build c
 - Keep historical source snapshots and change records reviewable.
 - Use C11 for new and modernized C code; use IA-32 assembly only where the target requires it.
 
-## Build the foundation
+## Repository structure
+
+```text
+ReUnix/
+├── kernel/       IA-32 kernel, drivers, interrupts, memory, filesystem
+├── gui/          ReUnixUI desktop, compositor, windows, terminal, file manager
+├── user/         Modernized and new user-space programs
+├── vendor/       Local upstream sources and reviewed third-party dependencies
+├── include/      Public C interfaces and version definitions
+├── src/          Host-side tools and bootstrap utilities
+├── tests/        Build, behavior, and regression tests
+├── docs/         Architecture, acquisition, bring-up, and historical records
+└── assets/       Project branding and documentation graphics
+```
+
+## Build the current C foundation
 
 ```sh
 cmake -S . -B build
@@ -33,13 +71,17 @@ Research Unix V7 reimplementation foundation
 Architecture: IA-32
 ```
 
-## Roadmap
+## End-to-end roadmap
 
 1. Import and document the pristine V7/x86 baseline.
 2. Build and boot the unmodified baseline under QEMU.
-3. Establish the IA-32 framebuffer, keyboard, mouse, and diagnostics interfaces.
-4. Add ReUnixUI windowing, terminal, file manager, launcher, and desktop components.
-5. Validate historical behavior and document every justified deviation.
+3. Establish the IA-32 framebuffer, keyboard, mouse, storage, and diagnostics interfaces.
+4. Modernize the build boundary to C11 without changing Unix semantics.
+5. Add ReUnixUI windowing, terminal, file manager, launcher, and desktop components.
+6. Add packaging, installation, recovery, release testing, and long-term maintenance workflows.
+7. Validate historical behavior and document every justified deviation.
+
+See [docs/ACQUISITION_PLAN.md](docs/ACQUISITION_PLAN.md) for the complete source acquisition and bring-up plan.
 
 ## Attribution
 

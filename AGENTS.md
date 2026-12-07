@@ -40,8 +40,8 @@ Before every push, review the change with the OpenQodex skill. Check staged diff
 
 ## Git and collaboration
 
+- `develop` is the primary working and integration branch.
 - `master` is the stable public branch.
-- `develop` is the integration branch.
 - Use `feature/*` branches for focused work.
 - Keep commits atomic and use descriptive conventional commit messages.
 - Before editing, register work with Concord when its client is available; before finishing, publish the outcome and test results.
