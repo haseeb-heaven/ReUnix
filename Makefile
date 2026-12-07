@@ -29,6 +29,7 @@ UDE_CORE_OBJECTS := $(UDE_CORE_SOURCES:%.c=$(BUILD_DIR)/%.o)
 
 UDE_TEST_SOURCES := \
 	tests/ude/test_compositor.c \
+	tests/ude/test_end_to_end.c \
 	tests/ude/test_framebuffer.c \
 	tests/ude/test_harness.c \
 	tests/ude/test_main.c \
