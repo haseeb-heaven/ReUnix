@@ -15,6 +15,37 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 
+option(REUNIX_ENABLE_COVERAGE "Instrument C sources for LLVM source-based coverage" OFF)
+
+if(REUNIX_ENABLE_COVERAGE)
+    execute_process(COMMAND xcrun --find llvm-cov
+                    OUTPUT_VARIABLE REUNIX_XCRUN_LLVM_COV
+                    OUTPUT_STRIP_TRAILING_WHITESPACE
+                    ERROR_QUIET)
+    execute_process(COMMAND xcrun --find llvm-profdata
+                    OUTPUT_VARIABLE REUNIX_XCRUN_LLVM_PROFDATA
+                    OUTPUT_STRIP_TRAILING_WHITESPACE
+                    ERROR_QUIET)
+    find_program(REUNIX_LLVM_COV NAMES llvm-cov
+                 HINTS /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin)
+    find_program(REUNIX_LLVM_PROFDATA NAMES llvm-profdata
+                 HINTS /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin)
+
+    if(REUNIX_XCRUN_LLVM_COV)
+        set(REUNIX_LLVM_COV "${REUNIX_XCRUN_LLVM_COV}")
+    endif()
+    if(REUNIX_XCRUN_LLVM_PROFDATA)
+        set(REUNIX_LLVM_PROFDATA "${REUNIX_XCRUN_LLVM_PROFDATA}")
+    endif()
+
+    if(NOT REUNIX_LLVM_COV OR NOT REUNIX_LLVM_PROFDATA)
+        message(FATAL_ERROR "llvm-cov and llvm-profdata are required for REUNIX_ENABLE_COVERAGE")
+    endif()
+    message(STATUS "Coverage tools: ${REUNIX_LLVM_COV}, ${REUNIX_LLVM_PROFDATA}")
+    add_compile_options(-fprofile-instr-generate -fcoverage-mapping)
+    add_link_options(-fprofile-instr-generate -fcoverage-mapping)
+endif()
+
 add_executable(reunix-info
     src/reunix_info.c
 )
@@ -27,4 +58,27 @@ add_subdirectory(tests/ude)
 add_subdirectory(tests/vendor)
 
 add_test(NAME reunix-info-smoke COMMAND reunix-info)
+
+if(REUNIX_ENABLE_COVERAGE)
+    set(REUNIX_COVERAGE_DIR "${CMAKE_BINARY_DIR}/coverage")
+    add_custom_target(coverage
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "${REUNIX_COVERAGE_DIR}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${REUNIX_COVERAGE_DIR}"
+        COMMAND ${CMAKE_COMMAND} -E env
+                "LLVM_PROFILE_FILE=${REUNIX_COVERAGE_DIR}/%p-%m.profraw"
+                ${CMAKE_CTEST_COMMAND} --output-on-failure
+        COMMAND "${REUNIX_LLVM_PROFDATA}" merge -sparse "${REUNIX_COVERAGE_DIR}"
+                -o "${REUNIX_COVERAGE_DIR}/coverage.profdata"
+        COMMAND "${REUNIX_LLVM_COV}" report "${CMAKE_BINARY_DIR}/tests/ude/ude-tests"
+                "-instr-profile=${REUNIX_COVERAGE_DIR}/coverage.profdata"
+                "${CMAKE_SOURCE_DIR}/gui/ude" "${CMAKE_SOURCE_DIR}/src"
+        COMMAND "${REUNIX_LLVM_COV}" report "${CMAKE_BINARY_DIR}/reunix-info"
+                "-instr-profile=${REUNIX_COVERAGE_DIR}/coverage.profdata"
+                "${CMAKE_SOURCE_DIR}/src"
+        DEPENDS ude-tests reunix-info
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        USES_TERMINAL
+        VERBATIM
+    )
+endif()
 
