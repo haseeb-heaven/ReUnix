@@ -132,7 +132,6 @@ void reunix_sha256_final(reunix_sha256_context *context, uint8_t digest[32])
     } else {
         reunix_sha256_transform(context, block);
         memset(block, 0, sizeof(block));
-        block[0] = 0x80;
         for (index = 0; index < 8; index++) {
             block[56 + index] = (uint8_t)((bit_count >> (56 - 8 * index)) & 0xff);
         }
