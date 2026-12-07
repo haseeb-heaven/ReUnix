@@ -46,7 +46,7 @@ The legacy image is VGA-oriented and may not emit useful serial text. A timeout 
 ReUnix release images follow `reunix-<version>-<architecture>.iso`, for example:
 
 ```text
-reunix-0.0.1-x86.iso
+reunix-0.0.2-x86.iso
 ```
 
 The version is the numeric part of the root `VERSION` file, so the stage suffix is
@@ -60,6 +60,7 @@ On 2026-12-08 the upstream `reunix-v7x86-0.8a.iso` was started headlessly under
 QEMU with a serial log, a monitor socket, and VGA screendumps:
 
 ```sh
+mkdir -p /tmp/rxqemu
 qemu-system-i386 -M pc -m 16M \
   -cdrom reunix-materials/boot-images/reunix-v7x86-0.8a.iso \
   -boot d -vga std -display none \
@@ -88,7 +89,7 @@ runs, and V7 commands execute inside the emulator.
 
 What this does not prove: the image contains no UDE code and no ReUnix code, so
 it demonstrates neither the desktop nor a graphical session. A ReUnix image named
-`reunix-0.0.1-x86.iso` that boots into UDE does not exist yet.
+`reunix-0.0.2-x86.iso` that boots into UDE does not exist yet.
 
 ## Scope guard
 
