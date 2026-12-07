@@ -26,6 +26,18 @@ ctest --test-dir build --output-on-failure
 
 Before every push, review the change with the OpenQodex skill. Check staged diffs for secrets and unrelated changes.
 
+## Agentic development workflow
+
+- Start each task by reading `REUNIX.MD`, this file, and the relevant plan.
+- Register ownership with Concord before editing when its client is available; inspect overlaps before claiming files.
+- Work in small, testable increments and leave clear progress messages for handoffs.
+- Run the CMake and CTest commands above as the minimum validation gate.
+- For every push, run `/Users/haseeb-mir/.openqodex/bin/openqodex review` and fix all findings before publishing.
+- Never execute untrusted downloads on the host. Inspect archives, checksums, licenses, and build scripts first; use isolated QEMU runs for execution.
+- Do not use generated code or another language to replace the required C implementation.
+- Do not claim a baseline, driver, or desktop feature works until a reproducible test demonstrates it.
+- Keep plans, acquisition records, historical changes, and test evidence in version control.
+
 ## Git and collaboration
 
 - `master` is the stable public branch.
