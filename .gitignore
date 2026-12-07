@@ -1,0 +1,23 @@
+# Build output
+build/
+out/
+cmake-build-*/
+
+# Generated binaries and logs
+*.o
+*.a
+*.so
+*.elf
+*.img
+*.iso
+*.log
+
+# Editor and OS noise
+.DS_Store
+.vscode/
+.idea/
+
+# Local tooling state
+.cache/
+compile_commands.json
+
