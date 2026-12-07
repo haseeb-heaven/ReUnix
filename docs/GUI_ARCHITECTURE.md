@@ -1,6 +1,6 @@
-# ReUnixUI GUI architecture
+# UDE GUI architecture
 
-ReUnixUI is a desktop layer over the original Research Unix userland. The first implementation should remain small enough for V7’s memory and process limits.
+UDE (Unix Desktop Environment) is a desktop layer over the original Research Unix userland. The first implementation should remain small enough for V7’s memory and process limits.
 
 ## Preferred dependency set
 
@@ -12,7 +12,7 @@ ReUnixUI is a desktop layer over the original Research Unix userland. The first 
 
 These libraries are not the operating system or userland. Their original licenses and revisions must remain in the local materials kit and be recorded before import.
 
-There is no existing desktop environment in the collected material that can be dropped into V7 unchanged. Full modern desktop environments assume modern kernels, shared libraries, graphics stacks, and system calls unavailable in V7. ReUnixUI is therefore the native desktop layer, built incrementally over V7 interfaces.
+There is no existing desktop environment in the collected material that can be dropped into V7 unchanged. Full modern desktop environments assume modern kernels, shared libraries, graphics stacks, and system calls unavailable in V7. UDE is therefore the native desktop layer, built incrementally over V7 interfaces.
 
 ## Avoiding new system calls
 

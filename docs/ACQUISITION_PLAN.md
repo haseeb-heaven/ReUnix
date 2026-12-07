@@ -25,6 +25,6 @@ The listed klib URL (`https://github.com/WangYicheng/klib`) returned GitHub `Rep
 4. Identify boot entry, linker scripts, IA-32 assembly, device tables, syscall entry, and userland boundaries.
 5. Add C11 compatibility only in downstream copies or patches; preserve original sources and document every change.
 6. Add the smallest framebuffer, keyboard, and mouse interfaces compatible with V7's device model.
-7. Build ReUnixUI above the real V7 userland: terminal using `sh`, file manager using filesystem interfaces, then window manager and launcher.
+7. Build UDE above the real V7 userland: terminal using `sh`, file manager using filesystem interfaces, then window manager and launcher.
 8. Validate from a clean checkout in QEMU and publish checksums, test evidence, and historical deviations.
 

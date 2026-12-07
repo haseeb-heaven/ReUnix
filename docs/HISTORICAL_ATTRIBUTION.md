@@ -7,7 +7,7 @@ ReUnix preserves the original Research Unix lineage and its original userland. T
 - Dennis M. Ritchie — co-creator of Unix and the C language.
 - Ken Thompson — co-creator of Unix and the original Unix implementation.
 
-ReUnix honors their work as the historical foundation. This does not imply that they authored Robert Nordier’s V7/x86 port, ReUnixUI, new device drivers, modernization patches, or any new ReUnix component.
+ReUnix honors their work as the historical foundation. This does not imply that they authored Robert Nordier’s V7/x86 port, UDE, new device drivers, modernization patches, or any new ReUnix component.
 
 ## How authenticity is preserved
 

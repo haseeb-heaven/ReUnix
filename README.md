@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/target-IA--32-orange?style=for-the-badge" alt="IA-32 target">
 </p>
 
-ReUnix is a serious operating-system reimplementation: a full, end-to-end effort to preserve the spirit and behavior of Research Unix Version 7 while building a modern desktop OS around that foundation. The historical foundation is Unix V7 by Dennis M. Ritchie and Ken Thompson; ReUnixUI, its drivers, modernization work, and all new components are developed separately and are not attributed to them.
+ReUnix is a serious operating-system reimplementation: a full, end-to-end effort to preserve the spirit and behavior of Research Unix Version 7 while building a modern desktop OS around that foundation. The historical foundation is Unix V7 by Dennis M. Ritchie and Ken Thompson; UDE, its drivers, modernization work, and all new components are developed separately and are not attributed to them.
 
 ## Mission
 
@@ -47,7 +47,7 @@ The project is being built in vertical slices: every layer must be bootable, tes
 ```text
 ReUnix/
 ├── kernel/       IA-32 kernel, drivers, interrupts, memory, filesystem
-├── gui/          ReUnixUI desktop, compositor, windows, terminal, file manager
+├── gui/          UDE (Unix Desktop Environment), compositor, windows, terminal, file manager
 ├── user/         Modernized and new user-space programs
 ├── vendor/       Local upstream sources and reviewed third-party dependencies
 ├── include/      Public C interfaces and version definitions
@@ -80,7 +80,7 @@ Architecture: IA-32
 2. Build and boot the unmodified baseline under QEMU.
 3. Establish the IA-32 framebuffer, keyboard, mouse, storage, and diagnostics interfaces.
 4. Modernize the build boundary to C11 without changing Unix semantics.
-5. Add ReUnixUI windowing, terminal, file manager, launcher, and desktop components.
+5. Add UDE windowing, terminal, file manager, launcher, and desktop components.
 6. Add packaging, installation, recovery, release testing, and long-term maintenance workflows.
 7. Validate historical behavior and document every justified deviation.
 

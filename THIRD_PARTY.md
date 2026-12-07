@@ -16,5 +16,5 @@ New code in this repository is MIT-licensed unless a file says otherwise. The MI
 
 ## Compatibility policy
 
-The listed GUI libraries are optional candidates, not replacements for the original V7 kernel or userland. ReUnixUI may adapt them only when their dependencies fit the 32-bit x86 runtime and their original licenses are preserved.
+The listed GUI libraries are optional candidates, not replacements for the original V7 kernel or userland. UDE may adapt them only when their dependencies fit the 32-bit x86 runtime and their original licenses are preserved.
 

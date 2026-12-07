@@ -14,7 +14,7 @@
 - New code uses C11 and pure C; no C++ or language runtime dependencies.
 - IA-32 is the initial target; QEMU is the first documented runtime target.
 - Historical source and notices remain distinguishable from new ReUnix code.
-- Dennis M. Ritchie and Ken Thompson receive explicit attribution without implying authorship of ReUnixUI.
+- Dennis M. Ritchie and Ken Thompson receive explicit attribution without implying authorship of UDE.
 
 ### Task 1: Repository scaffold
 

@@ -2,7 +2,7 @@
 
 ## Project identity
 
-ReUnix is a pure-C research project focused on preserving Research Unix V7 while adding a modern IA-32 graphical desktop. The historical foundation is associated with Dennis M. Ritchie and Ken Thompson. Do not imply that they authored ReUnixUI, new drivers, modernization work, or other new components.
+ReUnix is a pure-C project focused on preserving Research Unix V7 while adding UDE (Unix Desktop Environment), a modern IA-32 graphical desktop. The historical foundation is associated with Dennis M. Ritchie and Ken Thompson. Do not imply that they authored UDE, new drivers, modernization work, or other new components.
 
 ## Required constraints
 
