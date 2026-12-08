@@ -127,6 +127,7 @@ typedef struct ude_desktop {
     int switcher_count;
     bool lock_active;
     char lock_password[32];
+    char lock_error[48];
     int lock_active_field;
     bool lock_submit_requested;
     bool lock_cancel_requested;

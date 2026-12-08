@@ -312,6 +312,179 @@ static void test_task_switcher_and_tray(void)
     ude_fb_destroy(&framebuffer);
 }
 
+static void test_lock_screen(void)
+{
+    ude_framebuffer framebuffer;
+    ude_desktop desktop;
+    ude_event event;
+
+    UDE_CHECK(ude_fb_create(&framebuffer, 1024, 768, UDE_PIXEL_FORMAT_RGB888));
+    ude_desktop_init(&desktop, &framebuffer, ".");
+
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LOCK_SESSION));
+    UDE_CHECK(desktop.lock_active);
+
+    /* Keys must not reach windows while locked; they drive the lock field. */
+    for (const char *cursor = "root"; *cursor != '\0'; cursor++) {
+        event = ude_event_make_key(UDE_EVENT_KEY_DOWN, *cursor, *cursor, 0);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    }
+    UDE_CHECK(strcmp(desktop.lock_password, "root") == 0);
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\r', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    UDE_CHECK(!desktop.lock_active);
+
+    /* Wrong password keeps the session locked and reports an error. */
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LOCK_SESSION));
+    for (const char *cursor = "wrong"; *cursor != '\0'; cursor++) {
+        event = ude_event_make_key(UDE_EVENT_KEY_DOWN, *cursor, *cursor, 0);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    }
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\r', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    UDE_CHECK(desktop.lock_active);
+    UDE_CHECK(desktop.lock_error[0] != '\0');
+    UDE_CHECK(desktop.lock_password[0] == '\0');
+
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ESCAPE, ' ', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    UDE_CHECK(!desktop.lock_active);
+
+    ude_apps_reset();
+    ude_editor_window_reset();
+    ude_terminal_window_reset();
+    ude_fileman_window_reset();
+    ude_fb_destroy(&framebuffer);
+}
+
+static void test_quick_settings(void)
+{
+    ude_framebuffer framebuffer;
+    ude_desktop desktop;
+    ude_rect panel;
+    ude_rect row;
+    const ude_theme *before_theme;
+    uint32_t before_checksum;
+    uint32_t after_checksum;
+
+    UDE_CHECK(ude_fb_create(&framebuffer, 1024, 768, UDE_PIXEL_FORMAT_RGB888));
+    ude_desktop_init(&desktop, &framebuffer, ".");
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_QUICK_SETTINGS));
+    UDE_CHECK(desktop.quick_settings_open);
+    panel = ude_rect_make(framebuffer.width - 280, UDE_DESKTOP_TOP_PANEL_HEIGHT, 280,
+                          framebuffer.height - UDE_DESKTOP_TOP_PANEL_HEIGHT -
+                              UDE_DESKTOP_TASKBAR_HEIGHT);
+
+    /* Reduce Motion toggle (row 1). */
+    {
+        bool before = desktop.reduce_motion;
+        row = ude_rect_make(panel.x + 12, panel.y + 40 + 32, panel.width - 24, 28);
+        plasma_click(&desktop, row.x + row.width / 2, row.y + row.height / 2);
+        UDE_CHECK(desktop.reduce_motion != before);
+    }
+
+    /* Theme cycle button (row 3). */
+    before_theme = desktop.theme;
+    row = ude_rect_make(panel.x + 12, panel.y + 40 + 3 * 32, panel.width - 24, 28);
+    plasma_click(&desktop, row.x + row.width / 2, row.y + row.height / 2);
+    UDE_CHECK(desktop.theme != before_theme);
+
+    /* Night Light tints the rendered scene. */
+    ude_desktop_render(&desktop);
+    before_checksum = ude_fb_checksum(&framebuffer);
+    row = ude_rect_make(panel.x + 12, panel.y + 40 + 2 * 32, panel.width - 24, 28);
+    plasma_click(&desktop, row.x + row.width / 2, row.y + row.height / 2);
+    UDE_CHECK(desktop.night_light);
+    ude_desktop_render(&desktop);
+    after_checksum = ude_fb_checksum(&framebuffer);
+    UDE_CHECK(before_checksum != after_checksum);
+
+    /* Close button (row 6). */
+    row = ude_rect_make(panel.x + 12, panel.y + 40 + 6 * 32, panel.width - 24, 28);
+    plasma_click(&desktop, row.x + row.width / 2, row.y + row.height / 2);
+    UDE_CHECK(!desktop.quick_settings_open);
+
+    ude_apps_reset();
+    ude_editor_window_reset();
+    ude_terminal_window_reset();
+    ude_fileman_window_reset();
+    ude_fb_destroy(&framebuffer);
+}
+
+static void test_notification_and_clipboard_panels(void)
+{
+    ude_framebuffer framebuffer;
+    ude_desktop desktop;
+    ude_rect panel;
+
+    UDE_CHECK(ude_fb_create(&framebuffer, 1024, 768, UDE_PIXEL_FORMAT_RGB888));
+    ude_desktop_init(&desktop, &framebuffer, ".");
+
+    (void)ude_notifications_push(&desktop.notifications, "Build finished",
+                                 "All UDE suites passed", "ctest", 1, 1000);
+    (void)ude_notifications_push(&desktop.notifications, "Disk warning",
+                                 "Root filesystem is nearly full", "kernel", 2, 2000);
+    UDE_CHECK_EQUAL_INT(2, desktop.notifications.count);
+    UDE_CHECK_EQUAL_INT(2, desktop.notifications.unread_count);
+
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_NOTIFICATIONS));
+    UDE_CHECK(desktop.notification_center_open);
+    panel = ude_rect_make(framebuffer.width - 320, UDE_DESKTOP_TOP_PANEL_HEIGHT, 320,
+                          framebuffer.height - UDE_DESKTOP_TOP_PANEL_HEIGHT -
+                              UDE_DESKTOP_TASKBAR_HEIGHT);
+
+    /* Mark Read control. */
+    {
+        ude_rect control = ude_rect_make(panel.x + 12, panel.y + 36, 92, 24);
+        plasma_click(&desktop, control.x + control.width / 2, control.y + control.height / 2);
+        UDE_CHECK_EQUAL_INT(0, desktop.notifications.unread_count);
+    }
+
+    /* Do Not Disturb control. */
+    {
+        ude_rect control = ude_rect_make(panel.x + 12 + 200, panel.y + 36, 92, 24);
+        plasma_click(&desktop, control.x + control.width / 2, control.y + control.height / 2);
+        UDE_CHECK(desktop.notifications.do_not_disturb);
+    }
+
+    /* Dismiss the newest item by clicking its card. */
+    {
+        ude_rect card = ude_rect_make(panel.x + 12, panel.y + 68, panel.width - 24, 42);
+        int before = desktop.notifications.count;
+        plasma_click(&desktop, card.x + card.width / 2, card.y + card.height / 2);
+        UDE_CHECK_EQUAL_INT(before - 1, desktop.notifications.count);
+    }
+
+    /* Clear All control. */
+    {
+        ude_rect control = ude_rect_make(panel.x + 12 + 100, panel.y + 36, 92, 24);
+        plasma_click(&desktop, control.x + control.width / 2, control.y + control.height / 2);
+        UDE_CHECK_EQUAL_INT(0, desktop.notifications.count);
+    }
+
+    /* Clipboard history: clicking an older entry restores it. */
+    ude_clipboard_set("alpha");
+    ude_clipboard_set("beta");
+    UDE_CHECK(strcmp(ude_clipboard_get(), "beta") == 0);
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_CLIPBOARD));
+    UDE_CHECK(desktop.clipboard_open);
+    panel = ude_rect_make(framebuffer.width - 340, UDE_DESKTOP_TOP_PANEL_HEIGHT, 340,
+                          framebuffer.height - UDE_DESKTOP_TOP_PANEL_HEIGHT -
+                              UDE_DESKTOP_TASKBAR_HEIGHT);
+    {
+        ude_rect row = ude_rect_make(panel.x + 12, panel.y + 40 + 26, panel.width - 24, 22);
+        plasma_click(&desktop, row.x + row.width / 2, row.y + row.height / 2);
+        UDE_CHECK(strcmp(ude_clipboard_get(), "alpha") == 0);
+        UDE_CHECK(!desktop.clipboard_open);
+    }
+
+    ude_apps_reset();
+    ude_editor_window_reset();
+    ude_terminal_window_reset();
+    ude_fileman_window_reset();
+    ude_fb_destroy(&framebuffer);
+}
+
 void ude_test_plasma_desktop(void)
 {
     test_theme_registry();
@@ -319,4 +492,7 @@ void ude_test_plasma_desktop(void)
     test_desktop_widgets();
     test_settings_centre();
     test_task_switcher_and_tray();
+    test_lock_screen();
+    test_quick_settings();
+    test_notification_and_clipboard_panels();
 }

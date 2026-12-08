@@ -2342,77 +2342,74 @@ static bool handle_devices_event(ude_window *window, const ude_event *event, voi
     return false;
 }
 
-static void draw_lock_screen(ude_desktop *desktop, ude_framebuffer *framebuffer, const ude_theme *theme)
+static ude_rect lock_card_rect(const ude_framebuffer *framebuffer)
 {
-    (void)desktop; /* Lock screen draws to framebuffer directly; desktop state is in theme. */
-    ude_rect card = ude_rect_make((framebuffer->width - 260) / 2,
-                                   (framebuffer->height - 180) / 2, 260, 180);
+    return ude_rect_make((framebuffer->width - 320) / 2, (framebuffer->height - 200) / 2, 320,
+                         200);
+}
 
-    /*
-     * Draw the lock screen card background with custom ude_fb_* calls
-     * (panel chrome is the same for every dialog).
-     */
+static ude_rect lock_field_rect(ude_rect card)
+{
+    return ude_rect_make(card.x + 24, card.y + 58, card.width - 48, 28);
+}
+
+static ude_rect lock_unlock_rect(ude_rect card)
+{
+    return ude_rect_make(card.x + 24, card.y + 110, 128, 32);
+}
+
+static ude_rect lock_cancel_rect(ude_rect card)
+{
+    return ude_rect_make(card.x + 168, card.y + 110, 128, 32);
+}
+
+static void draw_lock_screen(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                             const ude_theme *theme)
+{
+    ude_rect card = lock_card_rect(framebuffer);
+    ude_rect title = ude_rect_make(card.x + 1, card.y + 1, card.width - 2, 28);
+    ude_rect field = lock_field_rect(card);
+    ude_rect unlock = lock_unlock_rect(card);
+    ude_rect cancel = lock_cancel_rect(card);
+    char masked[32];
+    size_t length = strlen(desktop->lock_password);
+
+    if (length >= sizeof(masked)) {
+        length = sizeof(masked) - 1;
+    }
+    memset(masked, '*', length);
+    masked[length] = '\0';
+
+    ude_fb_blend_rect(framebuffer,
+                     ude_rect_make(card.x + 4, card.y + 4, card.width, card.height),
+                     (ude_color){0, 0, 0}, 120U);
     ude_fb_fill_rect(framebuffer, card, theme->window_background);
     ude_fb_draw_outline(framebuffer, card, 2, theme->accent);
-    ude_fb_fill_rect(framebuffer,
-                     ude_rect_make(card.x + 1, card.y + 1, card.width - 2, 28),
-                     theme->title_background);
-    ude_fb_draw_text(framebuffer, card.x + 12, card.y + 9,
-                     "Lock Screen - ReUnix", theme->title_text, 1,
-                     ude_rect_make(card.x, card.y, card.width, 28));
+    ude_fb_fill_rect(framebuffer, title, theme->title_background);
+    ude_fb_draw_text(framebuffer, title.x + 12, title.y + 9, "Lock Screen - ReUnix",
+                     theme->title_text, 1, title);
 
-    /*
-     * Render the interactive parts with Nuklear: password input + buttons.
-     * The Nuklear context is owned by the desktop; we push events before
-     * laying out widgets and render after.
-     *
-     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
-     * The x86 freestanding build uses the hand-rolled overlay rendering below.
-     */
-#if defined(UDE_NUKLEAR_AVAILABLE)
-    if (desktop->nk.ctx != NULL) {
-        ude_rect content = ude_rect_make(card.x + 16, card.y + 44,
-                                         card.width - 32, card.height - 56);
+    ude_fb_draw_text(framebuffer, field.x, field.y - 14, "Password:", theme->text, 1, card);
+    ude_fb_fill_rect(framebuffer, field, theme->field);
+    ude_fb_draw_outline(framebuffer, field, 1, theme->accent);
+    ude_fb_draw_text(framebuffer, field.x + 8, field.y + 9, masked, theme->field_text, 1,
+                     field);
 
-        /* Position Nuklear widgets within the content area. */
-        ude_nuklear_begin_panel(&desktop->nk, "Lock", content);
+    ude_fb_fill_rect(framebuffer, unlock, theme->accent);
+    ude_fb_draw_text(framebuffer, unlock.x + 34, unlock.y + 12, "Unlock",
+                     theme->accent_text, 1, unlock);
+    ude_fb_fill_rect(framebuffer, cancel, theme->button);
+    ude_fb_draw_outline(framebuffer, cancel, 1, theme->window_border_inactive);
+    ude_fb_draw_text(framebuffer, cancel.x + 28, cancel.y + 12, "Cancel", theme->text, 1,
+                     cancel);
 
-        /* Password label. */
-        ude_nuklear_label(&desktop->nk, "Password:");
-
-        /* Password input field. */
-        ude_rect input_rect = ude_rect_make(content.x, content.y + 18,
-                                            content.width, 26);
-        ude_nuklear_begin_panel(&desktop->nk, "", input_rect);
-        ude_nuklear_input(&desktop->nk, "", desktop->lock_password,
-                          sizeof(desktop->lock_password));
-        ude_nuklear_end_panel(&desktop->nk);
-
-        /* Buttons row. */
-        ude_rect btn_row = ude_rect_make(content.x, content.y + 52,
-                                          content.width, 30);
-        ude_nuklear_begin_panel(&desktop->nk, "", btn_row);
-
-        ude_rect unlock_rect = ude_rect_make(btn_row.x, btn_row.y, 100, 30);
-        ude_nuklear_begin_panel(&desktop->nk, "", unlock_rect);
-        if (ude_nuklear_button(&desktop->nk, "Unlock")) {
-            desktop->lock_submit_requested = true;
-        }
-        ude_nuklear_end_panel(&desktop->nk);
-
-        ude_rect cancel_rect = ude_rect_make(btn_row.x + 110, btn_row.y, 96, 30);
-        ude_nuklear_begin_panel(&desktop->nk, "", cancel_rect);
-        if (ude_nuklear_button(&desktop->nk, "Cancel")) {
-            desktop->lock_cancel_requested = true;
-        }
-        ude_nuklear_end_panel(&desktop->nk);
-
-        ude_nuklear_end_panel(&desktop->nk);
-
-        /* Render the Nuklear command list into the content region. */
-        ude_nuklear_render(&desktop->nk, content);
+    if (desktop->lock_error[0] != '\0') {
+        ude_fb_draw_text(framebuffer, card.x + 24, card.y + 162, desktop->lock_error,
+                         (ude_color){0xef, 0x44, 0x44}, 1, card);
+    } else {
+        ude_fb_draw_text(framebuffer, card.x + 24, card.y + 162,
+                         "Enter your password to unlock", theme->text_muted, 1, card);
     }
-#endif
 }
 
 static void draw_overview_overlay(ude_desktop *desktop, ude_framebuffer *framebuffer,
@@ -2445,95 +2442,143 @@ static void draw_overview_overlay(ude_desktop *desktop, ude_framebuffer *framebu
     }
 }
 
+static ude_rect quick_settings_panel_rect(const ude_framebuffer *framebuffer)
+{
+    return ude_rect_make(framebuffer->width - 280, UDE_DESKTOP_TOP_PANEL_HEIGHT, 280,
+                         framebuffer->height - UDE_DESKTOP_TOP_PANEL_HEIGHT -
+                             UDE_DESKTOP_TASKBAR_HEIGHT);
+}
+
+static ude_rect quick_settings_row_rect(ude_rect panel, int index)
+{
+    return ude_rect_make(panel.x + 12, panel.y + 40 + index * 32, panel.width - 24, 28);
+}
+
 static void draw_quick_settings_overlay(ude_desktop *desktop, ude_framebuffer *framebuffer,
                                         const ude_theme *theme)
 {
-    (void)desktop; /* Quick settings draws to framebuffer directly; desktop state is in theme. */
-    ude_rect panel = ude_rect_make(framebuffer->width - 280, UDE_DESKTOP_TOP_PANEL_HEIGHT,
-                                   280, framebuffer->height - UDE_DESKTOP_TOP_PANEL_HEIGHT
-                                   - UDE_DESKTOP_TASKBAR_HEIGHT);
+    ude_rect panel = quick_settings_panel_rect(framebuffer);
+    ude_rect header = ude_rect_make(panel.x + 1, panel.y + 1, panel.width - 2, 28);
+    char theme_label[48];
 
-    /* Panel chrome (same for every dialog). */
     ude_fb_fill_rect(framebuffer, panel, theme->menu_background);
     ude_fb_draw_outline(framebuffer, panel, 1, theme->window_border);
-    ude_fb_draw_text(framebuffer, panel.x + 14, panel.y + 12, "Quick Settings",
-                     theme->title_text, 1, panel);
+    ude_fb_fill_rect(framebuffer, header, theme->title_background);
+    ude_fb_draw_text(framebuffer, header.x + 10, header.y + 8, "Quick Settings",
+                     theme->title_text, 1, header);
 
-    /*
-     * Render the interactive toggles with Nuklear. Each toggle is a checkbox
-     * that reflects the desktop's current setting state.
-     *
-     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
-     * The x86 build uses hand-rolled rendering for these toggles.
-     */
-#if defined(UDE_NUKLEAR_AVAILABLE)
-    if (desktop->nk.ctx != NULL) {
-        ude_rect content = ude_rect_make(panel.x + 12, panel.y + 40,
-                                          panel.width - 24, panel.height - 72);
+    draw_settings_toggle(framebuffer, quick_settings_row_rect(panel, 0), theme,
+                         "High Contrast",
+                         desktop->theme == ude_theme_by_name("High Contrast"));
+    draw_settings_toggle(framebuffer, quick_settings_row_rect(panel, 1), theme,
+                         "Reduce Motion", desktop->reduce_motion);
+    draw_settings_toggle(framebuffer, quick_settings_row_rect(panel, 2), theme,
+                         "Night Light", desktop->night_light);
 
-        ude_nuklear_begin_panel(&desktop->nk, "QuickSettings", content);
+    snprintf(theme_label, sizeof(theme_label), "Theme: %s",
+             desktop->theme != NULL ? desktop->theme->name : "Midnight");
+    draw_settings_button(framebuffer, quick_settings_row_rect(panel, 3), theme, theme_label,
+                         false);
 
-        /* High Contrast toggle. */
-        ude_nuklear_check(&desktop->nk, "High Contrast",
-                          &desktop->high_contrast);
+    snprintf(theme_label, sizeof(theme_label), "Widgets: %d enabled",
+             ude_widgets_enabled_count(&desktop->widgets));
+    draw_settings_button(framebuffer, quick_settings_row_rect(panel, 4), theme, theme_label,
+                         false);
+    draw_settings_button(framebuffer, quick_settings_row_rect(panel, 5), theme,
+                         "System Settings", false);
+    draw_settings_button(framebuffer, quick_settings_row_rect(panel, 6), theme, "Close", false);
 
-        /* Reduce Motion toggle. */
-        ude_nuklear_check(&desktop->nk, "Reduce Motion",
-                          &desktop->reduce_motion);
+    ude_fb_draw_text(framebuffer, panel.x + 12, panel.y + panel.height - 24,
+                     "Shortcuts: Alt+Tab, Ctrl+Alt+Space", theme->text_muted, 1, panel);
+}
 
-        /* Night Light toggle. */
-        ude_nuklear_check(&desktop->nk, "Night Light",
-                          &desktop->night_light);
+static ude_rect notification_panel_rect(const ude_framebuffer *framebuffer)
+{
+    return ude_rect_make(framebuffer->width - 320, UDE_DESKTOP_TOP_PANEL_HEIGHT, 320,
+                         framebuffer->height - UDE_DESKTOP_TOP_PANEL_HEIGHT -
+                             UDE_DESKTOP_TASKBAR_HEIGHT);
+}
 
-        /* Text Scale slider placeholder (static label for now). */
-        ude_nuklear_label(&desktop->nk, "Text Scale");
+static ude_rect notification_control_rect(ude_rect panel, int index)
+{
+    return ude_rect_make(panel.x + 12 + index * 100, panel.y + 36, 92, 24);
+}
 
-        /* Close button. */
-        ude_rect close_rect = ude_rect_make(content.x, content.y + content.height - 30,
-                                              content.width, 28);
-        ude_nuklear_begin_panel(&desktop->nk, "", close_rect);
-        if (ude_nuklear_button(&desktop->nk, "Close")) {
-            desktop->quick_settings_close_requested = true;
-        }
-        ude_nuklear_end_panel(&desktop->nk);
-
-        ude_nuklear_end_panel(&desktop->nk);
-
-        ude_nuklear_render(&desktop->nk, content);
-    }
-#endif
+static ude_rect notification_item_rect(ude_rect panel, int index)
+{
+    return ude_rect_make(panel.x + 12, panel.y + 68 + index * 46, panel.width - 24, 42);
 }
 
 static void draw_notification_center(ude_desktop *desktop, ude_framebuffer *framebuffer,
                                      const ude_theme *theme)
 {
-    ude_rect panel = ude_rect_make(framebuffer->width - 300, UDE_DESKTOP_TOP_PANEL_HEIGHT,
-                                   300, framebuffer->height - UDE_DESKTOP_TOP_PANEL_HEIGHT
-                                   - UDE_DESKTOP_TASKBAR_HEIGHT);
+    ude_rect panel = notification_panel_rect(framebuffer);
     ude_rect header = ude_rect_make(panel.x + 1, panel.y + 1, panel.width - 2, 28);
+    char label[64];
 
     ude_fb_fill_rect(framebuffer, panel, theme->menu_background);
     ude_fb_draw_outline(framebuffer, panel, 1, theme->window_border);
     ude_fb_fill_rect(framebuffer, header, theme->title_background);
     ude_fb_draw_text(framebuffer, header.x + 10, header.y + 8, "Notifications",
                      theme->title_text, 1, header);
-    ude_fb_draw_text(framebuffer, panel.x + 14, panel.y + 44,
-                     desktop->notifications.unread_count > 0 ? "%d unread"
-                         : "No new notifications",
-                     theme->text, 1, panel);
+
+    snprintf(label, sizeof(label), "%d unread", desktop->notifications.unread_count);
+    ude_fb_draw_text(framebuffer, panel.x + 12, panel.y + 22, label, theme->text_muted, 1,
+                     panel);
+
+    draw_settings_button(framebuffer, notification_control_rect(panel, 0), theme,
+                         "Mark Read", false);
+    draw_settings_button(framebuffer, notification_control_rect(panel, 1), theme,
+                         "Clear All", false);
+    draw_settings_button(framebuffer, notification_control_rect(panel, 2), theme,
+                         desktop->notifications.do_not_disturb ? "DND: On" : "DND: Off",
+                         desktop->notifications.do_not_disturb);
+
+    if (desktop->notifications.count == 0) {
+        ude_fb_draw_text(framebuffer, panel.x + 12, panel.y + 76, "No notifications",
+                         theme->text_muted, 1, panel);
+        return;
+    }
+
+    for (int row = 0; row < desktop->notifications.count && row < 8; row++) {
+        const ude_notification *item =
+            &desktop->notifications.items[desktop->notifications.count - 1 - row];
+        ude_rect card = notification_item_rect(panel, row);
+        ude_rect dot = ude_rect_make(card.x + 8, card.y + 8, 8, 8);
+        ude_color urgency = item->urgency >= 2 ? (ude_color){239, 68, 68}
+                             : item->urgency == 1 ? (ude_color){245, 158, 11}
+                                                 : theme->accent;
+
+        ude_fb_fill_rect(framebuffer, card, item->read ? theme->button : theme->title_background);
+        ude_fb_draw_outline(framebuffer, card, 1, urgency);
+        ude_fb_fill_rect(framebuffer, dot, urgency);
+        ude_fb_draw_text(framebuffer, card.x + 24, card.y + 8, item->title, theme->text, 1,
+                         card);
+        ude_fb_draw_text(framebuffer, card.x + 24, card.y + 24, item->body,
+                         theme->text_muted, 1, card);
+    }
+}
+
+static ude_rect clipboard_panel_rect(const ude_framebuffer *framebuffer)
+{
+    return ude_rect_make(framebuffer->width - 340, UDE_DESKTOP_TOP_PANEL_HEIGHT, 340,
+                         framebuffer->height - UDE_DESKTOP_TOP_PANEL_HEIGHT -
+                             UDE_DESKTOP_TASKBAR_HEIGHT);
+}
+
+static ude_rect clipboard_item_rect(ude_rect panel, int index)
+{
+    return ude_rect_make(panel.x + 12, panel.y + 40 + index * 26, panel.width - 24, 22);
 }
 
 static void draw_clipboard_history(ude_desktop *desktop, ude_framebuffer *framebuffer,
                                    const ude_theme *theme)
 {
-    (void)desktop;
-    ude_rect panel = ude_rect_make(framebuffer->width - 320, UDE_DESKTOP_TOP_PANEL_HEIGHT,
-                                   320, framebuffer->height - UDE_DESKTOP_TOP_PANEL_HEIGHT
-                                   - UDE_DESKTOP_TASKBAR_HEIGHT);
+    ude_rect panel = clipboard_panel_rect(framebuffer);
     ude_rect header = ude_rect_make(panel.x + 1, panel.y + 1, panel.width - 2, 28);
     int count = ude_clipboard_history_count();
-    int y = panel.y + 40;
 
+    (void)desktop;
     ude_fb_fill_rect(framebuffer, panel, theme->menu_background);
     ude_fb_draw_outline(framebuffer, panel, 1, theme->window_border);
     ude_fb_fill_rect(framebuffer, header, theme->title_background);
@@ -2541,18 +2586,23 @@ static void draw_clipboard_history(ude_desktop *desktop, ude_framebuffer *frameb
                      theme->title_text, 1, header);
 
     if (count == 0) {
-        ude_fb_draw_text(framebuffer, panel.x + 14, y, "Clipboard is empty",
+        ude_fb_draw_text(framebuffer, panel.x + 14, panel.y + 44, "Clipboard is empty",
                          theme->text_muted, 1, panel);
         return;
     }
 
-    for (int i = 0; i < count && y < panel.y + panel.height - 20; i++) {
+    for (int i = 0; i < count && i < 14; i++) {
         const char *text = ude_clipboard_history_get(i);
+        ude_rect row = clipboard_item_rect(panel, i);
         char label[128];
+
         snprintf(label, sizeof(label), "%d: %.80s", i + 1, text);
-        ude_fb_draw_text(framebuffer, panel.x + 14, y, label, theme->text, 1, panel);
-        y += 16;
+        ude_fb_fill_rect(framebuffer, row, theme->button);
+        ude_fb_draw_outline(framebuffer, row, 1, theme->window_border_inactive);
+        ude_fb_draw_text(framebuffer, row.x + 6, row.y + 7, label, theme->text, 1, row);
     }
+    ude_fb_draw_text(framebuffer, panel.x + 12, panel.y + panel.height - 20,
+                     "Click an entry to copy it again", theme->text_muted, 1, panel);
 }
 
 static bool search_contains_ci(const char *haystack, const char *needle)
@@ -3471,6 +3521,7 @@ bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
         if (!desktop->lock_active) {
             desktop->lock_active = true;
             desktop->lock_password[0] = '\0';
+            desktop->lock_error[0] = '\0';
             desktop->lock_active_field = 0;
             desktop->lock_submit_requested = false;
             desktop->lock_cancel_requested = false;
@@ -3789,6 +3840,39 @@ static bool handle_taskbar_click(ude_desktop *desktop, int x, int y)
     return true;
 }
 
+static void desktop_process_lock_requests(ude_desktop *desktop)
+{
+    if (desktop->lock_submit_requested) {
+        int user_idx = -1;
+
+        desktop->lock_submit_requested = false;
+        for (int i = 0; i < UDE_DESKTOP_MAX_USERS; i++) {
+            if (strcmp(desktop->users[i].username, desktop->active_username) == 0) {
+                user_idx = i;
+                break;
+            }
+        }
+        if (user_idx >= 0 &&
+            strcmp(desktop->lock_password, desktop->users[user_idx].password) == 0) {
+            desktop->lock_active = false;
+            desktop->lock_password[0] = '\0';
+            desktop->lock_error[0] = '\0';
+        } else {
+            desktop->lock_password[0] = '\0';
+            snprintf(desktop->lock_error, sizeof(desktop->lock_error),
+                     "Incorrect password");
+        }
+        mark_scene_dirty(desktop);
+    }
+    if (desktop->lock_cancel_requested) {
+        desktop->lock_cancel_requested = false;
+        desktop->lock_active = false;
+        desktop->lock_password[0] = '\0';
+        desktop->lock_error[0] = '\0';
+        mark_scene_dirty(desktop);
+    }
+}
+
 bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
 {
     if (desktop == NULL || event == NULL) {
@@ -3980,6 +4064,28 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
         return handle_login_event(desktop, event);
     }
 
+    if (desktop->lock_active) {
+        if (event->type == UDE_EVENT_MOUSE_DOWN &&
+            event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
+            ude_rect card = lock_card_rect(desktop->framebuffer);
+            int x = event->data.mouse.x;
+            int y = event->data.mouse.y;
+
+            if (point_in_rect(x, y, lock_unlock_rect(card))) {
+                desktop->lock_submit_requested = true;
+            } else if (point_in_rect(x, y, lock_cancel_rect(card))) {
+                desktop->lock_cancel_requested = true;
+            }
+            mark_scene_dirty(desktop);
+            desktop_process_lock_requests(desktop);
+            return true;
+        }
+        if (event->type == UDE_EVENT_MOUSE_DOWN || event->type == UDE_EVENT_MOUSE_UP ||
+            event->type == UDE_EVENT_MOUSE_WHEEL) {
+            return true;
+        }
+    }
+
     if (event->type == UDE_EVENT_MOUSE_WHEEL) {
         ude_wm_hit hit = ude_wm_hit_test(&desktop->window_manager, event->data.mouse.x,
                                          event->data.mouse.y);
@@ -4142,6 +4248,114 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             return true;
         }
 
+        if (desktop->quick_settings_open) {
+            ude_rect panel = quick_settings_panel_rect(desktop->framebuffer);
+
+            if (!point_in_rect(x, y, panel)) {
+                desktop->quick_settings_open = false;
+                mark_scene_dirty(desktop);
+                return true;
+            }
+            for (int index = 0; index < 7; index++) {
+                if (!point_in_rect(x, y, quick_settings_row_rect(panel, index))) {
+                    continue;
+                }
+                switch (index) {
+                case 0:
+                    ude_desktop_set_theme(desktop,
+                                          desktop->theme == ude_theme_by_name("High Contrast")
+                                              ? ude_theme_dark()
+                                              : ude_theme_by_name("High Contrast"));
+                    desktop->high_contrast =
+                        desktop->theme == ude_theme_by_name("High Contrast");
+                    desktop_save_user_prefs(desktop);
+                    break;
+                case 1:
+                    desktop->reduce_motion = !desktop->reduce_motion;
+                    break;
+                case 2:
+                    desktop->night_light = !desktop->night_light;
+                    mark_scene_dirty(desktop);
+                    break;
+                case 3:
+                    ude_desktop_set_theme(desktop, ude_theme_cycle(desktop->theme, 1));
+                    desktop_save_user_prefs(desktop);
+                    break;
+                case 4:
+                    desktop->quick_settings_open = false;
+                    desktop->settings_page = UDE_SETTINGS_PAGE_WIDGETS;
+                    ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_OPEN_SETTINGS);
+                    mark_scene_dirty(desktop);
+                    break;
+                case 5:
+                    desktop->quick_settings_open = false;
+                    ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_OPEN_SETTINGS);
+                    mark_scene_dirty(desktop);
+                    break;
+                default:
+                    desktop->quick_settings_open = false;
+                    mark_scene_dirty(desktop);
+                    break;
+                }
+                return true;
+            }
+            return true;
+        }
+
+        if (desktop->notification_center_open) {
+            ude_rect panel = notification_panel_rect(desktop->framebuffer);
+
+            if (!point_in_rect(x, y, panel)) {
+                desktop->notification_center_open = false;
+                mark_scene_dirty(desktop);
+                return true;
+            }
+            for (int index = 0; index < 3; index++) {
+                if (!point_in_rect(x, y, notification_control_rect(panel, index))) {
+                    continue;
+                }
+                if (index == 0) {
+                    ude_notifications_mark_all_read(&desktop->notifications);
+                } else if (index == 1) {
+                    ude_notifications_clear(&desktop->notifications);
+                } else {
+                    desktop->notifications.do_not_disturb =
+                        !desktop->notifications.do_not_disturb;
+                }
+                mark_rect_dirty(desktop, panel);
+                return true;
+            }
+            for (int row = 0; row < desktop->notifications.count && row < 8; row++) {
+                if (point_in_rect(x, y, notification_item_rect(panel, row))) {
+                    int item = desktop->notifications.count - 1 - row;
+                    int identifier = desktop->notifications.items[item].identifier;
+                    ude_notifications_dismiss(&desktop->notifications, identifier);
+                    mark_rect_dirty(desktop, panel);
+                    return true;
+                }
+            }
+            return true;
+        }
+
+        if (desktop->clipboard_open) {
+            ude_rect panel = clipboard_panel_rect(desktop->framebuffer);
+
+            if (!point_in_rect(x, y, panel)) {
+                desktop->clipboard_open = false;
+                mark_scene_dirty(desktop);
+                return true;
+            }
+            for (int index = 0; index < ude_clipboard_history_count() && index < 14; index++) {
+                if (point_in_rect(x, y, clipboard_item_rect(panel, index))) {
+                    (void)ude_clipboard_history_activate(index);
+                    desktop->clipboard_open = false;
+                    mark_scene_dirty(desktop);
+                    return true;
+                }
+            }
+            return true;
+        }
+
         if (handle_popup_menus_click(desktop, x, y)) {
             return true;
         }
@@ -4289,6 +4503,31 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
     }
 
     if (event->type == UDE_EVENT_KEY_DOWN || event->type == UDE_EVENT_KEY_UP) {
+        if (desktop->lock_active) {
+            if (event->type == UDE_EVENT_KEY_DOWN) {
+                int keycode = event->data.key.keycode;
+                char character = event->data.key.character;
+                size_t length = strlen(desktop->lock_password);
+
+                if (keycode == UDE_KEY_ESCAPE) {
+                    desktop->lock_cancel_requested = true;
+                } else if (keycode == UDE_KEY_ENTER) {
+                    desktop->lock_submit_requested = true;
+                } else if (keycode == UDE_KEY_BACKSPACE) {
+                    if (length > 0) {
+                        desktop->lock_password[length - 1] = '\0';
+                    }
+                } else if (character >= 32 && character < 127 &&
+                           length + 1 < sizeof(desktop->lock_password)) {
+                    desktop->lock_password[length] = character;
+                    desktop->lock_password[length + 1] = '\0';
+                }
+                desktop->lock_error[0] = '\0';
+                mark_scene_dirty(desktop);
+                desktop_process_lock_requests(desktop);
+            }
+            return true;
+        }
         if (desktop->switcher_open && event->type == UDE_EVENT_KEY_DOWN) {
             int keycode = event->data.key.keycode;
             uint32_t modifiers = event->data.key.modifiers;
@@ -4414,56 +4653,6 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             return handled;
         }
 
-        /*
-         * Lock screen: route mouse and keyboard events to Nuklear for the
-         * lock dialog. Shortcuts are disabled while the screen is locked.
-         *
-         * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
-         * The x86 build handles Escape directly to cancel the lock screen.
-         */
-#if defined(UDE_NUKLEAR_AVAILABLE)
-        if (desktop->lock_active) {
-            if (event->type == UDE_EVENT_MOUSE_MOVE ||
-                event->type == UDE_EVENT_MOUSE_DOWN ||
-                event->type == UDE_EVENT_MOUSE_UP ||
-                event->type == UDE_EVENT_MOUSE_WHEEL) {
-                ude_nuklear_push_event(&desktop->nk, event);
-                return true;
-            }
-            if (event->type == UDE_EVENT_KEY_DOWN ||
-                event->type == UDE_EVENT_KEY_UP) {
-                /*
-                 * Nuklear handles text input and button activation via
-                 * keyboard (Enter to submit, Escape to cancel). Route the
-                 * key event to Nuklear; the lock dialog buttons will set
-                 * lock_submit_requested / lock_cancel_requested.
-                 */
-                ude_nuklear_push_event(&desktop->nk, event);
-
-                /*
-                 * Also handle Escape directly: cancel the lock screen.
-                 * Nuklear v4.13.4 has no NK_KEY_ESCAPE, so we handle it
-                 * here.
-                 */
-                if (event->type == UDE_EVENT_KEY_DOWN &&
-                    event->data.key.keycode == UDE_KEY_ESCAPE) {
-                    desktop->lock_cancel_requested = true;
-                }
-                return true;
-            }
-        }
-#endif
-        /*
-         * Lock screen escape handling for the x86 build (no Nuklear).
-         * Pressing Escape cancels the lock screen.
-         */
-        if (desktop->lock_active &&
-            event->type == UDE_EVENT_KEY_DOWN &&
-            event->data.key.keycode == UDE_KEY_ESCAPE) {
-            desktop->lock_cancel_requested = true;
-            return true;
-        }
-
         /* Global keyboard shortcuts (when no window is active or focused). */
         if (!desktop->login_active && !desktop->lock_active) {
             ude_desktop_action shortcut_action;
@@ -4475,36 +4664,9 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
     }
 
     /*
-     * After processing events, check for lock screen button actions.
-     * This must happen after Nuklear has processed the frame's input.
+     * After processing events, process lock screen button actions.
      */
-    if (desktop->lock_submit_requested) {
-        desktop->lock_submit_requested = false;
-        {
-            int user_idx = -1;
-            for (int i = 0; i < UDE_DESKTOP_MAX_USERS; i++) {
-                if (strcmp(desktop->users[i].username, desktop->active_username) == 0) {
-                    user_idx = i;
-                    break;
-                }
-            }
-            if (user_idx >= 0 &&
-                strcmp(desktop->lock_password, desktop->users[user_idx].password) == 0) {
-                desktop->lock_active = false;
-                desktop->lock_password[0] = '\0';
-                mark_scene_dirty(desktop);
-            } else {
-                desktop->lock_password[0] = '\0';
-                mark_scene_dirty(desktop);
-            }
-        }
-    }
-    if (desktop->lock_cancel_requested) {
-        desktop->lock_cancel_requested = false;
-        desktop->lock_active = false;
-        desktop->lock_password[0] = '\0';
-        mark_scene_dirty(desktop);
-    }
+    desktop_process_lock_requests(desktop);
     if (desktop->quick_settings_close_requested) {
         desktop->quick_settings_close_requested = false;
         desktop->quick_settings_open = false;
@@ -4598,4 +4760,11 @@ void ude_desktop_render(ude_desktop *desktop)
         }
     }
     ude_compositor_render(&desktop->compositor);
+
+    if (desktop->night_light) {
+        ude_fb_blend_rect(desktop->framebuffer,
+                          ude_rect_make(0, 0, desktop->framebuffer->width,
+                                        desktop->framebuffer->height),
+                          (ude_color){255, 170, 80}, 34U);
+    }
 }
