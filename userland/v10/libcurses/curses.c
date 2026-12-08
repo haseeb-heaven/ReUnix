@@ -1,5 +1,5 @@
 /* ReUnix project code; not part of original Research Unix V7. */
-/* Clean-room C11 subset of Research Unix V10 libcurses. */
+/* Clean-room C11 subset of Research Unix V10 libcurses with multiple windows. */
 
 #include "curses.h"
 
@@ -56,12 +56,12 @@ static int tty_set(void *buffer)
 }
 #endif
 
-static WINDOW std_window;
-WINDOW *stdscr = &std_window;
+WINDOW *stdscr;
 static int window_attr = CUR_A_NORMAL;
-
 static int tty_saved;
 static int term_ready;
+static int term_rows = 24;
+static int term_cols = 80;
 static char tc_entry[1024];
 static char *cap_cl;
 static char *cap_cm;
@@ -75,20 +75,61 @@ static int cur_out(int ch)
     return putchar(ch);
 }
 
-static void window_init(void)
+static void free_window(WINDOW *win)
 {
-    memset(stdscr, 0, sizeof(*stdscr));
-    stdscr->maxy = 24;
-    stdscr->maxx = 80;
-    for (int y = 0; y < CUR_MAX_ROWS; y++) {
-        memset(stdscr->text[y], ' ', CUR_MAX_COLS);
-        stdscr->dirty[y] = 1;
+    if (win == NULL) {
+        return;
     }
+    for (int y = 0; y < win->maxy; y++) {
+        free(win->text[y]);
+        free(win->attr[y]);
+    }
+    free(win->text);
+    free(win->attr);
+    free(win->dirty);
+    free(win);
+}
+
+static WINDOW *alloc_window(int rows, int cols, int begy, int begx)
+{
+    WINDOW *win;
+
+    if (rows <= 0 || cols <= 0) {
+        return NULL;
+    }
+    win = (WINDOW *)calloc(1, sizeof(*win));
+    if (win == NULL) {
+        return NULL;
+    }
+    win->maxy = rows;
+    win->maxx = cols;
+    win->begy = begy;
+    win->begx = begx;
+    win->text = (char **)calloc((size_t)rows, sizeof(char *));
+    win->attr = (char **)calloc((size_t)rows, sizeof(char *));
+    win->dirty = (char *)calloc((size_t)rows, 1);
+    if (win->text == NULL || win->attr == NULL || win->dirty == NULL) {
+        free_window(win);
+        return NULL;
+    }
+    for (int y = 0; y < rows; y++) {
+        win->text[y] = (char *)malloc((size_t)cols);
+        win->attr[y] = (char *)malloc((size_t)cols);
+        if (win->text[y] == NULL || win->attr[y] == NULL) {
+            free_window(win);
+            return NULL;
+        }
+        memset(win->text[y], ' ', (size_t)cols);
+        memset(win->attr[y], CUR_A_NORMAL, (size_t)cols);
+        win->dirty[y] = 1;
+    }
+    return win;
 }
 
 static void load_terminal(void)
 {
     const char *term = getenv("TERM");
+    char *area = NULL;
 
     if (term == NULL || term[0] == '\0') {
         term = "dumb";
@@ -99,37 +140,36 @@ static void load_terminal(void)
     {
         int lines = tgetnum("li");
         int cols = tgetnum("co");
-        char *area = NULL;
 
         if (lines > 0 && lines <= CUR_MAX_ROWS) {
-            stdscr->maxy = lines;
+            term_rows = lines;
         }
         if (cols > 0 && cols <= CUR_MAX_COLS) {
-            stdscr->maxx = cols;
+            term_cols = cols;
         }
-        cap_cl = tgetstr("cl", &area);
-        cap_cm = tgetstr("cm", &area);
-        cap_ce = tgetstr("ce", &area);
-        cap_so = tgetstr("so", &area);
-        cap_se = tgetstr("se", &area);
-        cap_ho = tgetstr("ho", &area);
     }
+    cap_cl = tgetstr("cl", &area);
+    cap_cm = tgetstr("cm", &area);
+    cap_ce = tgetstr("ce", &area);
+    cap_so = tgetstr("so", &area);
+    cap_se = tgetstr("se", &area);
+    cap_ho = tgetstr("ho", &area);
     term_ready = 1;
 }
 
 int initscr(void)
 {
-    window_init();
+    if (stdscr != NULL) {
+        return 0;
+    }
     load_terminal();
-#if defined(__STDC_HOSTED__) && __STDC_HOSTED__ == 0
+    stdscr = alloc_window(term_rows, term_cols, 0, 0);
+    if (stdscr == NULL) {
+        return -1;
+    }
     if (tty_get(&cur_saved_tty) == 0) {
         tty_saved = 1;
     }
-#else
-    if (tty_get(&cur_saved_tty) == 0) {
-        tty_saved = 1;
-    }
-#endif
     if (term_ready && cap_cl != NULL) {
         tputs(cap_cl, 1, cur_out);
     }
@@ -148,6 +188,49 @@ int endwin(void)
     putchar('\n');
     fflush(stdout);
     return 0;
+}
+
+WINDOW *newwin(int rows, int cols, int begy, int begx)
+{
+    if (stdscr == NULL || rows <= 0 || cols <= 0 || begy < 0 || begx < 0 ||
+        begy + rows > stdscr->maxy || begx + cols > stdscr->maxx) {
+        return NULL;
+    }
+    return alloc_window(rows, cols, begy, begx);
+}
+
+int delwin(WINDOW *win)
+{
+    if (win == NULL || win == stdscr) {
+        return -1;
+    }
+    free_window(win);
+    return 0;
+}
+
+int mvwin(WINDOW *win, int y, int x)
+{
+    if (win == NULL || y < 0 || x < 0 ||
+        y + win->maxy > stdscr->maxy || x + win->maxx > stdscr->maxx) {
+        return -1;
+    }
+    win->begy = y;
+    win->begx = x;
+    for (int row = 0; row < win->maxy; row++) {
+        win->dirty[row] = 1;
+    }
+    return 0;
+}
+
+/* Overlapping windows would share storage; this subset does not implement it. */
+WINDOW *subwin(WINDOW *win, int rows, int cols, int begy, int begx)
+{
+    (void)win;
+    (void)rows;
+    (void)cols;
+    (void)begy;
+    (void)begx;
+    return NULL;
 }
 
 #if defined(__STDC_HOSTED__) && __STDC_HOSTED__ == 0
@@ -197,113 +280,112 @@ static int change_flags(int set, int clear)
 }
 #endif
 
-int cbreak(void)
-{
-    return change_flags(CUR_CBREAK, 0);
-}
+int cbreak(void) { return change_flags(CUR_CBREAK, 0); }
+int nocbreak(void) { return change_flags(0, CUR_CBREAK); }
+int echo(void) { return change_flags(CUR_ECHO, 0); }
+int noecho(void) { return change_flags(0, CUR_ECHO); }
+int raw(void) { return change_flags(CUR_RAW, 0); }
+int noraw(void) { return change_flags(0, CUR_RAW); }
 
-int nocbreak(void)
+int wmove(WINDOW *win, int y, int x)
 {
-    return change_flags(0, CUR_CBREAK);
-}
-
-int echo(void)
-{
-    return change_flags(CUR_ECHO, 0);
-}
-
-int noecho(void)
-{
-    return change_flags(0, CUR_ECHO);
-}
-
-int raw(void)
-{
-    return change_flags(CUR_RAW, 0);
-}
-
-int noraw(void)
-{
-    return change_flags(0, CUR_RAW);
+    if (win == NULL || y < 0 || y >= win->maxy || x < 0 || x >= win->maxx) {
+        return -1;
+    }
+    win->cury = y;
+    win->curx = x;
+    return 0;
 }
 
 int move(int y, int x)
 {
-    if (y < 0 || y >= stdscr->maxy || x < 0 || x >= stdscr->maxx) {
-        return -1;
-    }
-    stdscr->cury = y;
-    stdscr->curx = x;
-    return 0;
+    return wmove(stdscr, y, x);
 }
 
-static void mark_line(int y)
+static void mark_line(WINDOW *win, int y)
 {
-    if (y >= 0 && y < CUR_MAX_ROWS) {
-        stdscr->dirty[y] = 1;
+    if (y >= 0 && y < win->maxy) {
+        win->dirty[y] = 1;
     }
 }
 
-int addch(int ch)
+int waddch(WINDOW *win, int ch)
 {
     unsigned char byte = (unsigned char)ch;
 
+    if (win == NULL) {
+        return -1;
+    }
     if (byte == '\n') {
-        stdscr->curx = 0;
-        if (stdscr->cury + 1 < stdscr->maxy) {
-            stdscr->cury++;
+        win->curx = 0;
+        if (win->cury + 1 < win->maxy) {
+            win->cury++;
         }
         return 0;
     }
     if (byte == '\r') {
-        stdscr->curx = 0;
+        win->curx = 0;
         return 0;
     }
     if (byte == '\b') {
-        if (stdscr->curx > 0) {
-            stdscr->curx--;
+        if (win->curx > 0) {
+            win->curx--;
         }
         return 0;
     }
     if (byte == '\t') {
         do {
-            (void)addch(' ');
-        } while ((stdscr->curx & 7) != 0);
+            (void)waddch(win, ' ');
+        } while ((win->curx & 7) != 0);
         return 0;
     }
-    stdscr->text[stdscr->cury][stdscr->curx] = (char)byte;
-    stdscr->attr[stdscr->cury][stdscr->curx] = (char)window_attr;
-    mark_line(stdscr->cury);
-    if (++stdscr->curx >= stdscr->maxx) {
-        stdscr->curx = 0;
-        if (stdscr->cury + 1 < stdscr->maxy) {
-            stdscr->cury++;
+    win->text[win->cury][win->curx] = (char)byte;
+    win->attr[win->cury][win->curx] = (char)window_attr;
+    mark_line(win, win->cury);
+    if (++win->curx >= win->maxx) {
+        win->curx = 0;
+        if (win->cury + 1 < win->maxy) {
+            win->cury++;
         }
+    }
+    return 0;
+}
+
+int addch(int ch)
+{
+    return waddch(stdscr, ch);
+}
+
+int waddstr(WINDOW *win, const char *str)
+{
+    if (str == NULL) {
+        return -1;
+    }
+    while (*str != '\0') {
+        (void)waddch(win, *str++);
     }
     return 0;
 }
 
 int addstr(const char *str)
 {
-    if (str == NULL) {
-        return -1;
-    }
-    while (*str != '\0') {
-        (void)addch(*str++);
-    }
-    return 0;
+    return waddstr(stdscr, str);
 }
 
-int standout(void)
+int wprintw(WINDOW *win, const char *format, ...)
 {
-    window_attr = CUR_A_REVERSE;
-    return 0;
-}
+    char buffer[256];
+    va_list args;
+    int written;
 
-int standend(void)
-{
-    window_attr = CUR_A_NORMAL;
-    return 0;
+    va_start(args, format);
+    written = vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+    if (written < 0) {
+        return written;
+    }
+    buffer[sizeof(buffer) - 1] = '\0';
+    return waddstr(win, buffer);
 }
 
 int printw(const char *format, ...)
@@ -322,41 +404,68 @@ int printw(const char *format, ...)
     return addstr(buffer);
 }
 
-int clear(void)
+int standout(void)
 {
-    return erase();
-}
-
-int erase(void)
-{
-    for (int y = 0; y < stdscr->maxy; y++) {
-        memset(stdscr->text[y], ' ', stdscr->maxx);
-        memset(stdscr->attr[y], CUR_A_NORMAL, stdscr->maxx);
-        stdscr->dirty[y] = 1;
-    }
-    stdscr->cury = 0;
-    stdscr->curx = 0;
+    window_attr = CUR_A_REVERSE;
     return 0;
 }
 
-int clrtoeol(void)
+int standend(void)
 {
-    for (int x = stdscr->curx; x < stdscr->maxx; x++) {
-        stdscr->text[stdscr->cury][x] = ' ';
-    }
-    mark_line(stdscr->cury);
+    window_attr = CUR_A_NORMAL;
     return 0;
 }
 
-int clrtobot(void)
+int attron(int attrs) { window_attr |= attrs; return 0; }
+int attroff(int attrs) { window_attr &= ~attrs; return 0; }
+int attrset(int attrs) { window_attr = attrs; return 0; }
+
+int werase(WINDOW *win)
 {
-    (void)clrtoeol();
-    for (int y = stdscr->cury + 1; y < stdscr->maxy; y++) {
-        memset(stdscr->text[y], ' ', stdscr->maxx);
-        stdscr->dirty[y] = 1;
+    if (win == NULL) {
+        return -1;
+    }
+    for (int y = 0; y < win->maxy; y++) {
+        memset(win->text[y], ' ', (size_t)win->maxx);
+        memset(win->attr[y], CUR_A_NORMAL, (size_t)win->maxx);
+        win->dirty[y] = 1;
+    }
+    win->cury = 0;
+    win->curx = 0;
+    return 0;
+}
+
+int erase(void) { return werase(stdscr); }
+int clear(void) { return werase(stdscr); }
+
+int wclrtoeol(WINDOW *win)
+{
+    if (win == NULL) {
+        return -1;
+    }
+    for (int x = win->curx; x < win->maxx; x++) {
+        win->text[win->cury][x] = ' ';
+    }
+    mark_line(win, win->cury);
+    return 0;
+}
+
+int clrtoeol(void) { return wclrtoeol(stdscr); }
+
+int wclrtobot(WINDOW *win)
+{
+    if (win == NULL) {
+        return -1;
+    }
+    (void)wclrtoeol(win);
+    for (int y = win->cury + 1; y < win->maxy; y++) {
+        memset(win->text[y], ' ', (size_t)win->maxx);
+        win->dirty[y] = 1;
     }
     return 0;
 }
+
+int clrtobot(void) { return wclrtobot(stdscr); }
 
 static void emit_attr(int attribute, int *current)
 {
@@ -371,43 +480,61 @@ static void emit_attr(int attribute, int *current)
     *current = attribute;
 }
 
-int refresh(void)
+int wrefresh(WINDOW *win)
 {
     int attribute = CUR_A_NORMAL;
 
-    for (int y = 0; y < stdscr->maxy; y++) {
-        int last = stdscr->maxx;
+    if (win == NULL) {
+        return -1;
+    }
+    for (int y = 0; y < win->maxy; y++) {
+        int last = win->maxx;
         int first = 0;
 
-        if (!stdscr->dirty[y]) {
+        if (!win->dirty[y]) {
             continue;
         }
-        while (last > 0 && stdscr->text[y][last - 1] == ' ') {
+        while (last > 0 && win->text[y][last - 1] == ' ') {
             last--;
         }
-        while (first < last && stdscr->text[y][first] == ' ') {
+        while (first < last && win->text[y][first] == ' ') {
             first++;
         }
         if (cap_cm != NULL) {
-            tputs(tgoto(cap_cm, first, y), 1, cur_out);
-        } else if (y == 0 && cap_ho != NULL) {
+            tputs(tgoto(cap_cm, win->begx + first, win->begy + y), 1, cur_out);
+        } else if (win->begy + y == 0 && cap_ho != NULL) {
             tputs(cap_ho, 1, cur_out);
-        } else if (y > 0) {
+        } else if (win->begy + y > 0) {
             putchar('\r');
             putchar('\n');
         }
         for (int x = first; x < last; x++) {
-            emit_attr(stdscr->attr[y][x], &attribute);
-            putchar(stdscr->text[y][x]);
+            emit_attr(win->attr[y][x], &attribute);
+            putchar(win->text[y][x]);
         }
         emit_attr(CUR_A_NORMAL, &attribute);
         if (cap_ce != NULL) {
             tputs(cap_ce, 1, cur_out);
         }
-        stdscr->dirty[y] = 0;
+        win->dirty[y] = 0;
     }
     fflush(stdout);
     return 0;
+}
+
+int wnoutrefresh(WINDOW *win)
+{
+    return wrefresh(win);
+}
+
+int refresh(void)
+{
+    return wrefresh(stdscr);
+}
+
+int inch(void)
+{
+    return (unsigned char)stdscr->text[stdscr->cury][stdscr->curx];
 }
 
 int getch(void)
@@ -424,6 +551,14 @@ int getch(void)
     }
 #endif
     return ch;
+}
+
+int mvgetch(int y, int x)
+{
+    if (move(y, x) != 0) {
+        return -1;
+    }
+    return getch();
 }
 
 int mvaddch(int y, int x, int ch)
@@ -458,67 +593,6 @@ int mvprintw(int y, int x, const char *format, ...)
     return mvaddstr(y, x, buffer);
 }
 
-int wmove(WINDOW *win, int y, int x)
-{
-    return win == stdscr ? move(y, x) : -1;
-}
-
-int waddch(WINDOW *win, int ch)
-{
-    return win == stdscr ? addch(ch) : -1;
-}
-
-int waddstr(WINDOW *win, const char *str)
-{
-    return win == stdscr ? addstr(str) : -1;
-}
-
-int werase(WINDOW *win)
-{
-    return win == stdscr ? erase() : -1;
-}
-
-int wclrtoeol(WINDOW *win)
-{
-    return win == stdscr ? clrtoeol() : -1;
-}
-
-int wrefresh(WINDOW *win)
-{
-    return win == stdscr ? refresh() : -1;
-}
-
-int attron(int attrs)
-{
-    window_attr |= attrs;
-    return 0;
-}
-
-int attroff(int attrs)
-{
-    window_attr &= ~attrs;
-    return 0;
-}
-
-int attrset(int attrs)
-{
-    window_attr = attrs;
-    return 0;
-}
-
-int inch(void)
-{
-    return (unsigned char)stdscr->text[stdscr->cury][stdscr->curx];
-}
-
-int mvgetch(int y, int x)
-{
-    if (move(y, x) != 0) {
-        return -1;
-    }
-    return getch();
-}
-
 int insch(int ch)
 {
     int row = stdscr->cury;
@@ -530,7 +604,7 @@ int insch(int ch)
     }
     stdscr->text[row][column] = (char)ch;
     stdscr->attr[row][column] = (char)window_attr;
-    mark_line(row);
+    mark_line(stdscr, row);
     if (stdscr->curx + 1 < stdscr->maxx) {
         stdscr->curx++;
     }
@@ -547,7 +621,7 @@ int delch(void)
     }
     stdscr->text[row][stdscr->maxx - 1] = ' ';
     stdscr->attr[row][stdscr->maxx - 1] = CUR_A_NORMAL;
-    mark_line(row);
+    mark_line(stdscr, row);
     return 0;
 }
 
@@ -562,7 +636,7 @@ int insertln(void)
     }
     memset(stdscr->text[row], ' ', (size_t)stdscr->maxx);
     memset(stdscr->attr[row], CUR_A_NORMAL, (size_t)stdscr->maxx);
-    mark_line(row);
+    mark_line(stdscr, row);
     return 0;
 }
 
@@ -577,7 +651,7 @@ int deleteln(void)
     }
     memset(stdscr->text[stdscr->maxy - 1], ' ', (size_t)stdscr->maxx);
     memset(stdscr->attr[stdscr->maxy - 1], CUR_A_NORMAL, (size_t)stdscr->maxx);
-    mark_line(stdscr->maxy - 1);
+    mark_line(stdscr, stdscr->maxy - 1);
     return 0;
 }
 
@@ -590,33 +664,46 @@ int scroll(void)
     }
     memset(stdscr->text[stdscr->maxy - 1], ' ', (size_t)stdscr->maxx);
     memset(stdscr->attr[stdscr->maxy - 1], CUR_A_NORMAL, (size_t)stdscr->maxx);
-    mark_line(stdscr->maxy - 1);
+    mark_line(stdscr, stdscr->maxy - 1);
     return 0;
 }
 
 int box(WINDOW *win, int vertical, int horizontal)
 {
-    int rows = win != NULL ? win->maxy : stdscr->maxy;
-    int cols = win != NULL ? win->maxx : stdscr->maxx;
-    char v = vertical != 0 ? (char)vertical : '|';
-    char h = horizontal != 0 ? (char)horizontal : '-';
+    int rows;
+    int cols;
+    char v;
+    char h;
 
-    if (win != stdscr) {
+    if (win == NULL) {
         return -1;
     }
-    (void)mvaddch(0, 0, '+');
+    rows = win->maxy;
+    cols = win->maxx;
+    v = vertical != 0 ? (char)vertical : '|';
+    h = horizontal != 0 ? (char)horizontal : '-';
+
+    (void)wmove(win, 0, 0);
+    (void)waddch(win, '+');
     for (int x = 1; x < cols - 1; x++) {
-        (void)mvaddch(0, x, h);
-        (void)mvaddch(rows - 1, x, h);
+        (void)wmove(win, 0, x);
+        (void)waddch(win, h);
+        (void)wmove(win, rows - 1, x);
+        (void)waddch(win, h);
     }
-    (void)mvaddch(0, cols - 1, '+');
-    (void)mvaddch(rows - 1, 0, '+');
-    (void)mvaddch(rows - 1, cols - 1, '+');
+    (void)wmove(win, 0, cols - 1);
+    (void)waddch(win, '+');
+    (void)wmove(win, rows - 1, 0);
+    (void)waddch(win, '+');
+    (void)wmove(win, rows - 1, cols - 1);
+    (void)waddch(win, '+');
     for (int y = 1; y < rows - 1; y++) {
-        (void)mvaddch(y, 0, v);
-        (void)mvaddch(y, cols - 1, v);
+        (void)wmove(win, y, 0);
+        (void)waddch(win, v);
+        (void)wmove(win, y, cols - 1);
+        (void)waddch(win, v);
     }
-    (void)move(1, 1);
+    (void)wmove(win, 1, 1);
     return 0;
 }
 

@@ -3,26 +3,32 @@
 #ifndef REUNIX_V10_CURSES_H
 #define REUNIX_V10_CURSES_H
 
-#define CUR_MAX_ROWS 50
-#define CUR_MAX_COLS 132
-
 #define CUR_A_NORMAL 0
 #define CUR_A_REVERSE 1
+
+#define CUR_MAX_ROWS 50
+#define CUR_MAX_COLS 132
 
 typedef struct v10_window {
     int maxy;
     int maxx;
     int cury;
     int curx;
-    char text[CUR_MAX_ROWS][CUR_MAX_COLS];
-    char attr[CUR_MAX_ROWS][CUR_MAX_COLS];
-    char dirty[CUR_MAX_ROWS];
+    int begy;
+    int begx;
+    char **text;
+    char **attr;
+    char *dirty;
 } WINDOW;
 
 extern WINDOW *stdscr;
 
 int initscr(void);
 int endwin(void);
+WINDOW *newwin(int rows, int cols, int begy, int begx);
+int delwin(WINDOW *win);
+int mvwin(WINDOW *win, int y, int x);
+WINDOW *subwin(WINDOW *win, int rows, int cols, int begy, int begx);
 int cbreak(void);
 int nocbreak(void);
 int echo(void);
@@ -52,9 +58,12 @@ int mvprintw(int y, int x, const char *format, ...);
 int wmove(WINDOW *win, int y, int x);
 int waddch(WINDOW *win, int ch);
 int waddstr(WINDOW *win, const char *str);
+int wprintw(WINDOW *win, const char *format, ...);
 int werase(WINDOW *win);
 int wclrtoeol(WINDOW *win);
+int wclrtobot(WINDOW *win);
 int wrefresh(WINDOW *win);
+int wnoutrefresh(WINDOW *win);
 int insch(int ch);
 int delch(void);
 int insertln(void);

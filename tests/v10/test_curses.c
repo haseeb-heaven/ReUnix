@@ -60,6 +60,14 @@ int main(void)
     (void)insertln();
     (void)deleteln();
     (void)box(stdscr, 0, 0);
+    {
+        WINDOW *panel = newwin(5, 20, 5, 10);
+        if (panel == NULL || waddstr(panel, "sub") != 0 || wrefresh(panel) != 0 ||
+            delwin(panel) != 0) {
+            fprintf(stderr, "subwindow operations failed\n");
+            return 1;
+        }
+    }
     (void)refresh();
     (void)endwin();
 
@@ -85,6 +93,10 @@ int main(void)
     }
     if (strstr(content, "\033[2;3H") == NULL) {
         fprintf(stderr, "cursor addressing missing: %s\n", content);
+        return 1;
+    }
+    if (strstr(content, "\033[5;10Hsub") == NULL) {
+        fprintf(stderr, "subwindow addressing missing: %s\n", content);
         return 1;
     }
     if (strstr(content, "Xello") == NULL || strstr(content, "+---") == NULL ||
