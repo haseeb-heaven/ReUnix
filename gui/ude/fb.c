@@ -207,9 +207,39 @@ void ude_fb_fill_rect(ude_framebuffer *framebuffer, ude_rect rectangle, ude_colo
     if (ude_rect_is_empty(visible))
         return;
 
+    if (framebuffer->format == UDE_PIXEL_FORMAT_RGB565) {
+        uint16_t value = (uint16_t)(((uint16_t)(color.red >> 3) << 11) |
+                                    ((uint16_t)(color.green >> 2) << 5) |
+                                    (uint16_t)(color.blue >> 3));
+        uint8_t low = (uint8_t)(value & 0xFFU);
+        uint8_t high = (uint8_t)(value >> 8);
+
+        for (int y = visible.y; y < visible.y + visible.height; y++) {
+            uint8_t *row = framebuffer->pixels + (size_t)y * framebuffer->pitch +
+                           (size_t)visible.x * 2U;
+            for (int x = 0; x < visible.width; x++) {
+                row[x * 2] = low;
+                row[x * 2 + 1] = high;
+            }
+        }
+        return;
+    }
+
     for (int y = visible.y; y < visible.y + visible.height; y++) {
-        for (int x = visible.x; x < visible.x + visible.width; x++)
-            ude_fb_store_pixel(framebuffer, x, y, color);
+        uint8_t *row = framebuffer->pixels + (size_t)y * framebuffer->pitch +
+                       (size_t)visible.x * 3U;
+        int filled = 1;
+
+        row[0] = color.red;
+        row[1] = color.green;
+        row[2] = color.blue;
+        while (filled * 2 <= visible.width) {
+            memcpy(row + (size_t)filled * 3U, row, (size_t)filled * 3U);
+            filled *= 2;
+        }
+        if (filled < visible.width) {
+            memcpy(row + (size_t)filled * 3U, row, (size_t)(visible.width - filled) * 3U);
+        }
     }
 }
 
@@ -222,6 +252,13 @@ void ude_fb_fill_rect_clipped(ude_framebuffer *framebuffer, ude_rect area, ude_r
         return;
 
     ude_fb_fill_rect(framebuffer, visible, color);
+}
+
+static uint8_t ude_blend_channel(uint8_t source, uint8_t destination, unsigned int alpha)
+{
+    unsigned int value = (unsigned int)source * alpha +
+                         (unsigned int)destination * (255U - alpha);
+    return (uint8_t)((value + 1U + (value >> 8)) >> 8);
 }
 
 void ude_fb_blend_rect(ude_framebuffer *framebuffer, ude_rect rectangle, ude_color color,
@@ -244,21 +281,39 @@ void ude_fb_blend_rect(ude_framebuffer *framebuffer, ude_rect rectangle, ude_col
     if (ude_rect_is_empty(visible))
         return;
 
+    if (framebuffer->format == UDE_PIXEL_FORMAT_RGB565) {
+        for (int y = visible.y; y < visible.y + visible.height; y++) {
+            uint8_t *row = framebuffer->pixels + (size_t)y * framebuffer->pitch +
+                           (size_t)visible.x * 2U;
+            for (int x = 0; x < visible.width; x++) {
+                uint16_t value = (uint16_t)(row[x * 2] | ((uint16_t)row[x * 2 + 1] << 8));
+                ude_color existing;
+                ude_color blended;
+                uint16_t packed;
+
+                existing.red = (uint8_t)(((value >> 11) & 0x1FU) << 3);
+                existing.green = (uint8_t)(((value >> 5) & 0x3FU) << 2);
+                existing.blue = (uint8_t)((value & 0x1FU) << 3);
+                blended.red = ude_blend_channel(color.red, existing.red, alpha);
+                blended.green = ude_blend_channel(color.green, existing.green, alpha);
+                blended.blue = ude_blend_channel(color.blue, existing.blue, alpha);
+                packed = (uint16_t)(((uint16_t)(blended.red >> 3) << 11) |
+                                    ((uint16_t)(blended.green >> 2) << 5) |
+                                    (uint16_t)(blended.blue >> 3));
+                row[x * 2] = (uint8_t)(packed & 0xFFU);
+                row[x * 2 + 1] = (uint8_t)(packed >> 8);
+            }
+        }
+        return;
+    }
+
     for (int y = visible.y; y < visible.y + visible.height; y++) {
-        for (int x = visible.x; x < visible.x + visible.width; x++) {
-            ude_color existing;
-            ude_color blended;
-
-            if (!ude_fb_get_pixel(framebuffer, x, y, &existing))
-                continue;
-
-            blended.red = (uint8_t)(((int)color.red * alpha + (int)existing.red * (255 - alpha)) /
-                                    255);
-            blended.green =
-                (uint8_t)(((int)color.green * alpha + (int)existing.green * (255 - alpha)) / 255);
-            blended.blue =
-                (uint8_t)(((int)color.blue * alpha + (int)existing.blue * (255 - alpha)) / 255);
-            ude_fb_store_pixel(framebuffer, x, y, blended);
+        uint8_t *row = framebuffer->pixels + (size_t)y * framebuffer->pitch +
+                       (size_t)visible.x * 3U;
+        for (int x = 0; x < visible.width; x++) {
+            row[x * 3] = ude_blend_channel(color.red, row[x * 3], alpha);
+            row[x * 3 + 1] = ude_blend_channel(color.green, row[x * 3 + 1], alpha);
+            row[x * 3 + 2] = ude_blend_channel(color.blue, row[x * 3 + 2], alpha);
         }
     }
 }
@@ -347,15 +402,26 @@ void ude_fb_draw_char(ude_framebuffer *framebuffer, int x, int y, char character
         return;
 
     for (int row = 0; row < UDE_FONT_GLYPH_HEIGHT; row++) {
-        for (int column = 0; column < UDE_FONT_GLYPH_WIDTH; column++) {
-            bool pixel_set = (rows[row] & (uint8_t)(1U << (UDE_FONT_GLYPH_WIDTH - 1 - column))) != 0;
+        int column = 0;
+        uint8_t bits = rows[row];
 
-            if (!pixel_set)
+        while (column < UDE_FONT_GLYPH_WIDTH) {
+            int run;
+
+            if ((bits & (uint8_t)(1U << (UDE_FONT_GLYPH_WIDTH - 1 - column))) == 0) {
+                column++;
                 continue;
-
-            ude_rect pixel_rectangle =
-                ude_rect_make(x + column * scale, y + row * scale, scale, scale);
-            ude_fb_fill_rect_clipped(framebuffer, pixel_rectangle, clip, color);
+            }
+            run = 1;
+            while (column + run < UDE_FONT_GLYPH_WIDTH &&
+                   (bits & (uint8_t)(1U << (UDE_FONT_GLYPH_WIDTH - 1 - column - run))) != 0) {
+                run++;
+            }
+            ude_fb_fill_rect_clipped(framebuffer,
+                                     ude_rect_make(x + column * scale, y + row * scale,
+                                                   run * scale, scale),
+                                     clip, color);
+            column += run;
         }
     }
 }

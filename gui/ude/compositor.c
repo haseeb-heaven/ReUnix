@@ -252,8 +252,22 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
         }
     }
 
-    if (window->draw != NULL)
-        window->draw(window, framebuffer, content_area, window->application_context);
+    /* While a window is being dragged or resized, skip redrawing its
+     * application content: the frame moves on every pointer event and the
+     * content is restored by the full redraw on release. */
+    {
+        bool dragging = compositor->windows != NULL &&
+                        compositor->windows->drag_mode != UDE_WM_DRAG_NONE &&
+                        window == ude_wm_active_window(compositor->windows);
+
+        if (window->draw != NULL && !dragging) {
+            window->draw(window, framebuffer, content_area, window->application_context);
+        } else if (dragging) {
+            ude_fb_draw_text(framebuffer, content_area.x + 8, content_area.y + 8,
+                             "Moving window...", compositor->theme->text_muted, 1,
+                             content_area);
+        }
+    }
 
     ude_compositor_draw_resize_corner(framebuffer, window, compositor->theme->text_muted);
 }

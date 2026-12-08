@@ -8,6 +8,7 @@
 #include "monitor.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "reunix/version.h"
@@ -1485,13 +1486,11 @@ static void draw_soft_circle(ude_framebuffer *framebuffer, int center_x, int cen
     }
 }
 
-static void draw_wallpaper_art(ude_desktop *desktop, ude_framebuffer *framebuffer)
+static void draw_wallpaper_art(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                              ude_rect clip)
 {
     int width = framebuffer->width;
     int height = framebuffer->height;
-    ude_rect clip = desktop->frame_partial
-                        ? desktop->frame_dirty_rect
-                        : ude_rect_make(0, 0, width, height);
 
     switch (desktop->wallpaper_index) {
     case 1:
@@ -1736,6 +1735,51 @@ static bool activate_desktop_widget(ude_desktop *desktop, ude_widget_kind kind)
     }
 }
 
+static uint8_t *wallpaper_cache = NULL;
+static size_t wallpaper_cache_size = 0;
+static const ude_theme *wallpaper_cache_theme = NULL;
+static int wallpaper_cache_index = -1;
+static int wallpaper_cache_width = 0;
+static int wallpaper_cache_height = 0;
+
+static bool build_wallpaper_cache(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                                  ude_color top, ude_color bottom, ude_color glow)
+{
+    size_t needed;
+    ude_framebuffer scratch;
+
+    if (framebuffer->format != UDE_PIXEL_FORMAT_RGB888 || framebuffer->pixels == NULL) {
+        return false;
+    }
+    needed = (size_t)framebuffer->width * (size_t)framebuffer->height * 3U;
+    if (wallpaper_cache_size != needed) {
+        uint8_t *next = (uint8_t *)realloc(wallpaper_cache, needed);
+        if (next == NULL) {
+            return false;
+        }
+        wallpaper_cache = next;
+        wallpaper_cache_size = needed;
+    }
+    if (!ude_fb_wrap(&scratch, wallpaper_cache, framebuffer->width, framebuffer->height,
+                     framebuffer->width * 3, UDE_PIXEL_FORMAT_RGB888)) {
+        return false;
+    }
+    ude_fb_fill_gradient(&scratch,
+                         ude_rect_make(0, 0, framebuffer->width, framebuffer->height), top,
+                         bottom);
+    ude_fb_blend_rect(&scratch,
+                      ude_rect_make(0, framebuffer->height / 3, framebuffer->width,
+                                    framebuffer->height / 3),
+                      glow, 28U);
+    draw_wallpaper_art(desktop, &scratch,
+                       ude_rect_make(0, 0, framebuffer->width, framebuffer->height));
+    wallpaper_cache_theme = desktop->theme;
+    wallpaper_cache_index = desktop->wallpaper_index;
+    wallpaper_cache_width = framebuffer->width;
+    wallpaper_cache_height = framebuffer->height;
+    return true;
+}
+
 static void draw_desktop_background(void *context, ude_framebuffer *framebuffer, ude_rect area)
 {
     ude_desktop *desktop = (ude_desktop *)context;
@@ -1743,50 +1787,19 @@ static void draw_desktop_background(void *context, ude_framebuffer *framebuffer,
     ude_color wp_top;
     ude_color wp_bottom;
     ude_color wp_glow;
-    static const ude_theme *cached_theme = NULL;
-    static int cached_wallpaper = -1;
-    static int cached_width = 0;
-    static int cached_height = 0;
-    static uint8_t cached_rows[768][3];
-    static uint8_t scanline[1280 * 3];
 
     (void)area;
     desktop_wallpaper_colors(desktop->wallpaper_index, theme, &wp_top, &wp_bottom, &wp_glow);
-    if (framebuffer->width <= 1280 && framebuffer->height <= 768 &&
-        framebuffer->format == UDE_PIXEL_FORMAT_RGB888 && framebuffer->pixels != NULL) {
-        if (cached_theme != theme || cached_wallpaper != desktop->wallpaper_index ||
-            cached_width != framebuffer->width || cached_height != framebuffer->height) {
-            int denom = framebuffer->height > 1 ? (framebuffer->height - 1) : 1;
-            int glow_y0 = framebuffer->height / 3;
-            int glow_y1 = glow_y0 + framebuffer->height / 3;
-            uint32_t alpha = 28U;
-            uint32_t inv_alpha = 255U - alpha;
-
-            for (int y = 0; y < framebuffer->height; y++) {
-                uint8_t r = (uint8_t)(wp_top.red +
-                                      ((int)wp_bottom.red - (int)wp_top.red) * y / denom);
-                uint8_t g = (uint8_t)(wp_top.green +
-                                      ((int)wp_bottom.green - (int)wp_top.green) * y / denom);
-                uint8_t b = (uint8_t)(wp_top.blue +
-                                      ((int)wp_bottom.blue - (int)wp_top.blue) * y / denom);
-                if (y >= glow_y0 && y < glow_y1) {
-                    r = (uint8_t)(((uint32_t)wp_glow.red * alpha + (uint32_t)r * inv_alpha) /
-                                  255U);
-                    g = (uint8_t)(((uint32_t)wp_glow.green * alpha + (uint32_t)g * inv_alpha) /
-                                  255U);
-                    b = (uint8_t)(((uint32_t)wp_glow.blue * alpha + (uint32_t)b * inv_alpha) /
-                                  255U);
-                }
-                cached_rows[y][0] = r;
-                cached_rows[y][1] = g;
-                cached_rows[y][2] = b;
-            }
-            cached_theme = theme;
-            cached_wallpaper = desktop->wallpaper_index;
-            cached_width = framebuffer->width;
-            cached_height = framebuffer->height;
-        }
-
+    if (wallpaper_cache == NULL || wallpaper_cache_theme != theme ||
+        wallpaper_cache_index != desktop->wallpaper_index ||
+        wallpaper_cache_width != framebuffer->width ||
+        wallpaper_cache_height != framebuffer->height) {
+        (void)build_wallpaper_cache(desktop, framebuffer, wp_top, wp_bottom, wp_glow);
+    }
+    if (wallpaper_cache != NULL && wallpaper_cache_theme == theme &&
+        wallpaper_cache_index == desktop->wallpaper_index &&
+        wallpaper_cache_width == framebuffer->width &&
+        wallpaper_cache_height == framebuffer->height) {
         int y_start = 0;
         int y_end = framebuffer->height;
         int x_start = 0;
@@ -1817,33 +1830,28 @@ static void draw_desktop_background(void *context, ude_framebuffer *framebuffer,
         if (x_end > framebuffer->width) {
             x_end = framebuffer->width;
         }
-        for (int y = y_start; y < y_end; y++) {
-            uint8_t r = cached_rows[y][0];
-            uint8_t g = cached_rows[y][1];
-            uint8_t b = cached_rows[y][2];
-            for (int x = x_start; x < x_end; x++) {
-                scanline[x * 3 + 0] = r;
-                scanline[x * 3 + 1] = g;
-                scanline[x * 3 + 2] = b;
-            }
-            if (x_end > x_start) {
+        if (x_end > x_start) {
+            for (int y = y_start; y < y_end; y++) {
                 memcpy(framebuffer->pixels + (size_t)y * (size_t)framebuffer->pitch +
                            (size_t)x_start * 3U,
-                       scanline + (size_t)x_start * 3U, (size_t)(x_end - x_start) * 3U);
+                       wallpaper_cache + (size_t)y * (size_t)framebuffer->width * 3U +
+                           (size_t)x_start * 3U,
+                       (size_t)(x_end - x_start) * 3U);
             }
         }
     } else {
         ude_fb_fill_gradient(framebuffer,
                              ude_rect_make(0, 0, framebuffer->width, framebuffer->height),
                              wp_top, wp_bottom);
-
         ude_fb_blend_rect(framebuffer,
                           ude_rect_make(0, framebuffer->height / 3, framebuffer->width,
                                         framebuffer->height / 3),
                           wp_glow, 28U);
+        draw_wallpaper_art(desktop, framebuffer,
+                           desktop->frame_partial ? desktop->frame_dirty_rect
+                                                  : ude_rect_make(0, 0, framebuffer->width,
+                                                                  framebuffer->height));
     }
-
-    draw_wallpaper_art(desktop, framebuffer);
 
     if (desktop->show_desktop_icons) {
         for (int index = 0; index < desktop->icon_count; index++) {
