@@ -72,6 +72,14 @@ mkdir -p "${TMP_DIR}/mkwork"
     [ -n "$("${BIN_DIR}/mk" -n)" ]
 )
 
+# 3j. hoc
+[ "$(printf '2+3\n' | "${BIN_DIR}/hoc")" = "5" ]
+[ "$(printf 'a=4\na*2\n' | "${BIN_DIR}/hoc")" = "8" ]
+[ "$(printf '2^10\n' | "${BIN_DIR}/hoc")" = "1024" ]
+[ "$(printf '10/4\n' | "${BIN_DIR}/hoc")" = "2.5" ]
+[ "$(printf 'sqrt(16)\n' | "${BIN_DIR}/hoc")" = "4" ]
+[ "$(printf 'print 1+2\n' | "${BIN_DIR}/hoc")" = "3" ]
+
 # 4. cut & paste
 printf "a:b:c\n1:2:3\n" | "${BIN_DIR}/cut" -d: -f1,3 > "${TMP_DIR}/cut.out"
 [ "$(cat "${TMP_DIR}/cut.out" | tr '\n' ';')" = "a:c;1:3;" ]

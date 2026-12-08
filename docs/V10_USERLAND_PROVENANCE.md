@@ -37,6 +37,7 @@ All 17 commands named in issue #55 are implemented, plus `fmt`, `cpio`, `compres
 | `cpio` | Portable `070707` ASCII header (`-o`, `-i`, `-t`, `-v`) |
 | `compress` | 12-bit LZW `.Z` (`0x1f 0x9d`) compress/decompress |
 | `tput` | Termcap capability lookup on top of `libtermlib` |
+| `hoc` | Calculator subset: arithmetic, `^`, variables and assignment, `sqrt`/`abs`/`int`/`floor`, `print`; control flow deferred |
 | `mk` | Build tool: mkfile targets, prerequisites, tab recipes, `$VAR`/`${VAR}` macros, mtime rebuild checks, `-n` and `-f` |
 
 ## Libraries (`userland/v10/`)
@@ -56,7 +57,6 @@ All 17 commands named in issue #55 are implemented, plus `fmt`, `cpio`, `compres
 
 | Component | Assessment | Status |
 |---|---|---|
-| `hoc` | Needs a `yacc`/`lex` toolchain and `libm` math hooks | Deferred |
 | `lex`, `yacc`, `lint` | V7 versions already exist in `utils/`; V10 comparison not done | Deferred |
 | `u9fs` | Needs a Plan 9 file-service protocol and networking | Deferred |
 | V10 `ipc/` | Uses V10 kernel IPC services (messages, semaphores, shared memory) absent from V7 | Deferred |

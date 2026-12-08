@@ -23,6 +23,7 @@ set(REUNIX_V10_SINGLE_COMMANDS
     mk
     useradd
     userdel
+    hoc
     cpio
 )
 
