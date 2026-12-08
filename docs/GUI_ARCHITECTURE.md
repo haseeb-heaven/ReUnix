@@ -1,6 +1,6 @@
 # UDE GUI architecture
 
-UDE (Unix Desktop Environment) is a desktop layer over the original Research Unix userland. The first implementation should remain small enough for V7’s memory and process limits.
+UDE (Unix Desktop Environment) is a desktop layer over the original Research Unix userland. The first implementation should remain small enough for V7’s memory and process limits. The current desktop shell, widget, theme and Settings layout is documented in [UDE_DESKTOP.md](UDE_DESKTOP.md).
 
 ## Preferred dependency set
 

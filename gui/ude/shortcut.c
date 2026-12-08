@@ -34,6 +34,10 @@ void ude_shortcuts_init(ude_shortcut_table *table)
                        UDE_DESKTOP_ACTION_OPEN_NOTIFICATIONS);
     ude_shortcuts_bind(table, 'v', 'v', UDE_MODIFIER_CONTROL | UDE_MODIFIER_SHIFT,
                        UDE_DESKTOP_ACTION_OPEN_CLIPBOARD);
+    ude_shortcuts_bind(table, UDE_KEY_TAB, '\0', UDE_MODIFIER_ALT | UDE_MODIFIER_SHIFT,
+                       UDE_DESKTOP_ACTION_SWITCHER_PREVIOUS);
+    ude_shortcuts_bind(table, UDE_KEY_TAB, '\0', UDE_MODIFIER_ALT,
+                       UDE_DESKTOP_ACTION_SWITCHER_NEXT);
 }
 
 bool ude_shortcuts_bind(ude_shortcut_table *table, int keycode, char character,
@@ -112,6 +116,10 @@ const char *ude_shortcuts_action_name(ude_desktop_action action)
         return "Notifications";
     case UDE_DESKTOP_ACTION_OPEN_CLIPBOARD:
         return "Clipboard History";
+    case UDE_DESKTOP_ACTION_SWITCHER_NEXT:
+        return "Next Window";
+    case UDE_DESKTOP_ACTION_SWITCHER_PREVIOUS:
+        return "Previous Window";
     default:
         return "Unbound";
     }

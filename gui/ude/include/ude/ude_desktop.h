@@ -24,7 +24,7 @@
 #include "ude/ude_widgets.h"
 #include "ude/ude_wm.h"
 
-#define UDE_DESKTOP_MAX_ICONS 8
+#define UDE_DESKTOP_MAX_ICONS 16
 #define UDE_DESKTOP_MAX_USERS 4
 #define UDE_DESKTOP_ICON_LABEL_CAPACITY 32
 #define UDE_DESKTOP_TOP_PANEL_HEIGHT 28
@@ -58,6 +58,14 @@ typedef struct ude_desktop {
     int icon_drag_offset_y;
     int last_clicked_icon_index;
     uint64_t last_icon_click_ms;
+    int dragging_widget_index;
+    int widget_drag_offset_x;
+    int widget_drag_offset_y;
+    int widget_press_x;
+    int widget_press_y;
+    bool widget_moved;
+    bool notes_editing;
+    char desktop_note[192];
     int open_menu_index;
     bool start_menu_open;
     bool context_menu_open;

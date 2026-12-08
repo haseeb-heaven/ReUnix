@@ -1,0 +1,20 @@
+Runtime evidence: ReUnix 0.0.2 IA-32 image booted in QEMU (qemu-system-i386,
+-M pc -m 32M, VGA 1280x720x32). The following text was decoded from the guest
+framebuffer by matching UDE's own 5x7 font against the 0xFD000000 linear
+framebuffer, so it is read from the running guest, not from host rendering.
+
+Kernel serial log:
+  Thompson-Ritchie Kernel -- ReUnix
+  mem = 31964 KiB (detected=31 MiB, usable=31 MiB, reserved=0 MiB)
+  REUNIX_RTC_OK utc=1796736756
+  REUNIX_FB_OK 1280x720x32 phys=0xFD000000
+
+Decoded desktop text:
+  Applications            root          9:11:13        (top panel)
+  root / System                                          (clock widget)
+  Memory 2%                                              (system widget)
+  Unix - Terminal         Unix - Files                   (window titles)
+  root@ReUnix:# ...                                     (terminal session)
+  Apps Term Files Edit Prefs Search Quick                (bottom dock)
+
+Screenshot: ude-qemu-desktop.png (QEMU screendump).

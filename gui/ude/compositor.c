@@ -6,6 +6,38 @@
 
 #include "ude/ude_font.h"
 
+static ude_color ude_compositor_darken(ude_color color, int amount)
+{
+    int red = (int)color.red - amount;
+    int green = (int)color.green - amount;
+    int blue = (int)color.blue - amount;
+
+    if (red < 0) {
+        red = 0;
+    }
+    if (green < 0) {
+        green = 0;
+    }
+    if (blue < 0) {
+        blue = 0;
+    }
+    return (ude_color){(uint8_t)red, (uint8_t)green, (uint8_t)blue};
+}
+
+static void ude_compositor_draw_window_shadow(ude_framebuffer *framebuffer, ude_window *window)
+{
+    static const uint8_t alphas[5] = {18U, 30U, 44U, 60U, 78U};
+
+    for (int layer = 4; layer >= 0; layer--) {
+        int spread = layer + 1;
+        ude_rect shadow = ude_rect_make(window->frame.x - spread,
+                                        window->frame.y - spread + 3,
+                                        window->frame.width + spread * 2,
+                                        window->frame.height + spread * 2);
+        ude_fb_blend_rect(framebuffer, shadow, (ude_color){0, 0, 0}, alphas[layer]);
+    }
+}
+
 static void ude_compositor_draw_title_button(ude_framebuffer *framebuffer, ude_rect area,
                                              ude_wm_hit_region region, ude_color color)
 {
@@ -151,6 +183,8 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
                       : compositor->theme->title_background_inactive;
     title_text_color = compositor->theme->title_text;
 
+    ude_compositor_draw_window_shadow(framebuffer, window);
+
     ude_fb_fill_rect(framebuffer,
                      ude_rect_make(window->frame.x + window->frame.width,
                                    window->frame.y + 3, 3, window->frame.height),
@@ -165,6 +199,12 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
                                : compositor->theme->window_border_inactive);
     title_area = ude_wm_window_title_area(window);
     ude_fb_fill_rect(framebuffer, title_area, title_color);
+    if (title_area.height > 8) {
+        ude_rect sheen = ude_rect_make(title_area.x, title_area.y + title_area.height - 6,
+                                      title_area.width, 6);
+        ude_fb_fill_gradient(framebuffer, sheen, title_color,
+                             ude_compositor_darken(title_color, 14));
+    }
     if (is_active) {
         ude_fb_fill_rect(framebuffer,
                          ude_rect_make(title_area.x, title_area.y, title_area.width, 2),

@@ -3,7 +3,11 @@
 #ifndef UDE_THEME_H
 #define UDE_THEME_H
 
+#include <stdbool.h>
+
 #include "ude/ude_types.h"
+
+#define UDE_THEME_MAX 8
 
 typedef struct ude_theme {
     const char *name;
@@ -35,6 +39,16 @@ typedef struct ude_theme {
     int title_height;
     int border_width;
 } ude_theme;
+
+/* Registry of built-in themes. Index 0 is the default dark theme ("Midnight")
+ * and index 1 is the default light theme ("Paper"); the remaining entries add
+ * KDE-inspired palettes that can be selected from the Settings centre. */
+int ude_theme_count(void);
+const ude_theme *ude_theme_at(int index);
+int ude_theme_index_of(const ude_theme *theme);
+const ude_theme *ude_theme_by_name(const char *name);
+bool ude_theme_is_dark(const ude_theme *theme);
+const ude_theme *ude_theme_cycle(const ude_theme *theme, int direction);
 
 const ude_theme *ude_theme_dark(void);
 const ude_theme *ude_theme_light(void);
