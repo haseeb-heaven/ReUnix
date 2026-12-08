@@ -8,6 +8,7 @@ add_executable(ude-tests
     test_end_to_end.c
     test_framebuffer.c
     test_mem_discovery.c
+    test_multitasking.c
     test_platform.c
     test_rtc.c
     test_terminal.c
@@ -29,6 +30,7 @@ add_test(NAME reunix-version COMMAND ude-tests version)
 add_test(NAME ude-end-to-end COMMAND ude-tests end-to-end)
 add_test(NAME ude-framebuffer COMMAND ude-tests framebuffer)
 add_test(NAME ude-mem-discovery COMMAND ude-tests mem-discovery)
+add_test(NAME ude-multitasking COMMAND ude-tests multitasking)
 add_test(NAME ude-window-manager COMMAND ude-tests window-manager)
 add_test(NAME ude-input-queue COMMAND ude-tests input-queue)
 add_test(NAME ude-compositor COMMAND ude-tests compositor)

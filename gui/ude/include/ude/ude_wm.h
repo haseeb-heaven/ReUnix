@@ -80,6 +80,7 @@ struct ude_window {
     int workspace;
     bool workspace_hidden;
     ude_window_state hidden_state;
+    bool sticky;
     bool always_on_top;
     int snap_zone;
     void *application_data;
@@ -172,6 +173,7 @@ bool ude_wm_move_window_to_workspace(ude_window_manager *manager, ude_window *wi
                                      int workspace);
 bool ude_wm_window_on_current_workspace(const ude_window_manager *manager,
                                         const ude_window *window);
+void ude_wm_set_sticky(ude_window_manager *manager, ude_window *window, bool sticky);
 bool ude_wm_snap_window(ude_window_manager *manager, ude_window *window, ude_wm_snap_zone zone);
 bool ude_wm_toggle_fullscreen(ude_window_manager *manager, ude_window *window);
 bool ude_wm_toggle_show_desktop(ude_window_manager *manager);

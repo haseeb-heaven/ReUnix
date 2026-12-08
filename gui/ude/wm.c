@@ -656,6 +656,12 @@ bool ude_wm_set_workspace_count(ude_window_manager *manager, int count)
     if (manager == NULL || count < 1 || count > UDE_MAX_WORKSPACES)
         return false;
 
+    for (int slot = 0; slot < UDE_MAX_WINDOWS; slot++) {
+        ude_window *window = &manager->windows[slot];
+        if (window->in_use && window->workspace >= count) {
+            ude_wm_move_window_to_workspace(manager, window, count - 1);
+        }
+    }
     manager->workspace_count = count;
     if (manager->current_workspace >= count)
         ude_wm_switch_workspace(manager, count - 1);
@@ -683,7 +689,7 @@ bool ude_wm_switch_workspace(ude_window_manager *manager, int index)
         if (!window->in_use)
             continue;
 
-        if (window->workspace == index) {
+        if (window->sticky || window->workspace == index) {
             if (window->workspace_hidden) {
                 window->workspace_hidden = false;
                 window->state = window->hidden_state;
@@ -701,8 +707,8 @@ bool ude_wm_switch_workspace(ude_window_manager *manager, int index)
     manager->active_index = -1;
     for (int position = manager->stack_count - 1; position >= 0; position--) {
         ude_window *window = &manager->windows[manager->stack[position]];
-        if (window->in_use && window->workspace == index && !window->workspace_hidden &&
-            window->state != UDE_WINDOW_STATE_MINIMIZED) {
+        if (window->in_use && (window->sticky || window->workspace == index) &&
+            !window->workspace_hidden && window->state != UDE_WINDOW_STATE_MINIMIZED) {
             manager->active_index = manager->stack[position];
             break;
         }
@@ -750,7 +756,23 @@ bool ude_wm_window_on_current_workspace(const ude_window_manager *manager,
                                         const ude_window *window)
 {
     return manager != NULL && window != NULL && window->in_use && !window->workspace_hidden &&
-           window->workspace == manager->current_workspace;
+           (window->sticky || window->workspace == manager->current_workspace);
+}
+
+void ude_wm_set_sticky(ude_window_manager *manager, ude_window *window, bool sticky)
+{
+    int slot_index = ude_wm_slot_index(manager, window);
+
+    if (slot_index < 0 || !window->in_use)
+        return;
+
+    window->sticky = sticky;
+    if (sticky && window->workspace_hidden) {
+        window->workspace_hidden = false;
+        window->state = window->hidden_state;
+        if (window->state != UDE_WINDOW_STATE_MINIMIZED)
+            ude_wm_stack_append(manager, slot_index);
+    }
 }
 
 bool ude_wm_snap_window(ude_window_manager *manager, ude_window *window, ude_wm_snap_zone zone)

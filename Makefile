@@ -51,6 +51,7 @@ UDE_TEST_SOURCES := \
 	tests/ude/test_harness.c \
 	tests/ude/test_main.c \
 	tests/ude/test_mem_discovery.c \
+	tests/ude/test_multitasking.c \
 	tests/ude/test_platform.c \
 	tests/ude/test_rtc.c \
 	tests/ude/test_terminal.c \

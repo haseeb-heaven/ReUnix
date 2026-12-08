@@ -10,6 +10,7 @@ void ude_test_desktop(void);
 void ude_test_end_to_end(void);
 void ude_test_framebuffer(void);
 void ude_test_mem_discovery(void);
+void ude_test_multitasking(void);
 void ude_test_platform_and_file_manager(void);
 void ude_test_rtc(void);
 void ude_test_terminal(void);
@@ -29,6 +30,7 @@ static const ude_test_entry test_entries[] = {
     {"end-to-end", ude_test_end_to_end},
     {"framebuffer", ude_test_framebuffer},
     {"mem-discovery", ude_test_mem_discovery},
+    {"multitasking", ude_test_multitasking},
     {"platform-file-manager", ude_test_platform_and_file_manager},
     {"rtc", ude_test_rtc},
     {"terminal", ude_test_terminal},
