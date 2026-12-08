@@ -50,7 +50,7 @@ VENDOR_TEST_SOURCES := \
 
 VENDOR_TEST_OBJECTS := $(VENDOR_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)
 
-.PHONY: all test clean x86-image
+.PHONY: all test clean
 
 all: $(BUILD_DIR)/ude-tests $(BUILD_DIR)/vendor-tests $(BUILD_DIR)/reunix-info
 
@@ -77,6 +77,3 @@ clean:
 
 -include $(UDE_CORE_OBJECTS:.o=.d) $(UDE_TEST_OBJECTS:.o=.d) \
 	$(VENDOR_TEST_OBJECTS:.o=.d) $(BUILD_DIR)/src/reunix_info.d
-
-x86-image:
-	PATH="/opt/homebrew/opt/llvm/bin:$$PATH" ./tools/build-x86-iso.sh
