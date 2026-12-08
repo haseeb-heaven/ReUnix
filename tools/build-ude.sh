@@ -62,3 +62,12 @@ done
 ${LD} -m elf_i386 -T "${ROOT_DIR}/os/user/linker.ld" -o "${OUT_DIR}/ude.elf" ${OBJS}
 "${ELF2AOUT}" --magic 0407 "${OUT_DIR}/ude.elf" "${OUT_DIR}/ude"
 ls -la "${OUT_DIR}/ude"
+
+RUNTIME_OBJS="${OBJ_DIR}/os_user_v7_crt0.S.o ${OBJ_DIR}/os_user_v7_syscalls.S.o ${OBJ_DIR}/os_user_v7_libc.c.o"
+for cmd in clear uname; do
+    cmd_obj="${OBJ_DIR}/os_user_cmd_${cmd}.c.o"
+    ${CC} ${CFLAGS} -c "${ROOT_DIR}/os/user/cmd_${cmd}.c" -o "${cmd_obj}"
+    ${LD} -m elf_i386 -T "${ROOT_DIR}/os/user/linker.ld" -o "${OUT_DIR}/${cmd}.elf" ${RUNTIME_OBJS} "${cmd_obj}"
+    "${ELF2AOUT}" --magic 0407 "${OUT_DIR}/${cmd}.elf" "${OUT_DIR}/${cmd}"
+    ls -la "${OUT_DIR}/${cmd}"
+done

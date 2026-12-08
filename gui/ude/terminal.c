@@ -128,8 +128,21 @@ void ude_terminal_write(ude_terminal *terminal, const char *data, size_t length)
         }
 
         if (escape_sequence) {
-            if (character >= 0x40 && character <= 0x7E)
+            if (character >= 0x40 && character <= 0x7E) {
                 escape_sequence = false;
+                if (character == 'J') {
+                    terminal->first_line = 0;
+                    terminal->line_count = 0;
+                    ude_terminal_append_line(terminal);
+                }
+            }
+            continue;
+        }
+
+        if (character == '\f') {
+            terminal->first_line = 0;
+            terminal->line_count = 0;
+            ude_terminal_append_line(terminal);
             continue;
         }
 

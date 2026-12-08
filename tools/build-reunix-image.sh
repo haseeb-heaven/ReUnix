@@ -30,8 +30,10 @@ cp "${BASE_IMG}" "${OUT_IMG}"
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/mouse 020444 9 0
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/kbd 020444 10 0
 
-# Install UDE desktop binary on partition e (/usr/bin/ude).
+# Install UDE desktop binary and utilities on partition e (/usr/bin/*).
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/ude" /bin/ude 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/clear" /bin/clear 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/uname" /bin/uname 0755
 
 # Write ReUnix /etc/motd, /.profile (auto-launch UDE on single-user boot), and /etc/rc.
 MOTD_TMP="${OUT_DIR}/motd.tmp"
