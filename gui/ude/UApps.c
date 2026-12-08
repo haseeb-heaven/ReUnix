@@ -3,6 +3,7 @@
  * Application Manager, Calculator, System Monitor, Calendar & Clock, and V7 Command Browser. */
 
 #include "ude/UApps.h"
+#include "reunix/rtc_math.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -440,55 +441,96 @@ static bool *calendar_clock_24h = NULL;
 static void calendar_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
               void *context)
 {
-    char time_buf[24];
-    ude_rect toggle_btn = ude_rect_make(content_area.x + 16, content_area.y + 188, 170, 26);
-    static const char *const cal_rows[6] = {
-        "Su Mo Tu We Th Fr Sa",
-        "    1  2  3  4  5  6",
-        " 7  8  9 10 11 12 13",
-        "14 15 16 17 18 19 20",
-        "21 22 23 24 25 26 27",
-        "28 29 30 31         "
-    };
+    char time_buf[32];
+    char date_buf[48];
+    uint32_t utc = 0U;
+    bool rtc_valid = false;
+    int tz = ude_platform_get_tz_offset();
+    struct reunix_calendar_time cal;
+    ude_rect toggle_btn = ude_rect_make(content_area.x + 16, content_area.y + 196, 128, 24);
+    ude_rect tz_btn = ude_rect_make(content_area.x + 150, content_area.y + 196, 124, 24);
     (void)window;
     (void)context;
 
     ude_fb_fill_rect(framebuffer, content_area, (ude_color){246, 248, 252});
     ude_platform_format_clock(time_buf, sizeof(time_buf));
+    (void)ude_platform_get_time_info(&utc, &rtc_valid);
+    reunix_epoch_to_calendar(utc, tz, &cal);
 
     ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 12,
                      "ReUnix Clock & Calendar", (ude_color){42, 116, 176}, 1, content_area);
-    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 34,
+    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 30,
                      time_buf, (ude_color){20, 26, 36}, 2, content_area);
 
-    for (int r = 0; r < 6; r++) {
-        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 72 + r * 18,
-                         cal_rows[r],
-                         r == 0 ? (ude_color){42, 116, 176} : (ude_color){36, 44, 56},
-                         1, content_area);
+    if (rtc_valid) {
+        snprintf(date_buf, sizeof(date_buf), "%04d-%02d-%02d (%s)", cal.year, cal.month, cal.day,
+                 tz == 330 ? "UTC+05:30" : "UTC");
+    } else {
+        snprintf(date_buf, sizeof(date_buf), "CMOS RTC Unavailable");
+    }
+    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 52,
+                     date_buf, (ude_color){72, 84, 102}, 1, content_area);
+
+    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 72,
+                     "Su Mo Tu We Th Fr Sa", (ude_color){42, 116, 176}, 1, content_area);
+    if (rtc_valid) {
+        struct reunix_calendar_time first_day;
+        uint32_t first_epoch = 0U;
+        (void)reunix_rtc_validate_and_to_epoch(cal.year, cal.month, 1, 12, 0, 0, &first_epoch);
+        reunix_epoch_to_calendar(first_epoch, 0, &first_day);
+        int mdays = reunix_days_in_month(cal.year, cal.month);
+        int col = first_day.weekday;
+        int row = 0;
+        for (int d = 1; d <= mdays && row < 6; d++) {
+            char dstr[4];
+            int dx = content_area.x + 16 + col * 18;
+            int dy = content_area.y + 90 + row * 17;
+            snprintf(dstr, sizeof(dstr), "%2d", d);
+            if (d == cal.day) {
+                ude_fb_fill_rect(framebuffer, ude_rect_make(dx - 2, dy - 2, 16, 13),
+                                 (ude_color){56, 189, 248});
+            }
+            ude_fb_draw_text(framebuffer, dx, dy, dstr, (ude_color){28, 34, 44}, 1, content_area);
+            col++;
+            if (col >= 7) {
+                col = 0;
+                row++;
+            }
+        }
     }
 
     ude_fb_fill_rect(framebuffer, toggle_btn, (ude_color){216, 224, 236});
     ude_fb_draw_outline(framebuffer, toggle_btn, 1, (ude_color){120, 134, 150});
-    ude_fb_draw_text(framebuffer, toggle_btn.x + 14, toggle_btn.y + 8,
-                     (calendar_clock_24h != NULL && *calendar_clock_24h)
-                         ? "Switch to 12-Hour"
-                         : "Switch to 24-Hour",
+    ude_fb_draw_text(framebuffer, toggle_btn.x + 8, toggle_btn.y + 8,
+                     (calendar_clock_24h != NULL && *calendar_clock_24h) ? "12-Hour" : "24-Hour",
                      (ude_color){24, 30, 42}, 1, toggle_btn);
+
+    ude_fb_fill_rect(framebuffer, tz_btn, (ude_color){216, 224, 236});
+    ude_fb_draw_outline(framebuffer, tz_btn, 1, (ude_color){120, 134, 150});
+    ude_fb_draw_text(framebuffer, tz_btn.x + 8, tz_btn.y + 8,
+                     tz == 330 ? "TZ: UTC+05:30" : "TZ: UTC", (ude_color){24, 30, 42}, 1,
+                     tz_btn);
 }
 
 static bool calendar_event(ude_window *window, const ude_event *event, void *context)
 {
     ude_rect content_area = ude_wm_window_content_area(window);
-    ude_rect toggle_btn = ude_rect_make(content_area.x + 16, content_area.y + 188, 170, 26);
+    ude_rect toggle_btn = ude_rect_make(content_area.x + 16, content_area.y + 196, 128, 24);
+    ude_rect tz_btn = ude_rect_make(content_area.x + 150, content_area.y + 196, 124, 24);
     (void)context;
 
-    if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT &&
-        point_in_rect(event->data.mouse.x, event->data.mouse.y, toggle_btn)) {
-        if (calendar_clock_24h != NULL) {
-            *calendar_clock_24h = !(*calendar_clock_24h);
+    if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
+        if (point_in_rect(event->data.mouse.x, event->data.mouse.y, toggle_btn)) {
+            if (calendar_clock_24h != NULL) {
+                *calendar_clock_24h = !(*calendar_clock_24h);
+            }
+            return true;
         }
-        return true;
+        if (point_in_rect(event->data.mouse.x, event->data.mouse.y, tz_btn)) {
+            int cur = ude_platform_get_tz_offset();
+            ude_platform_set_tz_offset(cur == 330 ? 0 : 330);
+            return true;
+        }
     }
     return false;
 }

@@ -15,6 +15,7 @@
 #include "../h/reg.h"
 #include "../h/buf.h"
 #include "reunix/mem_discovery.h"
+#include "reunix/rtc_math.h"
 
 extern int kend, phymem;
 extern unsigned int extra_core_pts, e820_count;
@@ -23,6 +24,7 @@ extern struct reunix_e820_entry e820_entries[REUNIX_E820_MAX_ENTRIES];
 unsigned int reunix_mem_detected_pages = 0U;
 unsigned int reunix_mem_usable_pages = 0U;
 unsigned int reunix_mem_reserved_pages = 0U;
+unsigned int reunix_rtc_valid = 0U;
 
 /*
  * Icode is the hex bootstrap
@@ -117,6 +119,7 @@ void clkstart(void)
 	outb(0x40, c >> 8);
 	sti();
 	spl0();
+	readrtc();
 }
 
 /*
@@ -136,30 +139,59 @@ void sendsig(caddr_t p, int signo)
 }
 
 /*
- * Set the time from the real time clock.
+ * Set the canonical UTC system time from the CMOS real time clock.
  */
 void readrtc(void)
 {
-        static short days[] = {
-    		0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334
-	};
-	int yr, mt, dm, hr, mn, sc;
+	unsigned char sc, mn, hr, dm, mt, yr, cent, stat_b;
+	unsigned char sc2, mn2, hr2, dm2, mt2, yr2, cent2;
+	unsigned int utc_epoch = 0U;
+	int guard;
 
-	if ((inrtc(0xd) & 0x80) == 0)
+	reunix_rtc_valid = 0U;
+	if ((inrtc(0xd) & 0x80) == 0) {
+		printf("REUNIX_RTC_INVALID (battery)\n");
 		return;
-	while (inrtc(0xa) & 0x80)
-		;
-	sc = getrtc(0);
-	mn = getrtc(2);
-	hr = getrtc(4);
-	dm = getrtc(7);
-	mt = getrtc(8);
-	yr = getrtc(9);
-	yr += yr >= 70 ? -70 : 30;
-	time =	(((yr * 365 + (yr + 1) / 4 +
-		days[mt - 1] + ((yr + 2) % 4 == 0 && mt >= 3) +
-		dm - 1) * 24 + hr) * 60 + mn) * 60 + sc;
-	time += TIMEZONE * 60;
+	}
+
+	for (int attempt = 0; attempt < 4; attempt++) {
+		guard = 100000;
+		while ((inrtc(0xa) & 0x80) != 0 && --guard > 0)
+			;
+		sc = (unsigned char)inrtc(0);
+		mn = (unsigned char)inrtc(2);
+		hr = (unsigned char)inrtc(4);
+		dm = (unsigned char)inrtc(7);
+		mt = (unsigned char)inrtc(8);
+		yr = (unsigned char)inrtc(9);
+		cent = (unsigned char)inrtc(0x32);
+		stat_b = (unsigned char)inrtc(0xb);
+
+		guard = 100000;
+		while ((inrtc(0xa) & 0x80) != 0 && --guard > 0)
+			;
+		sc2 = (unsigned char)inrtc(0);
+		mn2 = (unsigned char)inrtc(2);
+		hr2 = (unsigned char)inrtc(4);
+		dm2 = (unsigned char)inrtc(7);
+		mt2 = (unsigned char)inrtc(8);
+		yr2 = (unsigned char)inrtc(9);
+		cent2 = (unsigned char)inrtc(0x32);
+
+		if (sc == sc2 && mn == mn2 && hr == hr2 && dm == dm2 &&
+		    mt == mt2 && yr == yr2 && cent == cent2) {
+			break;
+		}
+	}
+
+	if (!reunix_rtc_decode_registers(sc, mn, hr, dm, mt, yr, cent, stat_b, &utc_epoch)) {
+		printf("REUNIX_RTC_INVALID (registers)\n");
+		return;
+	}
+
+	time = (time_t)utc_epoch;
+	reunix_rtc_valid = 1U;
+	printf("REUNIX_RTC_OK utc=%u\n", utc_epoch);
 }
 
 int getrtc(int addr)

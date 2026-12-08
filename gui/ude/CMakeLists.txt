@@ -11,6 +11,7 @@ add_library(ude_core STATIC
 
 target_include_directories(ude_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/include
     ${CMAKE_SOURCE_DIR}/reunix-materials/third_party/nuklear
 )
 

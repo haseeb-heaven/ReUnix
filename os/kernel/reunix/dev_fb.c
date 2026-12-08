@@ -15,6 +15,7 @@
 extern unsigned int reunix_mem_detected_pages;
 extern unsigned int reunix_mem_usable_pages;
 extern unsigned int reunix_mem_reserved_pages;
+extern unsigned int reunix_rtc_valid;
 
 #define PCI_CONFIG_ADDR_PORT 0x0cf8
 #define PCI_CONFIG_DATA_PORT 0x0cfc
@@ -281,6 +282,16 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
                                : 0U;
         minfo.reserved_pages = reunix_mem_reserved_pages;
         if (copyout((caddr_t)&minfo, addr, sizeof(minfo)) < 0) {
+            u.u_error = EFAULT;
+        }
+        return 0;
+    }
+
+    if (cmd == REUNIX_FB_IOCTL_GET_TIME_INFO) {
+        struct reunix_time_info tinfo;
+        tinfo.utc_epoch = (reunix_u32)time;
+        tinfo.rtc_valid = reunix_rtc_valid;
+        if (copyout((caddr_t)&tinfo, addr, sizeof(tinfo)) < 0) {
             u.u_error = EFAULT;
         }
         return 0;

@@ -52,6 +52,7 @@ UDE_TEST_SOURCES := \
 	tests/ude/test_main.c \
 	tests/ude/test_mem_discovery.c \
 	tests/ude/test_platform.c \
+	tests/ude/test_rtc.c \
 	tests/ude/test_terminal.c \
 	tests/ude/test_version.c \
 	tests/ude/test_windows.c \

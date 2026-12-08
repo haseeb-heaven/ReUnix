@@ -95,6 +95,28 @@ void ude_platform_format_clock(char *buffer, size_t capacity)
         snprintf(buffer, capacity, "--:--");
 }
 
+static int host_tz_offset_minutes = 330;
+
+bool ude_platform_get_time_info(uint32_t *out_utc_epoch, bool *out_rtc_valid)
+{
+    time_t now = time(NULL);
+    if (out_utc_epoch != NULL)
+        *out_utc_epoch = now > 0 ? (uint32_t)now : 0U;
+    if (out_rtc_valid != NULL)
+        *out_rtc_valid = (now > 0);
+    return now > 0;
+}
+
+int ude_platform_get_tz_offset(void)
+{
+    return host_tz_offset_minutes;
+}
+
+void ude_platform_set_tz_offset(int offset_minutes)
+{
+    host_tz_offset_minutes = offset_minutes;
+}
+
 bool ude_platform_get_working_directory(char *path, size_t capacity)
 {
     if (path == NULL || capacity == 0)

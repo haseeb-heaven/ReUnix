@@ -2,6 +2,7 @@
 
 #include "ude/ude_platform.h"
 #include "reunix/v7_devices.h"
+#include "reunix/rtc_math.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -66,25 +67,82 @@ void ude_platform_sleep_milliseconds(int milliseconds)
     monotonic_ms += (milliseconds > 0) ? (uint64_t)milliseconds : 1ULL;
 }
 
+static int reunix_tz_offset_minutes = 330; /* Default UTC+05:30 (IST) */
+static bool reunix_tz_loaded = false;
+
+int ude_platform_get_tz_offset(void)
+{
+    if (!reunix_tz_loaded) {
+        char buf[32];
+        size_t len = 0;
+        char err[UDE_ERROR_CAPACITY] = {0};
+        reunix_tz_loaded = true;
+        if (ude_platform_read_file("/etc/reunix_tz", buf, sizeof(buf) - 1U, &len,
+                                   err, sizeof(err))) {
+            buf[len] = '\0';
+            reunix_tz_offset_minutes = atoi(buf);
+        }
+    }
+    return reunix_tz_offset_minutes;
+}
+
+void ude_platform_set_tz_offset(int offset_minutes)
+{
+    char buf[24];
+    char err[UDE_ERROR_CAPACITY] = {0};
+    int len;
+
+    reunix_tz_offset_minutes = offset_minutes;
+    reunix_tz_loaded = true;
+    len = snprintf(buf, sizeof(buf), "%d\n", offset_minutes);
+    if (len > 0) {
+        (void)ude_platform_write_file("/etc/reunix_tz", buf, (size_t)len, err, sizeof(err));
+    }
+}
+
+bool ude_platform_get_time_info(uint32_t *out_utc_epoch, bool *out_rtc_valid)
+{
+    int fb_fd = v7_open("/dev/fb0", V7_O_RDONLY);
+    if (fb_fd >= 0) {
+        struct reunix_time_info tinfo;
+        memset(&tinfo, 0, sizeof(tinfo));
+        int rc = v7_ioctl(fb_fd, REUNIX_FB_IOCTL_GET_TIME_INFO, &tinfo);
+        v7_close(fb_fd);
+        if (rc == 0) {
+            if (out_utc_epoch != NULL) {
+                *out_utc_epoch = tinfo.utc_epoch;
+            }
+            if (out_rtc_valid != NULL) {
+                *out_rtc_valid = (tinfo.rtc_valid != 0U);
+            }
+            return true;
+        }
+    }
+    int32_t fallback = v7_time(NULL);
+    if (out_utc_epoch != NULL) {
+        *out_utc_epoch = fallback > 0 ? (uint32_t)fallback : 0U;
+    }
+    if (out_rtc_valid != NULL) {
+        *out_rtc_valid = (fallback > 0);
+    }
+    return fallback > 0;
+}
+
 void ude_platform_format_clock(char *buffer, size_t capacity)
 {
-    int32_t now = v7_time(NULL);
-    uint32_t day_seconds;
-    uint32_t hours;
-    uint32_t minutes;
-    uint32_t seconds;
+    uint32_t utc_epoch = 0U;
+    bool rtc_valid = false;
+    struct reunix_calendar_time cal;
 
     if (buffer == NULL || capacity == 0) {
         return;
     }
-    if (now < 0) {
-        now = 0;
+    if (!ude_platform_get_time_info(&utc_epoch, &rtc_valid) || !rtc_valid) {
+        snprintf(buffer, capacity, "RTC N/A");
+        return;
     }
-    day_seconds = (uint32_t)now % 86400U;
-    hours = day_seconds / 3600U;
-    minutes = (day_seconds % 3600U) / 60U;
-    seconds = day_seconds % 60U;
-    snprintf(buffer, capacity, "%02u:%02u:%02u", hours, minutes, seconds);
+    reunix_epoch_to_calendar(utc_epoch, ude_platform_get_tz_offset(), &cal);
+    snprintf(buffer, capacity, "%02d:%02d:%02d", cal.hour, cal.minute, cal.second);
 }
 
 bool ude_platform_get_working_directory(char *path, size_t capacity)

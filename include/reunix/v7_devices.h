@@ -24,6 +24,7 @@ typedef int8_t reunix_i8;
 #define REUNIX_FB_IOCTL_GET_INFO 0x5201
 #define REUNIX_FB_IOCTL_BLIT_RECT 0x5202
 #define REUNIX_FB_IOCTL_GET_MEM_INFO 0x5203
+#define REUNIX_FB_IOCTL_GET_TIME_INFO 0x5204
 
 #define REUNIX_KBD_MOD_SHIFT 0x01U
 #define REUNIX_KBD_MOD_CTRL 0x02U
@@ -66,6 +67,11 @@ struct reunix_mem_info {
     reunix_u32 free_pages;
     reunix_u32 used_pages;
     reunix_u32 reserved_pages;
+};
+
+struct reunix_time_info {
+    reunix_u32 utc_epoch;
+    reunix_u32 rtc_valid;
 };
 
 #endif

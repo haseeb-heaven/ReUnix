@@ -58,6 +58,9 @@ const char *ude_platform_name(void);
 uint64_t ude_platform_ticks_milliseconds(void);
 void ude_platform_sleep_milliseconds(int milliseconds);
 void ude_platform_format_clock(char *buffer, size_t capacity);
+bool ude_platform_get_time_info(uint32_t *out_utc_epoch, bool *out_rtc_valid);
+int ude_platform_get_tz_offset(void);
+void ude_platform_set_tz_offset(int offset_minutes);
 
 bool ude_platform_get_working_directory(char *path, size_t capacity);
 bool ude_platform_get_home_directory(char *path, size_t capacity);
