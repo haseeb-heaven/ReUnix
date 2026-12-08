@@ -63,7 +63,7 @@ void
 ude_platform_sleep_milliseconds(int milliseconds)
 {
     volatile int spin = 0;
-    int iterations = milliseconds > 0 ? milliseconds * 8000 : 1000;
+    int iterations = milliseconds > 0 ? milliseconds * 2000 : 500;
     for (int i = 0; i < iterations; i++) {
         spin++;
     }

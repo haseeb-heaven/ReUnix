@@ -1,8 +1,26 @@
 /* ReUnix project code; not part of original Research Unix V7. */
 
 #include "ude/ude_input.h"
+#include "ude/ude_platform.h"
 
+#include <stdio.h>
 #include <string.h>
+
+static char ude_clipboard_buffer[4096];
+
+void ude_clipboard_set(const char *text)
+{
+    if (text == NULL) {
+        ude_clipboard_buffer[0] = '\0';
+        return;
+    }
+    snprintf(ude_clipboard_buffer, sizeof(ude_clipboard_buffer), "%s", text);
+}
+
+const char *ude_clipboard_get(void)
+{
+    return ude_clipboard_buffer;
+}
 
 void ude_input_init(ude_input_queue *queue)
 {

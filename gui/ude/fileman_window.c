@@ -25,6 +25,7 @@ typedef enum ude_fileman_button {
     UDE_FILEMAN_BUTTON_UP,
     UDE_FILEMAN_BUTTON_HOME,
     UDE_FILEMAN_BUTTON_REFRESH,
+    UDE_FILEMAN_BUTTON_NEW_FILE,
     UDE_FILEMAN_BUTTON_NEW_DIRECTORY,
     UDE_FILEMAN_BUTTON_COPY,
     UDE_FILEMAN_BUTTON_RENAME,
@@ -33,12 +34,12 @@ typedef enum ude_fileman_button {
 } ude_fileman_button;
 
 static const char *fileman_button_labels[UDE_FILEMAN_BUTTON_COUNT] = {
-    "Open", "Up", "Home", "Refresh", "New", "Copy", "Rename", "Delete",
+    "Open", "Up", "Home", "Refresh", "New File", "New Dir", "Copy", "Rename", "Delete",
 };
 
-#define FILEMAN_CONTEXT_ITEM_COUNT 5
+#define FILEMAN_CONTEXT_ITEM_COUNT 7
 static const char *fileman_context_labels[FILEMAN_CONTEXT_ITEM_COUNT] = {
-    "Open", "New Folder", "Copy", "Rename", "Delete"
+    "Open", "New File", "New Folder", "Copy Path", "Copy", "Rename", "Delete"
 };
 
 static ude_fileman_window fileman_windows[UDE_FILE_MANAGER_WINDOW_CAPACITY];
@@ -241,6 +242,24 @@ static void ude_fileman_window_activate(ude_fileman_window *fileman_window)
     ude_fileman_set_status(&fileman_window->manager, "No editor is available");
 }
 
+static void ude_fileman_window_copy_path(ude_fileman_window *fileman_window)
+{
+    ude_file_manager *manager = &fileman_window->manager;
+    const ude_directory_entry *entry = ude_fileman_selected_entry(manager);
+    char full_path[UDE_PATH_CAPACITY];
+    char status[UDE_FILE_MANAGER_STATUS_CAPACITY];
+
+    if (entry != NULL &&
+        ude_platform_join_path(full_path, sizeof(full_path), manager->current_path, entry->name)) {
+        ude_clipboard_set(full_path);
+        snprintf(status, sizeof(status), "Copied path: %s", full_path);
+    } else {
+        ude_clipboard_set(manager->current_path);
+        snprintf(status, sizeof(status), "Copied path: %s", manager->current_path);
+    }
+    ude_fileman_set_status(manager, status);
+}
+
 static void ude_fileman_window_press_button(ude_fileman_window *fileman_window, int button_index)
 {
     ude_file_manager *manager = &fileman_window->manager;
@@ -258,6 +277,9 @@ static void ude_fileman_window_press_button(ude_fileman_window *fileman_window, 
     case UDE_FILEMAN_BUTTON_REFRESH:
         ude_fileman_refresh(manager);
         ude_fileman_set_status(manager, "Directory refreshed");
+        break;
+    case UDE_FILEMAN_BUTTON_NEW_FILE:
+        ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_NEW_FILE);
         break;
     case UDE_FILEMAN_BUTTON_NEW_DIRECTORY:
         ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY);
@@ -300,12 +322,16 @@ static bool ude_fileman_window_mouse_down(ude_fileman_window *fileman_window,
             if (idx == 0)
                 ude_fileman_window_activate(fileman_window);
             else if (idx == 1)
-                ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY);
+                ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_NEW_FILE);
             else if (idx == 2)
-                ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_COPY);
+                ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY);
             else if (idx == 3)
-                ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_RENAME);
+                ude_fileman_window_copy_path(fileman_window);
             else if (idx == 4)
+                ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_COPY);
+            else if (idx == 5)
+                ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_RENAME);
+            else if (idx == 6)
                 ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_DELETE);
             return true;
         }
@@ -386,6 +412,15 @@ static bool ude_fileman_window_event(ude_window *window, const ude_event *event,
         return false;
 
     if (manager->prompt_active) {
+        if ((event->data.key.modifiers & UDE_MODIFIER_CONTROL) != 0 &&
+            (event->data.key.character == 'v' || event->data.key.character == 'V' ||
+             event->data.key.character == 0x16)) {
+            const char *clip = ude_clipboard_get();
+            for (size_t i = 0; clip[i] != '\0' && clip[i] != '\n' && clip[i] != '\r'; i++) {
+                ude_fileman_prompt_append(manager, clip[i]);
+            }
+            return true;
+        }
         switch (event->data.key.keycode) {
         case UDE_KEY_ENTER:
             ude_fileman_apply_prompt(manager);
@@ -401,6 +436,13 @@ static bool ude_fileman_window_event(ude_window *window, const ude_event *event,
                 ude_fileman_prompt_append(manager, event->data.key.character);
             return true;
         }
+    }
+
+    if ((event->data.key.modifiers & UDE_MODIFIER_CONTROL) != 0 &&
+        (event->data.key.character == 'c' || event->data.key.character == 'C' ||
+         event->data.key.character == 0x03)) {
+        ude_fileman_window_copy_path(fileman_window);
+        return true;
     }
 
     switch (event->data.key.keycode) {

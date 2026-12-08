@@ -86,4 +86,7 @@ void ude_platform_process_close(ude_process *process);
 
 bool ude_platform_get_system_information(ude_system_information *information);
 
+void ude_clipboard_set(const char *text);
+const char *ude_clipboard_get(void);
+
 #endif

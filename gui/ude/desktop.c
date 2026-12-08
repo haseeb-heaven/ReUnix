@@ -111,6 +111,48 @@ mark_scene_dirty(ude_desktop *desktop)
 {
     ude_compositor_invalidate_all(&desktop->compositor);
     desktop->scene_dirty = true;
+    desktop->dirty_full = true;
+    desktop->has_dirty_rect = false;
+}
+
+static void
+mark_rect_dirty(ude_desktop *desktop, ude_rect rect)
+{
+    int cx1 = rect.x < 0 ? 0 : rect.x;
+    int cy1 = rect.y < 0 ? 0 : rect.y;
+    int cx2 = rect.x + rect.width;
+    int cy2 = rect.y + rect.height;
+    ude_rect clipped;
+
+    if (cx2 > desktop->framebuffer->width) {
+        cx2 = desktop->framebuffer->width;
+    }
+    if (cy2 > desktop->framebuffer->height) {
+        cy2 = desktop->framebuffer->height;
+    }
+    if (cx2 <= cx1 || cy2 <= cy1) {
+        return;
+    }
+    clipped = ude_rect_make(cx1, cy1, cx2 - cx1, cy2 - cy1);
+
+    desktop->scene_dirty = true;
+    if (desktop->dirty_full) {
+        return;
+    }
+    if (!desktop->has_dirty_rect) {
+        desktop->dirty_rect = clipped;
+        desktop->has_dirty_rect = true;
+    } else {
+        int x1 = desktop->dirty_rect.x < clipped.x ? desktop->dirty_rect.x : clipped.x;
+        int y1 = desktop->dirty_rect.y < clipped.y ? desktop->dirty_rect.y : clipped.y;
+        int rx1 = desktop->dirty_rect.x + desktop->dirty_rect.width;
+        int rx2 = clipped.x + clipped.width;
+        int ry1 = desktop->dirty_rect.y + desktop->dirty_rect.height;
+        int ry2 = clipped.y + clipped.height;
+        int x2 = rx1 > rx2 ? rx1 : rx2;
+        int y2 = ry1 > ry2 ? ry1 : ry2;
+        desktop->dirty_rect = ude_rect_make(x1, y1, x2 - x1, y2 - y1);
+    }
 }
 
 static bool
@@ -593,15 +635,79 @@ draw_desktop_background(void *context, ude_framebuffer *framebuffer, ude_rect ar
 {
     ude_desktop *desktop = (ude_desktop *)context;
     const ude_theme *theme = desktop->theme;
+    static const ude_theme *cached_theme = NULL;
+    static int cached_width = 0;
+    static int cached_height = 0;
+    static uint8_t cached_rows[768][3];
+    static uint8_t scanline[1280 * 3];
 
     (void)area;
-    ude_fb_fill_gradient(framebuffer, ude_rect_make(0, 0, framebuffer->width, framebuffer->height),
-                         theme->desktop_top, theme->desktop_bottom);
+    if (framebuffer->width <= 1280 && framebuffer->height <= 768 &&
+        framebuffer->format == UDE_PIXEL_FORMAT_RGB888 && framebuffer->pixels != NULL) {
+        if (cached_theme != theme || cached_width != framebuffer->width ||
+            cached_height != framebuffer->height) {
+            int denom = framebuffer->height > 1 ? (framebuffer->height - 1) : 1;
+            int glow_y0 = framebuffer->height / 3;
+            int glow_y1 = glow_y0 + framebuffer->height / 3;
+            uint32_t alpha = 28U;
+            uint32_t inv_alpha = 255U - alpha;
 
-    ude_fb_blend_rect(framebuffer,
-                      ude_rect_make(0, framebuffer->height / 3, framebuffer->width,
-                                    framebuffer->height / 3),
-                      theme->desktop_glow, 28U);
+            for (int y = 0; y < framebuffer->height; y++) {
+                uint8_t r = (uint8_t)(theme->desktop_top.red +
+                                      ((int)theme->desktop_bottom.red -
+                                       (int)theme->desktop_top.red) *
+                                          y / denom);
+                uint8_t g = (uint8_t)(theme->desktop_top.green +
+                                      ((int)theme->desktop_bottom.green -
+                                       (int)theme->desktop_top.green) *
+                                          y / denom);
+                uint8_t b = (uint8_t)(theme->desktop_top.blue +
+                                      ((int)theme->desktop_bottom.blue -
+                                       (int)theme->desktop_top.blue) *
+                                          y / denom);
+                if (y >= glow_y0 && y < glow_y1) {
+                    r = (uint8_t)(((uint32_t)theme->desktop_glow.red * alpha +
+                                   (uint32_t)r * inv_alpha) /
+                                  255U);
+                    g = (uint8_t)(((uint32_t)theme->desktop_glow.green * alpha +
+                                   (uint32_t)g * inv_alpha) /
+                                  255U);
+                    b = (uint8_t)(((uint32_t)theme->desktop_glow.blue * alpha +
+                                   (uint32_t)b * inv_alpha) /
+                                  255U);
+                }
+                cached_rows[y][0] = r;
+                cached_rows[y][1] = g;
+                cached_rows[y][2] = b;
+            }
+            cached_theme = theme;
+            cached_width = framebuffer->width;
+            cached_height = framebuffer->height;
+        }
+
+        size_t row_bytes = (size_t)framebuffer->width * 3U;
+        for (int y = 0; y < framebuffer->height; y++) {
+            uint8_t r = cached_rows[y][0];
+            uint8_t g = cached_rows[y][1];
+            uint8_t b = cached_rows[y][2];
+            for (int x = 0; x < framebuffer->width; x++) {
+                scanline[x * 3 + 0] = r;
+                scanline[x * 3 + 1] = g;
+                scanline[x * 3 + 2] = b;
+            }
+            memcpy(framebuffer->pixels + (size_t)y * (size_t)framebuffer->pitch, scanline,
+                   row_bytes);
+        }
+    } else {
+        ude_fb_fill_gradient(framebuffer,
+                             ude_rect_make(0, 0, framebuffer->width, framebuffer->height),
+                             theme->desktop_top, theme->desktop_bottom);
+
+        ude_fb_blend_rect(framebuffer,
+                          ude_rect_make(0, framebuffer->height / 3, framebuffer->width,
+                                        framebuffer->height / 3),
+                          theme->desktop_glow, 28U);
+    }
 
     if (!desktop->show_desktop_icons) {
         return;
@@ -799,17 +905,12 @@ draw_login_overlay(const ude_desktop *desktop, ude_framebuffer *framebuffer, con
 }
 
 static void
-draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
+draw_top_panel(ude_desktop *desktop, ude_framebuffer *framebuffer)
 {
-    ude_desktop *desktop = (ude_desktop *)context;
     const ude_theme *theme = desktop->theme;
     ude_rect top_panel = ude_rect_make(0, 0, framebuffer->width, UDE_DESKTOP_TOP_PANEL_HEIGHT);
-    ude_rect taskbar = ude_rect_make(0, framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT,
-                                     framebuffer->width, UDE_DESKTOP_TASKBAR_HEIGHT);
     ude_window *active = ude_wm_active_window(&desktop->window_manager);
-    const char *quick_labels[5] = {"Apps", "Term", "Files", "Edit", "Prefs"};
 
-    /* Top panel */
     ude_fb_fill_rect(framebuffer, top_panel, theme->panel_background);
     ude_fb_draw_hline(framebuffer, 0, UDE_DESKTOP_TOP_PANEL_HEIGHT - 1, framebuffer->width,
                       theme->window_border_inactive);
@@ -843,6 +944,19 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
         ude_fb_draw_text(framebuffer, framebuffer->width - status_w - 12, 10, status_text,
                          theme->panel_text, 1, top_panel);
     }
+}
+
+static void
+draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
+{
+    ude_desktop *desktop = (ude_desktop *)context;
+    const ude_theme *theme = desktop->theme;
+    ude_rect taskbar = ude_rect_make(0, framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT,
+                                     framebuffer->width, UDE_DESKTOP_TASKBAR_HEIGHT);
+    ude_window *active = ude_wm_active_window(&desktop->window_manager);
+    const char *quick_labels[5] = {"Apps", "Term", "Files", "Edit", "Prefs"};
+
+    draw_top_panel(desktop, framebuffer);
 
     /* Bottom panel: graphical ReUnix Start icon + quick launch + taskbar */
     ude_fb_fill_rect(framebuffer, taskbar, theme->panel_background);
@@ -993,6 +1107,7 @@ ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const char 
     desktop->clock_24h = true;
     desktop->pointer_speed = 1;
     desktop->scene_dirty = true;
+    desktop->dirty_full = true;
     desktop->pointer_x = framebuffer->width / 2;
     desktop->pointer_y = framebuffer->height / 2;
     snprintf(desktop->working_directory, sizeof(desktop->working_directory), "%s",
@@ -1564,9 +1679,16 @@ ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             mark_scene_dirty(desktop);
             return true;
         }
-        if (desktop->open_menu_index >= 0 || desktop->start_menu_open ||
-            desktop->context_menu_open) {
-            mark_scene_dirty(desktop);
+        if (desktop->open_menu_index >= 0) {
+            mark_rect_dirty(desktop, menu_dropdown_rect(desktop->open_menu_index));
+            return true;
+        }
+        if (desktop->start_menu_open) {
+            mark_rect_dirty(desktop, start_menu_rect(desktop));
+            return true;
+        }
+        if (desktop->context_menu_open) {
+            mark_rect_dirty(desktop, context_menu_rect(desktop));
             return true;
         }
         return true;
@@ -1667,10 +1789,14 @@ ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
     }
 
     if (event->type == UDE_EVENT_MOUSE_UP) {
+        bool was_dragging = desktop->dragging_icon_index >= 0 ||
+                            desktop->window_manager.drag_mode != UDE_WM_DRAG_NONE;
         desktop->pointer_pressed = false;
         desktop->dragging_icon_index = -1;
         ude_wm_pointer_release(&desktop->window_manager);
-        mark_scene_dirty(desktop);
+        if (was_dragging) {
+            mark_scene_dirty(desktop);
+        }
         return true;
     }
 
@@ -1679,7 +1805,13 @@ ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
         if (active != NULL && active->handle_event != NULL) {
             bool handled = active->handle_event(active, event, active->application_context);
             if (handled) {
-                mark_scene_dirty(desktop);
+                if (!desktop->login_active && !desktop->start_menu_open &&
+                    !desktop->context_menu_open && desktop->open_menu_index < 0 &&
+                    active->state != UDE_WINDOW_STATE_MINIMIZED && active->draw != NULL) {
+                    mark_rect_dirty(desktop, ude_wm_window_content_area(active));
+                } else {
+                    mark_scene_dirty(desktop);
+                }
             }
             return handled;
         }
@@ -1693,17 +1825,54 @@ ude_desktop_tick(ude_desktop *desktop)
 {
     uint64_t now = ude_platform_ticks_milliseconds();
     if (ude_terminal_window_pump_all() > 0) {
-        mark_scene_dirty(desktop);
+        ude_window *active = ude_wm_active_window(&desktop->window_manager);
+        if (active != NULL && active->kind == UDE_WINDOW_KIND_TERMINAL &&
+            active->state != UDE_WINDOW_STATE_MINIMIZED && !desktop->login_active &&
+            !desktop->start_menu_open && !desktop->context_menu_open &&
+            desktop->open_menu_index < 0) {
+            mark_rect_dirty(desktop, ude_wm_window_content_area(active));
+        } else {
+            mark_scene_dirty(desktop);
+        }
     }
     if (now - desktop->last_clock_update_ms >= 1000U) {
-        format_display_clock(desktop, desktop->clock_text, sizeof(desktop->clock_text));
+        char next_clock[16];
+        format_display_clock(desktop, next_clock, sizeof(next_clock));
         desktop->last_clock_update_ms = now;
-        mark_scene_dirty(desktop);
+        if (strcmp(next_clock, desktop->clock_text) != 0) {
+            snprintf(desktop->clock_text, sizeof(desktop->clock_text), "%s", next_clock);
+            if (!desktop->login_active && desktop->open_menu_index < 0) {
+                mark_rect_dirty(desktop, ude_rect_make(0, 0, desktop->framebuffer->width,
+                                                       UDE_DESKTOP_TOP_PANEL_HEIGHT));
+            } else {
+                mark_scene_dirty(desktop);
+            }
+        }
     }
 }
 
 void
 ude_desktop_render(ude_desktop *desktop)
 {
+    if (!desktop->dirty_full && desktop->has_dirty_rect && !desktop->login_active &&
+        !desktop->start_menu_open && !desktop->context_menu_open &&
+        desktop->open_menu_index < 0) {
+        ude_window *active = ude_wm_active_window(&desktop->window_manager);
+        if (desktop->dirty_rect.y + desktop->dirty_rect.height <= UDE_DESKTOP_TOP_PANEL_HEIGHT) {
+            draw_top_panel(desktop, desktop->framebuffer);
+            return;
+        }
+        if (active != NULL && active->state != UDE_WINDOW_STATE_MINIMIZED &&
+            active->draw != NULL) {
+            ude_rect content = ude_wm_window_content_area(active);
+            if (desktop->dirty_rect.x >= content.x && desktop->dirty_rect.y >= content.y &&
+                desktop->dirty_rect.x + desktop->dirty_rect.width <= content.x + content.width &&
+                desktop->dirty_rect.y + desktop->dirty_rect.height <=
+                    content.y + content.height) {
+                active->draw(active, desktop->framebuffer, content, active->application_context);
+                return;
+            }
+        }
+    }
     ude_compositor_render(&desktop->compositor);
 }

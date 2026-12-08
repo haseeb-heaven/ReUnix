@@ -73,6 +73,9 @@ typedef struct ude_desktop {
     int pointer_speed;
     bool skip_software_cursor;
     bool scene_dirty;
+    bool dirty_full;
+    bool has_dirty_rect;
+    ude_rect dirty_rect;
     int pointer_x;
     int pointer_y;
     bool pointer_pressed;

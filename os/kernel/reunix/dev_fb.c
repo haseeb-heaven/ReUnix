@@ -237,6 +237,21 @@ fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
         copy_width = (unsigned int)(end_x - start_x);
         row_bytes = copy_width * 4U;
 
+        if (start_x == 0 && copy_width == REUNIX_FB_WIDTH &&
+            blit.src_stride_pixels == REUNIX_FB_WIDTH) {
+            unsigned int src_y0 = (unsigned int)(start_y - blit.y);
+            unsigned int copy_height = (unsigned int)(end_y - start_y);
+            const reunix_u32 *src_ptr = blit.pixels + src_y0 * blit.src_stride_pixels;
+            reunix_u32 *dst_ptr = (reunix_u32 *)REUNIX_FB_VIRT_BASE +
+                                  (unsigned int)start_y * REUNIX_FB_WIDTH;
+            if (copyin((caddr_t)src_ptr, (caddr_t)dst_ptr,
+                       (int)(copy_height * row_bytes)) < 0) {
+                u.u_error = EFAULT;
+                return 0;
+            }
+            return 0;
+        }
+
         for (int row = start_y; row < end_y; row++) {
             unsigned int src_y = (unsigned int)(row - blit.y);
             unsigned int src_x = (unsigned int)(start_x - blit.x);

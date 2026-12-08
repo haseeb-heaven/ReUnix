@@ -34,6 +34,7 @@ int ude_terminal_append_line(ude_terminal *terminal)
 
     memset(terminal->lines[physical_index], 0, sizeof(terminal->lines[physical_index]));
     terminal->cursor_column = 0;
+    terminal->prompt_column = 0;
     return terminal->line_count - 1;
 }
 
@@ -220,6 +221,7 @@ int ude_terminal_pump(ude_terminal *terminal)
             break;
 
         ude_terminal_write(terminal, buffer, (size_t)bytes_read);
+        terminal->prompt_column = terminal->cursor_column;
         total_bytes += bytes_read;
     }
 
@@ -249,6 +251,204 @@ bool ude_terminal_process_alive(ude_terminal *terminal)
     return true;
 }
 
+static void ude_terminal_push_history(ude_terminal *terminal, const char *cmd)
+{
+    if (terminal == NULL || cmd == NULL || cmd[0] == '\0')
+        return;
+
+    if (terminal->cmd_history_count > 0 &&
+        strcmp(terminal->cmd_history[terminal->cmd_history_count - 1], cmd) == 0) {
+        terminal->cmd_history_index = terminal->cmd_history_count;
+        return;
+    }
+
+    if (terminal->cmd_history_count >= UDE_TERMINAL_CMD_HISTORY_MAX) {
+        for (int i = 1; i < UDE_TERMINAL_CMD_HISTORY_MAX; i++) {
+            snprintf(terminal->cmd_history[i - 1], sizeof(terminal->cmd_history[i - 1]), "%s",
+                     terminal->cmd_history[i]);
+        }
+        terminal->cmd_history_count = UDE_TERMINAL_CMD_HISTORY_MAX - 1;
+    }
+
+    snprintf(terminal->cmd_history[terminal->cmd_history_count],
+             sizeof(terminal->cmd_history[terminal->cmd_history_count]), "%s", cmd);
+    terminal->cmd_history_count++;
+    terminal->cmd_history_index = terminal->cmd_history_count;
+}
+
+static void ude_terminal_redraw_input(ude_terminal *terminal)
+{
+    char *current_line = ude_terminal_current_line(terminal);
+    int pcol;
+
+    if (terminal == NULL || current_line == NULL)
+        return;
+
+    pcol = terminal->prompt_column;
+    if (pcol < 0)
+        pcol = 0;
+    if (pcol > UDE_TERMINAL_COLUMNS)
+        pcol = UDE_TERMINAL_COLUMNS;
+
+    current_line[pcol] = '\0';
+    for (int i = 0; i < terminal->input_length && pcol + i < UDE_TERMINAL_COLUMNS; i++) {
+        current_line[pcol + i] = terminal->input_line[i];
+        current_line[pcol + i + 1] = '\0';
+    }
+    if (terminal->input_cursor > terminal->input_length)
+        terminal->input_cursor = terminal->input_length;
+    if (terminal->input_cursor < 0)
+        terminal->input_cursor = 0;
+
+    terminal->cursor_column = pcol + terminal->input_cursor;
+    if (terminal->cursor_column > UDE_TERMINAL_COLUMNS)
+        terminal->cursor_column = UDE_TERMINAL_COLUMNS;
+}
+
+static void ude_terminal_tab_complete(ude_terminal *terminal)
+{
+    int start = terminal->input_cursor;
+    int word_len;
+    bool is_first_word = true;
+    char prefix[UDE_PATH_CAPACITY];
+    const char *search_dirs[2];
+    int dir_count = 0;
+    char dir_part[UDE_PATH_CAPACITY];
+    const char *name_prefix;
+    ude_directory_entry entries[UDE_DIRECTORY_ENTRY_CAPACITY];
+    char error[UDE_ERROR_CAPACITY] = {0};
+    char match_name[UDE_PATH_CAPACITY] = {0};
+    bool match_is_dir = false;
+    int match_count = 0;
+
+    if (terminal == NULL)
+        return;
+
+    while (start > 0 && terminal->input_line[start - 1] != ' ')
+        start--;
+    for (int i = 0; i < start; i++) {
+        if (terminal->input_line[i] != ' ') {
+            is_first_word = false;
+            break;
+        }
+    }
+
+    word_len = terminal->input_cursor - start;
+    if (word_len < 0 || word_len >= (int)sizeof(prefix))
+        return;
+    memcpy(prefix, terminal->input_line + start, (size_t)word_len);
+    prefix[word_len] = '\0';
+
+    if (is_first_word && strchr(prefix, '/') == NULL) {
+        search_dirs[0] = "/bin";
+        search_dirs[1] = "/usr/bin";
+        dir_count = 2;
+        dir_part[0] = '\0';
+        name_prefix = prefix;
+    } else {
+        const char *slash = strrchr(prefix, '/');
+        if (slash != NULL) {
+            size_t dlen = (size_t)(slash - prefix);
+            if (dlen == 0) {
+                snprintf(dir_part, sizeof(dir_part), "/");
+            } else {
+                if (dlen >= sizeof(dir_part))
+                    dlen = sizeof(dir_part) - 1U;
+                memcpy(dir_part, prefix, dlen);
+                dir_part[dlen] = '\0';
+            }
+            name_prefix = slash + 1;
+        } else {
+            dir_part[0] = '\0';
+            name_prefix = prefix;
+        }
+        search_dirs[0] = dir_part[0] != '\0' ? dir_part : "/";
+        dir_count = 1;
+    }
+
+    size_t nlen = strlen(name_prefix);
+    for (int d = 0; d < dir_count; d++) {
+        int count = ude_platform_list_directory(search_dirs[d], entries,
+                                                UDE_DIRECTORY_ENTRY_CAPACITY, error, sizeof(error));
+        if (count <= 0)
+            continue;
+        for (int i = 0; i < count; i++) {
+            if (strcmp(entries[i].name, ".") == 0 || strcmp(entries[i].name, "..") == 0)
+                continue;
+            if (strncmp(entries[i].name, name_prefix, nlen) == 0) {
+                if (match_count == 0) {
+                    snprintf(match_name, sizeof(match_name), "%s", entries[i].name);
+                    match_is_dir = entries[i].is_directory;
+                } else {
+                    int k = 0;
+                    while (match_name[k] != '\0' && match_name[k] == entries[i].name[k])
+                        k++;
+                    match_name[k] = '\0';
+                    match_is_dir = false;
+                }
+                match_count++;
+            }
+        }
+    }
+
+    if (match_count == 0 || match_name[0] == '\0')
+        return;
+
+    {
+        char completed[UDE_PATH_CAPACITY];
+        int add_len;
+        int tail_len = terminal->input_length - terminal->input_cursor;
+
+        if (dir_part[0] != '\0') {
+            if (strcmp(dir_part, "/") == 0)
+                snprintf(completed, sizeof(completed), "/%s", match_name);
+            else
+                snprintf(completed, sizeof(completed), "%s/%s", dir_part, match_name);
+        } else {
+            snprintf(completed, sizeof(completed), "%s", match_name);
+        }
+        if (match_count == 1) {
+            size_t clen = strlen(completed);
+            if (clen + 2 < sizeof(completed)) {
+                completed[clen] = match_is_dir ? '/' : ' ';
+                completed[clen + 1] = '\0';
+            }
+        }
+
+        add_len = (int)strlen(completed);
+        if (start + add_len + tail_len >= UDE_TERMINAL_COLUMNS)
+            return;
+
+        if (tail_len > 0) {
+            memmove(terminal->input_line + start + add_len,
+                    terminal->input_line + terminal->input_cursor, (size_t)tail_len + 1U);
+        } else {
+            terminal->input_line[start + add_len] = '\0';
+        }
+        memcpy(terminal->input_line + start, completed, (size_t)add_len);
+        terminal->input_length = start + add_len + tail_len;
+        terminal->input_cursor = start + add_len;
+        ude_terminal_redraw_input(terminal);
+    }
+}
+
+const char *ude_terminal_autosuggestion(const ude_terminal *terminal)
+{
+    size_t len;
+
+    if (terminal == NULL || terminal->input_length <= 0)
+        return "";
+
+    len = (size_t)terminal->input_length;
+    for (int i = terminal->cmd_history_count - 1; i >= 0; i--) {
+        if (strncmp(terminal->cmd_history[i], terminal->input_line, len) == 0 &&
+            terminal->cmd_history[i][len] != '\0') {
+            return terminal->cmd_history[i] + len;
+        }
+    }
+    return "";
+}
+
 void ude_terminal_send_line(ude_terminal *terminal)
 {
     if (terminal == NULL || !terminal->process_started) {
@@ -258,6 +458,7 @@ void ude_terminal_send_line(ude_terminal *terminal)
     }
 
     if (terminal->input_length > 0) {
+        ude_terminal_push_history(terminal, terminal->input_line);
         if (ude_platform_process_write(&terminal->process, terminal->input_line,
                                        (size_t)terminal->input_length) < 0) {
             snprintf(terminal->status, sizeof(terminal->status), "Unable to write to shell");
@@ -272,6 +473,7 @@ void ude_terminal_send_line(ude_terminal *terminal)
 
     terminal->input_line[0] = '\0';
     terminal->input_length = 0;
+    terminal->input_cursor = 0;
     ude_terminal_append_line(terminal);
 }
 
@@ -294,29 +496,165 @@ void ude_terminal_send_text(ude_terminal *terminal, const char *text)
     ude_terminal_write(terminal, text, length);
 }
 
-void ude_terminal_handle_key(ude_terminal *terminal, char character)
+void ude_terminal_handle_key_event(ude_terminal *terminal, int keycode, char character,
+                                   uint32_t modifiers)
 {
     if (terminal == NULL)
         return;
 
-    if (character == '\r' || character == '\n') {
+    if ((modifiers & UDE_MODIFIER_CONTROL) != 0) {
+        if (character == 'l' || character == 'L' || character == 0x0c) {
+            ude_terminal_clear(terminal);
+            return;
+        }
+        if (character == 'u' || character == 'U' || character == 0x15) {
+            terminal->input_line[0] = '\0';
+            terminal->input_length = 0;
+            terminal->input_cursor = 0;
+            ude_terminal_redraw_input(terminal);
+            return;
+        }
+        if (character == 'w' || character == 'W' || character == 0x17) {
+            int pos = terminal->input_cursor;
+            while (pos > 0 && terminal->input_line[pos - 1] == ' ')
+                pos--;
+            while (pos > 0 && terminal->input_line[pos - 1] != ' ')
+                pos--;
+            if (pos < terminal->input_cursor) {
+                int removed = terminal->input_cursor - pos;
+                memmove(terminal->input_line + pos, terminal->input_line + terminal->input_cursor,
+                        (size_t)(terminal->input_length - terminal->input_cursor) + 1U);
+                terminal->input_length -= removed;
+                terminal->input_cursor = pos;
+                ude_terminal_redraw_input(terminal);
+            }
+            return;
+        }
+        if (character == 'a' || character == 'A' || character == 0x01) {
+            terminal->input_cursor = 0;
+            ude_terminal_redraw_input(terminal);
+            return;
+        }
+        if (character == 'e' || character == 'E' || character == 0x05) {
+            terminal->input_cursor = terminal->input_length;
+            ude_terminal_redraw_input(terminal);
+            return;
+        }
+        if (character == 'c' || character == 'C' || character == 0x03) {
+            if (terminal->input_length > 0) {
+                ude_clipboard_set(terminal->input_line);
+                snprintf(terminal->status, sizeof(terminal->status), "Copied command");
+            } else if (terminal->process_started) {
+                char sig = 0x03;
+                ude_platform_process_write(&terminal->process, &sig, 1);
+            }
+            return;
+        }
+        if (character == 'v' || character == 'V' || character == 0x16) {
+            const char *clip = ude_clipboard_get();
+            for (size_t i = 0; clip[i] != '\0' && clip[i] != '\n' && clip[i] != '\r'; i++) {
+                if (clip[i] >= 32 && clip[i] <= 126 &&
+                    terminal->input_length + 1 < UDE_TERMINAL_COLUMNS) {
+                    memmove(terminal->input_line + terminal->input_cursor + 1,
+                            terminal->input_line + terminal->input_cursor,
+                            (size_t)(terminal->input_length - terminal->input_cursor) + 1U);
+                    terminal->input_line[terminal->input_cursor++] = clip[i];
+                    terminal->input_length++;
+                }
+            }
+            ude_terminal_redraw_input(terminal);
+            return;
+        }
+    }
+
+    if (keycode == UDE_KEY_UP) {
+        if (terminal->cmd_history_count > 0 && terminal->cmd_history_index > 0) {
+            terminal->cmd_history_index--;
+            snprintf(terminal->input_line, sizeof(terminal->input_line), "%s",
+                     terminal->cmd_history[terminal->cmd_history_index]);
+            terminal->input_length = (int)strlen(terminal->input_line);
+            terminal->input_cursor = terminal->input_length;
+            ude_terminal_redraw_input(terminal);
+        }
+        return;
+    }
+
+    if (keycode == UDE_KEY_DOWN) {
+        if (terminal->cmd_history_index < terminal->cmd_history_count) {
+            terminal->cmd_history_index++;
+            if (terminal->cmd_history_index < terminal->cmd_history_count) {
+                snprintf(terminal->input_line, sizeof(terminal->input_line), "%s",
+                         terminal->cmd_history[terminal->cmd_history_index]);
+            } else {
+                terminal->input_line[0] = '\0';
+            }
+            terminal->input_length = (int)strlen(terminal->input_line);
+            terminal->input_cursor = terminal->input_length;
+            ude_terminal_redraw_input(terminal);
+        }
+        return;
+    }
+
+    if (keycode == UDE_KEY_LEFT) {
+        if (terminal->input_cursor > 0) {
+            terminal->input_cursor--;
+            ude_terminal_redraw_input(terminal);
+        }
+        return;
+    }
+
+    if (keycode == UDE_KEY_RIGHT) {
+        if (terminal->input_cursor < terminal->input_length) {
+            terminal->input_cursor++;
+            ude_terminal_redraw_input(terminal);
+        } else {
+            const char *suggest = ude_terminal_autosuggestion(terminal);
+            if (suggest[0] != '\0') {
+                size_t slen = strlen(suggest);
+                if (terminal->input_length + (int)slen < UDE_TERMINAL_COLUMNS) {
+                    memcpy(terminal->input_line + terminal->input_length, suggest, slen + 1U);
+                    terminal->input_length += (int)slen;
+                    terminal->input_cursor = terminal->input_length;
+                    ude_terminal_redraw_input(terminal);
+                }
+            }
+        }
+        return;
+    }
+
+    if (keycode == UDE_KEY_HOME) {
+        terminal->input_cursor = 0;
+        ude_terminal_redraw_input(terminal);
+        return;
+    }
+
+    if (keycode == UDE_KEY_END) {
+        terminal->input_cursor = terminal->input_length;
+        ude_terminal_redraw_input(terminal);
+        return;
+    }
+
+    if (keycode == UDE_KEY_TAB || character == '\t') {
+        ude_terminal_tab_complete(terminal);
+        return;
+    }
+
+    if (keycode == UDE_KEY_ENTER || character == '\r' || character == '\n') {
         ude_terminal_write(terminal, "\n", 1);
         ude_terminal_send_line(terminal);
         return;
     }
 
-    if (character == 127 || character == '\b') {
-        if (terminal->input_length <= 0)
+    if (keycode == UDE_KEY_BACKSPACE || character == 127 || character == '\b') {
+        if (terminal->input_cursor <= 0)
             return;
 
+        memmove(terminal->input_line + terminal->input_cursor - 1,
+                terminal->input_line + terminal->input_cursor,
+                (size_t)(terminal->input_length - terminal->input_cursor) + 1U);
+        terminal->input_cursor--;
         terminal->input_length--;
-        terminal->input_line[terminal->input_length] = '\0';
-
-        terminal->cursor_column = 0;
-        char *current_line = ude_terminal_current_line(terminal);
-        if (current_line != NULL)
-            current_line[0] = '\0';
-        ude_terminal_write(terminal, terminal->input_line, (size_t)terminal->input_length);
+        ude_terminal_redraw_input(terminal);
         return;
     }
 
@@ -326,9 +664,18 @@ void ude_terminal_handle_key(ude_terminal *terminal, char character)
     if (terminal->input_length + 1 >= (int)sizeof(terminal->input_line))
         return;
 
-    terminal->input_line[terminal->input_length++] = character;
-    terminal->input_line[terminal->input_length] = '\0';
-    ude_terminal_write(terminal, &character, 1);
+    memmove(terminal->input_line + terminal->input_cursor + 1,
+            terminal->input_line + terminal->input_cursor,
+            (size_t)(terminal->input_length - terminal->input_cursor) + 1U);
+    terminal->input_line[terminal->input_cursor] = character;
+    terminal->input_cursor++;
+    terminal->input_length++;
+    ude_terminal_redraw_input(terminal);
+}
+
+void ude_terminal_handle_key(ude_terminal *terminal, char character)
+{
+    ude_terminal_handle_key_event(terminal, 0, character, 0);
 }
 
 void ude_terminal_clear(ude_terminal *terminal)
@@ -340,8 +687,10 @@ void ude_terminal_clear(ude_terminal *terminal)
     terminal->first_line = 0;
     terminal->line_count = 0;
     terminal->cursor_column = 0;
+    terminal->prompt_column = 0;
     terminal->input_line[0] = '\0';
     terminal->input_length = 0;
+    terminal->input_cursor = 0;
     ude_terminal_append_line(terminal);
 }
 

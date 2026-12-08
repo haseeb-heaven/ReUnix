@@ -11,6 +11,7 @@
 
 typedef enum ude_file_manager_prompt_action {
     UDE_FILE_MANAGER_PROMPT_NONE = 0,
+    UDE_FILE_MANAGER_PROMPT_NEW_FILE,
     UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY,
     UDE_FILE_MANAGER_PROMPT_COPY,
     UDE_FILE_MANAGER_PROMPT_RENAME,
@@ -37,6 +38,7 @@ bool ude_fileman_go_home(ude_file_manager *manager);
 bool ude_fileman_set_selection(ude_file_manager *manager, int index);
 bool ude_fileman_activate_selection(ude_file_manager *manager);
 const ude_directory_entry *ude_fileman_selected_entry(ude_file_manager *manager);
+bool ude_fileman_create_file(ude_file_manager *manager, const char *name);
 bool ude_fileman_create_directory(ude_file_manager *manager, const char *name);
 bool ude_fileman_copy_selected(ude_file_manager *manager, const char *new_name);
 bool ude_fileman_rename_selected(ude_file_manager *manager, const char *new_name);

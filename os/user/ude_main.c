@@ -18,7 +18,7 @@
 #include "ude/ude_platform.h"
 #include "ude/ude_terminal_window.h"
 
-#define BLIT_STRIP_ROWS 32
+#define BLIT_STRIP_ROWS 64
 #define CURSOR_PATCH_WIDTH 12
 #define CURSOR_PATCH_HEIGHT 14
 #define REUNIX_USER_DB_PATH "/etc/reunix_users"
@@ -98,6 +98,64 @@ present_cursor_patch(int fb_fd, const ude_framebuffer *framebuffer,
     blit.src_stride_pixels = (uint32_t)width;
     blit.pixels = patch;
     v7_ioctl(fb_fd, REUNIX_FB_IOCTL_BLIT_RECT, &blit);
+}
+
+static void
+present_rect(int fb_fd, const ude_framebuffer *framebuffer, ude_rect rect,
+             int cursor_x, int cursor_y)
+{
+    int cx1 = rect.x < 0 ? 0 : rect.x;
+    int cy1 = rect.y < 0 ? 0 : rect.y;
+    int cx2 = rect.x + rect.width;
+    int cy2 = rect.y + rect.height;
+    ude_rect clipped;
+
+    if (cx2 > framebuffer->width) {
+        cx2 = framebuffer->width;
+    }
+    if (cy2 > framebuffer->height) {
+        cy2 = framebuffer->height;
+    }
+    if (blit_strip_buffer == NULL || cx2 <= cx1 || cy2 <= cy1) {
+        return;
+    }
+    clipped = ude_rect_make(cx1, cy1, cx2 - cx1, cy2 - cy1);
+
+    for (int y0 = clipped.y; y0 < clipped.y + clipped.height; y0 += BLIT_STRIP_ROWS) {
+        int rows = (clipped.y + clipped.height) - y0;
+        struct reunix_fb_blit blit;
+
+        if (rows > BLIT_STRIP_ROWS) {
+            rows = BLIT_STRIP_ROWS;
+        }
+        for (int row = 0; row < rows; row++) {
+            const uint8_t *src =
+                framebuffer->pixels + (size_t)(y0 + row) * (size_t)framebuffer->pitch +
+                (size_t)clipped.x * 3U;
+            uint32_t *dst = blit_strip_buffer + (size_t)row * (size_t)clipped.width;
+            for (int x = 0; x < clipped.width; x++) {
+                uint32_t red = src[x * 3 + 0];
+                uint32_t green = src[x * 3 + 1];
+                uint32_t blue = src[x * 3 + 2];
+                dst[x] = (red << 16) | (green << 8) | blue;
+            }
+        }
+
+        blit.x = clipped.x;
+        blit.y = y0;
+        blit.width = (uint32_t)clipped.width;
+        blit.height = (uint32_t)rows;
+        blit.src_stride_pixels = (uint32_t)clipped.width;
+        blit.pixels = blit_strip_buffer;
+        v7_ioctl(fb_fd, REUNIX_FB_IOCTL_BLIT_RECT, &blit);
+    }
+
+    if (cursor_x < clipped.x + clipped.width &&
+        cursor_x + CURSOR_PATCH_WIDTH > clipped.x &&
+        cursor_y < clipped.y + clipped.height &&
+        cursor_y + CURSOR_PATCH_HEIGHT > clipped.y) {
+        present_cursor_patch(fb_fd, framebuffer, cursor_x, cursor_y, true);
+    }
 }
 
 static void
@@ -514,13 +572,27 @@ main(int argc, char **argv, char **envp)
                 ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
                 session_launched = true;
                 desktop.scene_dirty = true;
+                desktop.dirty_full = true;
             }
         }
 
         if (desktop.scene_dirty) {
             ude_desktop_render(&desktop);
-            present_full_framebuffer(fb_fd, &framebuffer, pointer_x, pointer_y);
+            if (desktop.dirty_full || !desktop.has_dirty_rect) {
+                present_full_framebuffer(fb_fd, &framebuffer, pointer_x, pointer_y);
+            } else {
+                if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y) {
+                    present_cursor_patch(fb_fd, &framebuffer, presented_cursor_x,
+                                         presented_cursor_y, false);
+                }
+                present_rect(fb_fd, &framebuffer, desktop.dirty_rect, pointer_x, pointer_y);
+                if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y) {
+                    present_cursor_patch(fb_fd, &framebuffer, pointer_x, pointer_y, true);
+                }
+            }
             desktop.scene_dirty = false;
+            desktop.dirty_full = false;
+            desktop.has_dirty_rect = false;
             presented_cursor_x = pointer_x;
             presented_cursor_y = pointer_y;
         } else if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y) {

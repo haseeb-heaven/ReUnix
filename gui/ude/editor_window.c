@@ -17,12 +17,14 @@ typedef enum editor_button_id {
     EDITOR_BTN_NEW = 0,
     EDITOR_BTN_OPEN,
     EDITOR_BTN_SAVE,
+    EDITOR_BTN_COPY,
+    EDITOR_BTN_PASTE,
     EDITOR_BTN_CLEAR,
     EDITOR_BTN_COUNT
 } editor_button_id;
 
 static const char *editor_button_labels[EDITOR_BTN_COUNT] = {
-    "New", "Open", "Save", "Clear"
+    "New", "Open", "Save", "Copy", "Paste", "Clear"
 };
 
 typedef struct ude_editor_window {
@@ -146,6 +148,137 @@ editor_backspace(ude_editor_window *ed)
     ed->cursor--;
     ed->length--;
     ed->modified = true;
+}
+
+static void
+editor_delete_char(ude_editor_window *ed)
+{
+    if (ed->cursor >= ed->length || ed->length == 0) {
+        return;
+    }
+    memmove(ed->buffer + ed->cursor, ed->buffer + ed->cursor + 1,
+            ed->length - ed->cursor);
+    ed->length--;
+    ed->modified = true;
+}
+
+static void
+editor_move_vertical(ude_editor_window *ed, int delta_lines)
+{
+    size_t cur_start = ed->cursor;
+    size_t col;
+
+    while (cur_start > 0 && ed->buffer[cur_start - 1] != '\n') {
+        cur_start--;
+    }
+    col = ed->cursor - cur_start;
+
+    if (delta_lines < 0) {
+        size_t prev_end;
+        size_t prev_start;
+        size_t prev_len;
+
+        if (cur_start == 0) {
+            return;
+        }
+        prev_end = cur_start - 1U;
+        prev_start = prev_end;
+        while (prev_start > 0 && ed->buffer[prev_start - 1] != '\n') {
+            prev_start--;
+        }
+        prev_len = prev_end - prev_start;
+        ed->cursor = prev_start + (col < prev_len ? col : prev_len);
+        return;
+    }
+
+    if (delta_lines > 0) {
+        size_t cur_end = ed->cursor;
+        size_t next_start;
+        size_t next_end;
+        size_t next_len;
+
+        while (cur_end < ed->length && ed->buffer[cur_end] != '\n') {
+            cur_end++;
+        }
+        if (cur_end >= ed->length) {
+            return;
+        }
+        next_start = cur_end + 1U;
+        next_end = next_start;
+        while (next_end < ed->length && ed->buffer[next_end] != '\n') {
+            next_end++;
+        }
+        next_len = next_end - next_start;
+        ed->cursor = next_start + (col < next_len ? col : next_len);
+    }
+}
+
+static void
+editor_copy_line(ude_editor_window *ed)
+{
+    if (ed->editing_path) {
+        ude_clipboard_set(ed->file_path);
+        snprintf(ed->status, sizeof(ed->status), "Copied path to clipboard");
+        return;
+    }
+
+    size_t start = ed->cursor;
+    size_t end = ed->cursor;
+    char line[UDE_EDITOR_BUFFER_CAPACITY];
+    size_t len;
+
+    while (start > 0 && ed->buffer[start - 1] != '\n') {
+        start--;
+    }
+    while (end < ed->length && ed->buffer[end] != '\n') {
+        end++;
+    }
+    len = end - start;
+    if (len >= sizeof(line)) {
+        len = sizeof(line) - 1U;
+    }
+    if (len > 0) {
+        memcpy(line, ed->buffer + start, len);
+    }
+    line[len] = '\0';
+    ude_clipboard_set(line);
+    snprintf(ed->status, sizeof(ed->status), "Copied %u chars", (unsigned int)len);
+}
+
+static void
+editor_paste(ude_editor_window *ed)
+{
+    const char *clip = ude_clipboard_get();
+    size_t pasted = 0;
+
+    if (clip == NULL || clip[0] == '\0') {
+        snprintf(ed->status, sizeof(ed->status), "Clipboard is empty");
+        return;
+    }
+
+    if (ed->editing_path) {
+        size_t plen = strlen(ed->file_path);
+        for (size_t i = 0; clip[i] != '\0' && clip[i] != '\n' && clip[i] != '\r'; i++) {
+            if ((unsigned char)clip[i] >= 0x20 && (unsigned char)clip[i] < 0x7f &&
+                plen + 1U < sizeof(ed->file_path)) {
+                ed->file_path[plen++] = clip[i];
+                ed->file_path[plen] = '\0';
+                pasted++;
+            }
+        }
+        snprintf(ed->status, sizeof(ed->status), "Pasted %u chars into path",
+                 (unsigned int)pasted);
+        return;
+    }
+
+    for (size_t i = 0; clip[i] != '\0'; i++) {
+        char c = clip[i];
+        if (c == '\n' || ((unsigned char)c >= 0x20 && (unsigned char)c < 0x7f)) {
+            editor_insert_char(ed, c);
+            pasted++;
+        }
+    }
+    snprintf(ed->status, sizeof(ed->status), "Pasted %u chars", (unsigned int)pasted);
 }
 
 static void
@@ -292,6 +425,10 @@ editor_event(ude_window *window, const ude_event *event, void *context)
                     editor_load_file(ed, ed->file_path);
                 } else if (i == EDITOR_BTN_SAVE) {
                     editor_save_file(ed);
+                } else if (i == EDITOR_BTN_COPY) {
+                    editor_copy_line(ed);
+                } else if (i == EDITOR_BTN_PASTE) {
+                    editor_paste(ed);
                 } else if (i == EDITOR_BTN_CLEAR) {
                     ed->buffer[0] = '\0';
                     ed->length = 0;
@@ -313,6 +450,17 @@ editor_event(ude_window *window, const ude_event *event, void *context)
         size_t plen = strlen(ed->file_path);
         int key = event->data.key.keycode;
         char ch = event->data.key.character;
+        uint32_t mods = event->data.key.modifiers;
+        if ((mods & UDE_MODIFIER_CONTROL) != 0 &&
+            (ch == 'c' || ch == 'C' || ch == 0x03)) {
+            editor_copy_line(ed);
+            return true;
+        }
+        if ((mods & UDE_MODIFIER_CONTROL) != 0 &&
+            (ch == 'v' || ch == 'V' || ch == 0x16)) {
+            editor_paste(ed);
+            return true;
+        }
         if (key == UDE_KEY_ENTER || ch == '\r' || ch == '\n') {
             ed->editing_path = false;
             editor_load_file(ed, ed->file_path);
@@ -344,6 +492,15 @@ editor_event(ude_window *window, const ude_event *event, void *context)
     case UDE_KEY_BACKSPACE:
         editor_backspace(ed);
         return true;
+    case UDE_KEY_DELETE:
+        editor_delete_char(ed);
+        return true;
+    case UDE_KEY_UP:
+        editor_move_vertical(ed, -1);
+        return true;
+    case UDE_KEY_DOWN:
+        editor_move_vertical(ed, 1);
+        return true;
     case UDE_KEY_LEFT:
         if (ed->cursor > 0) {
             ed->cursor--;
@@ -370,10 +527,19 @@ editor_event(ude_window *window, const ude_event *event, void *context)
         return true;
     default: {
         char ch = event->data.key.character;
-        if ((event->data.key.modifiers & UDE_MODIFIER_CONTROL) != 0 &&
-            (ch == 's' || ch == 'S' || ch == 0x13)) {
-            editor_save_file(ed);
-            return true;
+        if ((event->data.key.modifiers & UDE_MODIFIER_CONTROL) != 0) {
+            if (ch == 's' || ch == 'S' || ch == 0x13) {
+                editor_save_file(ed);
+                return true;
+            }
+            if (ch == 'c' || ch == 'C' || ch == 0x03) {
+                editor_copy_line(ed);
+                return true;
+            }
+            if (ch == 'v' || ch == 'V' || ch == 0x16) {
+                editor_paste(ed);
+                return true;
+            }
         }
         if ((unsigned char)ch >= 0x20 && (unsigned char)ch < 0x7f) {
             editor_insert_char(ed, ch);

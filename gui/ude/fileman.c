@@ -180,6 +180,35 @@ void ude_fileman_set_status(ude_file_manager *manager, const char *text)
     snprintf(manager->status, sizeof(manager->status), "%s", text != NULL ? text : "");
 }
 
+bool ude_fileman_create_file(ude_file_manager *manager, const char *name)
+{
+    char target_path[UDE_PATH_CAPACITY];
+    char error[UDE_ERROR_CAPACITY] = {0};
+
+    if (manager == NULL)
+        return false;
+
+    if (!ude_platform_is_simple_name(name)) {
+        ude_fileman_set_status(manager, "Invalid file name");
+        return false;
+    }
+
+    if (!ude_platform_join_path(target_path, sizeof(target_path), manager->current_path, name)) {
+        ude_fileman_set_status(manager, "Path is too long");
+        return false;
+    }
+
+    if (!ude_platform_write_file(target_path, "", 0, error, sizeof(error))) {
+        ude_fileman_set_status(manager, error[0] != '\0' ? error : "Cannot create file");
+        return false;
+    }
+
+    ude_fileman_refresh(manager);
+    ude_fileman_select_name(manager, name);
+    ude_fileman_set_status(manager, "File created");
+    return true;
+}
+
 bool ude_fileman_create_directory(ude_file_manager *manager, const char *name)
 {
     char target_path[UDE_PATH_CAPACITY];
@@ -340,7 +369,8 @@ bool ude_fileman_begin_prompt(ude_file_manager *manager,
         return false;
 
     entry = ude_fileman_selected_entry(manager);
-    if (action != UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY && entry == NULL) {
+    if (action != UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY &&
+        action != UDE_FILE_MANAGER_PROMPT_NEW_FILE && entry == NULL) {
         ude_fileman_set_status(manager, "No entry selected");
         return false;
     }
@@ -350,6 +380,10 @@ bool ude_fileman_begin_prompt(ude_file_manager *manager,
     manager->prompt_text[0] = '\0';
 
     switch (action) {
+    case UDE_FILE_MANAGER_PROMPT_NEW_FILE:
+        snprintf(manager->prompt_text, sizeof(manager->prompt_text), "newfile.txt");
+        ude_fileman_set_status(manager, "Enter new file name");
+        break;
     case UDE_FILE_MANAGER_PROMPT_COPY:
         snprintf(manager->prompt_text, sizeof(manager->prompt_text), "%s.copy", entry->name);
         break;
@@ -395,6 +429,9 @@ bool ude_fileman_apply_prompt(ude_file_manager *manager)
     manager->prompt_action = UDE_FILE_MANAGER_PROMPT_NONE;
 
     switch (action) {
+    case UDE_FILE_MANAGER_PROMPT_NEW_FILE:
+        result = ude_fileman_create_file(manager, prompt_text);
+        break;
     case UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY:
         result = ude_fileman_create_directory(manager, prompt_text);
         break;

@@ -30,28 +30,47 @@ static void ude_terminal_window_draw(ude_window *window, ude_framebuffer *frameb
         return;
 
     ude_fb_fill_rect(framebuffer, content_area, background);
-    visible_rows = content_area.height / line_height;
+    visible_rows = (content_area.height - 8) / line_height;
+    if (visible_rows < 1)
+        visible_rows = 1;
     if (visible_rows > UDE_TERMINAL_ROWS)
         visible_rows = UDE_TERMINAL_ROWS;
 
-    for (int row = 0; row < visible_rows; row++) {
-        int source_row = UDE_TERMINAL_ROWS - visible_rows + row;
-        const char *line = ude_terminal_visible_line(&terminal_window->terminal, source_row);
+    int total_lines = terminal_window->terminal.line_count;
+    int start_line = total_lines > visible_rows ? total_lines - visible_rows : 0;
 
+    for (int row = 0; row < visible_rows; row++) {
+        int idx = start_line + row;
+        const char *line;
+
+        if (idx >= total_lines)
+            break;
+        line = ude_terminal_line_at(&terminal_window->terminal, idx);
         ude_fb_draw_text(framebuffer, content_area.x + 4, content_area.y + 4 + row * line_height,
                          line, foreground, 1, content_area);
     }
 
     if (terminal_window->terminal.process_started) {
-        int cursor_row = visible_rows - 1;
+        int cursor_row = (total_lines > 0 ? total_lines - 1 : 0) - start_line;
         int cursor_x = content_area.x + 4 +
                        terminal_window->terminal.cursor_column * ude_font_advance(1);
         int cursor_y = content_area.y + 4 + cursor_row * line_height;
+        const char *suggest = ude_terminal_autosuggestion(&terminal_window->terminal);
 
-        if (cursor_y + ude_font_text_height(1) < content_area.y + content_area.height)
+        if (cursor_row >= 0 && cursor_row < visible_rows &&
+            cursor_y + ude_font_text_height(1) < content_area.y + content_area.height) {
+            if (suggest[0] != '\0') {
+                int end_x = content_area.x + 4 +
+                            (terminal_window->terminal.prompt_column +
+                             terminal_window->terminal.input_length) *
+                                ude_font_advance(1);
+                ude_fb_draw_text(framebuffer, end_x, cursor_y, suggest,
+                                 (ude_color){110, 128, 152}, 1, content_area);
+            }
             ude_fb_fill_rect(framebuffer, ude_rect_make(cursor_x, cursor_y, 5,
                                                         ude_font_text_height(1)),
                              foreground);
+        }
     } else {
         ude_fb_draw_text(framebuffer, content_area.x + 4,
                          content_area.y + content_area.height - line_height - 2,
@@ -68,7 +87,8 @@ static bool ude_terminal_window_event(ude_window *window, const ude_event *event
         return false;
 
     if (event->type == UDE_EVENT_KEY_DOWN) {
-        ude_terminal_handle_key(&terminal_window->terminal, event->data.key.character);
+        ude_terminal_handle_key_event(&terminal_window->terminal, event->data.key.keycode,
+                                      event->data.key.character, event->data.key.modifiers);
         return true;
     }
 
