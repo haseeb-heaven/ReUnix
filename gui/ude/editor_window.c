@@ -417,7 +417,7 @@ ude_editor_window_open(ude_window_manager *manager, const char *file_path)
     }
 
     memset(slot, 0, sizeof(*slot));
-    window = ude_wm_create_window(manager, "Notepad",
+    window = ude_wm_create_window(manager, "Unix Editor",
                                   ude_rect_make(220 + offset, 90 + offset, 540, 380),
                                   UDE_WINDOW_KIND_EDITOR);
     if (window == NULL) {

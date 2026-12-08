@@ -38,7 +38,7 @@ ude_test_desktop(void)
     UDE_CHECK(ude_fb_create(&framebuffer, 1024, 768, UDE_PIXEL_FORMAT_RGB888));
     ude_desktop_init(&desktop, &framebuffer, ".");
 
-    /* Launch Terminal, File Manager, Notepad, Calculator, Application Manager, and Settings. */
+    /* Launch Unix Terminal, Unix Files, Unix Editor, Unix Calculator, Unix Apps, and Unix Settings. */
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL));
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER));
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR));
@@ -47,9 +47,9 @@ ude_test_desktop(void)
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_SETTINGS));
     UDE_CHECK_EQUAL_INT(6, ude_wm_visible_window_count(&desktop.window_manager));
 
-    /* Verify left-clicking inside Settings content toggles Light theme (regression check). */
+    /* Verify left-clicking inside Unix Settings content toggles Light theme (regression check). */
     {
-        ude_window *settings = ude_wm_window_by_title(&desktop.window_manager, "Settings");
+        ude_window *settings = ude_wm_window_by_title(&desktop.window_manager, "Unix Settings");
         ude_rect content;
         UDE_CHECK(settings != NULL);
         content = ude_wm_window_content_area(settings);

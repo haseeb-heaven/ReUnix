@@ -17,6 +17,7 @@ bool ude_app_open_sysmon(ude_window_manager *manager, const char *active_user,
 bool ude_app_open_calendar(ude_window_manager *manager, bool *clock_24h_flag);
 bool ude_app_open_cmd_browser(ude_window_manager *manager, ude_app_launch_callback callback,
                               void *context);
+bool ude_app_open_image_viewer(ude_window_manager *manager, const char *image_path);
 void ude_apps_reset(void);
 
 #endif

@@ -95,9 +95,9 @@ Verified end-to-end in QEMU (`qemu-system-i386 -M pc -m 32M -vga std`) running t
 
 ![ReUnix V7/x86 UDE Desktop](assets/screenshots/desktop-boot.png)
 
-### GUI Notepad Text Editor & Live Research Unix V7 Userland
+### Unix Editor & Live Research Unix V7 Userland
 
-![ReUnix V7/x86 GUI Notepad](assets/screenshots/desktop-notepad.png)
+![ReUnix V7/x86 Unix Editor](assets/screenshots/desktop-notepad.png)
 
 Build and boot the disk image (press `Enter` at `BOOT [hd(0,0)unix]:`; omit `-full-screen` for a scaled window):
 

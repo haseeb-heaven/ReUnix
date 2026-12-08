@@ -140,7 +140,7 @@ void ude_test_end_to_end(void)
     }
     UDE_CHECK(received_bytes > 0);
 
-    fileman_window = ude_wm_window_by_title(&manager, "Files");
+    fileman_window = ude_wm_window_by_title(&manager, "Unix Files");
     UDE_CHECK(fileman_window != NULL);
     ude_wm_move_window(&manager, fileman_window, 24, 424);
     ude_wm_focus_window(&manager, fileman_window);

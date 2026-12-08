@@ -1,8 +1,8 @@
 /* ReUnix project code; not part of original Research Unix V7.
  * Fullscreen ReUnix UDE desktop shell: wallpaper, top menu panel, graphical Start
  * menu, desktop right-click context menu, bottom taskbar/dock, draggable icons,
- * Application Manager, Notepad, Calculator, System Monitor, Calendar, V7 Tools,
- * Settings, frosted-glass Login/Setup screen, and fast dirty-cursor rendering. */
+ * Unix Apps, Unix Editor, Unix Calculator, Unix Monitor, Unix Calendar, Unix Utils,
+ * Unix Settings, frosted-glass Login/Setup screen, and fast dirty-cursor rendering. */
 
 #include "ude/ude_desktop.h"
 
@@ -38,20 +38,20 @@ static const ude_menu_spec ude_top_menus[UDE_MENU_COUNT] = {
         "Applications",
         4,
         {
-            {"Application Manager", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
-            {"Terminal (/bin/sh)", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
-            {"File Manager", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
-            {"Notepad Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+            {"Unix Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
+            {"Unix Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
+            {"Unix Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
+            {"Unix Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
         },
     },
     {
         "Utilities",
         4,
         {
-            {"Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
-            {"Calendar & Clock", UDE_DESKTOP_ACTION_OPEN_CLOCK},
-            {"System Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
-            {"V7 Command Browser", UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER},
+            {"Unix Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
+            {"Unix Calendar", UDE_DESKTOP_ACTION_OPEN_CLOCK},
+            {"Unix Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
+            {"Unix Utilities", UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER},
         },
     },
     {
@@ -60,14 +60,14 @@ static const ude_menu_spec ude_top_menus[UDE_MENU_COUNT] = {
         {
             {"Toggle Dark / Light", UDE_DESKTOP_ACTION_TOGGLE_THEME},
             {"Toggle Desktop Icons", UDE_DESKTOP_ACTION_TOGGLE_ICONS},
-            {"System Information", UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO},
+            {"Unix Info", UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO},
         },
     },
     {
         "Settings",
         3,
         {
-            {"System Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
+            {"Unix Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
             {"Switch Theme", UDE_DESKTOP_ACTION_TOGGLE_THEME},
             {"Sign Out / Switch User", UDE_DESKTOP_ACTION_SIGN_OUT},
         },
@@ -83,26 +83,26 @@ static const ude_menu_spec ude_top_menus[UDE_MENU_COUNT] = {
 };
 
 static const ude_menu_item ude_start_menu_items[UDE_START_MENU_COUNT] = {
-    {"Application Manager", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
-    {"Terminal (/bin/sh)", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
-    {"File Manager", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
-    {"Notepad Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-    {"Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
-    {"Calendar & Clock", UDE_DESKTOP_ACTION_OPEN_CLOCK},
-    {"System Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
-    {"V7 Tools Browser", UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER},
-    {"System Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
+    {"Unix Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
+    {"Unix Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
+    {"Unix Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
+    {"Unix Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+    {"Unix Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
+    {"Unix Calendar", UDE_DESKTOP_ACTION_OPEN_CLOCK},
+    {"Unix Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
+    {"Unix Utilities", UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER},
+    {"Unix Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
     {"Sign Out / Lock", UDE_DESKTOP_ACTION_SIGN_OUT},
 };
 
 static const ude_menu_item ude_context_menu_items[UDE_CONTEXT_MENU_COUNT] = {
-    {"Application Manager", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
-    {"Open Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
-    {"Open File Manager", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
-    {"Open Notepad", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-    {"Open Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
+    {"Unix Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
+    {"Unix Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
+    {"Unix Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
+    {"Unix Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+    {"Unix Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
     {"Toggle Theme", UDE_DESKTOP_ACTION_TOGGLE_THEME},
-    {"System Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
+    {"Unix Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
     {"Sign Out", UDE_DESKTOP_ACTION_SIGN_OUT},
 };
 
@@ -214,13 +214,110 @@ taskbar_window_button_rect(const ude_desktop *desktop, int visible_slot)
 }
 
 static bool
+has_suffix_ci(const char *path, const char *suffix)
+{
+    size_t path_len = strlen(path);
+    size_t suffix_len = strlen(suffix);
+    if (path_len < suffix_len) {
+        return false;
+    }
+    for (size_t i = 0; i < suffix_len; i++) {
+        char a = path[path_len - suffix_len + i];
+        char b = suffix[i];
+        if (a >= 'A' && a <= 'Z') {
+            a = (char)(a - 'A' + 'a');
+        }
+        if (b >= 'A' && b <= 'Z') {
+            b = (char)(b - 'A' + 'a');
+        }
+        if (a != b) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool
+is_aout_executable(const char *header, size_t len)
+{
+    uint16_t magic;
+    if (len < 2U) {
+        return false;
+    }
+    magic = (uint16_t)((uint8_t)header[0] | ((uint8_t)header[1] << 8));
+    /* V7 a.out magics: 0407 (0x0107), 0410 (0x0108), 0411 (0x0109), ELF 0x7f'E' */
+    return magic == 0407U || magic == 0410U || magic == 0411U ||
+           (len >= 4U && header[0] == 0x7f && header[1] == 'E' && header[2] == 'L' &&
+            header[3] == 'F');
+}
+
+static bool
+looks_like_text(const char *sample, size_t len)
+{
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = (unsigned char)sample[i];
+        if (c == '\0') {
+            return false;
+        }
+        if (c < 0x20 && c != '\n' && c != '\r' && c != '\t') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool
 open_file_from_fileman(void *context, const char *path)
 {
     ude_desktop *desktop = (ude_desktop *)context;
+    ude_path_information info;
+    char sample[128];
+    size_t sample_len = 0;
+    char err[UDE_ERROR_CAPACITY];
+    char cmd[320];
+
     if (desktop == NULL || path == NULL) {
         return false;
     }
-    return ude_editor_window_open(&desktop->window_manager, path);
+
+    /* 1. Images -> Unix Viewer */
+    if (has_suffix_ci(path, ".ppm") || has_suffix_ci(path, ".pbm") ||
+        has_suffix_ci(path, ".pgm") || has_suffix_ci(path, ".bmp")) {
+        return ude_app_open_image_viewer(&desktop->window_manager, path);
+    }
+
+    memset(&info, 0, sizeof(info));
+    (void)ude_platform_get_path_information(path, &info, err, sizeof(err));
+    (void)ude_platform_read_file(path, sample, sizeof(sample), &sample_len, err, sizeof(err));
+
+    /* 2. Shell scripts (.sh or #!) -> run in Unix Terminal */
+    if (has_suffix_ci(path, ".sh") ||
+        (sample_len >= 2U && sample[0] == '#' && sample[1] == '!')) {
+        snprintf(cmd, sizeof(cmd), "/bin/sh %s", path);
+        return ude_terminal_window_run_command(&desktop->window_manager,
+                                               desktop->working_directory, cmd);
+    }
+
+    /* 3. Executables & V7 games (mode +x, a.out magic, or /bin /usr/bin /usr/games) -> run */
+    if ((info.mode & 0111U) != 0U || is_aout_executable(sample, sample_len) ||
+        strncmp(path, "/bin/", 5) == 0 || strncmp(path, "/usr/bin/", 9) == 0 ||
+        strncmp(path, "/usr/games/", 11) == 0) {
+        return ude_terminal_window_run_command(&desktop->window_manager,
+                                               desktop->working_directory, path);
+    }
+
+    /* 4. Text / source / config files -> Unix Editor */
+    if (has_suffix_ci(path, ".txt") || has_suffix_ci(path, ".c") ||
+        has_suffix_ci(path, ".h") || has_suffix_ci(path, ".s") ||
+        has_suffix_ci(path, ".md") || has_suffix_ci(path, ".rc") ||
+        looks_like_text(sample, sample_len)) {
+        return ude_editor_window_open(&desktop->window_manager, path);
+    }
+
+    /* 5. Other non-executable binary files -> inspect safely in Unix Terminal */
+    snprintf(cmd, sizeof(cmd), "ls -l %s", path);
+    return ude_terminal_window_run_command(&desktop->window_manager,
+                                           desktop->working_directory, cmd);
 }
 
 static bool
@@ -710,7 +807,7 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
     ude_rect taskbar = ude_rect_make(0, framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT,
                                      framebuffer->width, UDE_DESKTOP_TASKBAR_HEIGHT);
     ude_window *active = ude_wm_active_window(&desktop->window_manager);
-    const char *quick_labels[5] = {"Apps", "Term", "Files", "Note", "Prefs"};
+    const char *quick_labels[5] = {"Apps", "Term", "Files", "Edit", "Prefs"};
 
     /* Top panel */
     ude_fb_fill_rect(framebuffer, top_panel, theme->panel_background);
@@ -921,15 +1018,15 @@ ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const char 
     ude_editor_window_reset();
     ude_apps_reset();
 
-    add_desktop_icon(desktop, "Apps", "::", (ude_color){0x06, 0xb6, 0xd4},
+    add_desktop_icon(desktop, "Unix Apps", "::", (ude_color){0x06, 0xb6, 0xd4},
                      UDE_DESKTOP_ACTION_OPEN_APP_MANAGER);
-    add_desktop_icon(desktop, "Terminal", ">_", (ude_color){0x22, 0xc5, 0x5e},
+    add_desktop_icon(desktop, "Unix Term", ">_", (ude_color){0x22, 0xc5, 0x5e},
                      UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
-    add_desktop_icon(desktop, "Files", "[]", (ude_color){0x38, 0xbd, 0xf8},
+    add_desktop_icon(desktop, "Unix Files", "[]", (ude_color){0x38, 0xbd, 0xf8},
                      UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);
-    add_desktop_icon(desktop, "Notepad", "Ed", (ude_color){0xf5, 0x9e, 0x0b},
+    add_desktop_icon(desktop, "Unix Editor", "Ed", (ude_color){0xf5, 0x9e, 0x0b},
                      UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR);
-    add_desktop_icon(desktop, "Settings", "* ", (ude_color){0xf4, 0x3f, 0x5e},
+    add_desktop_icon(desktop, "Unix Set", "* ", (ude_color){0xf4, 0x3f, 0x5e},
                      UDE_DESKTOP_ACTION_OPEN_SETTINGS);
 }
 
@@ -1223,13 +1320,13 @@ ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
     case UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR:
         return ude_editor_window_open(&desktop->window_manager, "/tmp/notes.txt");
     case UDE_DESKTOP_ACTION_OPEN_SETTINGS: {
-        ude_window *existing = ude_wm_window_by_title(&desktop->window_manager, "Settings");
+        ude_window *existing = ude_wm_window_by_title(&desktop->window_manager, "Unix Settings");
         if (existing != NULL) {
             ude_wm_restore_window(&desktop->window_manager, existing);
             ude_wm_focus_window(&desktop->window_manager, existing);
             return true;
         }
-        existing = ude_wm_create_window(&desktop->window_manager, "Settings",
+        existing = ude_wm_create_window(&desktop->window_manager, "Unix Settings",
                                         ude_rect_make(280, 140, 326, 224),
                                         UDE_WINDOW_KIND_SETTINGS);
         if (existing == NULL) {
@@ -1242,13 +1339,13 @@ ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
     }
     case UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO: {
         ude_window *existing =
-            ude_wm_window_by_title(&desktop->window_manager, "System Information");
+            ude_wm_window_by_title(&desktop->window_manager, "Unix Info");
         if (existing != NULL) {
             ude_wm_restore_window(&desktop->window_manager, existing);
             ude_wm_focus_window(&desktop->window_manager, existing);
             return true;
         }
-        existing = ude_wm_create_window(&desktop->window_manager, "System Information",
+        existing = ude_wm_create_window(&desktop->window_manager, "Unix Info",
                                         ude_rect_make(240, 140, 420, 200),
                                         UDE_WINDOW_KIND_SYSTEM_INFORMATION);
         if (existing == NULL) {

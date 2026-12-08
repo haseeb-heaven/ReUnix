@@ -31,14 +31,14 @@ typedef struct app_catalog_entry {
 
 #define APP_CATALOG_COUNT 8
 static const app_catalog_entry app_catalog[APP_CATALOG_COUNT] = {
-    {"Terminal", "System", ">_", {0x22, 0xc5, 0x5e}, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
-    {"Files", "System", "[]", {0x38, 0xbd, 0xf8}, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
-    {"Notepad", "Office", "Ed", {0xf5, 0x9e, 0x0b}, UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-    {"Calculator", "Utilities", "+=", {0x06, 0xb6, 0xd4}, 101},
-    {"SysMonitor", "System", "%%", {0x8b, 0x5c, 0xf6}, 102},
-    {"Calendar", "Utilities", "31", {0xec, 0x48, 0x99}, UDE_DESKTOP_ACTION_OPEN_CLOCK},
-    {"V7 Tools", "Unix V7", "$ ", {0x10, 0xb9, 0x81}, 103},
-    {"Settings", "System", "* ", {0xf4, 0x3f, 0x5e}, UDE_DESKTOP_ACTION_OPEN_SETTINGS},
+    {"Unix Terminal", "System", ">_", {0x22, 0xc5, 0x5e}, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
+    {"Unix Files", "System", "[]", {0x38, 0xbd, 0xf8}, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
+    {"Unix Editor", "Office", "Ed", {0xf5, 0x9e, 0x0b}, UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+    {"Unix Calc", "Utilities", "+=", {0x06, 0xb6, 0xd4}, 101},
+    {"Unix Monitor", "System", "%%", {0x8b, 0x5c, 0xf6}, 102},
+    {"Unix Calendar", "Utilities", "31", {0xec, 0x48, 0x99}, UDE_DESKTOP_ACTION_OPEN_CLOCK},
+    {"Unix Utils", "Unix V7", "$ ", {0x10, 0xb9, 0x81}, 103},
+    {"Unix Settings", "System", "* ", {0xf4, 0x3f, 0x5e}, UDE_DESKTOP_ACTION_OPEN_SETTINGS},
 };
 
 typedef struct app_manager_state {
@@ -154,13 +154,13 @@ app_manager_close(ude_window *window, void *context)
 bool
 ude_app_open_manager(ude_window_manager *manager, ude_app_launch_callback callback, void *context)
 {
-    ude_window *existing = ude_wm_window_by_title(manager, "Applications");
+    ude_window *existing = ude_wm_window_by_title(manager, "Unix Apps");
     if (existing != NULL) {
         ude_wm_restore_window(manager, existing);
         ude_wm_focus_window(manager, existing);
         return true;
     }
-    existing = ude_wm_create_window(manager, "Applications", ude_rect_make(180, 90, 480, 290),
+    existing = ude_wm_create_window(manager, "Unix Apps", ude_rect_make(180, 90, 480, 290),
                                     UDE_WINDOW_KIND_SYSTEM_INFORMATION);
     if (existing == NULL) {
         return false;
@@ -328,13 +328,13 @@ calc_close(ude_window *window, void *context)
 bool
 ude_app_open_calculator(ude_window_manager *manager)
 {
-    ude_window *existing = ude_wm_window_by_title(manager, "Calculator");
+    ude_window *existing = ude_wm_window_by_title(manager, "Unix Calculator");
     if (existing != NULL) {
         ude_wm_restore_window(manager, existing);
         ude_wm_focus_window(manager, existing);
         return true;
     }
-    existing = ude_wm_create_window(manager, "Calculator", ude_rect_make(420, 140, 244, 254),
+    existing = ude_wm_create_window(manager, "Unix Calculator", ude_rect_make(420, 140, 244, 254),
                                     UDE_WINDOW_KIND_SYSTEM_INFORMATION);
     if (existing == NULL) {
         return false;
@@ -405,13 +405,13 @@ bool
 ude_app_open_sysmon(ude_window_manager *manager, const char *active_user,
                     int display_width, int display_height)
 {
-    ude_window *existing = ude_wm_window_by_title(manager, "System Monitor");
+    ude_window *existing = ude_wm_window_by_title(manager, "Unix Monitor");
     if (existing != NULL) {
         ude_wm_restore_window(manager, existing);
         ude_wm_focus_window(manager, existing);
         return true;
     }
-    existing = ude_wm_create_window(manager, "System Monitor", ude_rect_make(260, 140, 400, 200),
+    existing = ude_wm_create_window(manager, "Unix Monitor", ude_rect_make(260, 140, 400, 200),
                                     UDE_WINDOW_KIND_SYSTEM_INFORMATION);
     if (existing == NULL) {
         return false;
@@ -493,14 +493,14 @@ calendar_event(ude_window *window, const ude_event *event, void *context)
 bool
 ude_app_open_calendar(ude_window_manager *manager, bool *clock_24h_flag)
 {
-    ude_window *existing = ude_wm_window_by_title(manager, "Clock & Date");
+    ude_window *existing = ude_wm_window_by_title(manager, "Unix Calendar");
     calendar_clock_24h = clock_24h_flag;
     if (existing != NULL) {
         ude_wm_restore_window(manager, existing);
         ude_wm_focus_window(manager, existing);
         return true;
     }
-    existing = ude_wm_create_window(manager, "Clock & Date", ude_rect_make(360, 150, 290, 256),
+    existing = ude_wm_create_window(manager, "Unix Calendar", ude_rect_make(360, 150, 290, 256),
                                     UDE_WINDOW_KIND_SYSTEM_INFORMATION);
     if (existing == NULL) {
         return false;
@@ -628,13 +628,13 @@ bool
 ude_app_open_cmd_browser(ude_window_manager *manager, ude_app_launch_callback callback,
                          void *context)
 {
-    ude_window *existing = ude_wm_window_by_title(manager, "V7 Utilities");
+    ude_window *existing = ude_wm_window_by_title(manager, "Unix Utilities");
     if (existing != NULL) {
         ude_wm_restore_window(manager, existing);
         ude_wm_focus_window(manager, existing);
         return true;
     }
-    existing = ude_wm_create_window(manager, "V7 Utilities", ude_rect_make(300, 120, 320, 300),
+    existing = ude_wm_create_window(manager, "Unix Utilities", ude_rect_make(300, 120, 320, 300),
                                     UDE_WINDOW_KIND_SYSTEM_INFORMATION);
     if (existing == NULL) {
         return false;
@@ -649,6 +649,135 @@ ude_app_open_cmd_browser(ude_window_manager *manager, ude_app_launch_callback ca
     return true;
 }
 
+/* -------------------------------------------------------------------------
+ * 6. Unix Image Viewer (P6 PPM + binary/image metadata preview)
+ * ------------------------------------------------------------------------- */
+
+typedef struct image_viewer_state {
+    char path[UDE_PATH_CAPACITY];
+    char raw_data[32768];
+    size_t raw_length;
+    int img_width;
+    int img_height;
+    size_t pixel_offset;
+    bool is_ppm;
+} image_viewer_state;
+
+static image_viewer_state viewer_state;
+
+static size_t
+parse_ppm_uint(const char *buf, size_t len, size_t *pos, int *out_val)
+{
+    size_t i = *pos;
+    int val = 0;
+    while (i < len && (buf[i] == ' ' || buf[i] == '\n' || buf[i] == '\r' || buf[i] == '\t')) {
+        i++;
+    }
+    if (i < len && buf[i] == '#') {
+        while (i < len && buf[i] != '\n') {
+            i++;
+        }
+        while (i < len && (buf[i] == ' ' || buf[i] == '\n' || buf[i] == '\r' || buf[i] == '\t')) {
+            i++;
+        }
+    }
+    while (i < len && buf[i] >= '0' && buf[i] <= '9') {
+        val = val * 10 + (buf[i] - '0');
+        i++;
+    }
+    *pos = i;
+    *out_val = val;
+    return i;
+}
+
+static void
+viewer_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
+{
+    image_viewer_state *v = (image_viewer_state *)context;
+    char info[128];
+    (void)window;
+
+    ude_fb_fill_rect(framebuffer, content_area, (ude_color){28, 34, 46});
+    snprintf(info, sizeof(info), "Unix Viewer: %s (%u bytes)", v->path,
+             (unsigned int)v->raw_length);
+    ude_fb_draw_text(framebuffer, content_area.x + 10, content_area.y + 8, info,
+                     (ude_color){236, 242, 250}, 1, content_area);
+
+    if (v->is_ppm && v->img_width > 0 && v->img_height > 0) {
+        int draw_w = content_area.width - 20;
+        int draw_h = content_area.height - 36;
+        int ox = content_area.x + 10;
+        int oy = content_area.y + 28;
+        if (draw_w > v->img_width) {
+            draw_w = v->img_width;
+        }
+        if (draw_h > v->img_height) {
+            draw_h = v->img_height;
+        }
+        for (int dy = 0; dy < draw_h; dy++) {
+            int sy = (dy * v->img_height) / draw_h;
+            for (int dx = 0; dx < draw_w; dx++) {
+                int sx = (dx * v->img_width) / draw_w;
+                size_t p = v->pixel_offset + (size_t)(sy * v->img_width + sx) * 3U;
+                if (p + 2U < v->raw_length) {
+                    ude_fb_put_pixel(framebuffer, ox + dx, oy + dy,
+                                     (ude_color){(uint8_t)v->raw_data[p],
+                                                 (uint8_t)v->raw_data[p + 1U],
+                                                 (uint8_t)v->raw_data[p + 2U]});
+                }
+            }
+        }
+        return;
+    }
+
+    ude_fb_draw_text(framebuffer, content_area.x + 10, content_area.y + 34,
+                     "Image format preview requires uncompressed P6 PPM.",
+                     (ude_color){180, 192, 210}, 1, content_area);
+}
+
+bool
+ude_app_open_image_viewer(ude_window_manager *manager, const char *image_path)
+{
+    char err[UDE_ERROR_CAPACITY];
+    ude_window *existing = ude_wm_window_by_title(manager, "Unix Viewer");
+
+    memset(&viewer_state, 0, sizeof(viewer_state));
+    snprintf(viewer_state.path, sizeof(viewer_state.path), "%s",
+             image_path != NULL ? image_path : "");
+    if (image_path != NULL &&
+        ude_platform_read_file(image_path, viewer_state.raw_data, sizeof(viewer_state.raw_data),
+                               &viewer_state.raw_length, err, sizeof(err))) {
+        if (viewer_state.raw_length > 6 && viewer_state.raw_data[0] == 'P' &&
+            viewer_state.raw_data[1] == '6') {
+            size_t pos = 2;
+            int maxval = 0;
+            parse_ppm_uint(viewer_state.raw_data, viewer_state.raw_length, &pos,
+                           &viewer_state.img_width);
+            parse_ppm_uint(viewer_state.raw_data, viewer_state.raw_length, &pos,
+                           &viewer_state.img_height);
+            parse_ppm_uint(viewer_state.raw_data, viewer_state.raw_length, &pos, &maxval);
+            if (pos < viewer_state.raw_length && maxval > 0) {
+                viewer_state.pixel_offset = pos + 1U;
+                viewer_state.is_ppm = true;
+            }
+        }
+    }
+
+    if (existing != NULL) {
+        ude_wm_restore_window(manager, existing);
+        ude_wm_focus_window(manager, existing);
+        return true;
+    }
+    existing = ude_wm_create_window(manager, "Unix Viewer", ude_rect_make(240, 110, 440, 320),
+                                    UDE_WINDOW_KIND_SYSTEM_INFORMATION);
+    if (existing == NULL) {
+        return false;
+    }
+    existing->draw = viewer_draw;
+    existing->application_context = &viewer_state;
+    return true;
+}
+
 void
 ude_apps_reset(void)
 {
@@ -656,4 +785,5 @@ ude_apps_reset(void)
     memset(&calculator_state, 0, sizeof(calculator_state));
     memset(&sysmon_ctx, 0, sizeof(sysmon_ctx));
     memset(&cmd_browser, 0, sizeof(cmd_browser));
+    memset(&viewer_state, 0, sizeof(viewer_state));
 }

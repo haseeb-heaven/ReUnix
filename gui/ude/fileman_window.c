@@ -483,7 +483,7 @@ bool ude_fileman_window_open(ude_window_manager *manager, const char *path,
     if (!ude_fileman_initialize(&fileman_window->manager, path))
         return false;
 
-    window = ude_wm_create_window(manager, "Files", ude_rect_make(180, 120, 560, 360),
+    window = ude_wm_create_window(manager, "Unix Files", ude_rect_make(180, 120, 560, 360),
                                   UDE_WINDOW_KIND_FILE_MANAGER);
     if (window == NULL)
         return false;
