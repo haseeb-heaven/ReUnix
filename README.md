@@ -26,7 +26,7 @@
 
 
 ReUnix is a reimplementation: a full, end-to-end effort to preserve the spirit and behavior of Research Unix Version 7 while building a modern desktop OS around that foundation. The historical foundation is Research Unix V7 by Dennis M. Ritchie and Ken Thompson, and ReUnix supports historical code from **Research Unix**, **AT&T Unix System III**, and **AT&T Unix System IV** (including networking) — sourced strictly from original **AT&T / Bell Labs** Unix only, never from outside Bell Labs. </br>
-UDE (_Unix Desktop Environment_), its drivers, modernization work, and all new components are developed separately and are not attributed to them.
+The Microwindows desktop, its drivers, modernization work, and all new components are developed separately and are not attributed to them.
 
 ## Mission
 
@@ -57,7 +57,7 @@ The project is being built in vertical slices: every layer must be bootable, tes
 ```text
 ReUnix/
 ├── kernel/       x86 (32 Bit) kernel, drivers, interrupts, memory, filesystem
-├── gui/          UDE (Unix Desktop Environment), compositor, windows, terminal, file manager
+├── gui/          Microwindows Nano-X desktop session, V7 screen/input host
 ├── user/         Modernized and new user-space programs
 ├── vendor/       Local upstream sources and reviewed third-party dependencies
 ├── include/      Public C interfaces and version definitions
@@ -86,19 +86,9 @@ Architecture: x86 (32 Bit)
 
 ## Screenshots
 
-Verified end-to-end in QEMU (`qemu-system-i386 -M pc -m 32M -vga std`) running the C11-modernized Research Unix V7/x86 kernel and fullscreen `1280x720x32` UDE desktop (auto-launched on boot):
-
-### Root & User Account Setup / Sign-In
-
-![ReUnix V7/x86 Account Login](assets/screenshots/desktop-login.png)
-
-### Fullscreen ReUnix UDE Desktop, Start Menu, Terminal, and File Manager
-
-![ReUnix V7/x86 UDE Desktop](assets/screenshots/desktop-boot.png)
-
-### Unix Editor & Live Research Unix V7 Userland
-
-![ReUnix V7/x86 Unix Editor](assets/screenshots/desktop-notepad.png)
+The desktop is now a Microwindows Nano-X session. Previous UDE screenshots
+were removed with the custom GUI; new captures will be added as the desktop
+grows.
 
 Build and boot the disk image (press `Enter` at `BOOT [hd(0,0)unix]:`; omit `-full-screen` for a scaled window):
 
@@ -116,7 +106,7 @@ qemu-system-i386 -M pc -m 32M -drive file=build-x86/reunix-0.0.3-x86.img,format=
 2. Build and boot the unmodified baseline under QEMU.
 3. Establish the x86 (32 Bit) framebuffer, keyboard, mouse, storage, and diagnostics interfaces.
 4. Modernize the build boundary to C11 without changing Unix semantics.
-5. Add UDE windowing, terminal, file manager, launcher, and desktop components.
+5. Add Microwindows desktop applications: launcher, terminal, file manager, clock.
 6. Add packaging, installation, recovery, release testing, and long-term maintenance workflows.
 7. Validate historical behavior and document every justified deviation.
 

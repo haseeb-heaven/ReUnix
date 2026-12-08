@@ -1,4 +1,4 @@
-# Microwindows integration status
+# Microwindows integration
 
 - Upstream: https://github.com/ghaerr/microwindows
 - Pinned revision: `77c9a3559098ab9516b1dd84b3307147e94e0486`
@@ -6,68 +6,64 @@
 - Licence: MPL 1.1 (upstream LICENSE), with GPL 2.0 as the stated alternative
 - Language: C
 
-## Architecture (resolved from source)
+## Architecture
 
-`mwin` is a Win32-style widget library on the Nano-X API. The supported
-standalone mode is `LINK_APP_INTO_SERVER=Y`, which compiles the Nano-X client
-and server into one process (`NONETWORK=1`, no sockets) with `NANOWM=N` so no
-competing window manager is linked. UDE remains the desktop: it owns the
-window manager, compositor, session, input routing and framebuffer.
+The ReUnix desktop is a Microwindows Nano-X session, not a custom GUI:
 
-## Upstream modifications (minimal, documented)
+- `LINK_APP_INTO_SERVER=Y` compiles the Nano-X client and server into the
+  session process (`NONETWORK=1`, no sockets).
+- `NANOWM=Y` builds the Microwindows window manager into the server, so
+  windows get decorations and management without a separate process.
+- `MICROWIN=N` and `WINEXTRA=N`: the mwin Win32-style API and the Win32
+  compatibility extensions are not built. The session uses the Nano-X
+  (`Gr*`) API only.
+- `SCREEN=V7FB`, `MOUSE=NOMOUSE`, `KEYBOARD=NOKBD`: ReUnix supplies the
+  screen and input devices.
 
-1. `src/drivers/scr_ude.c` (new): UDE screen driver implementing
-   `SCREENDEVICE`/`SUBDRIVER`. It renders into a UDE-owned 32-bit shadow
-   surface and hands the aggregated update rectangle to UDE; RGB888 and
-   RGB565 targets are supported with bounds clipping.
-2. `src/drivers/Objects.rules`: selects `scr_ude.o` for `SCREEN=UDE`.
-3. `src/Configs/config.ude-host`: host configuration using `SCREEN=UDE`,
-   `MOUSE=NOMOUSE`, `KEYBOARD=NOKBD`, `LINK_APP_INTO_SERVER=Y`, `NANOWM=N`,
-   `WINEXTRA=Y`, no PNG/FreeType/X11/SDL, no shared libraries.
+### ReUnix-side components (`gui/mw/`)
 
-## ReUnix-side adapter
+- `scr_v7fb.c` (new screen driver): Microwindows renders into its own
+  surface; damaged rectangles are handed to the host through an update
+  callback. Staged into the materials tree by the build script, where
+  `drivers/Objects.rules` selects it for `SCREEN=V7FB`.
+- `mw_v7host.c`: opens `/dev/fb0`, presents damaged rectangles with
+  `REUNIX_FB_IOCTL_BLIT_RECT`, and injects `/dev/mouse` and `/dev/kbd`
+  events into the in-process server (`GsHandleMouseStatus`,
+  `GsDeliverKeyboardEvent`).
+- `mw_session.c`: creates the desktop, panel and a managed window with the
+  Nano-X API and runs a timeout-based event loop.
+- `config/config.reunix-v7`: the tracked Microwindows configuration.
+- `v7compat/`, `v7compat.c`: the freestanding V7 libc shim needed by the
+  Microwindows IA-32 build.
 
-- `gui/ude/include/ude/mw_ude.h`, `gui/ude/mw_ude.c`: UDE-owned widget API
-  over mwin (window create/destroy, button, edit, list, scrollbar, dropdown),
-  input translation (`MwDeliverMouseEvent`/`MwDeliverKeyboardEvent`), damage
-  aggregation and client-to-screen helpers.
-- `tests/ude/test_microwindows.c`: host prototype proving window creation,
-  button command dispatch, edit focus and typing, list insertion, dropdown
-  selection, damage tracking, screenshot output and clean destruction.
+### Build
 
-## Host results
+`tools/build-mw-session.sh` prepares the materials tree, builds the
+Microwindows libraries for the V7 target and links `build-x86/mwsession`
+(a.out magic 0407). CMake exposes it as the `microwindows-session` target;
+`tools/build-reunix-image.sh` installs it as `/bin/mwsession` and starts it
+from `/.profile` and `/etc/rc`.
 
-- Microwindows builds with `make CONFIG=.../config.ude-host` (libmwin.a,
-  libnano-X.a, libmwimages.a).
-- `ctest -R microwindows` passes; all 17 UDE suites pass.
-- `Build` integration lives in `tests/ude/CMakeLists.txt` and is skipped when
-  the materials kit is absent.
+## Runtime
 
-## IA-32 results
+The V7 framebuffer is 1280x720x32. The session surface is 640x480,
+centered on the screen, because of the per-process memory limit; the
+Microwindows surface (1.2 MB) is the dominant allocation. `MAXMEM` in
+`os/kernel/h/param.h` remains the constraint for a larger surface.
 
-- `ARCH=REUNIX` added to the Microwindows Arch.rules plus `config.ude-v7`;
-  `libmwin.a`, `libnano-X.a` and `libmwimages.a` now build for
-  `i386-unknown-none-elf` with the freestanding V7 toolchain.
-- `tools/build-mw-v7-demo.sh` links `build-x86/mwtest` (a.out 0407) from the
-  prototype test, the V7 runtime, the V7 compatibility layer and the three
-  Microwindows libraries.
-- Booted in QEMU (32 MB, IA-32): the guest runs `/usr/bin/mwtest` and writes
-  `PASS microwindows` / `MWTEST EXIT 0`, and the rendered 800x600 PPM was
-  extracted from the disk image.
-- V7 compatibility layer (`gui/mw/v7compat`, `gui/mw/v7compat.c`) supplies
-  the POSIX-shaped headers and libc pieces Microwindows needs; `usleep` and
-  `signal` are explicitly ENOSYS, not silent successes.
+## Verification
 
-## Known limitation
-
-The V7 kernel caps a process at `MAXMEM` (`os/kernel/h/param.h`), so a
-1280x720 32-bit Microwindows shadow (3.6 MB) plus a full UDE framebuffer does
-not fit. The prototype therefore uses a 640x480 Microwindows screen and an
-800x600 UDE framebuffer. Full-screen widget integration needs a memory-limit
-decision or a tiled/shared surface design.
+QEMU (`qemu-system-i386 -M pc -m 64M -vga std`) boots the ReUnix 0.0.3
+image. After login, `/usr/bin/mwsession` runs: the desktop, panel, a
+managed window and its decorations are visible in the framebuffer, and
+keystrokes and mouse motion reach the Nano-X window. The framebuffer is
+captured headlessly with the QEMU monitor `pmemsave`; the serial console
+and a session log at `/tmp/mw.log` record the run.
 
 ## Not yet done
 
-Connecting the widget API to the real UDE applications (panel, launcher, file
-manager, terminal, settings) inside the desktop session. The standalone
-prototype is proven on both host and IA-32; the application integration is not.
+- Larger screen surfaces need a memory-limit decision.
+- The desktop currently starts one managed demo window; a launcher,
+  terminal, file manager and clock applications are the next increment.
+- Materials-kit provenance: only ReUnix-side sources are tracked in git;
+  the pinned Microwindows tree comes from the materials kit.
