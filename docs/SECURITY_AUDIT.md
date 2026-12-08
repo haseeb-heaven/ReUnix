@@ -53,9 +53,18 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Guest checks are run by installing the test binary into a copy of the image and
-booting QEMU with a serial shell. The image itself is built with
-`tools/build-reunix-image.sh`.
+The guest checks are automated:
+
+```sh
+tools/build-reunix-image.sh          # builds the kernel, UDE and the image
+tests/kernel/run-qemu-security-tests.sh
+```
+
+`tests/kernel/security_guard.c` runs inside ReUnix and checks unlink, chmod,
+chown, link, kill and setprio protections. The runner installs it into a copy of
+the image, boots QEMU with a serial shell, and fails unless
+`SECURITY TESTS PASSED` appears in the log. It needs `clang`, `ld.lld` and
+`qemu-system-i386`.
 
 ## Honest status
 
