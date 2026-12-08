@@ -6,25 +6,34 @@
 
 <p align="center">
   <strong>A complete, end-to-end modern Unix operating-system project in pure C.</strong><br>
-  Preserving the original Unix philosophy while delivering a practical IA-32 desktop system.
+  Preserving the original Unix source code from original authors while delivering a practical x86 (32-bit) desktop system.
 </p>
 
 <p align="center">
-  <a href="https://github.com/haseeb-heaven/ReUnix/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/haseeb-heaven/ReUnix/ci.yml?branch=develop&style=for-the-badge&logo=github" alt="CI status"></a>
-  <a href="https://github.com/haseeb-heaven/ReUnix/stargazers"><img src="https://img.shields.io/github/stars/haseeb-heaven/ReUnix?style=for-the-badge&logo=github&color=gold" alt="GitHub stars"></a>
-  <a href="https://github.com/haseeb-heaven/ReUnix/blob/develop/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/language-C11-00599C?style=for-the-badge&logo=c&logoColor=white" alt="C11">
-  <img src="https://img.shields.io/badge/target-IA--32-orange?style=for-the-badge" alt="IA-32 target">
+  <a href="https://github.com/haseeb-heaven/ReUnix/actions">
+    <img src="https://shieldcn.dev/github/ci/haseeb-heaven/ReUnix.svg?workflow=ci.yml&branch=develop&variant=secondary" alt="CI status">
+  </a>
+  <a href="https://github.com/haseeb-heaven/ReUnix/stargazers">
+    <img src="https://shieldcn.dev/github/stars/haseeb-heaven/ReUnix.svg?variant=secondary" alt="GitHub stars">
+  </a>
+  <a href="https://github.com/haseeb-heaven/ReUnix/blob/develop/LICENSE">
+    <img src="https://shieldcn.dev/github/license/haseeb-heaven/ReUnix.svg?variant=secondary" alt="MIT license">
+  </a>
+  <img src="https://shieldcn.dev/badge/language-C11-00599C.svg?variant=secondary" alt="C11">
+  <img src="https://shieldcn.dev/badge/target-x86--32-orange.svg?variant=secondary" alt="x86 (32-bit) target">
 </p>
 
-ReUnix is a serious operating-system reimplementation: a full, end-to-end effort to preserve the spirit and behavior of Research Unix Version 7 while building a modern desktop OS around that foundation. The historical foundation is Unix V7 by Dennis M. Ritchie and Ken Thompson; UDE, its drivers, modernization work, and all new components are developed separately and are not attributed to them.
+
+
+ReUnix is a reimplementation: a full, end-to-end effort to preserve the spirit and behavior of Research Unix Version 7 while building a modern desktop OS around that foundation. The historical foundation is Unix V7 by Dennis M. Ritchie and Ken Thompson. </br>
+UDE (_Unix Desktop Environment_), its drivers, modernization work, and all new components are developed separately and are not attributed to them.
 
 ## Mission
 
 ReUnix is a full modern desktop operating-system reimplementation of the original Research Unix lineage. Its goal is a usable, bootable, maintainable modern Unix desktop operating system with:
 
 - A genuine V7-descendant kernel and userland.
-- IA-32 boot and hardware support for QEMU and documented real-machine targets.
+- x86 (32 Bit) boot and hardware support for QEMU and documented real-machine targets.
 - A graphical desktop, compositor, window manager, terminal, file manager, launcher, and settings tools.
 - The original shell, utilities, process model, filesystem semantics, and command-line workflow.
 - A disciplined C11 codebase with reproducible builds and historical change tracking.
@@ -37,24 +46,22 @@ The project is being built in vertical slices: every layer must be bootable, tes
 ## Project direction
 
 - Preserve the V7 process, filesystem, TTY, shell, utilities, and programming model.
-- Use Robert Nordier's V7/x86 as the planned IA-32 source foundation after its source and licensing are reviewed.
+- Use Robert Nordier's V7/x86 as the planned x86 (32 Bit) source foundation after its source and licensing are reviewed.
 - Add graphical facilities above the existing userland rather than replacing `sh`, `ls`, `cp`, `mv`, `rm`, `vi`, or `ed`.
 - Keep historical source snapshots and change records reviewable.
-- Use C11 for new and modernized C code; use IA-32 assembly only where the target requires it.
+- Use C11 for new and modernized C code; use x86 (32 Bit) assembly only where the target requires it.
 
 ## Repository structure
 
 ```text
 ReUnix/
-├── kernel/       Original V7 Unix Code: V7 kernel, system calls, drivers, configuration
-├── userland/     Original V7 Unix Code: V7 headers, C library, support libraries, stubs
-├── utils/        Original V7 Unix Code: V7 commands, tools, games
-├── shell/        Original V7 Unix Code: V7 Bourne shell
+├── kernel/       x86 (32 Bit) kernel, drivers, interrupts, memory, filesystem
 ├── gui/          UDE (Unix Desktop Environment), compositor, windows, terminal, file manager
+├── user/         Modernized and new user-space programs
+├── vendor/       Local upstream sources and reviewed third-party dependencies
 ├── include/      Public C interfaces and version definitions
 ├── src/          Host-side tools and bootstrap utilities
 ├── tests/        Build, behavior, and regression tests
-├── vendor/       Upstream provenance, checksum manifests, reviewed third-party dependencies
 ├── docs/         Architecture, acquisition, bring-up, and historical records
 └── assets/       Project branding and documentation graphics
 ```
@@ -71,17 +78,37 @@ ctest --test-dir build --output-on-failure
 Expected banner:
 
 ```text
-ReUnix foundation — historical Thompson-Ritchie Kernel attribution
-Desktop and system work derived from historical Unix V7
-Version: 0.0.2-alpha
-Architecture: IA-32
+ReUnix V7 foundation — historical Thompson-Ritchie Kernel attribution
+Research Unix V7 reimplementation foundation
+Architecture: x86 (32 Bit)
+```
+
+## Screenshots
+
+Verified end-to-end in QEMU (`qemu-system-i386 -M pc -m 32M -vga std`) running the C11-modernized Research Unix V7/x86 kernel and fullscreen `1024x768x32` UDE desktop:
+
+### Fullscreen UDE Desktop, Terminal, and V7 File Manager
+
+![ReUnix V7/x86 UDE Desktop](assets/screenshots/desktop-boot.png)
+
+### Live Research Unix V7 `/bin/sh` Commands Inside UDE Terminal
+
+![ReUnix V7/x86 Terminal Running ls / and cat /etc/motd](assets/screenshots/desktop-terminal-cmd.png)
+
+Build and boot the disk image:
+
+```sh
+cmake -S . -B build
+cmake --build build --parallel
+make x86-image
+qemu-system-i386 -M pc -m 32M -drive file=build-x86/reunix-0.0.2-x86.img,format=raw,media=disk -vga std -serial stdio
 ```
 
 ## End-to-end roadmap
 
 1. Import and document the pristine V7/x86 baseline.
 2. Build and boot the unmodified baseline under QEMU.
-3. Establish the IA-32 framebuffer, keyboard, mouse, storage, and diagnostics interfaces.
+3. Establish the x86 (32 Bit) framebuffer, keyboard, mouse, storage, and diagnostics interfaces.
 4. Modernize the build boundary to C11 without changing Unix semantics.
 5. Add UDE windowing, terminal, file manager, launcher, and desktop components.
 6. Add packaging, installation, recovery, release testing, and long-term maintenance workflows.
@@ -97,4 +124,3 @@ ReUnix pays tribute to Dennis M. Ritchie and Ken Thompson, whose work on Unix es
 ## License
 
 New ReUnix code is released under the MIT License. Historical Unix source and third-party components retain their own notices and licenses; they are not relicensed by this repository.
-
