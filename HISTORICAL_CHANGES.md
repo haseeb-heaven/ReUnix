@@ -38,9 +38,9 @@ For every changed historical file, record:
 
 - Upstream source: `kernel/dev/sc.c` and `kernel/conf/mch.s` (pristine `kernel/` remains untouched).
 - Changed functions & additions:
-  - Added `include/reunix/v7_devices.h`, `os/kernel/reunix/dev_fb.c` (char major 8 `/dev/fb0`, PCI BAR0 discovery + Bochs VBE `1024x768x32bpp` mapped at `0x80000000`), and `os/kernel/reunix/dev_input.c` (char major 9 `/dev/mouse` IRQ 12, char major 10 `/dev/kbd`).
+  - Added `include/reunix/v7_devices.h`, `os/kernel/reunix/dev_fb.c` (char major 8 `/dev/fb0`, PCI BAR0 discovery + Bochs VBE `1280x720x32bpp` mapped at `0x80000000`), and `os/kernel/reunix/dev_input.c` (char major 9 `/dev/mouse` IRQ 12, char major 10 `/dev/kbd`).
   - Wired `cdevsw` majors 8, 9, 10 in `os/kernel/conf/c.c`.
-  - Added `inw`, `outw`, `inl`, `outl`, `fbpt` PTE 921 (`0x7ff99000`), and IRQ 12 `mouseintr` in `os/kernel/conf/mch.S`.
+  - Added `inw`, `outw`, `inl`, `outl`, `fbpt` PTE 921 (`0x7ff99000`), and IRQ 12 `mouseintr` in `os/kernel/conf/mch.S`; cleared bit 12 (`0x1000`) in `IPL4` (`0xed41`), `IPL5` (`0xad01`), and `IPL6` (`0xad00`) so IRQ 12 is masked during `mouseintr` and `spl5()` without re-entering mid-packet.
   - Added `reunix_kbd_is_active()` / `KBD_STAT_AUX` check in `os/kernel/dev/sc.c:scrint()` so `/dev/kbd` receives raw key events only when opened by UDE; normal V7 console behavior is 100% preserved when `/dev/kbd` is closed.
-- Classification: new drivers + isolated 12-line input hook in `os/kernel/dev/sc.c:scrint()`.
-- Tests and regression results: Built `build-x86/unix`, created `/dev/fb0`, `/dev/mouse`, `/dev/kbd` in `test-kernel-hd0.img`, booted in QEMU cleanly (`mem = 14016512`).
+- Classification: new drivers + isolated 12-line input hook in `os/kernel/dev/sc.c:scrint()` + IRQ 12 IPL mask bits in `os/kernel/conf/mch.S`.
+- Tests and regression results: Built `build-x86/unix`, created `/dev/fb0`, `/dev/mouse`, `/dev/kbd` in `build-x86/reunix-0.0.2-x86.img`, booted in QEMU cleanly (`mem = 14016512`, `REUNIX_FB_OK 1280x720x32`), and verified 1:1 PS/2 mouse movement and UDE login/shell end-to-end.

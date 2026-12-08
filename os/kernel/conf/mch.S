@@ -22,9 +22,9 @@
 
 .set	IPL0,0xffff
 .set	IPL1,0xfdfb
-.set	IPL4,0xfd41
-.set	IPL5,0xbd01
-.set	IPL6,0xbd00
+.set	IPL4,0xed41
+.set	IPL5,0xad01
+.set	IPL6,0xad00
 .set	IPL7,0
 
 .set	U,0x7ff9d000

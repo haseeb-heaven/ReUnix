@@ -60,9 +60,22 @@ ps2_mouse_write(int byte_val)
 }
 
 static void
+ps2_drain_output(void)
+{
+    for (int limit = 64; limit > 0; limit--) {
+        if ((inb(KBD_STAT_PORT) & KBD_STAT_OBF) == 0) {
+            break;
+        }
+        (void)inb(KBD_DATA_PORT);
+    }
+}
+
+static void
 ps2_mouse_init(void)
 {
     int status;
+
+    ps2_drain_output();
 
     ps2_wait_write();
     outb(KBD_STAT_PORT, 0xa8); /* Enable auxiliary PS/2 port */
@@ -87,6 +100,8 @@ ps2_mouse_init(void)
     ps2_mouse_write(0xf4); /* Enable data reporting */
     ps2_wait_read();
     (void)inb(KBD_DATA_PORT);
+
+    ps2_drain_output();
 }
 
 static void
@@ -165,15 +180,16 @@ mouseintr(int dev)
 {
     (void)dev;
 
-    while ((inb(KBD_STAT_PORT) & KBD_STAT_OBF) != 0) {
+    for (int limit = 64; limit > 0; limit--) {
         int status = inb(KBD_STAT_PORT);
-        int data = inb(KBD_DATA_PORT);
+        int data;
 
-        if ((status & KBD_STAT_AUX) == 0) {
-            continue;
+        if ((status & KBD_STAT_OBF) == 0 || (status & KBD_STAT_AUX) == 0) {
+            break;
         }
+        data = inb(KBD_DATA_PORT);
 
-        if (mouse_packet_index == 0U && (data & 0x08) == 0) {
+        if (mouse_packet_index == 0U && ((data & 0x08) == 0 || (data & 0xc0) != 0)) {
             continue;
         }
 
