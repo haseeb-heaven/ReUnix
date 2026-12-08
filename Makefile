@@ -38,6 +38,7 @@ UDE_CORE_SOURCES := \
 	gui/ude/terminal.c \
 	gui/ude/UTerminal.c \
 	gui/ude/theme.c \
+	gui/ude/utrash.c \
 	gui/ude/vi_mode.c \
 	gui/ude/widgets.c \
 	gui/ude/ude_nuklear.c \

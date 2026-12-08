@@ -14,6 +14,7 @@
 #include "ude/ude_desktop.h"
 #include "ude/ude_font.h"
 #include "ude/ude_platform.h"
+#include "ude/utrash.h"
 
 static bool point_in_rect(int x, int y, ude_rect rect)
 {
@@ -1028,16 +1029,13 @@ static bool trash_event(ude_window *window, const ude_event *ev, void *ctx)
     for (int i = 0; i < 4; i++) {
         if (ude_rect_contains(trash_btn_rect(area, i), ev->data.mouse.x, ev->data.mouse.y)) {
             if (i == 0 && trash_ctx.selected >= 0 && trash_ctx.selected < trash_ctx.entry_count) {
-                char src[UDE_PATH_CAPACITY];
-                char dst[UDE_PATH_CAPACITY];
                 const char *name = trash_ctx.entries[trash_ctx.selected].name;
-                if (ude_platform_join_path(src, sizeof(src), trash_ctx.trash_dir, name) &&
-                    ude_platform_join_path(dst, sizeof(dst), trash_ctx.restore_dir, name) &&
-                    ude_platform_rename_path(src, dst, err, sizeof(err))) {
+                if (utrash_restore(trash_ctx.trash_dir, name, trash_ctx.restore_dir,
+                                   err, sizeof(err))) {
                     snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Restored %s", name);
                     trash_refresh();
                 } else {
-                    snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Restore failed");
+                    snprintf(trash_ctx.status, sizeof(trash_ctx.status), "%.90s", err);
                 }
             } else if (i == 1 && trash_ctx.selected >= 0 &&
                        trash_ctx.selected < trash_ctx.entry_count) {
@@ -1045,15 +1043,17 @@ static bool trash_event(ude_window *window, const ude_event *ev, void *ctx)
                 const char *name = trash_ctx.entries[trash_ctx.selected].name;
                 if (ude_platform_join_path(src, sizeof(src), trash_ctx.trash_dir, name) &&
                     ude_platform_remove_file(src, err, sizeof(err))) {
+                    (void)utrash_forget(trash_ctx.trash_dir, name);
                     snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Deleted %s", name);
                     trash_refresh();
                 }
             } else if (i == 2) {
                 for (int k = 0; k < trash_ctx.entry_count; k++) {
                     char src[UDE_PATH_CAPACITY];
-                    if (ude_platform_join_path(src, sizeof(src), trash_ctx.trash_dir,
-                                               trash_ctx.entries[k].name)) {
-                        (void)ude_platform_remove_file(src, err, sizeof(err));
+                    const char *name = trash_ctx.entries[k].name;
+                    if (ude_platform_join_path(src, sizeof(src), trash_ctx.trash_dir, name) &&
+                        ude_platform_remove_file(src, err, sizeof(err))) {
+                        (void)utrash_forget(trash_ctx.trash_dir, name);
                     }
                 }
                 snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Trash emptied");

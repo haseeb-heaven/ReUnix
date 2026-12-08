@@ -38,6 +38,7 @@ add_library(ude_host STATIC
     vi_mode.c
     widgets.c
     ude_nuklear.c
+    utrash.c
 )
 
 target_link_libraries(ude_host PUBLIC ude_core umonitor)

@@ -17,6 +17,7 @@ void ude_test_rtc(void);
 void ude_test_shell_features(void);
 void ude_test_system_experience(void);
 void ude_test_terminal(void);
+void ude_test_utrash(void);
 void ude_test_version(void);
 void ude_test_windows(void);
 void ude_test_window_manager(void);
@@ -40,6 +41,7 @@ static const ude_test_entry test_entries[] = {
     {"shell-features", ude_test_shell_features},
     {"system-experience", ude_test_system_experience},
     {"terminal", ude_test_terminal},
+    {"utrash", ude_test_utrash},
     {"version", ude_test_version},
     {"windows", ude_test_windows},
     {"window-manager", ude_test_window_manager},

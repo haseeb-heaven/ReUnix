@@ -1,6 +1,7 @@
 /* ReUnix project code; not part of original Research Unix V7. */
 
 #include "ude/ude_fileman.h"
+#include "ude/utrash.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -480,24 +481,37 @@ bool ude_fileman_delete_selected(ude_file_manager *manager)
         return false;
     }
 
-    if (entry->is_directory) {
-        removed = ude_platform_remove_directory(target_path, error, sizeof(error));
-    } else {
+    {
         const char *trash_dir = ude_trash_get_directory();
         bool in_trash = (strcmp(manager->current_path, trash_dir) == 0);
-        bool moved_to_trash = false;
 
         if (!in_trash && trash_dir[0] != '\0') {
             char trash_path[UDE_PATH_CAPACITY];
             char mkerr[UDE_ERROR_CAPACITY] = {0};
             (void)ude_platform_create_directory(trash_dir, mkerr, sizeof(mkerr));
-            if (ude_platform_join_path(trash_path, sizeof(trash_path), trash_dir, entry->name) &&
-                ude_platform_rename_path(target_path, trash_path, error, sizeof(error))) {
-                moved_to_trash = true;
-                removed = true;
+            if (!ude_platform_join_path(trash_path, sizeof(trash_path), trash_dir,
+                                        entry->name)) {
+                ude_fileman_set_status(manager, "Trash path is too long");
+                return false;
             }
-        }
-        if (!moved_to_trash) {
+            if (!ude_platform_rename_path(target_path, trash_path, error, sizeof(error))) {
+                /* Never fall back to permanent deletion when the move fails:
+                 * a name collision or a cross-device directory would silently
+                 * destroy the entry. */
+                ude_fileman_set_status(manager, error);
+                return false;
+            }
+            {
+                char meta_error[UDE_ERROR_CAPACITY] = {0};
+                if (!utrash_record(trash_dir, entry->name, target_path, meta_error,
+                                   sizeof(meta_error))) {
+                    ude_fileman_set_status(manager, "Moved to Trash (no restore metadata)");
+                }
+            }
+            removed = true;
+        } else if (entry->is_directory) {
+            removed = ude_platform_remove_directory(target_path, error, sizeof(error));
+        } else {
             removed = ude_platform_remove_file(target_path, error, sizeof(error));
         }
     }

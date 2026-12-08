@@ -58,6 +58,7 @@ gui/ude/shortcut.c
 gui/ude/terminal.c
 gui/ude/UTerminal.c
 gui/ude/theme.c
+gui/ude/utrash.c
 gui/ude/ude_nuklear.c
 gui/ude/widgets.c
 gui/ude/wm.c
