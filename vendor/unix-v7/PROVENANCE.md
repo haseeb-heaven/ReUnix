@@ -8,9 +8,17 @@ source code of its own.
 
 - Upstream source: Diomidis Spinellis' `unix-history-repo`
   (https://github.com/dspinellis/unix-history-repo), branch
-  `Research-V7-Snapshot-Development` (Research Unix V7 snapshot/development
-  history reconstructed from Bell Labs / AT&T UNIX material preserved by The
-  Unix Heritage Society).
+  `Research-V7-Snapshot-Development`, and TUHS V7 reference mirror
+  (`original-v7-v7-src-c791eee.tar`, commit
+  `c791eee8388f2b1c272ad838f017ef50f3a56e3d`).
+- Acquisition date: `2026-12-08` (tracked archive checksums in
+  `docs/MATERIALS_MANIFEST.md`).
+- Upstream archive SHA-256:
+  `89491b6858a23621dbc6e86fa5c3d2f6a19a73595faed4d435347805b2b31dad`
+  (`reunix-materials/upstream/original-v7-v7-src-c791eee.tar`).
+- License: Caldera UNIX V7/32V license (`COPYRIGHT` preserved verbatim). The
+  repository MIT license applies only to ReUnix-authored files (`os/`, `gui/`,
+  `include/`, `src/`, `tests/`) and does not relicense Research Unix V7.
 - Local mirror used for this import:
   `reunix-materials/upstream/unix-history-repo-v7/` (ignored, not committed).
 - The V7 base commit in that history is attributed to Bell Labs authors
@@ -78,3 +86,19 @@ two disjoint manifests (`377 + 894 = 1,271`):
 
 See `vendor/v7x86/PROVENANCE.md`, `THIRD_PARTY.md`, and `docs/SOURCE_LAYERS.md`
 for the V7/x86 port provenance and licensing.
+
+## Updating a vendor snapshot safely
+
+To update a vendor snapshot without overwriting downstream ReUnix code:
+
+1. Work on a dedicated branch (`git checkout -b chore/vendor-update`).
+2. Verify upstream archive SHA-256 checksums and licenses before extracting
+   into the ignored `reunix-materials/` workspace.
+3. Update only the pristine historical trees (`kernel/`, `userland/`, `utils/`,
+   `shell/`) — never overwrite `os/`, `gui/`, `include/`, `src/`, or `tests/`.
+4. Regenerate `vendor/unix-v7/TUHS_V7_ONLY.sha256`,
+   `vendor/v7x86/MANIFEST.sha256`, `vendor/v7x86/FILE_ORIGIN.tsv`, and
+   `vendor/unix-v7/MANIFEST.sha256`.
+5. Record any behavioral or downstream adaptation deltas in
+   `HISTORICAL_CHANGES.md` and `docs/MATERIALS_MANIFEST.md`.
+6. Run `./tools/verify-provenance.sh` and `ctest --test-dir build --output-on-failure`.

@@ -21,4 +21,6 @@ jobs:
         run: cmake --build build --parallel
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Verify provenance manifests
+        run: ./tools/verify-provenance.sh
 

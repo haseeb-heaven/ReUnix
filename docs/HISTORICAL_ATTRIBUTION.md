@@ -22,8 +22,9 @@ ReUnix honors Dennis M. Ritchie and Ken Thompson as the creators of Research Uni
    - `vendor/v7x86/PROVENANCE.md`, `vendor/v7x86/MANIFEST.sha256` (894 files added or modified by Robert Nordier's V7/x86 0.8a port), and `vendor/v7x86/FILE_ORIGIN.tsv` (per-file `tuhs-v7` / `v7x86-modified` / `v7x86-new` mapping).
 3. **Downstream ReUnix code** (clearly separated from historical trees):
    - `os/kernel/`, `os/user/`, `gui/ude/`, `include/reunix/`, `src/` — C11 modernization, IA-32 drivers, UDE desktop, and host tools, marked with ReUnix headers.
-4. Preserve upstream `COPYRIGHT`, `LICENSE`, `README`, and release notes verbatim, and record source archive checksums in `docs/MATERIALS_MANIFEST.md`.
-5. Never add a fake Dennis Ritchie or Ken Thompson signature to a file they did not author.
-6. Record every downstream behavioral or C11 modernization change in `HISTORICAL_CHANGES.md`.
+4. Preserve upstream `COPYRIGHT`, `LICENSE`, `README`, and release notes verbatim, and record source archive checksums in `docs/MATERIALS_MANIFEST.md` and `THIRD_PARTY.md`.
+5. Verify provenance and historical checksums with `tools/verify-provenance.sh` (also enforced in `tests/vendor/test_v7_sources.c`).
+6. Never add a fake Dennis Ritchie or Ken Thompson signature to a file they did not author.
+7. Record every downstream behavioral or C11 modernization change in `HISTORICAL_CHANGES.md`.
 
-The historical V7/x86 source carries the Caldera UNIX V7/32V license and Robert Nordier’s V7/x86 modification notices. Those files and the separated manifests in `vendor/unix-v7/` and `vendor/v7x86/` are the canonical legal and technical provenance markers for the repository.
+The historical V7/x86 source carries the Caldera UNIX V7/32V license and Robert Nordier’s V7/x86 modification notices. ReUnix's MIT license applies only to new ReUnix-authored files and does not relicense historical or third-party code. Those files and the separated manifests in `vendor/unix-v7/` and `vendor/v7x86/` are the canonical legal and technical provenance markers for the repository.

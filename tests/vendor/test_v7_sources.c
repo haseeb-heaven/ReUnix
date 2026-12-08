@@ -247,6 +247,9 @@ static bool directory_contains_foreign_marker(const char *directory, int *scanne
 
 static void test_imported_files_carry_no_project_header(void)
 {
+    int expected_total = verify_manifest_file(REUNIX_MANIFEST_PATH);
+    int total_scanned = 0;
+
     for (size_t index = 0;
          index < sizeof(v7_source_directories) / sizeof(v7_source_directories[0]); index++) {
         int scanned_count = 0;
@@ -254,7 +257,43 @@ static void test_imported_files_carry_no_project_header(void)
         UDE_CHECK(!directory_contains_foreign_marker(v7_source_directories[index],
                                                     &scanned_count));
         UDE_CHECK(scanned_count > 0);
+        total_scanned += scanned_count;
     }
+
+    /* Fail immediately if any untracked or unexpected file was added to historical trees. */
+    UDE_CHECK_EQUAL_INT(expected_total, total_scanned);
+}
+
+static void test_historical_attribution_paths(void)
+{
+    static const char *const required_docs[] = {
+        "docs/HISTORICAL_ATTRIBUTION.md",
+        "vendor/unix-v7/PROVENANCE.md",
+        "vendor/unix-v7/MANIFEST.sha256",
+        "vendor/unix-v7/TUHS_V7_ONLY.sha256",
+        "vendor/v7x86/PROVENANCE.md",
+        "vendor/v7x86/MANIFEST.sha256",
+        "vendor/v7x86/FILE_ORIGIN.tsv",
+        "docs/MATERIALS_MANIFEST.md",
+        "HISTORICAL_CHANGES.md",
+        "THIRD_PARTY.md",
+        "tools/verify-provenance.sh",
+    };
+    char attribution_path[REUNIX_MANIFEST_LINE_CAPACITY];
+
+    for (size_t i = 0; i < sizeof(required_docs) / sizeof(required_docs[0]); i++) {
+        char path[REUNIX_MANIFEST_LINE_CAPACITY];
+        snprintf(path, sizeof(path), "%s/%s", REUNIX_SOURCE_ROOT, required_docs[i]);
+        UDE_CHECK(file_exists(path));
+    }
+
+    snprintf(attribution_path, sizeof(attribution_path), "%s/docs/HISTORICAL_ATTRIBUTION.md",
+             REUNIX_SOURCE_ROOT);
+    UDE_CHECK(!file_contains(attribution_path, "vendor/original-v7"));
+    UDE_CHECK(file_contains(attribution_path, "vendor/unix-v7/"));
+    UDE_CHECK(file_contains(attribution_path, "vendor/v7x86/"));
+    UDE_CHECK(file_contains(attribution_path, "Dennis M. Ritchie"));
+    UDE_CHECK(file_contains(attribution_path, "Robert Nordier"));
 }
 
 void reunix_test_sha256(void);
@@ -265,6 +304,7 @@ void reunix_test_v7_sources(void)
     test_source_directories_are_marked();
     test_historical_entry_points_are_present();
     test_imported_files_carry_no_project_header();
+    test_historical_attribution_paths();
 }
 
 int main(void)
