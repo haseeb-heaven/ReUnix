@@ -15,6 +15,7 @@ void	mpxchan(void);
 void	chdir(void);
 void	chmod(void);
 void	chown(void);
+void	setprio(void);
 void	chroot(void);
 void	close(void);
 void	creat(void);
@@ -129,6 +130,6 @@ struct sysent sysent[64] =
 	{ 3, 0, exece },			/* 59 = exece */
 	{ 1, 0, umask },			/* 60 = umask */
 	{ 1, 0, chroot },			/* 61 = chroot */
-	{ 0, 0, nosys },			/* 62 = x */
+	{ 2, 0, setprio },			/* 62 = setprio (ReUnix extension) */
 	{ 0, 0, nosys }				/* 63 = used internally */
 };

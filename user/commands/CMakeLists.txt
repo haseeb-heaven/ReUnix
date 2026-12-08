@@ -18,6 +18,7 @@ set(REUNIX_V10_SINGLE_COMMANDS
     id
     groups
     vmstat
+    renice
     cpio
 )
 

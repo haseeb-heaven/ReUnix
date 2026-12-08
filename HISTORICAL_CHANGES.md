@@ -67,3 +67,9 @@ For every changed historical file, record:
 - Upstream: V7 `unlink`, `chmod`, `chown`, `link`; pristine `kernel/` untouched.
 - Change: at boot, `reunix_protect_init()` resolves the inodes of `/bin /etc /dev /usr /lib /unix /boot /kernel`, `/etc/passwd` and `/etc/group` (`/tmp` stays protected by name only, so `mkdir` can link `..` to it). `unlink` refuses those inodes and entries inside `/bin`, `/dev`, `/boot`; `chmod`, `chown` and `link` refuse protected inodes. Existing permission checks are unchanged.
 - Tests: QEMU guest binary. `chmod`/`chown` on `/etc` and `/etc/passwd` return `EPERM`, while `/tmp` entries are allowed; unlink of `/etc/passwd`, `/etc/group`, `/unix`, `/dev/fb0` and `/bin/clear` returns `EPERM`.
+
+## ReUnix `setprio` system call and `renice` (#55)
+
+- Upstream: V7 `sysent.c` slot 62 (unused `nosys` entry) and V7 `nice()` in `sys4.c`.
+- Change: slot 62 is now `setprio(pid, nice)`. Root may change any non-kernel process; an owner may only raise the nice value. `proc[0..1]`, `SSYS`, zombie and idle slots are refused. Added `v7_setprio` to the V7 user runtime and a `renice` command. Other syscalls are unchanged.
+- Tests: host command tests, and a QEMU guest test showing `setprio(child,10)` succeeds with `nice=10` read back from the kernel process table, while `setprio(1,10)` returns `EPERM`.

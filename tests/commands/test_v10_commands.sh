@@ -45,6 +45,10 @@ d" ]
 # 3e. vmstat
 "${BIN_DIR}/vmstat" | grep -q 'memory'
 
+# 3f. renice
+if "${BIN_DIR}/renice" >/dev/null 2>&1; then exit 1; fi
+if "${BIN_DIR}/renice" 5 999999 >/dev/null 2>&1; then exit 1; fi
+
 # 4. cut & paste
 printf "a:b:c\n1:2:3\n" | "${BIN_DIR}/cut" -d: -f1,3 > "${TMP_DIR}/cut.out"
 [ "$(cat "${TMP_DIR}/cut.out" | tr '\n' ';')" = "a:c;1:3;" ]

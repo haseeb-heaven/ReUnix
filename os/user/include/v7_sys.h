@@ -68,5 +68,6 @@ int v7_dup(int fd);
 int v7_pipe(int fds[2]);
 int v7_ioctl(int fd, int request, void *arg);
 int v7_execve(const char *path, char *const argv[], char *const envp[]);
+int v7_setprio(int pid, int nice_value);
 
 #endif

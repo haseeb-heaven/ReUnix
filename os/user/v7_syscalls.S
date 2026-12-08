@@ -41,6 +41,7 @@ V7_SYSCALL v7_fstat, 28
 V7_SYSCALL v7_kill, 37
 V7_SYSCALL v7_dup, 41
 V7_SYSCALL v7_execve, 59
+V7_SYSCALL v7_setprio, 62
 
 /*
  * V7 fork() returns to int+2 in the child process and int+4 in the parent.

@@ -144,6 +144,45 @@ void nice(void)
 }
 
 /* ReUnix project code; not part of original Research Unix V7.
+ * setprio(pid, nice): re-nice another process for renice(1) (#55).
+ * Root may change any non-kernel process. A process owned by the caller
+ * may only be made less favourable (a larger nice value). */
+void setprio(void)
+{
+	register struct proc *p;
+	register struct a {
+		int	pid;
+		int	nice;
+	} *uap;
+	int n;
+
+	uap = (struct a *)u.u_ap;
+	n = uap->nice;
+	if(n < 0)
+		n = 0;
+	if(n >= 2*NZERO)
+		n = 2*NZERO - 1;
+	for(p = &proc[0]; p < &proc[NPROC]; p++) {
+		if(p->p_stat == NULL || p->p_pid != uap->pid)
+			continue;
+		if(p <= &proc[1] || (p->p_flag&SSYS) ||
+		   p->p_stat == SZOMB || p->p_stat == SIDL) {
+			u.u_error = EPERM;
+			return;
+		}
+		if(u.u_uid != 0) {
+			if(u.u_uid != p->p_uid || n < p->p_nice) {
+				u.u_error = EPERM;
+				return;
+			}
+		}
+		p->p_nice = n;
+		return;
+	}
+	u.u_error = ESRCH;
+}
+
+/* ReUnix project code; not part of original Research Unix V7.
  * True when a directory entry name equals `name`, which is NUL padded to
  * DIRSIZ in the on-disk directory entry. */
 static int reunix_dent_is(const char *name)
