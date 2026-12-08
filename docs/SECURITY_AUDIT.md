@@ -30,6 +30,7 @@ downstream C11 tree under `os/` and `gui/`.
 | 11 | Free memory undercounted at the first empty `coremap` slot | `os/kernel/reunix/dev_fb.c` | Sum every slot | QEMU: `vmstat` shows real values |
 | 12 | Unnamed processes were all labelled `kernel` | `os/kernel/reunix/dev_fb.c` | `swapper`, `init`, `idle`, `ude`, `proc` | QEMU `ps` |
 | 13 | Sustained serial output reset the machine (recursive TX interrupts overflowed the kernel stack) | `os/kernel/dev/sr.c` | Drain the output queue synchronously; receive-only UART interrupts | QEMU: `seq 1 300` and `ls /bin` complete |
+| 14 | Any user could hard-link another user's file | `os/kernel/sys/sys2.c` | Non-root callers may only link files they own | QEMU: uid 5 linking `/bin/sh` `EPERM`; own file and root allowed |
 
 ## Open
 

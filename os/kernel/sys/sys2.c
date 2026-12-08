@@ -226,6 +226,11 @@ void link(void)
 		u.u_error = EPERM;
 		goto out;
 	}
+	/* ReUnix: only the owner or root may create additional links (#54). */
+	if (u.u_uid != 0 && u.u_uid != ip->i_uid) {
+		u.u_error = EPERM;
+		goto out;
+	}
 	/*
 	 * Unlock to avoid possibly hanging the namei.
 	 * Sadly, this means races. (Suppose someone

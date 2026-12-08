@@ -91,3 +91,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 8250 serial driver.
 - Change: `srstart()` drains the output queue synchronously and the UART is enabled for receive interrupts only. Waiting for a transmit interrupt after every character let TX interrupts re-enter the handler and overflow the kernel stack after roughly 30 lines of output.
 - Tests: QEMU i386: `seq 1 300` and `ls /bin` now complete without the machine resetting.
+
+## Link ownership check (`os/kernel/sys/sys2.c`) — issue #54 phase 3
+
+- Upstream: V7 `link()`.
+- Change: a non-root caller may only create a hard link to a file it owns. Root and the owner keep the historical behavior; directory links still require superuser.
+- Tests: QEMU guest binary: uid 5 linking `/bin/sh` returns `EPERM`, uid 5 linking its own file succeeds, root linking `/bin/sh` succeeds.
