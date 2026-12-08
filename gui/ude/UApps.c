@@ -565,7 +565,7 @@ bool ude_app_open_calendar(ude_window_manager *manager, bool *clock_24h_flag)
 }
 
 /* -------------------------------------------------------------------------
- * 5. GUI V7 Command Browser (/bin & /usr/bin)
+ * 5. GUI V7 Utilities (Native C implementations, no /usr/bin exec)
  * ------------------------------------------------------------------------- */
 
 typedef struct cmd_browser_state {
@@ -619,36 +619,111 @@ static void cmd_browser_run_selected(void)
         } else {
             snprintf(cmd_browser.output, sizeof(cmd_browser.output), "/");
         }
-    } else {
-        ude_path_information finfo;
-        char full[128];
-        char err[UDE_ERROR_CAPACITY];
-        snprintf(full, sizeof(full), "%s/%s", cmd_browser.dir, name);
-        if (ude_platform_get_path_information(full, &finfo, err, sizeof(err))) {
+    } else if (strcmp(name, "cal") == 0) {
+        uint32_t epoch = 0U;
+        bool valid = false;
+        struct reunix_calendar_time cal;
+        if (ude_platform_get_time_info(&epoch, &valid) && valid) {
+            reunix_epoch_to_calendar(epoch, ude_platform_get_tz_offset(), &cal);
             snprintf(cmd_browser.output, sizeof(cmd_browser.output),
-                     "%s\nType: %s\nSize: %lu bytes\nMode: %04o",
-                     full, finfo.is_directory ? "directory" : "file",
-                     (unsigned long)finfo.size, (unsigned int)(finfo.mode & 0777U));
+                     "Date: %04d-%02d-%02d\nTime: %02d:%02d:%02d",
+                     cal.year, cal.month, cal.day, cal.hour, cal.minute, cal.second);
         } else {
-            snprintf(cmd_browser.output, sizeof(cmd_browser.output), "%s (%s)", full, err);
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output), "RTC unavailable");
         }
+    } else if (strcmp(name, "ls") == 0) {
+        ude_directory_entry items[12];
+        char cwd[128];
+        char err[UDE_ERROR_CAPACITY];
+        int n;
+        size_t pos = 0;
+        if (!ude_platform_get_working_directory(cwd, sizeof(cwd))) {
+            snprintf(cwd, sizeof(cwd), "/");
+        }
+        n = ude_platform_list_directory(cwd, items, 12, err, sizeof(err));
+        if (n <= 0) {
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output), "ls %s: empty", cwd);
+        } else {
+            pos = (size_t)snprintf(cmd_browser.output, sizeof(cmd_browser.output), "%s:\n", cwd);
+            for (int i = 0; i < n && pos + 24 < sizeof(cmd_browser.output); i++) {
+                pos += (size_t)snprintf(cmd_browser.output + pos,
+                                        sizeof(cmd_browser.output) - pos,
+                                        "%s%s\n", items[i].name,
+                                        items[i].is_directory ? "/" : "");
+            }
+        }
+    } else if (strcmp(name, "whoami") == 0) {
+        ude_system_information sinfo;
+        if (ude_platform_get_system_information(&sinfo)) {
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output), "%s (uid %u)",
+                     sinfo.login_name, (unsigned int)sinfo.user_identifier);
+        } else {
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output), "root");
+        }
+    } else if (strcmp(name, "wc") == 0) {
+        char buf[512];
+        size_t len = 0;
+        char err[UDE_ERROR_CAPACITY];
+        if (ude_platform_read_file("/etc/motd", buf, sizeof(buf) - 1U, &len, err, sizeof(err))) {
+            int lines = 0, words = 0, in_w = 0;
+            for (size_t i = 0; i < len; i++) {
+                if (buf[i] == '\n') lines++;
+                if (buf[i] == ' ' || buf[i] == '\n' || buf[i] == '\t') in_w = 0;
+                else if (!in_w) { in_w = 1; words++; }
+            }
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output),
+                     "/etc/motd:\n%d lines  %d words  %lu bytes",
+                     lines, words, (unsigned long)len);
+        } else {
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output), "wc /etc/motd: %s", err);
+        }
+    } else if (strcmp(name, "cat") == 0) {
+        char buf[384];
+        size_t len = 0;
+        char err[UDE_ERROR_CAPACITY];
+        if (ude_platform_read_file("/etc/motd", buf, sizeof(buf) - 1U, &len, err, sizeof(err))) {
+            buf[len] = '\0';
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output), "%s", buf);
+        } else {
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output), "cat /etc/motd: %s", err);
+        }
+    } else if (strcmp(name, "tz") == 0) {
+        int off = ude_platform_get_tz_offset();
+        snprintf(cmd_browser.output, sizeof(cmd_browser.output),
+                 "Timezone offset: %+d minutes\n(UTC%+03d:%02d)",
+                 off, off / 60, (off < 0 ? -off : off) % 60);
+    } else if (strcmp(name, "env") == 0) {
+        char cwd[128];
+        if (!ude_platform_get_working_directory(cwd, sizeof(cwd))) {
+            snprintf(cwd, sizeof(cwd), "/");
+        }
+        snprintf(cmd_browser.output, sizeof(cmd_browser.output),
+                 "OS=%s\nPWD=%s\nTRASH=%s",
+                 ude_platform_name(), cwd, ude_trash_get_directory());
+    } else if (strcmp(name, "trash") == 0) {
+        ude_directory_entry items[16];
+        char err[UDE_ERROR_CAPACITY];
+        int n = ude_platform_list_directory(ude_trash_get_directory(), items, 16, err, sizeof(err));
+        snprintf(cmd_browser.output, sizeof(cmd_browser.output),
+                 "Trash dir: %s\nItems: %d",
+                 ude_trash_get_directory(), n > 0 ? n : 0);
+    } else {
+        snprintf(cmd_browser.output, sizeof(cmd_browser.output), "Utility: %s", name);
     }
 }
 
-static void cmd_browser_load(const char *dir)
+static void cmd_browser_load(const char *group)
 {
-    char err[UDE_ERROR_CAPACITY];
-    int n = ude_platform_list_directory(dir, cmd_browser.entries, 64, err, sizeof(err));
-    snprintf(cmd_browser.dir, sizeof(cmd_browser.dir), "%s", dir);
-    cmd_browser.count = n > 0 ? n : 0;
-    if (cmd_browser.count == 0) {
-        static const char *builtins[] = {"uname", "date", "mem", "pwd"};
-        for (int i = 0; i < 4; i++) {
-            snprintf(cmd_browser.entries[i].name, sizeof(cmd_browser.entries[i].name), "%s",
-                     builtins[i]);
-            cmd_browser.entries[i].is_directory = false;
-        }
-        cmd_browser.count = 4;
+    static const char *core_utils[8] = {"uname", "date", "cal", "pwd", "ls", "whoami", "wc", "cat"};
+    static const char *sys_utils[4] = {"mem", "tz", "env", "trash"};
+    const char *const *list = (strcmp(group, "system") == 0) ? sys_utils : core_utils;
+    int count = (strcmp(group, "system") == 0) ? 4 : 8;
+
+    snprintf(cmd_browser.dir, sizeof(cmd_browser.dir), "%s", group);
+    cmd_browser.count = count;
+    for (int i = 0; i < count; i++) {
+        snprintf(cmd_browser.entries[i].name, sizeof(cmd_browser.entries[i].name), "%s", list[i]);
+        cmd_browser.entries[i].is_directory = false;
     }
     cmd_browser.selected = 0;
     cmd_browser.scroll = 0;
@@ -659,9 +734,8 @@ static void cmd_browser_draw(ude_window *window, ude_framebuffer *framebuffer, u
                  void *context)
 {
     cmd_browser_state *s = (cmd_browser_state *)context;
-    ude_rect builtin_btn = ude_rect_make(content_area.x + 8, content_area.y + 8, 72, 22);
-    ude_rect bin_btn = ude_rect_make(content_area.x + 86, content_area.y + 8, 56, 22);
-    ude_rect usr_btn = ude_rect_make(content_area.x + 148, content_area.y + 8, 78, 22);
+    ude_rect core_btn = ude_rect_make(content_area.x + 8, content_area.y + 8, 72, 22);
+    ude_rect sys_btn = ude_rect_make(content_area.x + 86, content_area.y + 8, 78, 22);
     ude_rect term_btn = ude_rect_make(content_area.x + content_area.width - 84, content_area.y + 8, 76, 22);
     int list_w = (content_area.width - 24) / 2;
     ude_rect list_area = ude_rect_make(content_area.x + 8, content_area.y + 36,
@@ -671,24 +745,22 @@ static void cmd_browser_draw(ude_window *window, ude_framebuffer *framebuffer, u
     int rows = list_area.height / 18;
     int out_y = out_area.y + 8;
     const char *p;
+    bool is_sys = (strcmp(s->dir, "system") == 0);
     (void)window;
 
     ude_fb_fill_rect(framebuffer, content_area, (ude_color){35, 38, 41});
 
-    ude_fb_fill_rect(framebuffer, builtin_btn, (ude_color){49, 54, 59});
-    ude_fb_draw_outline(framebuffer, builtin_btn, 1, (ude_color){61, 174, 233});
-    ude_fb_draw_text(framebuffer, builtin_btn.x + 8, builtin_btn.y + 6, "Built-in",
-                     (ude_color){239, 240, 241}, 1, builtin_btn);
+    ude_fb_fill_rect(framebuffer, core_btn, (ude_color){49, 54, 59});
+    ude_fb_draw_outline(framebuffer, core_btn, 1,
+                        !is_sys ? (ude_color){61, 174, 233} : (ude_color){88, 96, 104});
+    ude_fb_draw_text(framebuffer, core_btn.x + 14, core_btn.y + 6, "Core",
+                     (ude_color){239, 240, 241}, 1, core_btn);
 
-    ude_fb_fill_rect(framebuffer, bin_btn, (ude_color){49, 54, 59});
-    ude_fb_draw_outline(framebuffer, bin_btn, 1, (ude_color){88, 96, 104});
-    ude_fb_draw_text(framebuffer, bin_btn.x + 12, bin_btn.y + 6, "/bin",
-                     (ude_color){239, 240, 241}, 1, bin_btn);
-
-    ude_fb_fill_rect(framebuffer, usr_btn, (ude_color){49, 54, 59});
-    ude_fb_draw_outline(framebuffer, usr_btn, 1, (ude_color){88, 96, 104});
-    ude_fb_draw_text(framebuffer, usr_btn.x + 8, usr_btn.y + 6, "/usr/bin",
-                     (ude_color){239, 240, 241}, 1, usr_btn);
+    ude_fb_fill_rect(framebuffer, sys_btn, (ude_color){49, 54, 59});
+    ude_fb_draw_outline(framebuffer, sys_btn, 1,
+                        is_sys ? (ude_color){61, 174, 233} : (ude_color){88, 96, 104});
+    ude_fb_draw_text(framebuffer, sys_btn.x + 12, sys_btn.y + 6, "System",
+                     (ude_color){239, 240, 241}, 1, sys_btn);
 
     ude_fb_fill_rect(framebuffer, term_btn, (ude_color){41, 128, 185});
     ude_fb_draw_text(framebuffer, term_btn.x + 8, term_btn.y + 6, "Terminal",
@@ -734,9 +806,8 @@ static bool cmd_browser_event(ude_window *window, const ude_event *event, void *
 {
     cmd_browser_state *s = (cmd_browser_state *)context;
     ude_rect content_area = ude_wm_window_content_area(window);
-    ude_rect builtin_btn = ude_rect_make(content_area.x + 8, content_area.y + 8, 72, 22);
-    ude_rect bin_btn = ude_rect_make(content_area.x + 86, content_area.y + 8, 56, 22);
-    ude_rect usr_btn = ude_rect_make(content_area.x + 148, content_area.y + 8, 78, 22);
+    ude_rect core_btn = ude_rect_make(content_area.x + 8, content_area.y + 8, 72, 22);
+    ude_rect sys_btn = ude_rect_make(content_area.x + 86, content_area.y + 8, 78, 22);
     ude_rect term_btn = ude_rect_make(content_area.x + content_area.width - 84, content_area.y + 8, 76, 22);
     int list_w = (content_area.width - 24) / 2;
     ude_rect list_area = ude_rect_make(content_area.x + 8, content_area.y + 36,
@@ -745,16 +816,12 @@ static bool cmd_browser_event(ude_window *window, const ude_event *event, void *
     if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
         int x = event->data.mouse.x;
         int y = event->data.mouse.y;
-        if (point_in_rect(x, y, builtin_btn)) {
-            cmd_browser_load("builtin");
+        if (point_in_rect(x, y, core_btn)) {
+            cmd_browser_load("core");
             return true;
         }
-        if (point_in_rect(x, y, bin_btn)) {
-            cmd_browser_load("/bin");
-            return true;
-        }
-        if (point_in_rect(x, y, usr_btn)) {
-            cmd_browser_load("/usr/bin");
+        if (point_in_rect(x, y, sys_btn)) {
+            cmd_browser_load("system");
             return true;
         }
         if (point_in_rect(x, y, term_btn)) {
