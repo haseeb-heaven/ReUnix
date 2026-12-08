@@ -402,6 +402,17 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    if (target_magic == V7_AOUT_MAGIC_NMAGIC) {
+        /* Nordier V7/x86 stage-2 boot reads past 32+text+data when loading
+         * 512-byte sectors; pad to a 512-byte boundary plus one extra sector. */
+        size_t written = sizeof(out_header) + text_size + data_size;
+        size_t padded = ((written + 511U) & ~511U) + 512U;
+        uint8_t zero = 0U;
+        for (size_t pad = written; pad < padded; pad++) {
+            fwrite(&zero, 1U, 1U, out_file);
+        }
+    }
+
     fclose(out_file);
     free(text_buf);
     free(data_buf);
