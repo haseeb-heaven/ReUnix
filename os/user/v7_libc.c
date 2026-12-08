@@ -873,3 +873,10 @@ char *getenv(const char *name)
     }
     return NULL;
 }
+
+/* Output is written straight to the descriptor, so there is nothing to flush. */
+int fflush(FILE *stream)
+{
+    (void)stream;
+    return 0;
+}

@@ -32,6 +32,7 @@ os/user/v7_syscalls.S
 C_SRCS="
 os/user/v7_libc.c
 userland/v10/libtermlib/termlib.c
+userland/v10/libcurses/curses.c
 os/user/ude_main.c
 gui/ude/UApps.c
 gui/ude/UGames.c

@@ -43,7 +43,7 @@ All 17 commands named in issue #55 are implemented, plus `fmt`, `cpio`, `compres
 | V10 library | ReUnix location | Status |
 |---|---|---|
 | `libtermlib` | `userland/v10/libtermlib/termlib.c`, header `userland/v10/include/termlib.h` | Ported clean-room: `tgetent`, `tgetflag`, `tgetnum`, `tgetstr`, `tgoto`, `tputs`; exercised by `tput` against the real `/etc/termcap` in QEMU |
-| `libcurses` | - | Deferred: needs the full termlib surface plus raw-TTY `ioctl` (`gtty`/`stty`) |
+| `libcurses` | `userland/v10/libcurses/curses.c`, header `userland/v10/include/curses.h` | Ported subset: `initscr`, `endwin`, `cbreak`/`noecho`/`raw`, `move`, `addch`, `addstr`, `printw`, `clear`/`erase`, `clrtoeol`, `clrtobot`, `refresh`, `getch`, `standout`/`standend`; host test `tests/v10/test_curses.c` |
 | `libpicfile` | - | Deferred: targets the AT&T 5620 (Jerq) graphics terminal protocol; no compatible display driver in ReUnix |
 | `libdbm`, `libm`, `libmp` | existing `userland/libdbm`, `userland/libm`, `userland/libmp` | Evaluated: keep the working V7 copies; V10 versions are not imported without a compatibility and licensing review |
 

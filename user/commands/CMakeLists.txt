@@ -37,6 +37,12 @@ add_library(v10_termlib STATIC
 target_include_directories(v10_termlib PUBLIC ${CMAKE_SOURCE_DIR}/userland/v10/include)
 target_compile_options(v10_termlib PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
+add_library(v10_curses STATIC
+    ${CMAKE_SOURCE_DIR}/userland/v10/libcurses/curses.c
+)
+target_link_libraries(v10_curses PUBLIC v10_termlib)
+target_compile_options(v10_curses PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
 add_executable(cmd_tput tput.c)
 set_target_properties(cmd_tput PROPERTIES OUTPUT_NAME tput)
 target_link_libraries(cmd_tput PRIVATE v10_termlib)

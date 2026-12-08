@@ -34,6 +34,7 @@ int putchar(int ch);
 int fputs(const char *s, FILE *stream);
 int puts(const char *s);
 int ferror(FILE *stream);
+int fflush(FILE *stream);
 int feof(FILE *stream);
 int fclose(FILE *stream);
 
