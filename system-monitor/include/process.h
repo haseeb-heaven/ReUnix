@@ -28,6 +28,8 @@ typedef struct umon_proc_info {
     uint16_t threads;
     uint32_t start_time;
     bool is_kernel;
+    bool cpu_ticks_available;
+    uint32_t cpu_ticks;
     char user_name[16];
     char name[32];
 } umon_proc_info;
@@ -36,10 +38,14 @@ typedef struct umon_proc_list {
     umon_proc_info items[UMON_MAX_PROCS];
     int count;
     umon_proc_sort_mode sort_mode;
+    int32_t prev_pid[UMON_MAX_PROCS];
+    uint32_t prev_ticks[UMON_MAX_PROCS];
+    int prev_count;
 } umon_proc_list;
 
 void umon_process_init(umon_proc_list *list);
-bool umon_process_update(umon_proc_list *list);
+bool umon_process_update(umon_proc_list *list, uint32_t dt_ms);
+uint16_t umon_cpu_tenths_from_ticks(uint32_t delta_ticks, uint32_t dt_ms);
 void umon_process_sort(umon_proc_list *list, umon_proc_sort_mode mode);
 int umon_process_filter(const umon_proc_list *list, const char *query,
                         int *out_indices, int max_indices);

@@ -79,3 +79,9 @@ For every changed historical file, record:
 - Upstream: V7 userland had no `getenv`; the ReUnix freestanding runtime now provides it over `environ`.
 - Change: added `getenv()` and its `stdlib.h` declaration so ported V10 tools can read `TERM`/`TERMCAP`. No existing function changed.
 - Tests: host CTest and the V7/x86 `tput` build; `/etc/termcap` lookup verified in QEMU (`tput -T dumb cols` prints 80).
+
+## Per-process CPU time accounting (`os/kernel/h/proc.h`, `clock.c`, `slp.c`)
+
+- Upstream: V7 `struct proc`, `clock()` accounting and `newproc()`.
+- Change: added `p_utime`/`p_stime` counters, incremented beside `u.u_utime`/`u.u_stime` in `clock()` and zeroed for a new process in `newproc()`. Exported to UMonitor through the `/dev/fb0` process table so per-process CPU% is computed from real tick deltas. The process size now includes shared text.
+- Tests: QEMU guest test reads the tick counters before and after burning CPU and confirms they increase; host CTest covers the delta-to-percentage math.

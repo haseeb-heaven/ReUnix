@@ -45,7 +45,7 @@ bool umonitor_sample(umon_context *ctx, uint64_t now_ms, bool force)
 
     umon_cpu_update(&ctx->cpu, dt_ms);
     umon_memory_update(&ctx->memory);
-    umon_process_update(&ctx->processes);
+    umon_process_update(&ctx->processes, dt_ms);
     if (ctx->selected_proc_pid >= 0) {
         bool found = false;
         for (int i = 0; i < ctx->processes.count; i++) {

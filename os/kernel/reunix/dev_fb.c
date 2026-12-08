@@ -13,6 +13,7 @@
 #include "../h/proc.h"
 #include "../h/mount.h"
 #include "../h/filsys.h"
+#include "../h/text.h"
 #include "reunix/v7_devices.h"
 
 extern unsigned int reunix_mem_detected_pages;
@@ -407,7 +408,10 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
             e->nice = (reunix_i8)p->p_nice;
             e->cpu = (reunix_u8)p->p_cpu;
             e->time = (reunix_u32)(unsigned char)p->p_time;
-            e->size_bytes = (reunix_u32)p->p_size * 4096U;
+            e->size_bytes = ((reunix_u32)p->p_size +
+                             (p->p_textp != NULL ? (reunix_u32)p->p_textp->x_size : 0U)) * 4096U;
+            e->utime_ticks = (reunix_u32)p->p_utime;
+            e->stime_ticks = (reunix_u32)p->p_stime;
             e->flags = (reunix_u16)p->p_flag;
             if (p->p_comm[0] != '\0') {
                 for (j = 0; j < 14 && p->p_comm[j] != '\0'; j++) {

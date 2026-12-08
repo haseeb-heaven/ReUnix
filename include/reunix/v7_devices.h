@@ -107,6 +107,8 @@ struct reunix_proc_entry {
     reunix_u8 cpu;
     reunix_u32 time;
     reunix_u32 size_bytes;
+    reunix_u32 utime_ticks;
+    reunix_u32 stime_ticks;
     reunix_u16 flags;
     char name[16];
 };

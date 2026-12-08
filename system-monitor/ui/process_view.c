@@ -153,7 +153,7 @@ bool umon_ui_handle_processes_event(ude_rect area, const ude_event *ev, umon_con
                                    ctx->status_banner, sizeof(ctx->status_banner));
             ctx->selected_proc_index = -1;
             ctx->selected_proc_pid = -1;
-            umon_process_update(&ctx->processes);
+            umon_process_update(&ctx->processes, ctx->sampler.interval_ms);
             return true;
         }
         match_count = umon_process_filter(&ctx->processes, ctx->proc_filter,

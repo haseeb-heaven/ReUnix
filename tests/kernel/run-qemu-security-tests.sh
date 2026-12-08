@@ -37,12 +37,10 @@ if [ ! -f "${OBJ_DIR}/os_user_v7_libc.c.o" ]; then
     "${ROOT_DIR}/tools/build-ude.sh"
 fi
 
-CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding \
--fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra \
--DREUNIX_V7_TARGET -I${ROOT_DIR}/os/user/include -I${ROOT_DIR}/include"
-
-# shellcheck disable=SC2086
-clang ${CFLAGS} -c "${ROOT_DIR}/tests/kernel/security_guard.c" -o "${WORK_DIR}/security_guard.o"
+set -- -target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding \
+    -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra \
+    -DREUNIX_V7_TARGET -I"${ROOT_DIR}/os/user/include" -I"${ROOT_DIR}/include"
+clang "$@" -c "${ROOT_DIR}/tests/kernel/security_guard.c" -o "${WORK_DIR}/security_guard.o"
 ld.lld -m elf_i386 -T "${ROOT_DIR}/os/user/linker.ld" -o "${WORK_DIR}/security_guard.elf" \
     "${OBJ_DIR}/os_user_v7_crt0.S.o" "${OBJ_DIR}/os_user_v7_syscalls.S.o" \
     "${OBJ_DIR}/os_user_v7_libc.c.o" "${WORK_DIR}/security_guard.o"

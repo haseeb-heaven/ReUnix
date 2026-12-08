@@ -13,8 +13,15 @@ int main(void)
     char reason[80];
     int match_count;
 
+    /* Real CPU-tick delta math: 60 ticks in one second is 100%. */
+    assert(umon_cpu_tenths_from_ticks(60U, 1000U) == 1000U);
+    assert(umon_cpu_tenths_from_ticks(6U, 1000U) == 100U);
+    assert(umon_cpu_tenths_from_ticks(0U, 1000U) == 0U);
+    assert(umon_cpu_tenths_from_ticks(60U, 0U) == 0U);
+    assert(umon_cpu_tenths_from_ticks(600U, 1000U) == 1000U);
+
     umon_process_init(&list);
-    assert(umon_process_update(&list));
+    assert(umon_process_update(&list, 1000U));
     assert(list.count >= 1);
 
     /* Synthetic sort & filter test */

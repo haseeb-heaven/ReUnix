@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <string.h>
 
+/* V7 clock frequency (os/kernel/h/param.h). */
+#define UMON_HZ 60U
+
 static bool str_contains_ci(const char *text, const char *needle)
 {
     size_t nlen;
@@ -77,7 +80,28 @@ void umon_process_sort(umon_proc_list *list, umon_proc_sort_mode mode)
     }
 }
 
-bool umon_process_update(umon_proc_list *list)
+uint16_t umon_cpu_tenths_from_ticks(uint32_t delta_ticks, uint32_t dt_ms)
+{
+    uint32_t max_ticks;
+    uint32_t value;
+
+    if (dt_ms == 0U) {
+        return 0U;
+    }
+    /* Keep the multiplication inside 32 bits: at most HZ * dt_ms / 1000
+     * ticks can have run, so the product is bounded by HZ * dt_ms * 1000. */
+    if (dt_ms > 60000U) {
+        dt_ms = 60000U;
+    }
+    max_ticks = (UMON_HZ * dt_ms) / 1000U;
+    if (delta_ticks > max_ticks) {
+        delta_ticks = max_ticks;
+    }
+    value = (delta_ticks * 1000000U) / (UMON_HZ * dt_ms);
+    return value > 1000U ? 1000U : (uint16_t)value;
+}
+
+bool umon_process_update(umon_proc_list *list, uint32_t dt_ms)
 {
     int count = 0;
     if (list == NULL) {
@@ -89,6 +113,30 @@ bool umon_process_update(umon_proc_list *list)
     if (count < 0) count = 0;
     if (count > UMON_MAX_PROCS) count = UMON_MAX_PROCS;
     list->count = count;
+
+    /* Per-process CPU% comes from real CPU-tick deltas between samples. */
+    for (int i = 0; i < count; i++) {
+        umon_proc_info *item = &list->items[i];
+        if (!item->cpu_ticks_available) {
+            continue;
+        }
+        item->cpu_pct_tenths = 0U;
+        for (int p = 0; p < list->prev_count; p++) {
+            if (list->prev_pid[p] == item->pid) {
+                uint32_t delta = item->cpu_ticks >= list->prev_ticks[p]
+                                     ? item->cpu_ticks - list->prev_ticks[p]
+                                     : 0U;
+                item->cpu_pct_tenths = umon_cpu_tenths_from_ticks(delta, dt_ms);
+                break;
+            }
+        }
+    }
+    for (int i = 0; i < count; i++) {
+        list->prev_pid[i] = list->items[i].pid;
+        list->prev_ticks[i] = list->items[i].cpu_ticks;
+    }
+    list->prev_count = count;
+
     umon_process_sort(list, list->sort_mode);
     return true;
 }

@@ -57,7 +57,9 @@ bool umon_backend_read_processes(umon_proc_info *out_items, int max_items, int *
         dst->uid = src->uid;
         dst->gid = 0;
         dst->state_char = v7_state_to_char(src->state);
-        dst->cpu_pct_tenths = (uint16_t)(((uint32_t)src->cpu * 1000U) / 255U);
+        dst->cpu_pct_tenths = 0U;
+        dst->cpu_ticks_available = true;
+        dst->cpu_ticks = src->utime_ticks + src->stime_ticks;
         dst->mem_kib = src->size_bytes / 1024U;
         dst->priority = src->pri;
         dst->threads_available = false;
