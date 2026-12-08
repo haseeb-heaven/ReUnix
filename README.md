@@ -25,14 +25,14 @@
 
 
 
-ReUnix is a reimplementation: a full, end-to-end effort to preserve the spirit and behavior of Research Unix Version 7 while building a modern desktop OS around that foundation. The historical foundation is Unix V7 by Dennis M. Ritchie and Ken Thompson. </br>
+ReUnix is a reimplementation: a full, end-to-end effort to preserve the spirit and behavior of Research Unix Version 7 while building a modern desktop OS around that foundation. The historical foundation is Research Unix V7 by Dennis M. Ritchie and Ken Thompson, and ReUnix supports historical code from **Research Unix**, **AT&T Unix System III**, and **AT&T Unix System IV** (including networking) — sourced strictly from original **AT&T / Bell Labs** Unix only, never from outside Bell Labs. </br>
 UDE (_Unix Desktop Environment_), its drivers, modernization work, and all new components are developed separately and are not attributed to them.
 
 ## Mission
 
-ReUnix is a full modern desktop operating-system reimplementation of the original Research Unix lineage. Its goal is a usable, bootable, maintainable modern Unix desktop operating system with:
+ReUnix is a full modern desktop operating-system reimplementation of the original AT&T / Bell Labs Research Unix lineage. Its goal is a usable, bootable, maintainable modern Unix desktop operating system with:
 
-- A genuine V7-descendant kernel and userland.
+- A genuine Research Unix V7-descendant kernel and userland, with support for historical **AT&T Unix System III** and **AT&T Unix System IV** code (including networking), strictly from original AT&T / Bell Labs Unix sources only.
 - x86 (32 Bit) boot and hardware support for QEMU and documented real-machine targets.
 - A graphical desktop, compositor, window manager, terminal, file manager, launcher, and settings tools.
 - The original shell, utilities, process model, filesystem semantics, and command-line workflow.
@@ -46,6 +46,7 @@ The project is being built in vertical slices: every layer must be bootable, tes
 ## Project direction
 
 - Preserve the V7 process, filesystem, TTY, shell, utilities, and programming model.
+- Restrict all historical Unix code (including Research Unix, Unix System III, Unix System IV, and networking) strictly to original AT&T / Bell Labs Unix sources, never from outside Bell Labs.
 - Use Robert Nordier's V7/x86 as the planned x86 (32 Bit) source foundation after its source and licensing are reviewed.
 - Add graphical facilities above the existing userland rather than replacing `sh`, `ls`, `cp`, `mv`, `rm`, `vi`, or `ed`.
 - Keep historical source snapshots and change records reviewable.
