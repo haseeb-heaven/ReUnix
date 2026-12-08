@@ -13,6 +13,21 @@ This document turns the links in `REUNIX.MD` into a controlled acquisition proce
 | stb | <https://github.com/nothings/stb> | `reunix-materials/third_party/stb` | shallow clone; pin commit before use |
 | uthash | <https://github.com/troydhanson/uthash> | `reunix-materials/third_party/uthash` | shallow clone; pin commit before use |
 
+## Lineage sources (recorded, not imported)
+
+The project covers the Research Unix and AT&T Unix lineage rather than a
+single release. When a task needs another version, prefer the latest
+available source and record it here before import:
+
+| Material | Source | Status |
+|---|---|---|
+| Research Unix V10 | <https://github.com/Alhadis/Research-Unix-v10> | candidate for the V10 track; pin a commit and review provenance/license before import |
+| Unix System V (SVR4) | <https://github.com/calmsacibis995/svr4-src> | candidate for System III/IV/V work; pin a commit and review provenance/license before import |
+
+Both belong to the wider lineage track and stay in `reunix-materials/`
+until their license and provenance records are accepted; they are not part
+of the current Microwindows desktop branch.
+
 ## Unavailable link
 
 The listed klib URL (`https://github.com/WangYicheng/klib`) returned GitHub `Repository not found` on 2026-12-07. Do not substitute an unverified library; the initial GUI should avoid this dependency.
@@ -25,6 +40,6 @@ The listed klib URL (`https://github.com/WangYicheng/klib`) returned GitHub `Rep
 4. Identify boot entry, linker scripts, IA-32 assembly, device tables, syscall entry, and userland boundaries.
 5. Add C11 compatibility only in downstream copies or patches; preserve original sources and document every change.
 6. Add the smallest framebuffer, keyboard, and mouse interfaces compatible with V7's device model.
-7. Build UDE above the real V7 userland: terminal using `sh`, file manager using filesystem interfaces, then window manager and launcher.
+7. Build the Microwindows Nano-X desktop above the real Unix userland: terminal using `sh`, file manager using filesystem interfaces, then window manager and launcher.
 8. Validate from a clean checkout in QEMU and publish checksums, test evidence, and historical deviations.
 
