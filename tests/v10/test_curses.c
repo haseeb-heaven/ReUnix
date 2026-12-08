@@ -21,7 +21,7 @@ int main(void)
     size_t length;
 
     if (setenv("TERM", "test", 1) != 0 ||
-        setenv("TERMCAP", "test|test terminal:co#80:li#24:cl=\\E[H\\E[J:cm=\\E[%d;%dH:ce=\\E[K:", 1) != 0) {
+        setenv("TERMCAP", "test|test terminal:co#80:li#24:cl=\\E[H\\E[J:cm=\\E[%d;%dH:ce=\\E[K:so=\\E[7m:se=\\E[0m:", 1) != 0) {
         fprintf(stderr, "cannot set the terminal environment\n");
         return 1;
     }
@@ -44,6 +44,22 @@ int main(void)
     (void)addstr("hello");
     (void)move(2, 3);
     (void)addstr("world");
+    (void)refresh();
+
+    /* Extended API: insert/delete, attributes, box and line scrolling. */
+    (void)move(10, 5);
+    (void)addstr("hello");
+    (void)move(10, 6);
+    (void)insch('X');
+    (void)move(10, 5);
+    (void)delch();
+    (void)move(10, 10);
+    (void)attron(CUR_A_REVERSE);
+    (void)addstr("R");
+    (void)attroff(CUR_A_REVERSE);
+    (void)insertln();
+    (void)deleteln();
+    (void)box(stdscr, 0, 0);
     (void)refresh();
     (void)endwin();
 
@@ -69,6 +85,11 @@ int main(void)
     }
     if (strstr(content, "\033[2;3H") == NULL) {
         fprintf(stderr, "cursor addressing missing: %s\n", content);
+        return 1;
+    }
+    if (strstr(content, "Xello") == NULL || strstr(content, "+---") == NULL ||
+        strstr(content, "\033[7mR\033[0m") == NULL) {
+        fprintf(stderr, "extended curses output missing: %s\n", content);
         return 1;
     }
     printf("v10-curses passed\n");

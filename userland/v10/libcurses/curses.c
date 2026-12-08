@@ -425,3 +425,237 @@ int getch(void)
 #endif
     return ch;
 }
+
+int mvaddch(int y, int x, int ch)
+{
+    if (move(y, x) != 0) {
+        return -1;
+    }
+    return addch(ch);
+}
+
+int mvaddstr(int y, int x, const char *str)
+{
+    if (move(y, x) != 0) {
+        return -1;
+    }
+    return addstr(str);
+}
+
+int mvprintw(int y, int x, const char *format, ...)
+{
+    char buffer[256];
+    va_list args;
+    int written;
+
+    va_start(args, format);
+    written = vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+    if (written < 0) {
+        return written;
+    }
+    buffer[sizeof(buffer) - 1] = '\0';
+    return mvaddstr(y, x, buffer);
+}
+
+int wmove(WINDOW *win, int y, int x)
+{
+    return win == stdscr ? move(y, x) : -1;
+}
+
+int waddch(WINDOW *win, int ch)
+{
+    return win == stdscr ? addch(ch) : -1;
+}
+
+int waddstr(WINDOW *win, const char *str)
+{
+    return win == stdscr ? addstr(str) : -1;
+}
+
+int werase(WINDOW *win)
+{
+    return win == stdscr ? erase() : -1;
+}
+
+int wclrtoeol(WINDOW *win)
+{
+    return win == stdscr ? clrtoeol() : -1;
+}
+
+int wrefresh(WINDOW *win)
+{
+    return win == stdscr ? refresh() : -1;
+}
+
+int attron(int attrs)
+{
+    window_attr |= attrs;
+    return 0;
+}
+
+int attroff(int attrs)
+{
+    window_attr &= ~attrs;
+    return 0;
+}
+
+int attrset(int attrs)
+{
+    window_attr = attrs;
+    return 0;
+}
+
+int inch(void)
+{
+    return (unsigned char)stdscr->text[stdscr->cury][stdscr->curx];
+}
+
+int mvgetch(int y, int x)
+{
+    if (move(y, x) != 0) {
+        return -1;
+    }
+    return getch();
+}
+
+int insch(int ch)
+{
+    int row = stdscr->cury;
+    int column = stdscr->curx;
+
+    for (int x = stdscr->maxx - 1; x > column; x--) {
+        stdscr->text[row][x] = stdscr->text[row][x - 1];
+        stdscr->attr[row][x] = stdscr->attr[row][x - 1];
+    }
+    stdscr->text[row][column] = (char)ch;
+    stdscr->attr[row][column] = (char)window_attr;
+    mark_line(row);
+    if (stdscr->curx + 1 < stdscr->maxx) {
+        stdscr->curx++;
+    }
+    return 0;
+}
+
+int delch(void)
+{
+    int row = stdscr->cury;
+
+    for (int x = stdscr->curx; x + 1 < stdscr->maxx; x++) {
+        stdscr->text[row][x] = stdscr->text[row][x + 1];
+        stdscr->attr[row][x] = stdscr->attr[row][x + 1];
+    }
+    stdscr->text[row][stdscr->maxx - 1] = ' ';
+    stdscr->attr[row][stdscr->maxx - 1] = CUR_A_NORMAL;
+    mark_line(row);
+    return 0;
+}
+
+int insertln(void)
+{
+    int row = stdscr->cury;
+
+    for (int y = stdscr->maxy - 1; y > row; y--) {
+        memcpy(stdscr->text[y], stdscr->text[y - 1], (size_t)stdscr->maxx);
+        memcpy(stdscr->attr[y], stdscr->attr[y - 1], (size_t)stdscr->maxx);
+        stdscr->dirty[y] = 1;
+    }
+    memset(stdscr->text[row], ' ', (size_t)stdscr->maxx);
+    memset(stdscr->attr[row], CUR_A_NORMAL, (size_t)stdscr->maxx);
+    mark_line(row);
+    return 0;
+}
+
+int deleteln(void)
+{
+    int row = stdscr->cury;
+
+    for (int y = row; y + 1 < stdscr->maxy; y++) {
+        memcpy(stdscr->text[y], stdscr->text[y + 1], (size_t)stdscr->maxx);
+        memcpy(stdscr->attr[y], stdscr->attr[y + 1], (size_t)stdscr->maxx);
+        stdscr->dirty[y] = 1;
+    }
+    memset(stdscr->text[stdscr->maxy - 1], ' ', (size_t)stdscr->maxx);
+    memset(stdscr->attr[stdscr->maxy - 1], CUR_A_NORMAL, (size_t)stdscr->maxx);
+    mark_line(stdscr->maxy - 1);
+    return 0;
+}
+
+int scroll(void)
+{
+    for (int y = 0; y + 1 < stdscr->maxy; y++) {
+        memcpy(stdscr->text[y], stdscr->text[y + 1], (size_t)stdscr->maxx);
+        memcpy(stdscr->attr[y], stdscr->attr[y + 1], (size_t)stdscr->maxx);
+        stdscr->dirty[y] = 1;
+    }
+    memset(stdscr->text[stdscr->maxy - 1], ' ', (size_t)stdscr->maxx);
+    memset(stdscr->attr[stdscr->maxy - 1], CUR_A_NORMAL, (size_t)stdscr->maxx);
+    mark_line(stdscr->maxy - 1);
+    return 0;
+}
+
+int box(WINDOW *win, int vertical, int horizontal)
+{
+    int rows = win != NULL ? win->maxy : stdscr->maxy;
+    int cols = win != NULL ? win->maxx : stdscr->maxx;
+    char v = vertical != 0 ? (char)vertical : '|';
+    char h = horizontal != 0 ? (char)horizontal : '-';
+
+    if (win != stdscr) {
+        return -1;
+    }
+    (void)mvaddch(0, 0, '+');
+    for (int x = 1; x < cols - 1; x++) {
+        (void)mvaddch(0, x, h);
+        (void)mvaddch(rows - 1, x, h);
+    }
+    (void)mvaddch(0, cols - 1, '+');
+    (void)mvaddch(rows - 1, 0, '+');
+    (void)mvaddch(rows - 1, cols - 1, '+');
+    for (int y = 1; y < rows - 1; y++) {
+        (void)mvaddch(y, 0, v);
+        (void)mvaddch(y, cols - 1, v);
+    }
+    (void)move(1, 1);
+    return 0;
+}
+
+int napms(int milliseconds)
+{
+    volatile int spin = 0;
+    int iterations = milliseconds > 0 ? milliseconds * 200 : 1;
+
+    for (int i = 0; i < iterations; i++) {
+        spin++;
+    }
+    return 0;
+}
+
+int getstr(char *str)
+{
+    int length = 0;
+    int ch;
+
+    if (str == NULL) {
+        return -1;
+    }
+    while ((ch = getch()) >= 0) {
+        if (ch == '\n' || ch == '\r') {
+            break;
+        }
+        if (ch == '\b' || ch == 0177) {
+            if (length > 0) {
+                length--;
+                if (stdscr->curx > 0) {
+                    stdscr->curx--;
+                }
+                (void)delch();
+            }
+            continue;
+        }
+        str[length++] = (char)ch;
+        (void)addch(ch);
+    }
+    str[length] = '\0';
+    return 0;
+}
