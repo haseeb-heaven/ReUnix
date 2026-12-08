@@ -68,6 +68,53 @@ void ude_test_shell_features(void)
     desktop.notification_center_open = true;
     ude_desktop_render(&desktop);
 
+    desktop.quick_settings_open = false;
+    desktop.notification_center_open = false;
+
+    /* UNuklear app + taskbar right-click context menu (Minimize / Maximize / Close) */
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_NUKLEAR));
+    ude_desktop_render(&desktop);
+    {
+        ude_window *nk_win = ude_wm_active_window(&desktop.window_manager);
+        int tb_x = 360;
+        int tb_y = fb.height - 16;
+        int menu_x = 370;
+        int menu_top = fb.height - 34 - 80 - 4;
+        ude_event rclick = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, tb_x, tb_y,
+                                                UDE_MOUSE_BUTTON_RIGHT);
+        ude_event lclick;
+
+        UDE_CHECK(nk_win != NULL);
+        UDE_CHECK(strcmp(nk_win->title, "UNuklear") == 0);
+
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &rclick));
+        UDE_CHECK(desktop.taskbar_menu_open);
+        ude_desktop_render(&desktop);
+
+        /* Item 0: Minimize */
+        lclick = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, menu_x, menu_top + 12,
+                                      UDE_MOUSE_BUTTON_LEFT);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &lclick));
+        UDE_CHECK(!desktop.taskbar_menu_open);
+        UDE_CHECK_EQUAL_INT(UDE_WINDOW_STATE_MINIMIZED, nk_win->state);
+
+        /* Right-click again -> Item 1: Maximize */
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &rclick));
+        UDE_CHECK(desktop.taskbar_menu_open);
+        lclick = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, menu_x, menu_top + 36,
+                                      UDE_MOUSE_BUTTON_LEFT);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &lclick));
+        UDE_CHECK_EQUAL_INT(UDE_WINDOW_STATE_MAXIMIZED, nk_win->state);
+
+        /* Right-click again -> Item 2: Close */
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &rclick));
+        UDE_CHECK(desktop.taskbar_menu_open);
+        lclick = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, menu_x, menu_top + 60,
+                                      UDE_MOUSE_BUTTON_LEFT);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &lclick));
+        UDE_CHECK(!nk_win->in_use);
+    }
+
     /* Direct Nuklear overlay controller smoke test */
     {
         ude_nuklear nk;

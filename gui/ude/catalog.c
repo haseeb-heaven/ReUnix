@@ -33,6 +33,8 @@ static const ude_app_catalog_entry catalog_entries[] = {
      UDE_DESKTOP_ACTION_OPEN_SEARCH, false},
     {14, "Unix - Devices", "Devices", "System", "HD", {0x0e, 0x9f, 0x8e},
      UDE_DESKTOP_ACTION_OPEN_DEVICES, false},
+    {15, "Unix - Nuklear", "UNuklear", "Utilities", "Nk", {0x14, 0xb8, 0xa6},
+     UDE_DESKTOP_ACTION_OPEN_NUKLEAR, false},
 };
 
 const ude_app_catalog_entry *ude_catalog_entries(void)

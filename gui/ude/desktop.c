@@ -71,6 +71,8 @@ static const ude_app_catalog_entry ude_start_menu_fallback[] = {
      UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER, false},
     {0, "Unix - Settings", "Prefs", "System", "* ", {0xf4, 0x3f, 0x5e},
      UDE_DESKTOP_ACTION_OPEN_SETTINGS, false},
+    {0, "Unix - Nuklear", "UNuklear", "Utilities", "Nk", {0x14, 0xb8, 0xa6},
+     UDE_DESKTOP_ACTION_OPEN_NUKLEAR, false},
     {0, "Sign Out / Lock", "Lock", "System", "@|", {0xdc, 0x26, 0x26},
      UDE_DESKTOP_ACTION_SIGN_OUT, false},
 };
@@ -235,6 +237,50 @@ context_menu_item_rect(const ude_desktop *desktop, int item_index)
 {
     ude_rect box = context_menu_rect(desktop);
     return ude_rect_make(box.x + 4, box.y + 4 + item_index * 24, box.width - 8, 22);
+}
+
+#define UDE_TASKBAR_MENU_COUNT 3
+
+static ude_rect
+taskbar_menu_rect(const ude_desktop *desktop)
+{
+    int width = 156;
+    int height = UDE_TASKBAR_MENU_COUNT * 24 + 8;
+    int x = desktop->taskbar_menu_x;
+    int y = desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT - height - 4;
+
+    if (x + width > desktop->framebuffer->width - 4) {
+        x = desktop->framebuffer->width - width - 4;
+    }
+    if (x < 4) {
+        x = 4;
+    }
+    if (y < UDE_DESKTOP_TOP_PANEL_HEIGHT + 2) {
+        y = UDE_DESKTOP_TOP_PANEL_HEIGHT + 2;
+    }
+    return ude_rect_make(x, y, width, height);
+}
+
+static ude_rect
+taskbar_menu_item_rect(const ude_desktop *desktop, int item_index)
+{
+    ude_rect box = taskbar_menu_rect(desktop);
+    return ude_rect_make(box.x + 4, box.y + 4 + item_index * 24, box.width - 8, 22);
+}
+
+static ude_window *
+find_window_by_id(ude_window_manager *manager, int identifier)
+{
+    if (manager == NULL || identifier <= 0) {
+        return NULL;
+    }
+    for (int idx = 0; idx < UDE_MAX_WINDOWS; idx++) {
+        ude_window *win = &manager->windows[idx];
+        if (win->in_use && win->identifier == identifier) {
+            return win;
+        }
+    }
+    return NULL;
 }
 
 static ude_rect
@@ -1201,6 +1247,32 @@ static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
         }
     }
 
+    if (desktop->taskbar_menu_open) {
+        ude_window *t_win = find_window_by_id(&desktop->window_manager, desktop->taskbar_menu_window_id);
+        if (t_win == NULL) {
+            desktop->taskbar_menu_open = false;
+        } else {
+            ude_rect box = taskbar_menu_rect(desktop);
+            ude_rect shadow = ude_rect_make(box.x + 2, box.y + 2, box.width, box.height);
+            const char *labels[UDE_TASKBAR_MENU_COUNT];
+            labels[0] = (t_win->state == UDE_WINDOW_STATE_MINIMIZED) ? "Restore" : "Minimize";
+            labels[1] = (t_win->state == UDE_WINDOW_STATE_MAXIMIZED) ? "Restore Size" : "Maximize";
+            labels[2] = "Close";
+
+            ude_fb_fill_rect(framebuffer, shadow, (ude_color){8, 12, 22});
+            ude_fb_fill_rect(framebuffer, box, theme->menu_background);
+            ude_fb_draw_outline(framebuffer, box, 1, theme->window_border);
+            for (int item = 0; item < UDE_TASKBAR_MENU_COUNT; item++) {
+                ude_rect irect = taskbar_menu_item_rect(desktop, item);
+                if (point_in_rect(desktop->pointer_x, desktop->pointer_y, irect)) {
+                    ude_fb_fill_rect(framebuffer, irect, theme->menu_hover);
+                }
+                ude_fb_draw_text(framebuffer, irect.x + 8, irect.y + 6,
+                                 labels[item], theme->text, 1, irect);
+            }
+        }
+    }
+
     if (desktop->login_active) {
         blur_framebuffer(framebuffer);
         draw_login_overlay(desktop, framebuffer, theme);
@@ -1683,6 +1755,8 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
                      UDE_DESKTOP_ACTION_OPEN_TRASH);
     add_desktop_icon(desktop, "USettings", "* ", (ude_color){0xf4, 0x3f, 0x5e},
                      UDE_DESKTOP_ACTION_OPEN_SETTINGS);
+    add_desktop_icon(desktop, "UNuklear", "Nk", (ude_color){0x14, 0xb8, 0xa6},
+                     UDE_DESKTOP_ACTION_OPEN_NUKLEAR);
     snprintf(desktop->trash_directory, sizeof(desktop->trash_directory), "/tmp/trash_root");
     ude_trash_set_directory(desktop->trash_directory);
 }
@@ -1955,6 +2029,67 @@ static bool handle_login_event(ude_desktop *desktop, const ude_event *event)
     }
 }
 
+static void draw_nuklear_app_window(ude_window *window, ude_framebuffer *framebuffer,
+                                    ude_rect content_area, void *context)
+{
+    ude_desktop *desktop = (ude_desktop *)context;
+    (void)framebuffer;
+    if (desktop == NULL) {
+        return;
+    }
+#if defined(UDE_NUKLEAR_AVAILABLE)
+    if (ude_nuklear_begin_panel(&desktop->nk, "UNuklear Control Center", content_area)) {
+        ude_nuklear_label(&desktop->nk, "ReUnix Nuklear UI (C11 / Fixed Pool)");
+        ude_nuklear_separator(&desktop->nk);
+        if (ude_nuklear_check(&desktop->nk, "Night Light", &desktop->night_light)) {
+            mark_scene_dirty(desktop);
+        }
+        if (ude_nuklear_check(&desktop->nk, "High Contrast", &desktop->high_contrast)) {
+            mark_scene_dirty(desktop);
+        }
+        if (ude_nuklear_check(&desktop->nk, "Reduce Motion", &desktop->reduce_motion)) {
+            mark_scene_dirty(desktop);
+        }
+        ude_nuklear_separator(&desktop->nk);
+        if (ude_nuklear_button(&desktop->nk, "Toggle Theme")) {
+            ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_TOGGLE_THEME);
+        }
+        if (ude_nuklear_button(&desktop->nk, "Next Wallpaper")) {
+            ude_desktop_set_wallpaper(desktop, (desktop->wallpaper_index + 1) % UDE_WALLPAPER_COUNT);
+        }
+        if (ude_nuklear_button(&desktop->nk, "Open Terminal")) {
+            ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
+        }
+        if (ude_nuklear_button(&desktop->nk, "Close")) {
+            ude_wm_close_window(&desktop->window_manager, window);
+        }
+        ude_nuklear_end_panel(&desktop->nk);
+    }
+    ude_nuklear_render(&desktop->nk, content_area);
+#else
+    (void)window;
+    ude_fb_fill_rect(framebuffer, content_area, desktop->theme->window_background);
+    ude_fb_draw_text(framebuffer, content_area.x + 12, content_area.y + 16,
+                     "UNuklear (Nuklear unavailable)", desktop->theme->text, 1, content_area);
+#endif
+}
+
+static bool handle_nuklear_app_event(ude_window *window, const ude_event *event, void *context)
+{
+    ude_desktop *desktop = (ude_desktop *)context;
+    (void)window;
+    if (desktop == NULL || event == NULL) {
+        return false;
+    }
+#if defined(UDE_NUKLEAR_AVAILABLE)
+    ude_nuklear_push_event(&desktop->nk, event);
+    mark_scene_dirty(desktop);
+    return true;
+#else
+    return false;
+#endif
+}
+
 void ude_desktop_set_theme(ude_desktop *desktop, const ude_theme *theme)
 {
     if (desktop == NULL || theme == NULL) {
@@ -2058,6 +2193,30 @@ bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
                                   desktop->working_directory);
     case UDE_DESKTOP_ACTION_OPEN_PAINT:
         return ude_app_open_paint(&desktop->window_manager, desktop->working_directory);
+    case UDE_DESKTOP_ACTION_OPEN_NUKLEAR: {
+        for (int idx = 0; idx < UDE_MAX_WINDOWS; idx++) {
+            ude_window *win = &desktop->window_manager.windows[idx];
+            if (win->in_use && strcmp(win->title, "UNuklear") == 0) {
+                ude_wm_restore_window(&desktop->window_manager, win);
+                ude_wm_focus_window(&desktop->window_manager, win);
+                mark_scene_dirty(desktop);
+                return true;
+            }
+        }
+        {
+            ude_window *win = ude_wm_create_window(&desktop->window_manager, "UNuklear",
+                                                   ude_rect_make(220, 90, 420, 320),
+                                                   UDE_WINDOW_KIND_GENERIC);
+            if (win == NULL) {
+                return false;
+            }
+            win->draw = draw_nuklear_app_window;
+            win->handle_event = handle_nuklear_app_event;
+            win->application_context = desktop;
+            mark_scene_dirty(desktop);
+            return true;
+        }
+    }
     case UDE_DESKTOP_ACTION_TOGGLE_THEME:
         if (desktop->theme == ude_theme_dark()) {
             ude_desktop_set_theme(desktop, ude_theme_light());
@@ -2286,6 +2445,40 @@ static bool handle_popup_menus_click(ude_desktop *desktop, int x, int y)
         mark_scene_dirty(desktop);
     }
 
+    if (desktop->taskbar_menu_open) {
+        ude_rect tbox = taskbar_menu_rect(desktop);
+        ude_window *t_win = find_window_by_id(&desktop->window_manager, desktop->taskbar_menu_window_id);
+        desktop->taskbar_menu_open = false;
+        if (t_win != NULL && point_in_rect(x, y, tbox)) {
+            for (int item = 0; item < UDE_TASKBAR_MENU_COUNT; item++) {
+                if (point_in_rect(x, y, taskbar_menu_item_rect(desktop, item))) {
+                    if (item == 0) {
+                        if (t_win->state == UDE_WINDOW_STATE_MINIMIZED) {
+                            ude_wm_restore_window(&desktop->window_manager, t_win);
+                            ude_wm_focus_window(&desktop->window_manager, t_win);
+                        } else {
+                            ude_wm_minimize_window(&desktop->window_manager, t_win);
+                        }
+                    } else if (item == 1) {
+                        if (t_win->state == UDE_WINDOW_STATE_MAXIMIZED) {
+                            ude_wm_restore_window(&desktop->window_manager, t_win);
+                            ude_wm_focus_window(&desktop->window_manager, t_win);
+                        } else {
+                            ude_wm_maximize_window(&desktop->window_manager, t_win);
+                            ude_wm_focus_window(&desktop->window_manager, t_win);
+                        }
+                    } else if (item == 2) {
+                        ude_wm_close_window(&desktop->window_manager, t_win);
+                    }
+                    break;
+                }
+            }
+            mark_scene_dirty(desktop);
+            return true;
+        }
+        mark_scene_dirty(desktop);
+    }
+
     if (y < UDE_DESKTOP_TOP_PANEL_HEIGHT) {
         desktop->start_menu_open = false;
         if (x > desktop->framebuffer->width - 140) {
@@ -2422,6 +2615,10 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             mark_rect_dirty(desktop, context_menu_rect(desktop));
             return true;
         }
+        if (desktop->taskbar_menu_open) {
+            mark_rect_dirty(desktop, taskbar_menu_rect(desktop));
+            return true;
+        }
         if (desktop->pointer_pressed && !desktop->login_active) {
             ude_window *active = ude_wm_active_window(&desktop->window_manager);
             if (active != NULL && active->state != UDE_WINDOW_STATE_MINIMIZED &&
@@ -2472,6 +2669,28 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
         desktop->pointer_y = y;
         desktop->open_menu_index = -1;
         desktop->start_menu_open = false;
+        desktop->taskbar_menu_open = false;
+
+        if (y >= desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT) {
+            int win_slot = 0;
+            for (int idx = 0; idx < UDE_MAX_WINDOWS; idx++) {
+                ude_window *win = &desktop->window_manager.windows[idx];
+                if (!win->in_use) {
+                    continue;
+                }
+                if (point_in_rect(x, y, taskbar_window_button_rect(desktop, win_slot++))) {
+                    desktop->taskbar_menu_open = true;
+                    desktop->taskbar_menu_window_id = win->identifier;
+                    desktop->taskbar_menu_x = x;
+                    desktop->taskbar_menu_y = y;
+                    desktop->context_menu_open = false;
+                    mark_scene_dirty(desktop);
+                    return true;
+                }
+            }
+            mark_scene_dirty(desktop);
+            return true;
+        }
 
         if (hit.window != NULL && hit.region == UDE_WM_HIT_CONTENT) {
             ude_wm_focus_window(&desktop->window_manager, hit.window);

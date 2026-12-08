@@ -63,6 +63,10 @@ typedef struct ude_desktop {
     bool context_menu_open;
     int context_menu_x;
     int context_menu_y;
+    bool taskbar_menu_open;
+    int taskbar_menu_x;
+    int taskbar_menu_y;
+    int taskbar_menu_window_id;
     bool show_desktop_icons;
     bool clock_24h;
     int pointer_speed;
