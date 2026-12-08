@@ -49,10 +49,14 @@ static void draw_overview(ude_framebuffer *fb, ude_rect body, const umon_context
                      ctx->cpu.total_pct, (ude_color){56, 182, 255}, NULL);
 
     /* Memory card */
-    snprintf(buf, sizeof(buf), "RAM: %u / %u MiB (%u%%)",
-             (unsigned int)(ctx->memory.used_kib / 1024U),
-             (unsigned int)(ctx->memory.total_kib / 1024U),
-             (unsigned int)ctx->memory.used_pct);
+    {
+        uint32_t u_i = ctx->memory.used_kib / 1024U;
+        uint32_t u_f = ((ctx->memory.used_kib % 1024U) * 100U) / 1024U;
+        snprintf(buf, sizeof(buf), "RAM: %u.%02u / %u MiB (%u KiB)",
+                 (unsigned int)u_i, (unsigned int)u_f,
+                 (unsigned int)(ctx->memory.total_kib / 1024U),
+                 (unsigned int)ctx->memory.used_kib);
+    }
     ude_fb_draw_text(fb, body.x + 20 + half_w, y, buf, (ude_color){239, 240, 241}, 1, body);
     umon_ui_draw_bar(fb, ude_rect_make(body.x + 20 + half_w, y + 14, half_w, 16),
                      ctx->memory.used_pct, (ude_color){167, 139, 250}, NULL);

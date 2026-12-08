@@ -16,6 +16,8 @@
 #define KBD_STAT_IBF 0x02
 #define KBD_STAT_AUX 0x20
 
+extern void reunix_fb_wake_idle(void);
+
 #define INPUT_QUEUE_CAPACITY 128U
 
 static struct reunix_mouse_event mouse_queue[INPUT_QUEUE_CAPACITY];
@@ -172,6 +174,7 @@ static void mouse_queue_push(int dx, int dy, int wheel, unsigned int buttons)
     mouse_queue[mouse_head].buttons = masked_buttons;
     mouse_queue[mouse_head].wheel = (reunix_i8)clamp_mouse_wheel(wheel);
     mouse_head = next_head;
+    reunix_fb_wake_idle();
 }
 
 int mouseopen(dev_t dev, int flag)
@@ -355,4 +358,5 @@ void reunix_kbd_push(int scancode, int ascii, int pressed, int modifiers)
     kbd_queue[kbd_head].pressed = (reunix_u8)(pressed ? 1U : 0U);
     kbd_queue[kbd_head].modifiers = (reunix_u8)modifiers;
     kbd_head = next_head;
+    reunix_fb_wake_idle();
 }

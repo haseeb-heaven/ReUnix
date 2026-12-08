@@ -53,6 +53,14 @@ int main(void)
     assert(!umon_process_can_terminate(&list.items[2], 1000, false, reason, sizeof(reason)));
     assert(umon_process_can_terminate(&list.items[1], 1000, false, reason, sizeof(reason)));
 
+    /* Caller self-protection check */
+    {
+        umon_proc_info self_proc = list.items[1];
+        self_proc.pid = umon_backend_caller_pid();
+        self_proc.uid = 1000;
+        assert(!umon_process_can_terminate(&self_proc, 1000, true, reason, sizeof(reason)));
+    }
+
     printf("umonitor test_process passed\n");
     return 0;
 }

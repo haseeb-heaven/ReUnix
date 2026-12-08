@@ -57,7 +57,7 @@ bool umon_backend_read_processes(umon_proc_info *out_items, int max_items, int *
         dst->uid = src->uid;
         dst->gid = 0;
         dst->state_char = v7_state_to_char(src->state);
-        dst->cpu_pct_tenths = (uint16_t)(src->cpu > 100 ? 1000 : (uint16_t)src->cpu * 10U);
+        dst->cpu_pct_tenths = (uint16_t)(((uint32_t)src->cpu * 1000U) / 255U);
         dst->mem_kib = src->size_bytes / 1024U;
         dst->priority = src->pri;
         dst->threads_available = false;
@@ -71,9 +71,14 @@ bool umon_backend_read_processes(umon_proc_info *out_items, int max_items, int *
     return true;
 }
 
+int32_t umon_backend_caller_pid(void)
+{
+    return (int32_t)v7_getpid();
+}
+
 bool umon_backend_kill_process(int32_t pid, int sig)
 {
-    if (pid <= 1) {
+    if (pid <= 1 || pid == umon_backend_caller_pid()) {
         return false;
     }
     return v7_kill(pid, sig) == 0;
@@ -149,9 +154,14 @@ bool umon_backend_read_processes(umon_proc_info *out_items, int max_items, int *
     return true;
 }
 
+int32_t umon_backend_caller_pid(void)
+{
+    return (int32_t)getpid();
+}
+
 bool umon_backend_kill_process(int32_t pid, int sig)
 {
-    if (pid <= 1) {
+    if (pid <= 1 || pid == umon_backend_caller_pid()) {
         return false;
     }
     return kill((pid_t)pid, sig) == 0;

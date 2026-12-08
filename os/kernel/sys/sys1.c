@@ -280,6 +280,7 @@ static void setregs(void)
 	 */
 	u.u_acflag &= ~AFORK;
 	bcopy((caddr_t)u.u_dbuf, (caddr_t)u.u_comm, DIRSIZ);
+	bcopy((caddr_t)u.u_dbuf, (caddr_t)u.u_procp->p_comm, DIRSIZ);
 }
 
 /*

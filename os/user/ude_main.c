@@ -629,7 +629,8 @@ int main(int argc, char **argv, char **envp)
             presented_cursor_x = pointer_x;
             presented_cursor_y = pointer_y;
             if (desktop.anim_active) {
-                v7_ioctl(fb_fd, REUNIX_FB_IOCTL_WAIT_TICK, NULL);
+                int one = 1;
+                v7_ioctl(fb_fd, REUNIX_FB_IOCTL_WAIT_TICK, &one);
             }
         } else if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y) {
             present_cursor_patch(fb_fd, &framebuffer, presented_cursor_x, presented_cursor_y,

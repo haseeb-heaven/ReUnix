@@ -55,11 +55,19 @@ extern unsigned int reunix_rtc_valid;
 static unsigned int fb_phys_addr = 0U;
 static int fb_is_open = 0;
 static int fb_tick_chan = 0;
+static volatile int fb_tick_waiting = 0;
 static reunix_u32 fb_boot_time = 0U;
 
 static void fb_tick_wakeup(caddr_t arg)
 {
     wakeup(arg);
+}
+
+void reunix_fb_wake_idle(void)
+{
+    if (fb_tick_waiting) {
+        wakeup((caddr_t)&fb_tick_chan);
+    }
 }
 
 static unsigned int pci_read_config32(unsigned int bus, unsigned int device, unsigned int func, unsigned int offset)
@@ -311,9 +319,12 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
     }
 
     if (cmd == REUNIX_FB_IOCTL_WAIT_TICK) {
+        int ticks = (addr != NULL) ? 1 : 6;
         int saved_ipl = spl6();
-        timeout(fb_tick_wakeup, (caddr_t)&fb_tick_chan, 1);
+        fb_tick_waiting = 1;
+        timeout(fb_tick_wakeup, (caddr_t)&fb_tick_chan, ticks);
         sleep((caddr_t)&fb_tick_chan, PZERO + 1);
+        fb_tick_waiting = 0;
         splx(saved_ipl);
         return 0;
     }
@@ -402,17 +413,26 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
             e->time = (reunix_u32)(unsigned char)p->p_time;
             e->size_bytes = (reunix_u32)p->p_size * 4096U;
             e->flags = (reunix_u16)p->p_flag;
-            if (p->p_pid == 0) {
-                pname = "swapper";
-            } else if (p->p_pid == 1) {
-                pname = "init";
-            } else if (p->p_pid == u.u_procp->p_pid) {
-                pname = "ude";
+            if (p->p_comm[0] != '\0') {
+                for (j = 0; j < 14 && p->p_comm[j] != '\0'; j++) {
+                    e->name[j] = p->p_comm[j];
+                }
+                e->name[j] = '\0';
+            } else {
+                if (p->p_pid == 0) {
+                    pname = "swapper";
+                } else if (p->p_pid == 1) {
+                    pname = "init";
+                } else if (p->p_pid == u.u_procp->p_pid) {
+                    pname = "ude";
+                } else {
+                    pname = "kernel";
+                }
+                for (j = 0; j < 15 && pname[j] != '\0'; j++) {
+                    e->name[j] = pname[j];
+                }
+                e->name[j] = '\0';
             }
-            for (j = 0; j < 15 && pname[j] != '\0'; j++) {
-                e->name[j] = pname[j];
-            }
-            e->name[j] = '\0';
         }
         splx(saved_ipl);
         ptable.count = count;

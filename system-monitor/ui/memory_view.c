@@ -19,20 +19,26 @@ void umon_ui_draw_memory(ude_framebuffer *fb, ude_rect area, const umon_context 
         return;
     }
 
-    snprintf(buf, sizeof(buf), "Physical RAM: %u MiB total  |  %u MiB used  |  %u MiB free (%u%%)",
-             (unsigned int)(ctx->memory.total_kib / 1024U),
-             (unsigned int)(ctx->memory.used_kib / 1024U),
-             (unsigned int)(ctx->memory.free_kib / 1024U),
-             (unsigned int)ctx->memory.used_pct);
-    ude_fb_draw_text(fb, area.x + 12, y, buf, (ude_color){239, 240, 241}, 1, area);
-    y += 16;
+    {
+        uint32_t u_mib_i = ctx->memory.used_kib / 1024U;
+        uint32_t u_mib_f = ((ctx->memory.used_kib % 1024U) * 100U) / 1024U;
+        uint32_t t_mib_i = ctx->memory.total_kib / 1024U;
+        uint32_t f_mib_i = ctx->memory.free_kib / 1024U;
+        uint32_t f_mib_f = ((ctx->memory.free_kib % 1024U) * 100U) / 1024U;
+        snprintf(buf, sizeof(buf), "RAM: %u MiB total | %u.%02u MiB used (%u KiB) | %u.%02u MiB free",
+                 (unsigned int)t_mib_i, (unsigned int)u_mib_i, (unsigned int)u_mib_f,
+                 (unsigned int)ctx->memory.used_kib,
+                 (unsigned int)f_mib_i, (unsigned int)f_mib_f);
+        ude_fb_draw_text(fb, area.x + 12, y, buf, (ude_color){239, 240, 241}, 1, area);
+        y += 16;
 
-    snprintf(buf, sizeof(buf), "%u / %u MiB",
-             (unsigned int)(ctx->memory.used_kib / 1024U),
-             (unsigned int)(ctx->memory.total_kib / 1024U));
-    umon_ui_draw_bar(fb, ude_rect_make(area.x + 12, y, area.width - 24, 18),
-                     ctx->memory.used_pct, (ude_color){167, 139, 250}, buf);
-    y += 26;
+        snprintf(buf, sizeof(buf), "%u.%02u / %u MiB (%u%%)",
+                 (unsigned int)u_mib_i, (unsigned int)u_mib_f,
+                 (unsigned int)t_mib_i, (unsigned int)ctx->memory.used_pct);
+        umon_ui_draw_bar(fb, ude_rect_make(area.x + 12, y, area.width - 24, 18),
+                         ctx->memory.used_pct, (ude_color){167, 139, 250}, buf);
+        y += 26;
+    }
 
     snprintf(buf, sizeof(buf), "Available: %u MiB   Pages: %u used / %u free (%u B/pg)",
              (unsigned int)(ctx->memory.available_kib / 1024U),

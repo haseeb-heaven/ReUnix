@@ -67,7 +67,7 @@ void umon_ui_draw_processes(ude_framebuffer *fb, ude_rect area, const umon_conte
     y += 14;
 
     match_count = umon_process_filter(&ctx->processes, ctx->proc_filter, filtered, UMON_MAX_PROCS);
-    for (int r = ctx->proc_scroll; r < match_count && y + 16 <= area.y + area.height - 18; r++) {
+    for (int r = ctx->proc_scroll; r < match_count && y + 16 <= area.y + area.height - 34; r++) {
         int idx = filtered[r];
         const umon_proc_info *p = &ctx->processes.items[idx];
         ude_rect row = ude_rect_make(area.x + 10, y, area.width - 20, 15);
@@ -84,6 +84,35 @@ void umon_ui_draw_processes(ude_framebuffer *fb, ude_rect area, const umon_conte
                  (unsigned int)p->mem_kib, (int)p->priority, p->name);
         ude_fb_draw_text(fb, row.x + 2, row.y + 4, line, (ude_color){239, 240, 241}, 1, row);
         y += 16;
+    }
+
+    if (ctx->window != NULL && ctx->window->manager != NULL) {
+        char win_line[128];
+        size_t pos = 0;
+        int wcount = 0;
+        int n = snprintf(win_line, sizeof(win_line), "UDE Windows (in ude): ");
+        if (n > 0) {
+            pos = (size_t)n;
+        }
+        for (int i = 0; i < UDE_MAX_WINDOWS; i++) {
+            const ude_window *w = &ctx->window->manager->windows[i];
+            if (!w->in_use) {
+                continue;
+            }
+            if (pos + 24 < sizeof(win_line)) {
+                int wlen = snprintf(win_line + pos, sizeof(win_line) - pos, "%s%.18s",
+                                    wcount > 0 ? ", " : "", w->title);
+                if (wlen > 0) {
+                    pos += (size_t)wlen;
+                }
+            }
+            wcount++;
+        }
+        if (wcount == 0 && pos + 8 < sizeof(win_line)) {
+            snprintf(win_line + pos, sizeof(win_line) - pos, "none");
+        }
+        ude_fb_draw_text(fb, area.x + 12, area.y + area.height - 28,
+                         win_line, (ude_color){152, 162, 174}, 1, area);
     }
 
     if (ctx->status_banner[0] != '\0') {
@@ -119,6 +148,7 @@ bool umon_ui_handle_processes_event(ude_rect area, const ude_event *ev, umon_con
                                             : NULL;
             umon_process_terminate(sel, ctx->caller_uid, ctx->caller_is_admin,
                                    ctx->status_banner, sizeof(ctx->status_banner));
+            ctx->selected_proc_index = -1;
             umon_process_update(&ctx->processes);
             return true;
         }

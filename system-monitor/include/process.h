@@ -50,5 +50,6 @@ bool umon_process_terminate(const umon_proc_info *proc, int32_t caller_uid,
 /* Backend hooks implemented in backends/process_backend.c */
 bool umon_backend_read_processes(umon_proc_info *out_items, int max_items, int *out_count);
 bool umon_backend_kill_process(int32_t pid, int sig);
+int32_t umon_backend_caller_pid(void);
 
 #endif
