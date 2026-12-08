@@ -6,6 +6,7 @@
 #include "test_harness.h"
 
 void ude_test_compositor(void);
+void ude_test_desktop(void);
 void ude_test_end_to_end(void);
 void ude_test_framebuffer(void);
 void ude_test_platform_and_file_manager(void);
@@ -22,6 +23,7 @@ typedef struct ude_test_entry {
 
 static const ude_test_entry test_entries[] = {
     {"compositor", ude_test_compositor},
+    {"desktop", ude_test_desktop},
     {"end-to-end", ude_test_end_to_end},
     {"framebuffer", ude_test_framebuffer},
     {"platform-file-manager", ude_test_platform_and_file_manager},
