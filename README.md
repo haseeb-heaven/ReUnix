@@ -87,17 +87,17 @@ Architecture: x86 (32 Bit)
 
 Verified end-to-end in QEMU (`qemu-system-i386 -M pc -m 32M -vga std`) running the C11-modernized Research Unix V7/x86 kernel and fullscreen `1280x720x32` UDE desktop (auto-launched on boot):
 
-### Startup Account Setup & Sign-In
+### BSD-Style Root & User Account Setup / Sign-In
 
-![ReUnix V7/x86 Startup Login](assets/screenshots/desktop-login.png)
+![ReUnix V7/x86 BSD-Style Login](assets/screenshots/desktop-login.png)
 
-### Fullscreen UDE Desktop, Terminal, and V7 File Manager
+### Fullscreen KDE-Style UDE Desktop, Start Menu, Terminal, and File Manager
 
 ![ReUnix V7/x86 UDE Desktop](assets/screenshots/desktop-boot.png)
 
-### Live Research Unix V7 `/bin/sh` Commands Inside UDE Terminal
+### GUI Notepad Text Editor & Live Research Unix V7 Userland
 
-![ReUnix V7/x86 Terminal Running uname -a, ls /, and cat /etc/motd](assets/screenshots/desktop-terminal-cmd.png)
+![ReUnix V7/x86 GUI Notepad](assets/screenshots/desktop-notepad.png)
 
 Build and boot the disk image (press `Enter` at `BOOT [hd(0,0)unix]:`; omit `-full-screen` for a scaled window):
 

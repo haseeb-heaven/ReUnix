@@ -5,6 +5,7 @@
 
 #include "test_harness.h"
 #include "ude/ude_desktop.h"
+#include "ude/ude_editor_window.h"
 #include "ude/ude_fb.h"
 #include "ude/ude_fileman_window.h"
 #include "ude/ude_platform.h"
@@ -13,6 +14,15 @@
 #ifndef UDE_TEST_OUTPUT_DIR
 #define UDE_TEST_OUTPUT_DIR "."
 #endif
+
+static void
+send_text_keys(ude_desktop *desktop, const char *text)
+{
+    for (int i = 0; text[i] != '\0'; i++) {
+        ude_event event = ude_event_make_key(UDE_EVENT_KEY_DOWN, text[i], text[i], 0);
+        UDE_CHECK(ude_desktop_handle_event(desktop, &event));
+    }
+}
 
 void
 ude_test_desktop(void)
@@ -27,12 +37,25 @@ ude_test_desktop(void)
     UDE_CHECK(ude_fb_create(&framebuffer, 1024, 768, UDE_PIXEL_FORMAT_RGB888));
     ude_desktop_init(&desktop, &framebuffer, ".");
 
-    /* Launch Terminal, File Manager, System Info, and Settings via desktop actions. */
+    /* Launch Terminal, File Manager, GUI Notepad, Clock, System Info, and Settings. */
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL));
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER));
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR));
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_CLOCK));
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO));
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_SETTINGS));
-    UDE_CHECK_EQUAL_INT(4, ude_wm_visible_window_count(&desktop.window_manager));
+    UDE_CHECK_EQUAL_INT(6, ude_wm_visible_window_count(&desktop.window_manager));
+
+    /* Open KDE-style Start Menu via bottom-left Start button click. */
+    event = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, 30, 750, UDE_MOUSE_BUTTON_LEFT);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    UDE_CHECK(desktop.start_menu_open);
+
+    /* Open Desktop Right-Click Context Menu on wallpaper. */
+    event = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, 900, 120, UDE_MOUSE_BUTTON_RIGHT);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    UDE_CHECK(desktop.context_menu_open);
+    UDE_CHECK(!desktop.start_menu_open);
 
     /* Open top-left Applications menu via pointer click and render. */
     event = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, 24, 12, UDE_MOUSE_BUTTON_LEFT);
@@ -53,35 +76,43 @@ ude_test_desktop(void)
     light_checksum = ude_fb_checksum(&framebuffer);
     UDE_CHECK(dark_checksum != light_checksum);
 
-    /* Verify startup create-account + sign-in login workflow. */
-    ude_desktop_begin_login(&desktop, true, "", "");
+    /* Verify BSD-style root (default root/root) + user setup and sign-in. */
+    ude_desktop_begin_login(&desktop, true);
     UDE_CHECK(desktop.login_active);
-    UDE_CHECK(desktop.login_create_mode);
-    {
-        const char *user = "dmr";
-        const char *pass = "v7";
-        for (int i = 0; user[i] != '\0'; i++) {
-            event = ude_event_make_key(UDE_EVENT_KEY_DOWN, user[i], user[i], 0);
-            UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
-        }
-        event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_TAB, '\t', 0);
-        UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
-        for (int i = 0; pass[i] != '\0'; i++) {
-            event = ude_event_make_key(UDE_EVENT_KEY_DOWN, pass[i], pass[i], 0);
-            UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
-        }
-        event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\r', 0);
-        UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
-    }
+    UDE_CHECK(desktop.login_setup_mode);
+    UDE_CHECK(strcmp(desktop.setup_root_password, "root") == 0);
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_TAB, '\t', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    send_text_keys(&desktop, "haseeb");
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_TAB, '\t', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    send_text_keys(&desktop, "unix");
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\r', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
     UDE_CHECK(!desktop.login_active);
     UDE_CHECK(desktop.credentials_changed);
-    UDE_CHECK(strcmp(desktop.active_username, "dmr") == 0);
+    UDE_CHECK_EQUAL_INT(2, desktop.user_count);
+    UDE_CHECK(strcmp(desktop.active_username, "haseeb") == 0);
+
+    /* Sign out and verify root/root login works. */
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_SIGN_OUT));
+    UDE_CHECK(desktop.login_active);
+    UDE_CHECK(!desktop.login_setup_mode);
+    send_text_keys(&desktop, "root");
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_TAB, '\t', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    send_text_keys(&desktop, "root");
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\r', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    UDE_CHECK(!desktop.login_active);
+    UDE_CHECK(strcmp(desktop.active_username, "root") == 0);
 
     /* Exit action sets exit_requested flag. */
     UDE_CHECK(!desktop.exit_requested);
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_EXIT));
     UDE_CHECK(desktop.exit_requested);
 
+    ude_editor_window_reset();
     ude_terminal_window_reset();
     ude_fileman_window_reset();
     ude_fb_destroy(&framebuffer);

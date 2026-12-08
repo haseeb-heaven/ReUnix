@@ -72,6 +72,10 @@ bool ude_platform_rename_path(const char *from_path, const char *to_path, char *
                               size_t error_capacity);
 bool ude_platform_copy_file(const char *from_path, const char *to_path, char *error,
                             size_t error_capacity);
+bool ude_platform_read_file(const char *path, char *buffer, size_t capacity, size_t *out_length,
+                            char *error, size_t error_capacity);
+bool ude_platform_write_file(const char *path, const char *data, size_t length, char *error,
+                             size_t error_capacity);
 
 bool ude_platform_spawn_shell(ude_process *process, const char *working_directory, char *error,
                               size_t error_capacity);

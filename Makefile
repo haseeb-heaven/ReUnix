@@ -16,6 +16,7 @@ override CPPFLAGS += -DREUNIX_SOURCE_ROOT=\"$(CURDIR)\"
 UDE_CORE_SOURCES := \
 	gui/ude/compositor.c \
 	gui/ude/desktop.c \
+	gui/ude/editor_window.c \
 	gui/ude/fb.c \
 	gui/ude/fileman.c \
 	gui/ude/fileman_window.c \

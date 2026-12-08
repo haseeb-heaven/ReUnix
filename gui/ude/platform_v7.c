@@ -397,7 +397,8 @@ ude_platform_spawn_shell(ude_process *process, const char *working_directory, ch
             NULL
         };
 
-        snprintf(ps1_env, sizeof(ps1_env), "PS1=%s@ReUnix:~$ ", active_user_name);
+        snprintf(ps1_env, sizeof(ps1_env), "PS1=%s@ReUnix:%s ", active_user_name,
+                 strcmp(active_user_name, "root") == 0 ? "#" : "~$");
 
         v7_close(stdin_pipe[1]);
         v7_close(stdout_pipe[0]);
@@ -513,5 +514,70 @@ ude_platform_get_system_information(ude_system_information *information)
     snprintf(information->login_name, sizeof(information->login_name), "%s", active_user_name);
     information->user_identifier = (uint32_t)v7_getuid();
     information->total_memory_bytes = 14016512ULL;
+    return true;
+}
+
+bool
+ude_platform_read_file(const char *path, char *buffer, size_t capacity, size_t *out_length,
+                       char *error, size_t error_capacity)
+{
+    int fd;
+    size_t total = 0;
+
+    if (path == NULL || buffer == NULL || capacity == 0) {
+        set_error_message(error, error_capacity, "invalid read request");
+        return false;
+    }
+    fd = v7_open(path, V7_O_RDONLY);
+    if (fd < 0) {
+        set_error_message(error, error_capacity, "cannot open file");
+        return false;
+    }
+    while (total + 1U < capacity) {
+        int nread = v7_read(fd, buffer + total, capacity - 1U - total);
+        if (nread < 0) {
+            set_error_message(error, error_capacity, "read failed");
+            v7_close(fd);
+            return false;
+        }
+        if (nread == 0) {
+            break;
+        }
+        total += (size_t)nread;
+    }
+    buffer[total] = '\0';
+    v7_close(fd);
+    if (out_length != NULL) {
+        *out_length = total;
+    }
+    return true;
+}
+
+bool
+ude_platform_write_file(const char *path, const char *data, size_t length, char *error,
+                        size_t error_capacity)
+{
+    int fd;
+    size_t offset = 0;
+
+    if (path == NULL || (data == NULL && length > 0)) {
+        set_error_message(error, error_capacity, "invalid write request");
+        return false;
+    }
+    fd = v7_creat(path, 0644);
+    if (fd < 0) {
+        set_error_message(error, error_capacity, "cannot create file");
+        return false;
+    }
+    while (offset < length) {
+        int written = v7_write(fd, data + offset, length - offset);
+        if (written <= 0) {
+            set_error_message(error, error_capacity, "write failed");
+            v7_close(fd);
+            return false;
+        }
+        offset += (size_t)written;
+    }
+    v7_close(fd);
     return true;
 }

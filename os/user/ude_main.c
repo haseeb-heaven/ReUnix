@@ -16,65 +16,90 @@
 #include "ude/ude_terminal_window.h"
 
 #define BLIT_STRIP_ROWS 32
-#define REUNIX_USER_DB_PATH "/etc/reunix_user"
+#define CURSOR_PATCH_WIDTH 12
+#define CURSOR_PATCH_HEIGHT 14
+#define REUNIX_USER_DB_PATH "/etc/reunix_users"
 
 void reunix_v7_set_active_user(const char *username);
 
 static uint32_t *blit_strip_buffer = NULL;
 
-static bool
-load_saved_credentials(char *username, size_t user_cap, char *password, size_t pass_cap)
-{
-    int fd;
-    char buf[96];
-    int nread;
-    char *colon;
-    char *newline;
-
-    fd = v7_open(REUNIX_USER_DB_PATH, V7_O_RDONLY);
-    if (fd < 0) {
-        return false;
-    }
-    nread = v7_read(fd, buf, sizeof(buf) - 1U);
-    v7_close(fd);
-    if (nread <= 0) {
-        return false;
-    }
-    buf[nread] = '\0';
-    newline = strchr(buf, '\n');
-    if (newline != NULL) {
-        *newline = '\0';
-    }
-    colon = strchr(buf, ':');
-    if (colon == NULL || colon == buf || colon[1] == '\0') {
-        return false;
-    }
-    *colon = '\0';
-    snprintf(username, user_cap, "%s", buf);
-    snprintf(password, pass_cap, "%s", colon + 1);
-    return true;
-}
+static const char *const cursor_bitmap[CURSOR_PATCH_HEIGHT] = {
+    "X...........",
+    "XX..........",
+    "XWX.........",
+    "XWWX........",
+    "XWWWX.......",
+    "XWWWWX......",
+    "XWWWWWX.....",
+    "XWWWWWWX....",
+    "XWWWWWWWX...",
+    "XWWWWWXXXX..",
+    "XWWXWWX.....",
+    "XWX.XWWX....",
+    "XX...XWWX...",
+    "X.....XX....",
+};
 
 static void
-save_credentials(const char *username, const char *password)
+present_cursor_patch(int fb_fd, const ude_framebuffer *framebuffer,
+                     int patch_x, int patch_y, bool draw_cursor)
 {
-    int fd;
-    char buf[96];
-    int len;
+    uint32_t patch[CURSOR_PATCH_WIDTH * CURSOR_PATCH_HEIGHT];
+    struct reunix_fb_blit blit;
+    int width;
+    int height;
 
-    fd = v7_creat(REUNIX_USER_DB_PATH, 0600);
-    if (fd < 0) {
+    if (patch_x < 0) {
+        patch_x = 0;
+    }
+    if (patch_y < 0) {
+        patch_y = 0;
+    }
+    if (patch_x >= framebuffer->width || patch_y >= framebuffer->height) {
         return;
     }
-    len = snprintf(buf, sizeof(buf), "%s:%s\n", username, password);
-    if (len > 0) {
-        v7_write(fd, buf, (size_t)len);
+
+    width = framebuffer->width - patch_x;
+    if (width > CURSOR_PATCH_WIDTH) {
+        width = CURSOR_PATCH_WIDTH;
     }
-    v7_close(fd);
+    height = framebuffer->height - patch_y;
+    if (height > CURSOR_PATCH_HEIGHT) {
+        height = CURSOR_PATCH_HEIGHT;
+    }
+
+    for (int row = 0; row < height; row++) {
+        const uint8_t *src = framebuffer->pixels +
+                             (size_t)(patch_y + row) * (size_t)framebuffer->pitch +
+                             (size_t)patch_x * 3U;
+        for (int col = 0; col < width; col++) {
+            char pixel = draw_cursor ? cursor_bitmap[row][col] : '.';
+            if (pixel == 'X') {
+                patch[row * width + col] = 0x000f172aU;
+            } else if (pixel == 'W') {
+                patch[row * width + col] = 0x00f8fafcU;
+            } else {
+                uint32_t red = src[col * 3 + 0];
+                uint32_t green = src[col * 3 + 1];
+                uint32_t blue = src[col * 3 + 2];
+                patch[row * width + col] = (red << 16) | (green << 8) | blue;
+            }
+        }
+    }
+
+    blit.x = patch_x;
+    blit.y = patch_y;
+    blit.width = (uint32_t)width;
+    blit.height = (uint32_t)height;
+    blit.src_stride_pixels = (uint32_t)width;
+    blit.pixels = patch;
+    v7_ioctl(fb_fd, REUNIX_FB_IOCTL_BLIT_RECT, &blit);
 }
 
 static void
-present_framebuffer(int fb_fd, const ude_framebuffer *framebuffer)
+present_full_framebuffer(int fb_fd, const ude_framebuffer *framebuffer,
+                         int cursor_x, int cursor_y)
 {
     int width = framebuffer->width;
     int height = framebuffer->height;
@@ -110,6 +135,82 @@ present_framebuffer(int fb_fd, const ude_framebuffer *framebuffer)
         blit.pixels = blit_strip_buffer;
         v7_ioctl(fb_fd, REUNIX_FB_IOCTL_BLIT_RECT, &blit);
     }
+
+    present_cursor_patch(fb_fd, framebuffer, cursor_x, cursor_y, true);
+}
+
+static int
+load_user_accounts(ude_user_account *accounts, int max_accounts)
+{
+    int fd;
+    char buf[512];
+    int nread;
+    int count = 0;
+    char *line_start;
+
+    fd = v7_open(REUNIX_USER_DB_PATH, V7_O_RDONLY);
+    if (fd < 0) {
+        return 0;
+    }
+    nread = v7_read(fd, buf, sizeof(buf) - 1U);
+    v7_close(fd);
+    if (nread <= 0) {
+        return 0;
+    }
+    buf[nread] = '\0';
+
+    line_start = buf;
+    while (line_start != NULL && *line_start != '\0' && count < max_accounts) {
+        char *newline = strchr(line_start, '\n');
+        char *colon1;
+        char *colon2;
+
+        if (newline != NULL) {
+            *newline = '\0';
+        }
+        colon1 = strchr(line_start, ':');
+        if (colon1 != NULL && colon1 != line_start) {
+            *colon1 = '\0';
+            colon2 = strchr(colon1 + 1, ':');
+            if (colon2 != NULL) {
+                *colon2 = '\0';
+            }
+            if (colon1[1] != '\0') {
+                snprintf(accounts[count].username, sizeof(accounts[count].username), "%s",
+                         line_start);
+                snprintf(accounts[count].password, sizeof(accounts[count].password), "%s",
+                         colon1 + 1);
+                accounts[count].is_admin = (colon2 != NULL && strcmp(colon2 + 1, "admin") == 0);
+                count++;
+            }
+        }
+        line_start = (newline != NULL) ? (newline + 1) : NULL;
+    }
+    return count;
+}
+
+static void
+save_user_accounts(const ude_user_account *accounts, int count)
+{
+    int fd = v7_creat(REUNIX_USER_DB_PATH, 0600);
+    char buf[512];
+    int offset = 0;
+
+    if (fd < 0) {
+        return;
+    }
+    for (int i = 0; i < count && offset < (int)sizeof(buf) - 80; i++) {
+        int added = snprintf(buf + offset, sizeof(buf) - (size_t)offset, "%s:%s:%s\n",
+                             accounts[i].username, accounts[i].password,
+                             accounts[i].is_admin ? "admin" : "user");
+        if (added > 0) {
+            offset += added;
+        }
+    }
+    if (offset > 0) {
+        v7_write(fd, buf, (size_t)offset);
+    }
+    v7_close(fd);
 }
 
 static int
@@ -165,14 +266,14 @@ main(int argc, char **argv, char **envp)
     struct reunix_fb_info fb_info;
     ude_framebuffer framebuffer;
     ude_desktop desktop;
-    char saved_username[32];
-    char saved_password[32];
-    bool has_saved_user;
+    ude_user_account loaded_accounts[UDE_DESKTOP_MAX_USERS];
+    int loaded_count;
     bool session_launched = false;
     int pointer_x;
     int pointer_y;
+    int presented_cursor_x;
+    int presented_cursor_y;
     uint8_t prev_buttons = 0;
-    uint32_t tick_count = 0;
 
     (void)argc;
     (void)argv;
@@ -223,11 +324,13 @@ main(int argc, char **argv, char **envp)
     }
 
     ude_desktop_init(&desktop, &framebuffer, "/");
-    saved_username[0] = '\0';
-    saved_password[0] = '\0';
-    has_saved_user = load_saved_credentials(saved_username, sizeof(saved_username),
-                                            saved_password, sizeof(saved_password));
-    ude_desktop_begin_login(&desktop, !has_saved_user, saved_username, saved_password);
+    desktop.skip_software_cursor = true;
+
+    loaded_count = load_user_accounts(loaded_accounts, UDE_DESKTOP_MAX_USERS);
+    if (loaded_count > 0) {
+        ude_desktop_set_accounts(&desktop, loaded_accounts, loaded_count);
+    }
+    ude_desktop_begin_login(&desktop, loaded_count == 0);
 
     pointer_x = (int)fb_info.width / 2;
     pointer_y = (int)fb_info.height / 2;
@@ -236,20 +339,24 @@ main(int argc, char **argv, char **envp)
 
     ude_desktop_tick(&desktop);
     ude_desktop_render(&desktop);
-    present_framebuffer(fb_fd, &framebuffer);
+    present_full_framebuffer(fb_fd, &framebuffer, pointer_x, pointer_y);
+    desktop.scene_dirty = false;
+    presented_cursor_x = pointer_x;
+    presented_cursor_y = pointer_y;
 
     fprintf(stderr, "REUNIX_UDE_READY %ux%ux%u\n",
             fb_info.width, fb_info.height, fb_info.bpp);
 
     while (!desktop.exit_requested) {
-        bool need_present = false;
+        bool had_event = false;
         struct reunix_mouse_event mouse_evt;
         struct reunix_kbd_event kbd_evt;
 
         while (mouse_fd >= 0 &&
                v7_read(mouse_fd, &mouse_evt, sizeof(mouse_evt)) == (int)sizeof(mouse_evt)) {
-            int next_x = pointer_x + (int)mouse_evt.delta_x;
-            int next_y = pointer_y + (int)mouse_evt.delta_y;
+            int speed = desktop.pointer_speed > 1 ? 2 : 1;
+            int next_x = pointer_x + (int)mouse_evt.delta_x * speed;
+            int next_y = pointer_y + (int)mouse_evt.delta_y * speed;
 
             if (next_x < 0) {
                 next_x = 0;
@@ -268,7 +375,7 @@ main(int argc, char **argv, char **envp)
                 pointer_x = next_x;
                 pointer_y = next_y;
                 ude_desktop_handle_event(&desktop, &ev);
-                need_present = true;
+                had_event = true;
             }
 
             if ((mouse_evt.buttons & 0x01U) != (prev_buttons & 0x01U)) {
@@ -278,7 +385,7 @@ main(int argc, char **argv, char **envp)
                 ude_event ev = ude_event_make_mouse(type, pointer_x, pointer_y,
                                                     UDE_MOUSE_BUTTON_LEFT);
                 ude_desktop_handle_event(&desktop, &ev);
-                need_present = true;
+                had_event = true;
             }
             if ((mouse_evt.buttons & 0x02U) != (prev_buttons & 0x02U)) {
                 ude_event_type type = (mouse_evt.buttons & 0x02U) != 0
@@ -287,7 +394,7 @@ main(int argc, char **argv, char **envp)
                 ude_event ev = ude_event_make_mouse(type, pointer_x, pointer_y,
                                                     UDE_MOUSE_BUTTON_RIGHT);
                 ude_desktop_handle_event(&desktop, &ev);
-                need_present = true;
+                had_event = true;
             }
             prev_buttons = mouse_evt.buttons;
         }
@@ -307,31 +414,41 @@ main(int argc, char **argv, char **envp)
                 ude_event ev = ude_event_make_key(UDE_EVENT_KEY_DOWN, keycode,
                                                   (char)kbd_evt.ascii, mods);
                 ude_desktop_handle_event(&desktop, &ev);
-                need_present = true;
+                had_event = true;
             }
         }
 
         ude_desktop_tick(&desktop);
 
-        if (!desktop.login_active && !session_launched) {
+        if (!desktop.login_active) {
             if (desktop.credentials_changed) {
-                save_credentials(desktop.saved_username, desktop.saved_password);
+                save_user_accounts(desktop.users, desktop.user_count);
                 desktop.credentials_changed = false;
             }
             reunix_v7_set_active_user(desktop.active_username);
-            ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);
-            ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
-            session_launched = true;
-            need_present = true;
+            if (!session_launched) {
+                ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);
+                ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
+                session_launched = true;
+                desktop.scene_dirty = true;
+            }
         }
 
-        tick_count++;
-        if (need_present || (tick_count % 12U) == 0U) {
+        if (desktop.scene_dirty) {
             ude_desktop_render(&desktop);
-            present_framebuffer(fb_fd, &framebuffer);
+            present_full_framebuffer(fb_fd, &framebuffer, pointer_x, pointer_y);
+            desktop.scene_dirty = false;
+            presented_cursor_x = pointer_x;
+            presented_cursor_y = pointer_y;
+        } else if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y) {
+            present_cursor_patch(fb_fd, &framebuffer, presented_cursor_x, presented_cursor_y,
+                                 false);
+            present_cursor_patch(fb_fd, &framebuffer, pointer_x, pointer_y, true);
+            presented_cursor_x = pointer_x;
+            presented_cursor_y = pointer_y;
         }
 
-        if (!need_present) {
+        if (!had_event) {
             ude_platform_sleep_milliseconds(4);
         }
     }

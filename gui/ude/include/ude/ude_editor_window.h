@@ -1,0 +1,15 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#ifndef UDE_EDITOR_WINDOW_H
+#define UDE_EDITOR_WINDOW_H
+
+#include <stdbool.h>
+
+#include "ude/ude_wm.h"
+
+#define UDE_EDITOR_BUFFER_CAPACITY 16384
+
+bool ude_editor_window_open(ude_window_manager *manager, const char *file_path);
+void ude_editor_window_reset(void);
+
+#endif

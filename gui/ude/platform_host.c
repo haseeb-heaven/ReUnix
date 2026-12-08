@@ -674,3 +674,68 @@ bool ude_platform_get_system_information(ude_system_information *information)
 
     return true;
 }
+
+bool ude_platform_read_file(const char *path, char *buffer, size_t capacity, size_t *out_length,
+                            char *error, size_t error_capacity)
+{
+    int fd;
+    size_t total = 0;
+
+    if (path == NULL || buffer == NULL || capacity == 0) {
+        ude_platform_set_error(error, error_capacity, "invalid read request");
+        return false;
+    }
+    fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        ude_platform_set_errno_error(error, error_capacity, "open ", path);
+        return false;
+    }
+    while (total + 1 < capacity) {
+        ssize_t nread = read(fd, buffer + total, capacity - 1 - total);
+        if (nread < 0) {
+            ude_platform_set_errno_error(error, error_capacity, "read ", path);
+            close(fd);
+            return false;
+        }
+        if (nread == 0)
+            break;
+        total += (size_t)nread;
+    }
+    buffer[total] = '\0';
+    close(fd);
+    if (out_length != NULL)
+        *out_length = total;
+    if (error != NULL && error_capacity > 0)
+        error[0] = '\0';
+    return true;
+}
+
+bool ude_platform_write_file(const char *path, const char *data, size_t length, char *error,
+                             size_t error_capacity)
+{
+    int fd;
+    size_t offset = 0;
+
+    if (path == NULL || (data == NULL && length > 0)) {
+        ude_platform_set_error(error, error_capacity, "invalid write request");
+        return false;
+    }
+    fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) {
+        ude_platform_set_errno_error(error, error_capacity, "open ", path);
+        return false;
+    }
+    while (offset < length) {
+        ssize_t written = write(fd, data + offset, length - offset);
+        if (written <= 0) {
+            ude_platform_set_errno_error(error, error_capacity, "write ", path);
+            close(fd);
+            return false;
+        }
+        offset += (size_t)written;
+    }
+    close(fd);
+    if (error != NULL && error_capacity > 0)
+        error[0] = '\0';
+    return true;
+}
