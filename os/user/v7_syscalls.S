@@ -25,9 +25,11 @@ V7_SYSCALL v7_write, 4
 V7_SYSCALL v7_open, 5
 V7_SYSCALL v7_close, 6
 V7_SYSCALL v7_creat, 8
+V7_SYSCALL v7_link, 9
 V7_SYSCALL v7_unlink, 10
 V7_SYSCALL v7_chdir, 12
 V7_SYSCALL v7_time, 13
+V7_SYSCALL v7_mknod, 14
 V7_SYSCALL v7_stat, 18
 V7_SYSCALL v7_lseek, 19
 V7_SYSCALL v7_getpid, 20

@@ -80,7 +80,7 @@ x86-image:
 	./tools/build-reunix-image.sh
 
 run-x86: x86-image
-	qemu-system-i386 -M pc -m 32M -drive file=build-x86/reunix-0.0.2-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -full-screen -serial stdio
+	qemu-system-i386 -M pc -m 128M -rtc base=utc -drive file=build-x86/reunix-0.0.2-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -full-screen -serial stdio
 
 $(BUILD_DIR)/ude-tests: $(UDE_CORE_OBJECTS) $(UDE_TEST_OBJECTS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(UDE_CORE_OBJECTS) $(UDE_TEST_OBJECTS)

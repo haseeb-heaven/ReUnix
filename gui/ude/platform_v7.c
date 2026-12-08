@@ -26,23 +26,6 @@ static void set_error_message(char *error, size_t capacity, const char *message)
     }
 }
 
-static bool run_v7_utility(const char *program_path, char *const argv[])
-{
-    int pid = v7_fork();
-    int status = 0;
-    if (pid < 0) {
-        return false;
-    }
-    if (pid == 0) {
-        v7_execve(program_path, argv, environ);
-        v7_exit(127);
-    }
-    if (v7_wait(&status) < 0) {
-        return false;
-    }
-    return status == 0;
-}
-
 const char *
 ude_platform_name(void)
 {
@@ -67,7 +50,7 @@ void ude_platform_sleep_milliseconds(int milliseconds)
     monotonic_ms += (milliseconds > 0) ? (uint64_t)milliseconds : 1ULL;
 }
 
-static int reunix_tz_offset_minutes = 330; /* Default UTC+05:30 (IST) */
+static int reunix_tz_offset_minutes = 0; /* Canonical UTC unless /etc/reunix_tz overrides */
 static bool reunix_tz_loaded = false;
 
 int ude_platform_get_tz_offset(void)
@@ -309,12 +292,41 @@ bool ude_platform_get_path_information(const char *path, ude_path_information *i
 
 bool ude_platform_create_directory(const char *path, char *error, size_t error_capacity)
 {
-    char *argv[3];
-    argv[0] = "mkdir";
-    argv[1] = (char *)path;
-    argv[2] = NULL;
-    if (!run_v7_utility("/bin/mkdir", argv)) {
-        set_error_message(error, error_capacity, "mkdir failed");
+    char dot[UDE_PATH_CAPACITY];
+    char dotdot[UDE_PATH_CAPACITY];
+    char parent[UDE_PATH_CAPACITY];
+    const char *slash;
+
+    if (path == NULL || path[0] == '\0') {
+        set_error_message(error, error_capacity, "invalid directory path");
+        return false;
+    }
+    if (v7_mknod(path, 0040777, 0) < 0) {
+        set_error_message(error, error_capacity, "mkdir mknod failed");
+        return false;
+    }
+    snprintf(dot, sizeof(dot), "%s/.", path);
+    snprintf(dotdot, sizeof(dotdot), "%s/..", path);
+    snprintf(parent, sizeof(parent), "%s", path);
+    {
+        size_t plen = strlen(parent);
+        while (plen > 1U && parent[plen - 1U] == '/') {
+            parent[--plen] = '\0';
+        }
+    }
+    slash = strrchr(parent, '/');
+    if (slash == NULL) {
+        snprintf(parent, sizeof(parent), ".");
+    } else if (slash == parent) {
+        parent[1] = '\0';
+    } else {
+        parent[slash - parent] = '\0';
+    }
+    if (v7_link(path, dot) < 0 || v7_link(parent, dotdot) < 0) {
+        (void)v7_unlink(dot);
+        (void)v7_unlink(dotdot);
+        (void)v7_unlink(path);
+        set_error_message(error, error_capacity, "mkdir link failed");
         return false;
     }
     return true;
@@ -331,12 +343,42 @@ bool ude_platform_remove_file(const char *path, char *error, size_t error_capaci
 
 bool ude_platform_remove_directory(const char *path, char *error, size_t error_capacity)
 {
-    char *argv[3];
-    argv[0] = "rmdir";
-    argv[1] = (char *)path;
-    argv[2] = NULL;
-    if (!run_v7_utility("/bin/rmdir", argv)) {
-        set_error_message(error, error_capacity, "rmdir failed");
+    int fd;
+    struct {
+        uint16_t ino;
+        char name[14];
+    } entry;
+    char dot[UDE_PATH_CAPACITY];
+    char dotdot[UDE_PATH_CAPACITY];
+
+    if (path == NULL || path[0] == '\0') {
+        set_error_message(error, error_capacity, "invalid directory path");
+        return false;
+    }
+    fd = v7_open(path, V7_O_RDONLY);
+    if (fd < 0) {
+        set_error_message(error, error_capacity, "rmdir open failed");
+        return false;
+    }
+    while (v7_read(fd, &entry, sizeof(entry)) == (int)sizeof(entry)) {
+        if (entry.ino == 0) {
+            continue;
+        }
+        if (strncmp(entry.name, ".", 14) == 0 || strncmp(entry.name, "..", 14) == 0) {
+            continue;
+        }
+        v7_close(fd);
+        set_error_message(error, error_capacity, "directory not empty");
+        return false;
+    }
+    v7_close(fd);
+
+    snprintf(dot, sizeof(dot), "%s/.", path);
+    snprintf(dotdot, sizeof(dotdot), "%s/..", path);
+    (void)v7_unlink(dot);
+    (void)v7_unlink(dotdot);
+    if (v7_unlink(path) < 0) {
+        set_error_message(error, error_capacity, "rmdir unlink failed");
         return false;
     }
     return true;
@@ -345,13 +387,22 @@ bool ude_platform_remove_directory(const char *path, char *error, size_t error_c
 bool ude_platform_rename_path(const char *from_path, const char *to_path, char *error,
                          size_t error_capacity)
 {
-    char *argv[4];
-    argv[0] = "mv";
-    argv[1] = (char *)from_path;
-    argv[2] = (char *)to_path;
-    argv[3] = NULL;
-    if (!run_v7_utility("/bin/mv", argv)) {
-        set_error_message(error, error_capacity, "mv failed");
+    if (from_path == NULL || to_path == NULL || from_path[0] == '\0' || to_path[0] == '\0') {
+        set_error_message(error, error_capacity, "invalid rename path");
+        return false;
+    }
+    (void)v7_unlink(to_path);
+    if (v7_link(from_path, to_path) == 0) {
+        if (v7_unlink(from_path) == 0) {
+            return true;
+        }
+        (void)v7_unlink(to_path);
+    }
+    if (!ude_platform_copy_file(from_path, to_path, error, error_capacity)) {
+        return false;
+    }
+    if (v7_unlink(from_path) < 0) {
+        set_error_message(error, error_capacity, "rename unlink source failed");
         return false;
     }
     return true;

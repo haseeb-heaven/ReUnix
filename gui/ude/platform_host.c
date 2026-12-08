@@ -95,7 +95,8 @@ void ude_platform_format_clock(char *buffer, size_t capacity)
         snprintf(buffer, capacity, "--:--");
 }
 
-static int host_tz_offset_minutes = 330;
+static bool host_tz_overridden = false;
+static int host_tz_offset_minutes = 0;
 
 bool ude_platform_get_time_info(uint32_t *out_utc_epoch, bool *out_rtc_valid)
 {
@@ -109,12 +110,23 @@ bool ude_platform_get_time_info(uint32_t *out_utc_epoch, bool *out_rtc_valid)
 
 int ude_platform_get_tz_offset(void)
 {
-    return host_tz_offset_minutes;
+    time_t now;
+    struct tm local_time;
+
+    if (host_tz_overridden)
+        return host_tz_offset_minutes;
+
+    now = time(NULL);
+    if (now != (time_t)-1 && localtime_r(&now, &local_time) != NULL)
+        return (int)(local_time.tm_gmtoff / 60L);
+
+    return 0;
 }
 
 void ude_platform_set_tz_offset(int offset_minutes)
 {
     host_tz_offset_minutes = offset_minutes;
+    host_tz_overridden = true;
 }
 
 bool ude_platform_get_working_directory(char *path, size_t capacity)

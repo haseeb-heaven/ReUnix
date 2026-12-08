@@ -86,7 +86,19 @@ EOF
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${MOTD_TMP}" /etc/motd 0644
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${PROFILE_TMP}" /.profile 0644
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${RC_TMP}" /etc/rc 0644
-rm -f "${MOTD_TMP}" "${PROFILE_TMP}" "${RC_TMP}"
+TZ_TMP=$(mktemp)
+TZ_STR=$(date +%z 2>/dev/null || echo "+0000")
+TZ_OFFSET_MIN=$(echo "${TZ_STR}" | awk '{
+    s = substr($0, 1, 1);
+    h = substr($0, 2, 2) + 0;
+    m = substr($0, 4, 2) + 0;
+    v = h * 60 + m;
+    if (s == "-") v = -v;
+    print v;
+}')
+printf "%s\n" "${TZ_OFFSET_MIN}" > "${TZ_TMP}"
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${TZ_TMP}" /etc/reunix_tz 0644
+rm -f "${MOTD_TMP}" "${PROFILE_TMP}" "${RC_TMP}" "${TZ_TMP}"
 
 echo "Built bootable image: ${OUT_IMG}"
 ls -lh "${OUT_IMG}"
