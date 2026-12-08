@@ -13,6 +13,7 @@ add_executable(ude-tests
     test_platform.c
     test_rtc.c
     test_shell_features.c
+    test_system_experience.c
     test_terminal.c
     test_version.c
     test_windows.c
@@ -41,5 +42,6 @@ add_test(NAME ude-desktop COMMAND ude-tests desktop)
 add_test(NAME ude-platform-file-manager COMMAND ude-tests platform-file-manager)
 add_test(NAME ude-rtc COMMAND ude-tests rtc)
 add_test(NAME ude-shell-features COMMAND ude-tests shell-features)
+add_test(NAME ude-system-experience COMMAND ude-tests system-experience)
 add_test(NAME ude-terminal COMMAND ude-tests terminal)
 add_test(NAME ude-windows COMMAND ude-tests windows)

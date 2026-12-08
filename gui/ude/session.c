@@ -125,8 +125,7 @@ bool ude_session_load(ude_session *session)
             const char *value_cursor = cursor + 10;
             (void)parse_int(&value_cursor, &session->active_workspace);
         } else if (line_length > 6 && strncmp(cursor, "count=", 6) == 0) {
-            const char *value_cursor = cursor + 6;
-            (void)parse_int(&value_cursor, &session->count);
+            /* Window entries below increment session->count from 0. */
         } else if (line_length > 7 && strncmp(cursor, "window=", 7) == 0) {
             int values[11];
             const char *value_cursor = cursor + 7;

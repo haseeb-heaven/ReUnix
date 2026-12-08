@@ -15,6 +15,7 @@ void ude_test_multitasking(void);
 void ude_test_platform_and_file_manager(void);
 void ude_test_rtc(void);
 void ude_test_shell_features(void);
+void ude_test_system_experience(void);
 void ude_test_terminal(void);
 void ude_test_version(void);
 void ude_test_windows(void);
@@ -37,6 +38,7 @@ static const ude_test_entry test_entries[] = {
     {"platform-file-manager", ude_test_platform_and_file_manager},
     {"rtc", ude_test_rtc},
     {"shell-features", ude_test_shell_features},
+    {"system-experience", ude_test_system_experience},
     {"terminal", ude_test_terminal},
     {"version", ude_test_version},
     {"windows", ude_test_windows},
