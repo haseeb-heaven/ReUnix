@@ -86,3 +86,17 @@ for cmd in clear uname; do
     "${ELF2AOUT}" --magic 0407 "${OUT_DIR}/${cmd}.elf" "${OUT_DIR}/${cmd}"
     ls -la "${OUT_DIR}/${cmd}"
 done
+
+for cmd in cut paste head fold fmt xargs dirname printenv strings seq cpio; do
+    cmd_obj="${OBJ_DIR}/user_commands_${cmd}.c.o"
+    ${CC} ${CFLAGS} -c "${ROOT_DIR}/user/commands/${cmd}.c" -o "${cmd_obj}"
+    ${LD} -m elf_i386 -T "${ROOT_DIR}/os/user/linker.ld" -o "${OUT_DIR}/${cmd}.elf" ${RUNTIME_OBJS} "${cmd_obj}"
+    "${ELF2AOUT}" --magic 0407 "${OUT_DIR}/${cmd}.elf" "${OUT_DIR}/${cmd}"
+    ls -la "${OUT_DIR}/${cmd}"
+done
+
+cmd_obj="${OBJ_DIR}/user_commands_compress.c.o"
+${CC} ${CFLAGS} -c "${ROOT_DIR}/user/commands/compress/compress.c" -o "${cmd_obj}"
+${LD} -m elf_i386 -T "${ROOT_DIR}/os/user/linker.ld" -o "${OUT_DIR}/compress.elf" ${RUNTIME_OBJS} "${cmd_obj}"
+"${ELF2AOUT}" --magic 0407 "${OUT_DIR}/compress.elf" "${OUT_DIR}/compress"
+ls -la "${OUT_DIR}/compress"

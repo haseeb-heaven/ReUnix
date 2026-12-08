@@ -624,8 +624,10 @@ int snprintf(char *buffer, size_t capacity, const char *format, ...)
     return result;
 }
 
-static FILE stdout_file = {1, 0};
-static FILE stderr_file = {2, 0};
+static FILE stdin_file = {0, 0, 0};
+static FILE stdout_file = {1, 0, 0};
+static FILE stderr_file = {2, 0, 0};
+FILE *stdin = &stdin_file;
 FILE *stdout = &stdout_file;
 FILE *stderr = &stderr_file;
 
@@ -672,7 +674,93 @@ fopen(const char *path, const char *mode)
     }
     file->fd = fd;
     file->error = 0;
+    file->eof = 0;
     return file;
+}
+
+int printf(const char *format, ...)
+{
+    char buffer[1024];
+    va_list args;
+    int len;
+    va_start(args, format);
+    len = vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+    if (len > 0) {
+        size_t out_len = (size_t)len < sizeof(buffer) ? (size_t)len : sizeof(buffer) - 1U;
+        v7_write(1, buffer, out_len);
+    }
+    return len;
+}
+
+size_t fread(void *ptr, size_t size, size_t count, FILE *stream)
+{
+    size_t total = size * count;
+    size_t done = 0;
+    uint8_t *out = (uint8_t *)ptr;
+    if (stream == NULL || stream->fd < 0 || total == 0) {
+        return 0;
+    }
+    while (done < total) {
+        int n = v7_read(stream->fd, out + done, total - done);
+        if (n < 0) {
+            stream->error = 1;
+            break;
+        }
+        if (n == 0) {
+            stream->eof = 1;
+            break;
+        }
+        done += (size_t)n;
+    }
+    return done / size;
+}
+
+int fgetc(FILE *stream)
+{
+    uint8_t byte = 0;
+    int n;
+    if (stream == NULL || stream->fd < 0) {
+        return EOF;
+    }
+    n = v7_read(stream->fd, &byte, 1);
+    if (n < 0) {
+        stream->error = 1;
+        return EOF;
+    }
+    if (n == 0) {
+        stream->eof = 1;
+        return EOF;
+    }
+    return (int)byte;
+}
+
+int getchar(void)
+{
+    return fgetc(stdin);
+}
+
+char *fgets(char *buf, int size, FILE *stream)
+{
+    int idx = 0;
+    if (buf == NULL || size <= 0 || stream == NULL) {
+        return NULL;
+    }
+    while (idx + 1 < size) {
+        int c = fgetc(stream);
+        if (c == EOF) {
+            break;
+        }
+        buf[idx++] = (char)c;
+        if (c == '\n') {
+            break;
+        }
+    }
+    if (idx == 0) {
+        return NULL;
+    }
+    buf[idx] = '\0';
+    return buf;
 }
 
 size_t fwrite(const void *ptr, size_t size, size_t count, FILE *stream)
@@ -703,6 +791,42 @@ int fputc(int ch, FILE *stream)
     return (int)byte;
 }
 
+int putchar(int ch)
+{
+    return fputc(ch, stdout);
+}
+
+int fputs(const char *s, FILE *stream)
+{
+    size_t len;
+    if (s == NULL || stream == NULL) {
+        return EOF;
+    }
+    len = strlen(s);
+    if (len == 0) {
+        return 0;
+    }
+    return fwrite(s, 1, len, stream) == len ? 0 : EOF;
+}
+
+int puts(const char *s)
+{
+    if (fputs(s, stdout) == EOF) {
+        return EOF;
+    }
+    return fputc('\n', stdout) == EOF ? EOF : 0;
+}
+
+int ferror(FILE *stream)
+{
+    return stream != NULL ? stream->error : 1;
+}
+
+int feof(FILE *stream)
+{
+    return stream != NULL ? stream->eof : 1;
+}
+
 int fclose(FILE *stream)
 {
     int fd;
@@ -710,7 +834,7 @@ int fclose(FILE *stream)
         return -1;
     }
     fd = stream->fd;
-    if (stream != &stdout_file && stream != &stderr_file) {
+    if (stream != &stdin_file && stream != &stdout_file && stream != &stderr_file) {
         free(stream);
     }
     return v7_close(fd);

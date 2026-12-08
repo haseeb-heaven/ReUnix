@@ -11,18 +11,30 @@
 typedef struct v7_file {
     int fd;
     int error;
+    int eof;
 } FILE;
 
+extern FILE *stdin;
 extern FILE *stdout;
 extern FILE *stderr;
 
 int vsnprintf(char *buffer, size_t capacity, const char *format, va_list args);
 int snprintf(char *buffer, size_t capacity, const char *format, ...);
+int printf(const char *format, ...);
 int fprintf(FILE *stream, const char *format, ...);
 
 FILE *fopen(const char *path, const char *mode);
+size_t fread(void *ptr, size_t size, size_t count, FILE *stream);
 size_t fwrite(const void *ptr, size_t size, size_t count, FILE *stream);
+int fgetc(FILE *stream);
+int getchar(void);
+char *fgets(char *buf, int size, FILE *stream);
 int fputc(int ch, FILE *stream);
+int putchar(int ch);
+int fputs(const char *s, FILE *stream);
+int puts(const char *s);
+int ferror(FILE *stream);
+int feof(FILE *stream);
 int fclose(FILE *stream);
 
 #endif

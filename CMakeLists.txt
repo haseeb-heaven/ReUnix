@@ -60,6 +60,7 @@ add_executable(v7fs_tool
 )
 
 add_subdirectory(gui/ude)
+add_subdirectory(user/commands)
 
 enable_testing()
 add_subdirectory(tests/ude)
@@ -67,6 +68,9 @@ add_subdirectory(tests/vendor)
 add_subdirectory(tests/tools)
 
 add_test(NAME reunix-info-smoke COMMAND reunix-info)
+add_test(NAME v10-userland-commands
+    COMMAND /bin/sh "${CMAKE_SOURCE_DIR}/tests/commands/test_v10_commands.sh"
+            "${CMAKE_BINARY_DIR}/user/commands")
 
 if(REUNIX_ENABLE_COVERAGE)
     set(REUNIX_COVERAGE_DIR "${CMAKE_BINARY_DIR}/coverage")
