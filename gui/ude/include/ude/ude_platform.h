@@ -47,6 +47,11 @@ typedef struct ude_system_information {
     char login_name[64];
     uint32_t user_identifier;
     uint64_t total_memory_bytes;
+    uint64_t detected_memory_bytes;
+    uint64_t free_memory_bytes;
+    uint64_t used_memory_bytes;
+    uint64_t reserved_memory_bytes;
+    bool memory_stats_available;
 } ude_system_information;
 
 const char *ude_platform_name(void);

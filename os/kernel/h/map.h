@@ -2,8 +2,8 @@
 
 struct map
 {
-	short	m_size;
-	unsigned short m_addr;
+	unsigned int m_size;
+	unsigned int m_addr;
 };
 
 struct map coremap[CMAPSIZ];	/* space for core allocation */

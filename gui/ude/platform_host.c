@@ -669,8 +669,11 @@ bool ude_platform_get_system_information(ude_system_information *information)
 
     page_count = sysconf(_SC_PHYS_PAGES);
     page_size = sysconf(_SC_PAGE_SIZE);
-    if (page_count > 0 && page_size > 0)
+    if (page_count > 0 && page_size > 0) {
         information->total_memory_bytes = (uint64_t)page_count * (uint64_t)page_size;
+        information->detected_memory_bytes = information->total_memory_bytes;
+        information->memory_stats_available = true;
+    }
 
     return true;
 }

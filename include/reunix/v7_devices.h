@@ -23,6 +23,7 @@ typedef int8_t reunix_i8;
 
 #define REUNIX_FB_IOCTL_GET_INFO 0x5201
 #define REUNIX_FB_IOCTL_BLIT_RECT 0x5202
+#define REUNIX_FB_IOCTL_GET_MEM_INFO 0x5203
 
 #define REUNIX_KBD_MOD_SHIFT 0x01U
 #define REUNIX_KBD_MOD_CTRL 0x02U
@@ -56,6 +57,15 @@ struct reunix_kbd_event {
     reunix_u8 ascii;
     reunix_u8 pressed;
     reunix_u8 modifiers;
+};
+
+struct reunix_mem_info {
+    reunix_u32 page_size;
+    reunix_u32 detected_pages;
+    reunix_u32 usable_pages;
+    reunix_u32 free_pages;
+    reunix_u32 used_pages;
+    reunix_u32 reserved_pages;
 };
 
 #endif

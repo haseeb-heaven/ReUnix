@@ -14,8 +14,15 @@
 #include "../h/map.h"
 #include "../h/reg.h"
 #include "../h/buf.h"
+#include "reunix/mem_discovery.h"
 
 extern int kend, phymem;
+extern unsigned int extra_core_pts, e820_count;
+extern struct reunix_e820_entry e820_entries[REUNIX_E820_MAX_ENTRIES];
+
+unsigned int reunix_mem_detected_pages = 0U;
+unsigned int reunix_mem_usable_pages = 0U;
+unsigned int reunix_mem_reserved_pages = 0U;
 
 /*
  * Icode is the hex bootstrap
@@ -41,24 +48,44 @@ int	szicode = sizeof(icode);
  */
 void startup(void)
 {
-	register int i;
 	int j;
+	struct reunix_mem_region reserved[3];
+	struct reunix_mem_discovery_result mem_res;
 
         outb(0x3f2, 0xc); /* XXX turn floppy drive motor off */
 	printf("Thompson-Ritchie Kernel -- ReUnix\n");
 
 	/*
-	 * free all of core
+	 * free all verified usable core pages, excluding kernel, BIOS/VGA hole,
+	 * and extra core page tables placed at 0x100000 (page 256).
 	 */
 	j = btoc(kend) + 10;
-	for (i = 1; i < phymem; i++) {
-		if ((i >= 16 && i < j) || (i >= 160 && i < 256))
-			continue;
-		maxmem++;
-		mfree(coremap, 1, i);
+	reserved[0].start_page = 16U;
+	reserved[0].page_count = j > 16 ? (unsigned int)(j - 16) : 0U;
+	reserved[1].start_page = 160U;
+	reserved[1].page_count = 96U;
+	reserved[2].start_page = 256U;
+	reserved[2].page_count = extra_core_pts;
+
+	reunix_mem_discover(e820_entries, e820_count, (unsigned int)phymem,
+			    reserved, 3U, &mem_res);
+
+	for (unsigned int r = 0U; r < mem_res.region_count; r++) {
+		mfree(coremap, (int)mem_res.regions[r].page_count,
+		      (int)mem_res.regions[r].start_page);
 	}
-	printf("mem = %D\n", ctob((long)maxmem));
-	if(MAXMEM < maxmem)
+
+	reunix_mem_detected_pages = mem_res.detected_pages;
+	reunix_mem_usable_pages = mem_res.usable_pages;
+	reunix_mem_reserved_pages = mem_res.reserved_pages;
+	maxmem = (int)mem_res.usable_pages;
+
+	printf("mem = %u KiB (detected=%u MiB, usable=%u MiB, reserved=%u MiB)\n",
+	       mem_res.usable_pages * 4U,
+	       mem_res.detected_pages >> 8,
+	       mem_res.usable_pages >> 8,
+	       mem_res.reserved_pages >> 8);
+	if (MAXMEM < maxmem)
 		maxmem = MAXMEM;
 	mfree(swapmap, nswap, 1);
 	swplo--;

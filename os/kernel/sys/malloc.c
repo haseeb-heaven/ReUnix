@@ -21,17 +21,19 @@ int malloc(struct map *mp, int size)
 	register unsigned int a;
 	register struct map *bp;
 
+	if (size <= 0)
+		return(0);
 	for (bp=mp; bp->m_size; bp++) {
-		if (bp->m_size >= size) {
+		if (bp->m_size >= (unsigned int)size) {
 			a = bp->m_addr;
-			bp->m_addr += size;
-			if ((bp->m_size -= size) == 0) {
+			bp->m_addr += (unsigned int)size;
+			if ((bp->m_size -= (unsigned int)size) == 0) {
 				do {
 					bp++;
 					(bp-1)->m_addr = bp->m_addr;
-				} while ((bp-1)->m_size = bp->m_size);
+				} while (((bp-1)->m_size = bp->m_size));
 			}
-			return(a);
+			return((int)a);
 		}
 	}
 	return(0);
@@ -47,15 +49,19 @@ void mfree(struct map *mp, int size, register int a)
 {
 	register struct map *bp;
 	register unsigned int t;
+	register unsigned int ua = (unsigned int)a;
+	register unsigned int usize = (unsigned int)size;
 
+	if (size <= 0)
+		return;
 	if ((bp = mp)==coremap && runin) {
 		runin = 0;
 		wakeup((caddr_t)&runin);	/* Wake scheduler when freeing core */
 	}
-	for (; bp->m_addr<=a && bp->m_size!=0; bp++);
-	if (bp>mp && (bp-1)->m_addr+(bp-1)->m_size == a) {
-		(bp-1)->m_size += size;
-		if (a+size == bp->m_addr) {
+	for (; bp->m_addr<=ua && bp->m_size!=0; bp++);
+	if (bp>mp && (bp-1)->m_addr+(bp-1)->m_size == ua) {
+		(bp-1)->m_size += usize;
+		if (ua+usize == bp->m_addr) {
 			(bp-1)->m_size += bp->m_size;
 			while (bp->m_size) {
 				bp++;
@@ -64,18 +70,18 @@ void mfree(struct map *mp, int size, register int a)
 			}
 		}
 	} else {
-		if (a+size == bp->m_addr && bp->m_size) {
-			bp->m_addr -= size;
-			bp->m_size += size;
-		} else if (size) {
+		if (ua+usize == bp->m_addr && bp->m_size) {
+			bp->m_addr -= usize;
+			bp->m_size += usize;
+		} else if (usize) {
 			do {
 				t = bp->m_addr;
-				bp->m_addr = a;
-				a = t;
+				bp->m_addr = ua;
+				ua = t;
 				t = bp->m_size;
-				bp->m_size = size;
+				bp->m_size = usize;
 				bp++;
-			} while (size = t);
+			} while ((usize = t));
 		}
 	}
 }

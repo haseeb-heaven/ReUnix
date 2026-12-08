@@ -39,6 +39,48 @@ _start:
 // We start off in real mode
 .code16
 
+	mov	%cs,%ax
+	mov	%ax,%ds
+	mov	%ax,%es
+	xor	%ebx,%ebx
+	movl	$0,(e820_count-_start)
+	lea	(e820_entries-_start),%di
+1:
+	mov	$0xe820,%eax
+	mov	$24,%ecx
+	mov	$0x534d4150,%edx
+	movl	$1,%es:20(%di)
+	int	$0x15
+	jc	2f
+	cmp	$0x534d4150,%eax
+	jne	2f
+	add	$24,%di
+	incl	(e820_count-_start)
+	cmpl	$32,(e820_count-_start)
+	jae	2f
+	test	%ebx,%ebx
+	jnz	1b
+2:
+	cmpl	$0,(e820_count-_start)
+	jne	3f
+	// Fallback: BIOS INT 0x15 AH=0x88 (extended KB above 1 MiB)
+	mov	$0x88,%ah
+	int	$0x15
+	jc	3f
+	movzwl	%ax,%eax
+	shl	$10,%eax
+	movl	$0,(e820_entries-_start)
+	movl	$0,(e820_entries-_start+4)
+	movl	$0xa0000,(e820_entries-_start+8)
+	movl	$0,(e820_entries-_start+12)
+	movl	$1,(e820_entries-_start+16)
+	movl	$0x100000,(e820_entries-_start+24)
+	movl	$0,(e820_entries-_start+28)
+	movl	%eax,(e820_entries-_start+32)
+	movl	$0,(e820_entries-_start+36)
+	movl	$1,(e820_entries-_start+40)
+	movl	$2,(e820_count-_start)
+3:
 	cli
 	cs lgdt gdtd-_start
 	mov	%cr0,%eax
@@ -89,9 +131,41 @@ _start:
 	movb	$0xdf,%al		// Enable A20
 	outb	%al,$0x60
 
-// Determine installed memory, taking first megabyte on trust
-// We currently make use of up to 16M
+// Determine installed memory from BIOS E820 (direct-map cap 1020 MiB = 261120 pages),
+// falling back to the legacy 16 MiB probe only if E820 returned 0 entries.
 
+	mov	(e820_count-KA),%ecx
+	test	%ecx,%ecx
+	jz	4f
+	lea	(e820_entries-KA),%esi
+	xor	%ebx,%ebx		// highest usable page < 261120
+5:
+	cmpl	$1,16(%esi)		// type == USABLE?
+	jne	6f
+	mov	8(%esi),%eax		// length low
+	mov	12(%esi),%edx		// length high
+	add	0(%esi),%eax		// end low = base_lo + len_lo
+	adc	4(%esi),%edx		// end high = base_hi + len_hi + carry
+	jc	7f			// >= 4 GiB -> cap at 261120
+	test	%edx,%edx
+	jnz	7f			// >= 4 GiB -> cap at 261120
+	shr	$PGSH,%eax		// end_page
+	cmp	$261120,%eax
+	jbe	8f
+7:
+	mov	$261120,%eax
+8:
+	cmp	%ebx,%eax
+	jbe	6f
+	mov	%eax,%ebx
+6:
+	add	$24,%esi
+	loop	5b
+	cmp	$256,%ebx
+	jb	4f
+	mov	%ebx,(phymem-KA)
+	jmp	9f
+4:
 	mov	$0x100000,%edi
 	mov	$0x5aa5a55a,%eax
 	mov	$0xa55a5aa5,%edx
@@ -114,6 +188,21 @@ _start:
 	sub	%ecx,%eax
 	add	$256,%eax
 	mov	%eax,phymem-KA
+9:
+	// Compute extra core page tables needed above the first 16 MiB (4 PTs)
+	mov	(phymem-KA),%eax
+	add	$1023,%eax
+	shr	$10,%eax
+	cmp	$4,%eax
+	jae	10f
+	mov	$4,%eax
+10:
+	cmp	$255,%eax
+	jbe	11f
+	mov	$255,%eax
+11:
+	sub	$4,%eax
+	mov	%eax,(extra_core_pts-KA)
 
 // Pages are allocated as follows:
 //     0    page directory
@@ -168,6 +257,38 @@ _start:
 	stosl
 	add	$PGSZ,%eax
 	loop	1b
+
+// Set up extra core page tables at 0x100000 (1 MiB) for RAM above 16 MiB
+	mov	(extra_core_pts-KA),%ecx
+	test	%ecx,%ecx
+	jz	12f
+	push	%ecx
+	// Zero extra_core_pts * 4096 bytes at 0x100000
+	mov	$0x100000,%edi
+	shl	$10,%ecx		// dwords = extra_core_pts * 1024
+	xor	%eax,%eax
+	rep stosl
+	pop	%ecx
+
+	// Install PDEs 260 .. 260 + extra_core_pts - 1
+	lea	(260*4)(%ebx),%edi
+	mov	$0x100003,%eax
+	push	%ecx
+13:
+	stosl
+	add	$PGSZ,%eax
+	loop	13b
+	pop	%ecx
+
+	// Fill PTEs starting at physical 0x01000000 (16 MiB)
+	mov	$0x100000,%edi
+	shl	$10,%ecx		// PTE count = extra_core_pts * 1024
+	mov	$0x01000003,%eax
+14:
+	stosl
+	add	$PGSZ,%eax
+	loop	14b
+12:
 
 // Set up kernel page table
 
@@ -955,6 +1076,15 @@ kend:	.long 0
 
 .globl	phymem
 phymem:	.long 0
+
+.globl	extra_core_pts
+extra_core_pts: .long 0
+
+.globl	e820_count
+e820_count: .long 0
+
+.globl	e820_entries
+e820_entries: .space 32*24
 
 .globl	u
 .set	u,U

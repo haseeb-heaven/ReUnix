@@ -1,6 +1,7 @@
 /* ReUnix project code; not part of original Research Unix V7. */
 
 #include "ude/ude_platform.h"
+#include "reunix/v7_devices.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -480,6 +481,9 @@ void ude_platform_process_close(ude_process *process)
 
 bool ude_platform_get_system_information(ude_system_information *information)
 {
+    int fb_fd;
+    struct reunix_mem_info minfo;
+
     if (information == NULL) {
         return false;
     }
@@ -489,7 +493,25 @@ bool ude_platform_get_system_information(ude_system_information *information)
     snprintf(information->machine, sizeof(information->machine), "i386");
     snprintf(information->login_name, sizeof(information->login_name), "%s", active_user_name);
     information->user_identifier = (uint32_t)v7_getuid();
-    information->total_memory_bytes = 14016512ULL;
+
+    fb_fd = v7_open("/dev/fb0", V7_O_RDONLY);
+    if (fb_fd >= 0) {
+        memset(&minfo, 0, sizeof(minfo));
+        if (v7_ioctl(fb_fd, REUNIX_FB_IOCTL_GET_MEM_INFO, &minfo) == 0 && minfo.page_size > 0U) {
+            information->detected_memory_bytes =
+                (uint64_t)minfo.detected_pages * (uint64_t)minfo.page_size;
+            information->total_memory_bytes =
+                (uint64_t)minfo.usable_pages * (uint64_t)minfo.page_size;
+            information->free_memory_bytes =
+                (uint64_t)minfo.free_pages * (uint64_t)minfo.page_size;
+            information->used_memory_bytes =
+                (uint64_t)minfo.used_pages * (uint64_t)minfo.page_size;
+            information->reserved_memory_bytes =
+                (uint64_t)minfo.reserved_pages * (uint64_t)minfo.page_size;
+            information->memory_stats_available = true;
+        }
+        v7_close(fb_fd);
+    }
     return true;
 }
 

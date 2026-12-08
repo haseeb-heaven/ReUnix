@@ -9,6 +9,7 @@ void ude_test_compositor(void);
 void ude_test_desktop(void);
 void ude_test_end_to_end(void);
 void ude_test_framebuffer(void);
+void ude_test_mem_discovery(void);
 void ude_test_platform_and_file_manager(void);
 void ude_test_terminal(void);
 void ude_test_version(void);
@@ -26,6 +27,7 @@ static const ude_test_entry test_entries[] = {
     {"desktop", ude_test_desktop},
     {"end-to-end", ude_test_end_to_end},
     {"framebuffer", ude_test_framebuffer},
+    {"mem-discovery", ude_test_mem_discovery},
     {"platform-file-manager", ude_test_platform_and_file_manager},
     {"terminal", ude_test_terminal},
     {"version", ude_test_version},

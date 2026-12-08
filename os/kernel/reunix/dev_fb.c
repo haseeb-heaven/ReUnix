@@ -9,7 +9,12 @@
 #include "../h/dir.h"
 #include "../h/user.h"
 #include "../h/buf.h"
+#include "../h/map.h"
 #include "reunix/v7_devices.h"
+
+extern unsigned int reunix_mem_detected_pages;
+extern unsigned int reunix_mem_usable_pages;
+extern unsigned int reunix_mem_reserved_pages;
 
 #define PCI_CONFIG_ADDR_PORT 0x0cf8
 #define PCI_CONFIG_DATA_PORT 0x0cfc
@@ -253,6 +258,30 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
                 u.u_error = EFAULT;
                 return 0;
             }
+        }
+        return 0;
+    }
+
+    if (cmd == REUNIX_FB_IOCTL_GET_MEM_INFO) {
+        struct reunix_mem_info minfo;
+        reunix_u32 free_pages = 0U;
+        int saved_ipl = spl7();
+
+        for (int i = 0; i < CMAPSIZ && coremap[i].m_size != 0U; i++) {
+            free_pages += coremap[i].m_size;
+        }
+        splx(saved_ipl);
+
+        minfo.page_size = 4096U;
+        minfo.detected_pages = reunix_mem_detected_pages;
+        minfo.usable_pages = reunix_mem_usable_pages;
+        minfo.free_pages = free_pages;
+        minfo.used_pages = reunix_mem_usable_pages > free_pages
+                               ? reunix_mem_usable_pages - free_pages
+                               : 0U;
+        minfo.reserved_pages = reunix_mem_reserved_pages;
+        if (copyout((caddr_t)&minfo, addr, sizeof(minfo)) < 0) {
+            u.u_error = EFAULT;
         }
         return 0;
     }

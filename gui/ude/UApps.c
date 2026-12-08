@@ -366,16 +366,45 @@ static void sysmon_draw(ude_window *window, ude_framebuffer *framebuffer, ude_re
     ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 84, buf,
                      (ude_color){28, 34, 44}, 1, content_area);
 
-    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 112,
-                     "Physical Memory (14.0 MB):", (ude_color){60, 70, 84}, 1, content_area);
-    ude_fb_fill_rect(framebuffer, ude_rect_make(content_area.x + 16, content_area.y + 130, bar_w, 18),
-                     (ude_color){216, 224, 236});
-    ude_fb_fill_rect(framebuffer,
-                     ude_rect_make(content_area.x + 16, content_area.y + 130, (bar_w * 42) / 100, 18),
-                     (ude_color){34, 197, 94});
-    ude_fb_draw_outline(framebuffer,
-                        ude_rect_make(content_area.x + 16, content_area.y + 130, bar_w, 18), 1,
-                        (ude_color){110, 124, 140});
+    if (info.memory_stats_available && info.total_memory_bytes > 0ULL) {
+        uint32_t det_mib = (uint32_t)(info.detected_memory_bytes >> 20);
+        uint32_t use_mib = (uint32_t)(info.total_memory_bytes >> 20);
+        uint32_t used_mib = (uint32_t)(info.used_memory_bytes >> 20);
+        uint32_t free_mib = (uint32_t)(info.free_memory_bytes >> 20);
+        uint32_t res_mib = (uint32_t)(info.reserved_memory_bytes >> 20);
+        uint32_t total_k = (uint32_t)(info.total_memory_bytes >> 10);
+        uint32_t used_k = (uint32_t)(info.used_memory_bytes >> 10);
+        int fill_w = 0;
+
+        snprintf(buf, sizeof(buf), "RAM: Detected %u MiB | Usable %u MiB", det_mib, use_mib);
+        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 106, buf,
+                         (ude_color){60, 70, 84}, 1, content_area);
+        snprintf(buf, sizeof(buf), "Used %u MiB | Free %u MiB | Reserved %u MiB",
+                 used_mib, free_mib, res_mib);
+        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 122, buf,
+                         (ude_color){60, 70, 84}, 1, content_area);
+        if (total_k > 0U) {
+            fill_w = (int)((used_k * (uint32_t)bar_w) / total_k);
+            if (fill_w > bar_w) {
+                fill_w = bar_w;
+            }
+        }
+        ude_fb_fill_rect(framebuffer,
+                         ude_rect_make(content_area.x + 16, content_area.y + 140, bar_w, 16),
+                         (ude_color){216, 224, 236});
+        if (fill_w > 0) {
+            ude_fb_fill_rect(framebuffer,
+                             ude_rect_make(content_area.x + 16, content_area.y + 140, fill_w, 16),
+                             (ude_color){34, 197, 94});
+        }
+        ude_fb_draw_outline(framebuffer,
+                            ude_rect_make(content_area.x + 16, content_area.y + 140, bar_w, 16), 1,
+                            (ude_color){110, 124, 140});
+    } else {
+        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 112,
+                         "Physical Memory: Unavailable", (ude_color){180, 60, 60}, 1,
+                         content_area);
+    }
 }
 
 bool ude_app_open_sysmon(ude_window_manager *manager, const char *active_user,
