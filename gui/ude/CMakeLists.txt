@@ -17,6 +17,7 @@ target_include_directories(ude_core PUBLIC
 
 add_library(ude_host STATIC
     UApps.c
+    UGames.c
     catalog.c
     desktop.c
     devices.c

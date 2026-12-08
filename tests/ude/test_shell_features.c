@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "test_harness.h"
+#include "ude/UGames.h"
 #include "ude/ude_desktop.h"
 #include "ude/ude_fb.h"
 #include "ude/ude_notification.h"
@@ -132,6 +133,63 @@ void ude_test_shell_features(void)
     /* Utilities app: open and render native C output */
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER));
     ude_desktop_render(&desktop);
+
+    /* Paint: maximize + Save/Open dialog round-trip */
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_PAINT));
+    {
+        ude_window *pwin = ude_wm_window_by_title(&desktop.window_manager, "Unix - Paint");
+        ude_rect area;
+        ude_event click;
+        const char *save_path = "/tmp/reunix_test_paint.ppm";
+        UDE_CHECK(pwin != NULL);
+        UDE_CHECK(ude_wm_maximize_window(&desktop.window_manager, pwin));
+        ude_desktop_render(&desktop);
+        area = ude_wm_window_content_area(pwin);
+
+        /* Click Save button (area.x + 330, area.y + 12) */
+        click = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, area.x + 330, area.y + 12,
+                                     UDE_MOUSE_BUTTON_LEFT);
+        UDE_CHECK(pwin->handle_event(pwin, &click, pwin->application_context));
+        /* Clear default path with Backspace x 24, type save_path, press Enter */
+        for (int b = 0; b < 32; b++) {
+            ude_event bs = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_BACKSPACE, '\b', 0);
+            pwin->handle_event(pwin, &bs, pwin->application_context);
+        }
+        for (const char *p = save_path; *p != '\0'; p++) {
+            ude_event ch = ude_event_make_key(UDE_EVENT_KEY_DOWN, *p, *p, 0);
+            pwin->handle_event(pwin, &ch, pwin->application_context);
+        }
+        {
+            ude_event ent = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\n', 0);
+            UDE_CHECK(pwin->handle_event(pwin, &ent, pwin->application_context));
+        }
+
+        /* Click Open button (area.x + 280, area.y + 12), press Enter to reload */
+        click = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, area.x + 280, area.y + 12,
+                                     UDE_MOUSE_BUTTON_LEFT);
+        UDE_CHECK(pwin->handle_event(pwin, &click, pwin->application_context));
+        {
+            ude_event ent = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\n', 0);
+            UDE_CHECK(pwin->handle_event(pwin, &ent, pwin->application_context));
+        }
+        ude_desktop_render(&desktop);
+    }
+
+    /* All 8 Research Unix V7 games in GUI + Games Hub */
+    {
+        static const char *const games[8] = {
+            "arithmetic", "backgammon", "chess", "fish",
+            "fortune", "hangman", "quiz", "wump"
+        };
+        UDE_CHECK(ude_game_is_supported("/usr/games/chess"));
+        UDE_CHECK(!ude_game_is_supported("/bin/ls"));
+        UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_GAMES));
+        ude_desktop_render(&desktop);
+        for (int gi = 0; gi < 8; gi++) {
+            UDE_CHECK(ude_game_open_gui(&desktop.window_manager, games[gi]));
+            ude_desktop_render(&desktop);
+        }
+    }
 
     /* Direct Nuklear overlay controller smoke test */
     {

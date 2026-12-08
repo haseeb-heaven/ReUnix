@@ -33,6 +33,7 @@ C_SRCS="
 os/user/v7_libc.c
 os/user/ude_main.c
 gui/ude/UApps.c
+gui/ude/UGames.c
 gui/ude/catalog.c
 gui/ude/compositor.c
 gui/ude/desktop.c

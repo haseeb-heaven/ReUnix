@@ -35,6 +35,8 @@ static const ude_app_catalog_entry catalog_entries[] = {
      UDE_DESKTOP_ACTION_OPEN_DEVICES, false},
     {15, "Nuklear Studio", "UNuklear", "Utilities", "Nk", {0x14, 0xb8, 0xa6},
      UDE_DESKTOP_ACTION_OPEN_NUKLEAR, false},
+    {16, "Games", "Games", "Games", "Gm", {0xa8, 0x55, 0xf7},
+     UDE_DESKTOP_ACTION_OPEN_GAMES, false},
 };
 
 const ude_app_catalog_entry *ude_catalog_entries(void)

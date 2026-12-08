@@ -15,6 +15,7 @@ override CPPFLAGS += -DREUNIX_SOURCE_ROOT=\"$(CURDIR)\"
 
 UDE_CORE_SOURCES := \
 	gui/ude/UApps.c \
+	gui/ude/UGames.c \
 	gui/ude/catalog.c \
 	gui/ude/compositor.c \
 	gui/ude/desktop.c \

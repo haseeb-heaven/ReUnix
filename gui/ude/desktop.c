@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "ude/UApps.h"
+#include "ude/UGames.h"
 #include "ude/UEditor.h"
 #include "ude/UFiles.h"
 #include "ude/ude_font.h"
@@ -73,6 +74,8 @@ static const ude_app_catalog_entry ude_start_menu_fallback[] = {
      UDE_DESKTOP_ACTION_OPEN_SETTINGS, false},
     {0, "Nuklear Studio", "UNuklear", "Utilities", "Nk", {0x14, 0xb8, 0xa6},
      UDE_DESKTOP_ACTION_OPEN_NUKLEAR, false},
+    {0, "Games", "Games", "Games", "Gm", {0xa8, 0x55, 0xf7},
+     UDE_DESKTOP_ACTION_OPEN_GAMES, false},
     {0, "Sign Out / Lock", "Lock", "System", "@|", {0xdc, 0x26, 0x26},
      UDE_DESKTOP_ACTION_SIGN_OUT, false},
 };
@@ -300,6 +303,7 @@ taskbar_window_button_rect(const ude_desktop *desktop, int visible_slot)
 }
 
 static void desktop_save_user_prefs(const ude_desktop *desktop);
+static bool open_file_as_gui(void *context, const char *path);
 
 static void desktop_close_all_windows(ude_desktop *desktop)
 {
@@ -315,6 +319,7 @@ static void desktop_close_all_windows(ude_desktop *desktop)
     ude_editor_window_reset();
     ude_terminal_window_reset();
     ude_fileman_window_reset();
+    ude_fileman_window_set_gui_callback(open_file_as_gui, desktop);
     ude_clipboard_set("");
 }
 
@@ -503,6 +508,22 @@ static bool open_file_from_fileman(void *context, const char *path)
     snprintf(cmd, sizeof(cmd), "ls -l %s", path);
     return ude_terminal_window_run_command(&desktop->window_manager,
                                            desktop->working_directory, cmd);
+}
+
+static bool open_file_as_gui(void *context, const char *path)
+{
+    ude_desktop *desktop = (ude_desktop *)context;
+    if (desktop == NULL || path == NULL) {
+        return false;
+    }
+    if (ude_game_is_supported(path)) {
+        return ude_game_open_gui(&desktop->window_manager, path);
+    }
+    if (has_suffix_ci(path, ".ppm") || has_suffix_ci(path, ".pbm") ||
+        has_suffix_ci(path, ".pgm") || has_suffix_ci(path, ".bmp")) {
+        return ude_app_open_image_viewer(&desktop->window_manager, path);
+    }
+    return ude_editor_window_open(&desktop->window_manager, path);
 }
 
 static bool app_launch_bridge(void *context, int action_id, const char *argument)
@@ -1795,6 +1816,7 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
 
     ude_terminal_window_reset();
     ude_fileman_window_reset();
+    ude_fileman_window_set_gui_callback(open_file_as_gui, desktop);
     ude_editor_window_reset();
     ude_apps_reset();
 
@@ -1814,6 +1836,8 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
                      UDE_DESKTOP_ACTION_OPEN_SETTINGS);
     add_desktop_icon(desktop, "UNuklear", "Nk", (ude_color){0x14, 0xb8, 0xa6},
                      UDE_DESKTOP_ACTION_OPEN_NUKLEAR);
+    add_desktop_icon(desktop, "Games", "Gm", (ude_color){0xa8, 0x55, 0xf7},
+                     UDE_DESKTOP_ACTION_OPEN_GAMES);
     snprintf(desktop->trash_directory, sizeof(desktop->trash_directory), "/tmp/trash_root");
     ude_trash_set_directory(desktop->trash_directory);
 }
@@ -2274,6 +2298,8 @@ bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
             return true;
         }
     }
+    case UDE_DESKTOP_ACTION_OPEN_GAMES:
+        return ude_app_open_games(&desktop->window_manager, app_launch_bridge, desktop);
     case UDE_DESKTOP_ACTION_TOGGLE_THEME:
         if (desktop->theme == ude_theme_dark()) {
             ude_desktop_set_theme(desktop, ude_theme_light());

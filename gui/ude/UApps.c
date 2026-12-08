@@ -189,7 +189,16 @@ calc_btn_rect(ude_rect content_area, int index)
 {
     int col = index % 4;
     int row = index / 4;
-    return ude_rect_make(content_area.x + 12 + col * 54, content_area.y + 52 + row * 40, 48, 34);
+    int bw = (content_area.width - 42) / 4;
+    int bh = (content_area.height - 82) / 4;
+    if (bw < 40) {
+        bw = 40;
+    }
+    if (bh < 28) {
+        bh = 28;
+    }
+    return ude_rect_make(content_area.x + 12 + col * (bw + 6),
+                         content_area.y + 52 + row * (bh + 6), bw, bh);
 }
 
 static void calc_apply_op(calc_state *c, char op)
@@ -267,7 +276,8 @@ static void calc_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect
         ude_fb_fill_rect(framebuffer, b,
                          is_op ? (ude_color){42, 116, 176} : (ude_color){216, 224, 236});
         ude_fb_draw_outline(framebuffer, b, 1, (ude_color){120, 134, 150});
-        ude_fb_draw_text(framebuffer, b.x + 19, b.y + 12, calc_buttons[i],
+        ude_fb_draw_text(framebuffer, b.x + (b.width - 8) / 2, b.y + (b.height - 10) / 2,
+                         calc_buttons[i],
                          is_op ? (ude_color){255, 255, 255} : (ude_color){24, 32, 44}, 1, b);
     }
 }
@@ -1142,6 +1152,8 @@ typedef struct paint_state {
     int color_index;
     char save_dir[UDE_PATH_CAPACITY];
     char status[64];
+    int dialog_mode; /* 0 = none, 1 = open, 2 = save */
+    char dialog_path[UDE_PATH_CAPACITY];
 } paint_state;
 
 static paint_state paint_ctx;
@@ -1151,45 +1163,187 @@ static void paint_clear_canvas(void)
     memset(paint_ctx.pixels, 255, sizeof(paint_ctx.pixels));
 }
 
+static bool paint_save_ppm(const char *path)
+{
+    char err[UDE_ERROR_CAPACITY] = {0};
+    char header[32];
+    int hlen = snprintf(header, sizeof(header), "P6\n%d %d\n255\n", PAINT_W, PAINT_H);
+    char *ppm_buf = (char *)malloc(32U + sizeof(paint_ctx.pixels));
+    bool ok = false;
+
+    if (ppm_buf != NULL && hlen > 0) {
+        memcpy(ppm_buf, header, (size_t)hlen);
+        memcpy(ppm_buf + hlen, paint_ctx.pixels, sizeof(paint_ctx.pixels));
+        ok = ude_platform_write_file(path, ppm_buf, (size_t)hlen + sizeof(paint_ctx.pixels),
+                                     err, sizeof(err));
+        snprintf(paint_ctx.status, sizeof(paint_ctx.status), ok ? "Saved %s" : "Save failed", path);
+    } else {
+        snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Out of memory");
+    }
+    free(ppm_buf);
+    return ok;
+}
+
+static bool paint_load_ppm(const char *path)
+{
+    char err[UDE_ERROR_CAPACITY] = {0};
+    size_t max_len = 64U + sizeof(paint_ctx.pixels);
+    char *buf = (char *)malloc(max_len);
+    size_t len = 0;
+    size_t pos = 0;
+    int w = 0;
+    int h = 0;
+    int maxv = 0;
+
+    if (buf == NULL) {
+        snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Out of memory");
+        return false;
+    }
+    if (!ude_platform_read_file(path, buf, max_len, &len, err, sizeof(err)) || len < 11) {
+        free(buf);
+        snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Open failed");
+        return false;
+    }
+    if (buf[0] != 'P' || buf[1] != '6') {
+        free(buf);
+        snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Not a P6 PPM");
+        return false;
+    }
+    pos = 2;
+    for (int token = 0; token < 3; token++) {
+        int val = 0;
+        while (pos < len && (buf[pos] == ' ' || buf[pos] == '\n' || buf[pos] == '\r' ||
+                             buf[pos] == '\t' || buf[pos] == '#')) {
+            if (buf[pos] == '#') {
+                while (pos < len && buf[pos] != '\n') {
+                    pos++;
+                }
+            } else {
+                pos++;
+            }
+        }
+        while (pos < len && buf[pos] >= '0' && buf[pos] <= '9') {
+            val = val * 10 + (buf[pos] - '0');
+            pos++;
+        }
+        if (token == 0) {
+            w = val;
+        } else if (token == 1) {
+            h = val;
+        } else {
+            maxv = val;
+        }
+    }
+    if (pos < len) {
+        pos++;
+    }
+    if (w <= 0 || h <= 0 || maxv <= 0 || pos >= len) {
+        free(buf);
+        snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Invalid PPM header");
+        return false;
+    }
+    paint_clear_canvas();
+    for (int py = 0; py < PAINT_H; py++) {
+        int sy = py * h / PAINT_H;
+        for (int px = 0; px < PAINT_W; px++) {
+            int sx = px * w / PAINT_W;
+            size_t soff = pos + ((size_t)sy * (size_t)w + (size_t)sx) * 3U;
+            size_t doff = ((size_t)py * PAINT_W + (size_t)px) * 3U;
+            if (soff + 2U < len) {
+                paint_ctx.pixels[doff] = (uint8_t)buf[soff];
+                paint_ctx.pixels[doff + 1U] = (uint8_t)buf[soff + 1U];
+                paint_ctx.pixels[doff + 2U] = (uint8_t)buf[soff + 2U];
+            }
+        }
+    }
+    free(buf);
+    snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Opened %s", path);
+    return true;
+}
+
+static ude_rect paint_canvas_rect(ude_rect area)
+{
+    int cw = area.width - 16;
+    int ch = area.height - 62;
+    if (cw < PAINT_W) {
+        cw = PAINT_W;
+    }
+    if (ch < PAINT_H) {
+        ch = PAINT_H;
+    }
+    return ude_rect_make(area.x + 8, area.y + 36, cw, ch);
+}
+
 static void paint_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *ctx)
 {
-    ude_rect canvas = ude_rect_make(area.x + 8, area.y + 34, PAINT_W, PAINT_H);
-    ude_rect clear_btn = ude_rect_make(area.x + 216, area.y + 6, 52, 22);
-    ude_rect save_btn = ude_rect_make(area.x + 274, area.y + 6, 62, 22);
+    ude_rect canvas = paint_canvas_rect(area);
+    ude_rect clear_btn = ude_rect_make(area.x + 216, area.y + 6, 48, 22);
+    ude_rect open_btn = ude_rect_make(area.x + 270, area.y + 6, 48, 22);
+    ude_rect save_btn = ude_rect_make(area.x + 324, area.y + 6, 48, 22);
 
     (void)window;
     (void)ctx;
-    ude_fb_fill_rect(fb, area, (ude_color){24, 32, 46});
+    ude_fb_fill_rect(fb, area, (ude_color){35, 38, 41});
 
     for (int i = 0; i < 8; i++) {
         ude_rect sw = ude_rect_make(area.x + 8 + i * 25, area.y + 6, 20, 20);
         ude_fb_fill_rect(fb, sw, paint_palette[i]);
         ude_fb_draw_outline(fb, sw, i == paint_ctx.color_index ? 2 : 1,
-                            i == paint_ctx.color_index ? (ude_color){56, 189, 248}
+                            i == paint_ctx.color_index ? (ude_color){61, 174, 233}
                                                        : (ude_color){72, 92, 120});
     }
 
-    ude_fb_fill_rect(fb, clear_btn, (ude_color){45, 58, 78});
-    ude_fb_draw_text(fb, clear_btn.x + 8, clear_btn.y + 7, "Clear",
-                     (ude_color){232, 238, 246}, 1, clear_btn);
-    ude_fb_fill_rect(fb, save_btn, (ude_color){56, 189, 248});
-    ude_fb_draw_text(fb, save_btn.x + 6, save_btn.y + 7, "Save", (ude_color){12, 18, 30}, 1,
+    ude_fb_fill_rect(fb, clear_btn, (ude_color){49, 54, 59});
+    ude_fb_draw_text(fb, clear_btn.x + 7, clear_btn.y + 7, "Clear",
+                     (ude_color){239, 240, 241}, 1, clear_btn);
+    ude_fb_fill_rect(fb, open_btn, (ude_color){49, 54, 59});
+    ude_fb_draw_text(fb, open_btn.x + 9, open_btn.y + 7, "Open",
+                     (ude_color){239, 240, 241}, 1, open_btn);
+    ude_fb_fill_rect(fb, save_btn, (ude_color){61, 174, 233});
+    ude_fb_draw_text(fb, save_btn.x + 9, save_btn.y + 7, "Save", (ude_color){15, 19, 22}, 1,
                      save_btn);
 
     ude_fb_draw_outline(fb, ude_rect_make(canvas.x - 1, canvas.y - 1, canvas.width + 2,
                                           canvas.height + 2),
                         1, (ude_color){72, 92, 120});
-    for (int py = 0; py < PAINT_H; py++) {
-        for (int px = 0; px < PAINT_W; px++) {
+    for (int cy = 0; cy < canvas.height; cy++) {
+        int py = cy * PAINT_H / canvas.height;
+        for (int cx = 0; cx < canvas.width; cx++) {
+            int px = cx * PAINT_W / canvas.width;
             size_t off = ((size_t)py * PAINT_W + (size_t)px) * 3U;
-            ude_fb_put_pixel(fb, canvas.x + px, canvas.y + py,
+            ude_fb_put_pixel(fb, canvas.x + cx, canvas.y + cy,
                              (ude_color){paint_ctx.pixels[off], paint_ctx.pixels[off + 1U],
                                          paint_ctx.pixels[off + 2U]});
         }
     }
 
     ude_fb_draw_text(fb, area.x + 8, canvas.y + canvas.height + 6, paint_ctx.status,
-                     (ude_color){148, 163, 184}, 1, area);
+                     (ude_color){161, 169, 177}, 1, area);
+
+    if (paint_ctx.dialog_mode != 0) {
+        ude_rect dlg = ude_rect_make(area.x + 20, area.y + 44,
+                                     area.width > 340 ? area.width - 40 : 300, 148);
+        ude_rect field = ude_rect_make(dlg.x + 12, dlg.y + 34, dlg.width - 24, 24);
+        ude_rect ok_btn = ude_rect_make(dlg.x + 12, dlg.y + 108, 96, 24);
+        ude_rect cancel_btn = ude_rect_make(dlg.x + 118, dlg.y + 108, 96, 24);
+        ude_fb_fill_rect(fb, dlg, (ude_color){27, 30, 32});
+        ude_fb_draw_outline(fb, dlg, 1, (ude_color){61, 174, 233});
+        ude_fb_draw_text(fb, dlg.x + 12, dlg.y + 10,
+                         paint_ctx.dialog_mode == 1 ? "Open PPM File Path:" : "Save PPM File Path:",
+                         (ude_color){239, 240, 241}, 1, dlg);
+        ude_fb_fill_rect(fb, field, (ude_color){18, 22, 26});
+        ude_fb_draw_outline(fb, field, 1, (ude_color){61, 174, 233});
+        ude_fb_draw_text(fb, field.x + 6, field.y + 7, paint_ctx.dialog_path,
+                         (ude_color){239, 240, 241}, 1, field);
+        ude_fb_draw_text(fb, dlg.x + 12, dlg.y + 68, "Type path, press Enter or click OK",
+                         (ude_color){161, 169, 177}, 1, dlg);
+        ude_fb_fill_rect(fb, ok_btn, (ude_color){61, 174, 233});
+        ude_fb_draw_text(fb, ok_btn.x + 36, ok_btn.y + 7, "OK",
+                         (ude_color){15, 19, 22}, 1, ok_btn);
+        ude_fb_fill_rect(fb, cancel_btn, (ude_color){49, 54, 59});
+        ude_fb_draw_text(fb, cancel_btn.x + 24, cancel_btn.y + 7, "Cancel",
+                         (ude_color){239, 240, 241}, 1, cancel_btn);
+    }
 }
 
 static void paint_dab(int cx, int cy)
@@ -1212,14 +1366,71 @@ static void paint_dab(int cx, int cy)
 static bool paint_event(ude_window *window, const ude_event *ev, void *ctx)
 {
     ude_rect area = ude_wm_window_content_area(window);
-    ude_rect canvas = ude_rect_make(area.x + 8, area.y + 34, PAINT_W, PAINT_H);
-    ude_rect clear_btn = ude_rect_make(area.x + 216, area.y + 6, 52, 22);
-    ude_rect save_btn = ude_rect_make(area.x + 274, area.y + 6, 62, 22);
+    ude_rect canvas = paint_canvas_rect(area);
+    ude_rect clear_btn = ude_rect_make(area.x + 216, area.y + 6, 48, 22);
+    ude_rect open_btn = ude_rect_make(area.x + 270, area.y + 6, 48, 22);
+    ude_rect save_btn = ude_rect_make(area.x + 324, area.y + 6, 48, 22);
 
     (void)ctx;
+    if (paint_ctx.dialog_mode != 0) {
+        if (ev->type == UDE_EVENT_KEY_DOWN) {
+            int kc = ev->data.key.keycode;
+            char ch = ev->data.key.character;
+            if (kc == UDE_KEY_ESCAPE) {
+                paint_ctx.dialog_mode = 0;
+                return true;
+            }
+            if (kc == UDE_KEY_ENTER) {
+                if (paint_ctx.dialog_mode == 1) {
+                    paint_load_ppm(paint_ctx.dialog_path);
+                } else {
+                    paint_save_ppm(paint_ctx.dialog_path);
+                }
+                paint_ctx.dialog_mode = 0;
+                return true;
+            }
+            if (kc == UDE_KEY_BACKSPACE) {
+                size_t l = strlen(paint_ctx.dialog_path);
+                if (l > 0) {
+                    paint_ctx.dialog_path[l - 1] = '\0';
+                }
+                return true;
+            }
+            if (ch >= 32 && ch < 127) {
+                size_t l = strlen(paint_ctx.dialog_path);
+                if (l + 1 < sizeof(paint_ctx.dialog_path)) {
+                    paint_ctx.dialog_path[l] = ch;
+                    paint_ctx.dialog_path[l + 1] = '\0';
+                }
+                return true;
+            }
+            return true;
+        }
+        if (ev->type == UDE_EVENT_MOUSE_DOWN && ev->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
+            ude_rect dlg = ude_rect_make(area.x + 20, area.y + 44,
+                                         area.width > 340 ? area.width - 40 : 300, 148);
+            ude_rect ok_btn = ude_rect_make(dlg.x + 12, dlg.y + 108, 96, 24);
+            ude_rect cancel_btn = ude_rect_make(dlg.x + 118, dlg.y + 108, 96, 24);
+            if (ude_rect_contains(ok_btn, ev->data.mouse.x, ev->data.mouse.y)) {
+                if (paint_ctx.dialog_mode == 1) {
+                    paint_load_ppm(paint_ctx.dialog_path);
+                } else {
+                    paint_save_ppm(paint_ctx.dialog_path);
+                }
+                paint_ctx.dialog_mode = 0;
+            } else if (ude_rect_contains(cancel_btn, ev->data.mouse.x, ev->data.mouse.y)) {
+                paint_ctx.dialog_mode = 0;
+            }
+            return true;
+        }
+        return false;
+    }
+
     if (ev->type == UDE_EVENT_MOUSE_MOVE && (ev->data.mouse.button & UDE_MOUSE_BUTTON_LEFT) != 0) {
         if (ude_rect_contains(canvas, ev->data.mouse.x, ev->data.mouse.y)) {
-            paint_dab(ev->data.mouse.x - canvas.x, ev->data.mouse.y - canvas.y);
+            int px = (ev->data.mouse.x - canvas.x) * PAINT_W / canvas.width;
+            int py = (ev->data.mouse.y - canvas.y) * PAINT_H / canvas.height;
+            paint_dab(px, py);
             return true;
         }
         return false;
@@ -1243,31 +1454,28 @@ static bool paint_event(ude_window *window, const ude_event *ev, void *ctx)
         return true;
     }
 
-    if (ude_rect_contains(save_btn, ev->data.mouse.x, ev->data.mouse.y)) {
-        char path[UDE_PATH_CAPACITY];
-        char err[UDE_ERROR_CAPACITY] = {0};
-        char header[32];
-        int hlen = snprintf(header, sizeof(header), "P6\n%d %d\n255\n", PAINT_W, PAINT_H);
-        char *ppm_buf = (char *)malloc(32U + sizeof(paint_ctx.pixels));
-        if (ppm_buf != NULL && hlen > 0 &&
-            ude_platform_join_path(path, sizeof(path), paint_ctx.save_dir, "drawing.ppm")) {
-            memcpy(ppm_buf, header, (size_t)hlen);
-            memcpy(ppm_buf + hlen, paint_ctx.pixels, sizeof(paint_ctx.pixels));
-            if (ude_platform_write_file(path, ppm_buf, (size_t)hlen + sizeof(paint_ctx.pixels),
-                                        err, sizeof(err))) {
-                snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Saved %s", path);
-            } else {
-                snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Save failed");
-            }
-        } else {
-            snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Out of memory");
+    if (ude_rect_contains(open_btn, ev->data.mouse.x, ev->data.mouse.y)) {
+        paint_ctx.dialog_mode = 1;
+        if (paint_ctx.dialog_path[0] == '\0') {
+            ude_platform_join_path(paint_ctx.dialog_path, sizeof(paint_ctx.dialog_path),
+                                   paint_ctx.save_dir, "drawing.ppm");
         }
-        free(ppm_buf);
+        return true;
+    }
+
+    if (ude_rect_contains(save_btn, ev->data.mouse.x, ev->data.mouse.y)) {
+        paint_ctx.dialog_mode = 2;
+        if (paint_ctx.dialog_path[0] == '\0') {
+            ude_platform_join_path(paint_ctx.dialog_path, sizeof(paint_ctx.dialog_path),
+                                   paint_ctx.save_dir, "drawing.ppm");
+        }
         return true;
     }
 
     if (ude_rect_contains(canvas, ev->data.mouse.x, ev->data.mouse.y)) {
-        paint_dab(ev->data.mouse.x - canvas.x, ev->data.mouse.y - canvas.y);
+        int px = (ev->data.mouse.x - canvas.x) * PAINT_W / canvas.width;
+        int py = (ev->data.mouse.y - canvas.y) * PAINT_H / canvas.height;
+        paint_dab(px, py);
         return true;
     }
     return true;
@@ -1281,14 +1489,14 @@ bool ude_app_open_paint(ude_window_manager *manager, const char *save_dir)
     if (paint_ctx.status[0] == '\0') {
         paint_clear_canvas();
         paint_ctx.color_index = 4;
-        snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Drag to draw; Save exports PPM");
+        snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Drag to draw; Open/Save PPM");
     }
     if (existing != NULL) {
         ude_wm_restore_window(manager, existing);
         ude_wm_focus_window(manager, existing);
         return true;
     }
-    existing = ude_wm_create_window(manager, "Unix - Paint", ude_rect_make(220, 100, 344, 260),
+    existing = ude_wm_create_window(manager, "Unix - Paint", ude_rect_make(220, 90, 390, 270),
                                     UDE_WINDOW_KIND_EDITOR);
     if (existing == NULL) {
         return false;
