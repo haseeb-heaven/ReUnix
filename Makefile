@@ -52,12 +52,15 @@ VENDOR_TEST_SOURCES := \
 
 VENDOR_TEST_OBJECTS := $(VENDOR_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)
 
-.PHONY: all test clean x86-image
+.PHONY: all test clean x86-image run-x86
 
 all: $(BUILD_DIR)/ude-tests $(BUILD_DIR)/vendor-tests $(BUILD_DIR)/reunix-info
 
 x86-image:
 	./tools/build-reunix-image.sh
+
+run-x86: x86-image
+	qemu-system-i386 -M pc -m 32M -drive file=build-x86/reunix-0.0.2-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -full-screen -serial stdio
 
 $(BUILD_DIR)/ude-tests: $(UDE_CORE_OBJECTS) $(UDE_TEST_OBJECTS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(UDE_CORE_OBJECTS) $(UDE_TEST_OBJECTS)

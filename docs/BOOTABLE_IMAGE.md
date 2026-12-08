@@ -105,20 +105,24 @@ cmake --build build --parallel
 make x86-image
 ```
 
-Boot the image in QEMU:
+Boot the image in QEMU (fullscreen scaled to your display, or omit `-full-screen` for a 1280x720 window):
 
 ```sh
+make run-x86
+# Or directly:
 qemu-system-i386 \
   -M pc \
   -m 32M \
   -drive file=build-x86/reunix-0.0.2-x86.img,format=raw,media=disk \
   -vga std \
+  -display cocoa,zoom-to-fit=on \
+  -full-screen \
   -serial stdio
 ```
 
 1. At `BOOT [hd(0,0)unix]:`, press `Enter` to load `/unix`.
-2. At the single-user `#` shell prompt, press `Ctrl+D` to run `/etc/rc`, mount `/usr`, and launch `/usr/bin/ude` at `1024x768x32` over `/dev/fb0`, `/dev/mouse`, and `/dev/kbd`.
+2. `/.profile` automatically mounts `/usr` and launches `/usr/bin/ude` at `1280x720x32` over `/dev/fb0`, `/dev/mouse`, and `/dev/kbd`.
 3. Inside UDE, use the top panel, bottom dock, desktop icons, File Manager, and Terminal (`dmr@ReUnix:~$ `) running real Research Unix V7 `/bin/sh` commands (`ls /`, `cat /etc/motd`).
-4. Press `Ctrl+Q` (or File -> Exit) to exit UDE and return to the V7 console.
+4. Press `Ctrl+Q` (or File -> Exit) to exit UDE and drop to the `#` V7 console.
 
 

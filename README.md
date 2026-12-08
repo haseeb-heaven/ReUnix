@@ -85,7 +85,7 @@ Architecture: x86 (32 Bit)
 
 ## Screenshots
 
-Verified end-to-end in QEMU (`qemu-system-i386 -M pc -m 32M -vga std`) running the C11-modernized Research Unix V7/x86 kernel and fullscreen `1024x768x32` UDE desktop:
+Verified end-to-end in QEMU (`qemu-system-i386 -M pc -m 32M -vga std`) running the C11-modernized Research Unix V7/x86 kernel and fullscreen `1280x720x32` UDE desktop (auto-launched on boot):
 
 ### Fullscreen UDE Desktop, Terminal, and V7 File Manager
 
@@ -95,13 +95,14 @@ Verified end-to-end in QEMU (`qemu-system-i386 -M pc -m 32M -vga std`) running t
 
 ![ReUnix V7/x86 Terminal Running ls / and cat /etc/motd](assets/screenshots/desktop-terminal-cmd.png)
 
-Build and boot the disk image:
+Build and boot the disk image (press `Enter` at `BOOT [hd(0,0)unix]:`; omit `-full-screen` for a scaled window):
 
 ```sh
 cmake -S . -B build
 cmake --build build --parallel
-make x86-image
-qemu-system-i386 -M pc -m 32M -drive file=build-x86/reunix-0.0.2-x86.img,format=raw,media=disk -vga std -serial stdio
+make run-x86
+# Or run QEMU directly:
+qemu-system-i386 -M pc -m 32M -drive file=build-x86/reunix-0.0.2-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -full-screen -serial stdio
 ```
 
 ## End-to-end roadmap

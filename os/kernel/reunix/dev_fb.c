@@ -1,7 +1,7 @@
 /* ReUnix project code; not part of original Research Unix V7.
  * Bochs/QEMU VBE linear framebuffer driver (/dev/fb0, char major 8).
  * Discovers the PCI VGA BAR0 physical address, maps it at 0x80000000 via
- * kernel page table slot 512, and programs 1024x768x32bpp mode. */
+ * kernel page table slot 512, and programs 1280x720x32bpp mode. */
 
 #define REUNIX_KERNEL
 #include "../h/param.h"
@@ -33,8 +33,8 @@
 #define VBE_DISPI_ENABLED 0x01U
 #define VBE_DISPI_LFB_ENABLED 0x40U
 
-#define REUNIX_FB_WIDTH 1024U
-#define REUNIX_FB_HEIGHT 768U
+#define REUNIX_FB_WIDTH 1280U
+#define REUNIX_FB_HEIGHT 720U
 #define REUNIX_FB_BPP 32U
 #define REUNIX_FB_PITCH (REUNIX_FB_WIDTH * 4U)
 #define REUNIX_FB_SIZE_BYTES (REUNIX_FB_PITCH * REUNIX_FB_HEIGHT)

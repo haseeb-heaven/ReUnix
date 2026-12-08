@@ -33,14 +33,24 @@ cp "${BASE_IMG}" "${OUT_IMG}"
 # Install UDE desktop binary on partition e (/usr/bin/ude).
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/ude" /bin/ude 0755
 
-# Write ReUnix /etc/motd and /etc/rc.
+# Write ReUnix /etc/motd, /.profile (auto-launch UDE on single-user boot), and /etc/rc.
 MOTD_TMP="${OUT_DIR}/motd.tmp"
+PROFILE_TMP="${OUT_DIR}/profile.tmp"
 RC_TMP="${OUT_DIR}/rc.tmp"
 
 cat > "${MOTD_TMP}" << 'EOF'
 ReUnix 0.0.2 (Research Unix V7 / IA-32)
 Historical Unix V7 foundation by Dennis M. Ritchie and Ken Thompson.
 UDE Desktop Environment & IA-32 drivers by the ReUnix project.
+EOF
+
+cat > "${PROFILE_TMP}" << 'EOF'
+PATH=/bin:/usr/bin
+export PATH
+/etc/mount /dev/hd0e /usr >/dev/null 2>&1
+/etc/update
+echo "Starting ReUnix UDE Desktop..." >/dev/console
+/usr/bin/ude </dev/console >/dev/console 2>&1
 EOF
 
 cat > "${RC_TMP}" << 'EOF'
@@ -50,7 +60,7 @@ or at www.nordier.com/v7x86 for the copyright status of
 the components of this distribution." >/dev/console
 rm -f /etc/mtab
 cat /dev/null >/etc/utmp
-/etc/mount /dev/hd0e /usr
+/etc/mount /dev/hd0e /usr >/dev/null 2>&1
 rm -f /usr/spool/lpd/lock
 : /etc/accton /usr/adm/acct
 rm -f /usr/tmp/*
@@ -63,8 +73,9 @@ echo "Starting ReUnix UDE Desktop..." >/dev/console
 EOF
 
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${MOTD_TMP}" /etc/motd 0644
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${PROFILE_TMP}" /.profile 0644
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${RC_TMP}" /etc/rc 0644
-rm -f "${MOTD_TMP}" "${RC_TMP}"
+rm -f "${MOTD_TMP}" "${PROFILE_TMP}" "${RC_TMP}"
 
 echo "Built bootable image: ${OUT_IMG}"
 ls -lh "${OUT_IMG}"
