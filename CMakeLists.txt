@@ -76,11 +76,9 @@ add_custom_target(v7-userland
     VERBATIM)
 add_dependencies(v7-userland elf2aout)
 
-add_subdirectory(gui/ude)
 add_subdirectory(user/commands)
 
 enable_testing()
-add_subdirectory(system-monitor)
 add_subdirectory(tests/vendor)
 add_subdirectory(tests/tools)
 
