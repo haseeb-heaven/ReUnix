@@ -13,6 +13,20 @@
 #include "nuklear.h"
 #endif
 
+static int g_games_cli_called = 0;
+static char g_games_cli_arg[64] = {0};
+
+static bool test_games_cli_cb(void *context, int action_id, const char *argument)
+{
+    (void)context;
+    (void)action_id;
+    g_games_cli_called++;
+    if (argument != NULL) {
+        snprintf(g_games_cli_arg, sizeof(g_games_cli_arg), "%s", argument);
+    }
+    return true;
+}
+
 void ude_test_shell_features(void)
 {
     static ude_framebuffer fb;
@@ -331,6 +345,70 @@ void ude_test_shell_features(void)
             UDE_CHECK(ude_desktop_handle_event(&icon_desktop, &empty_rclick));
             UDE_CHECK(icon_desktop.context_menu_open);
             UDE_CHECK(icon_desktop.context_menu_icon_index == -1);
+        }
+
+        /* Global Search: open via taskbar Search pill, type "term", press Enter -> launches Terminal */
+        {
+            ude_event click_search = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN,
+                                                          icon_fb.width - 100,
+                                                          icon_fb.height - 18,
+                                                          UDE_MOUSE_BUTTON_LEFT);
+            const char *q = "term";
+            int before_term = 0;
+            int after_term = 0;
+            for (int i = 0; i < UDE_MAX_WINDOWS; i++) {
+                if (icon_desktop.window_manager.windows[i].in_use) {
+                    before_term++;
+                }
+            }
+            UDE_CHECK(ude_desktop_handle_event(&icon_desktop, &click_search));
+            UDE_CHECK(icon_desktop.search_open);
+            for (int k = 0; q[k] != '\0'; k++) {
+                ude_event key = ude_event_make_key(UDE_EVENT_KEY_DOWN, 0, q[k], 0);
+                UDE_CHECK(ude_desktop_handle_event(&icon_desktop, &key));
+            }
+            UDE_CHECK(strcmp("term", icon_desktop.search_query) == 0);
+            {
+                ude_event enter = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\n', 0);
+                UDE_CHECK(ude_desktop_handle_event(&icon_desktop, &enter));
+            }
+            UDE_CHECK(!icon_desktop.search_open);
+            for (int i = 0; i < UDE_MAX_WINDOWS; i++) {
+                if (icon_desktop.window_manager.windows[i].in_use) {
+                    after_term++;
+                }
+            }
+            UDE_CHECK(after_term > before_term);
+        }
+
+        /* Search scan cap test */
+        {
+            ude_search_state s;
+            ude_search_init(&s);
+            (void)ude_search_run(&s, "/tmp", "nonexistent_xyz", 2, 6);
+            UDE_CHECK(s.scanned <= 256);
+        }
+
+        /* Games hub Run CLI callback test */
+        {
+            ude_window *games_win;
+            ude_rect area;
+            g_games_cli_called = 0;
+            g_games_cli_arg[0] = '\0';
+            UDE_CHECK(ude_app_open_games(&icon_desktop.window_manager, test_games_cli_cb, NULL));
+            games_win = ude_wm_window_by_title(&icon_desktop.window_manager, "Unix - Games");
+            UDE_CHECK(games_win != NULL);
+            area = ude_wm_window_content_area(games_win);
+            {
+                ude_event cli_click = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN,
+                                                           area.x + area.width - 50,
+                                                           area.y + 38 + 10,
+                                                           UDE_MOUSE_BUTTON_LEFT);
+                UDE_CHECK(games_win->handle_event(games_win, &cli_click,
+                                                  games_win->application_context));
+                UDE_CHECK_EQUAL_INT(1, g_games_cli_called);
+                UDE_CHECK(strcmp("/usr/games/arithmetic", g_games_cli_arg) == 0);
+            }
         }
 
 #if defined(UDE_NUKLEAR_AVAILABLE)

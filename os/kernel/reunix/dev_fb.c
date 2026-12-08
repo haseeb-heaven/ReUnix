@@ -51,6 +51,12 @@ extern unsigned int reunix_rtc_valid;
 
 static unsigned int fb_phys_addr = 0U;
 static int fb_is_open = 0;
+static int fb_tick_chan = 0;
+
+static void fb_tick_wakeup(caddr_t arg)
+{
+    wakeup(arg);
+}
 
 static unsigned int pci_read_config32(unsigned int bus, unsigned int device, unsigned int func, unsigned int offset)
 {
@@ -294,6 +300,14 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
         if (copyout((caddr_t)&tinfo, addr, sizeof(tinfo)) < 0) {
             u.u_error = EFAULT;
         }
+        return 0;
+    }
+
+    if (cmd == REUNIX_FB_IOCTL_WAIT_TICK) {
+        int saved_ipl = spl6();
+        timeout(fb_tick_wakeup, (caddr_t)&fb_tick_chan, 1);
+        sleep((caddr_t)&fb_tick_chan, PZERO + 1);
+        splx(saved_ipl);
         return 0;
     }
 

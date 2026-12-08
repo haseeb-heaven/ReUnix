@@ -38,22 +38,28 @@ void ude_search_init(ude_search_state *state)
     memset(state, 0, sizeof(*state));
 }
 
+#define UDE_SEARCH_DIR_BATCH 48
+#define UDE_SEARCH_MAX_SCAN 256
+
 static void search_directory(ude_search_state *state, const char *directory, const char *query,
                              int depth, int max_depth, int max_results)
 {
-    ude_directory_entry entries[UDE_DIRECTORY_ENTRY_CAPACITY];
+    ude_directory_entry entries[UDE_SEARCH_DIR_BATCH];
     char error[UDE_ERROR_CAPACITY] = {0};
     int count;
 
-    if (state->count >= max_results || depth > max_depth)
+    if (state->count >= max_results || depth > max_depth ||
+        state->scanned >= UDE_SEARCH_MAX_SCAN)
         return;
 
-    count = ude_platform_list_directory(directory, entries, UDE_DIRECTORY_ENTRY_CAPACITY, error,
+    count = ude_platform_list_directory(directory, entries, UDE_SEARCH_DIR_BATCH, error,
                                         sizeof(error));
     if (count <= 0)
         return;
 
-    for (int index = 0; index < count && state->count < max_results; index++) {
+    for (int index = 0;
+         index < count && state->count < max_results && state->scanned < UDE_SEARCH_MAX_SCAN;
+         index++) {
         char path[UDE_PATH_CAPACITY];
 
         if (strcmp(entries[index].name, ".") == 0 || strcmp(entries[index].name, "..") == 0)
@@ -72,7 +78,10 @@ static void search_directory(ude_search_state *state, const char *directory, con
 
         if (entries[index].is_directory && depth < max_depth &&
             strcmp(entries[index].name, "vendor") != 0 &&
-            strcmp(entries[index].name, "build") != 0)
+            strcmp(entries[index].name, "build") != 0 &&
+            strcmp(entries[index].name, "dev") != 0 &&
+            strcmp(entries[index].name, "tmp") != 0 &&
+            strcmp(entries[index].name, "proc") != 0)
             search_directory(state, path, query, depth + 1, max_depth, max_results);
     }
 }

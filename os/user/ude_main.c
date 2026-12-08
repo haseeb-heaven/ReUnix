@@ -485,6 +485,9 @@ int main(int argc, char **argv, char **envp)
         struct reunix_mouse_event mouse_evt;
         struct reunix_kbd_event kbd_evt;
 
+        bool pending_move = false;
+        uint8_t pending_buttons = prev_buttons;
+
         while (mouse_fd >= 0 &&
                v7_read(mouse_fd, &mouse_evt, sizeof(mouse_evt)) == (int)sizeof(mouse_evt)) {
             int speed = desktop.pointer_speed > 1 ? 2 : 1;
@@ -503,12 +506,20 @@ int main(int argc, char **argv, char **envp)
             }
 
             if (next_x != pointer_x || next_y != pointer_y) {
-                ude_event ev = ude_event_make_mouse(UDE_EVENT_MOUSE_MOVE, next_x, next_y,
-                                                    mouse_evt.buttons);
                 pointer_x = next_x;
                 pointer_y = next_y;
-                ude_desktop_handle_event(&desktop, &ev);
-                had_event = true;
+                pending_move = true;
+                pending_buttons = mouse_evt.buttons;
+            }
+
+            if ((mouse_evt.buttons & 0x07U) != (prev_buttons & 0x07U) || mouse_evt.wheel != 0) {
+                if (pending_move) {
+                    ude_event mev = ude_event_make_mouse(UDE_EVENT_MOUSE_MOVE, pointer_x, pointer_y,
+                                                         pending_buttons);
+                    ude_desktop_handle_event(&desktop, &mev);
+                    pending_move = false;
+                    had_event = true;
+                }
             }
 
             if ((mouse_evt.buttons & 0x01U) != (prev_buttons & 0x01U)) {
@@ -544,6 +555,12 @@ int main(int argc, char **argv, char **envp)
                 had_event = true;
             }
             prev_buttons = mouse_evt.buttons;
+        }
+        if (pending_move) {
+            ude_event mev = ude_event_make_mouse(UDE_EVENT_MOUSE_MOVE, pointer_x, pointer_y,
+                                                 pending_buttons);
+            ude_desktop_handle_event(&desktop, &mev);
+            had_event = true;
         }
 
         while (kbd_fd >= 0 &&
@@ -609,8 +626,8 @@ int main(int argc, char **argv, char **envp)
             presented_cursor_y = pointer_y;
         }
 
-        if (!had_event) {
-            ude_platform_sleep_milliseconds(4);
+        if (!had_event && !desktop.scene_dirty) {
+            v7_ioctl(fb_fd, REUNIX_FB_IOCTL_WAIT_TICK, NULL);
         }
     }
 

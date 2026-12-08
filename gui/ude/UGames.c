@@ -745,9 +745,14 @@ static bool games_hub_event(ude_window *window, const ude_event *ev, void *ctx)
             if (pt_in(x, y, cli_btn)) {
                 g_hub_selected = i;
                 if (g_cli_cb != NULL) {
-                    char path[64];
-                    snprintf(path, sizeof(path), "/usr/games/%s", game_names[i]);
-                    return g_cli_cb(g_cli_ctx, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL, path);
+                    if (i == UDE_GAME_CHESS) {
+                        return g_cli_cb(g_cli_ctx, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL,
+                                        "echo Chess is GUI-only in V7; use Run GUI");
+                    } else {
+                        char path[64];
+                        snprintf(path, sizeof(path), "/usr/games/%s", game_names[i]);
+                        return g_cli_cb(g_cli_ctx, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL, path);
+                    }
                 }
                 return true;
             }

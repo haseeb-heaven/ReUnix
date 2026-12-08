@@ -235,8 +235,13 @@ static ude_terminal_window *ude_terminal_window_allocate(ude_window_manager *man
     window->handle_event = ude_terminal_window_event;
     window->close = ude_terminal_window_close;
 
-    if (command != NULL && command[0] != '\0')
+    if (command != NULL && command[0] != '\0') {
+        size_t cmd_len = strlen(command);
         ude_terminal_send_text(&terminal_window->terminal, command);
+        if (command[cmd_len - 1] != '\n') {
+            ude_terminal_send_text(&terminal_window->terminal, "\n");
+        }
+    }
 
     return terminal_window;
 }
