@@ -58,6 +58,20 @@ TC='test|test terminal:co#90:li#24:cl=\E[H\E[J:cm=\E[%d;%dH:'
 # 3h. ps
 "${BIN_DIR}/ps" | grep -q 'PID'
 
+# 3i. mk
+mkdir -p "${TMP_DIR}/mkwork"
+(
+    cd "${TMP_DIR}/mkwork"
+    printf 'input\n' > in
+    printf 'out: in\n\techo built > out\n' > mkfile
+    "${BIN_DIR}/mk" >/dev/null
+    [ "$(cat out)" = "built" ]
+    sleep 1
+    [ -z "$("${BIN_DIR}/mk" -n)" ]
+    printf 'changed\n' >> in
+    [ -n "$("${BIN_DIR}/mk" -n)" ]
+)
+
 # 4. cut & paste
 printf "a:b:c\n1:2:3\n" | "${BIN_DIR}/cut" -d: -f1,3 > "${TMP_DIR}/cut.out"
 [ "$(cat "${TMP_DIR}/cut.out" | tr '\n' ';')" = "a:c;1:3;" ]
