@@ -72,11 +72,14 @@ char *getcwd(char *buffer, size_t size)
 {
     if (buffer == NULL || size == 0)
         return NULL;
-    if (strlen(current_directory) + 1 > size) {
-        errno = EINVAL;
-        return NULL;
+    {
+        size_t length = strlen(current_directory) + 1;
+        if (length > size) {
+            errno = EINVAL;
+            return NULL;
+        }
+        memcpy(buffer, current_directory, length);
     }
-    strcpy(buffer, current_directory);
     return buffer;
 }
 
