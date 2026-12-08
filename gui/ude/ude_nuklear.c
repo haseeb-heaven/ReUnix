@@ -266,6 +266,43 @@ bool ude_nuklear_init(ude_nuklear *nk, ude_framebuffer *framebuffer,
         return false;
     }
     nk_style_set_font(nk->ctx, &ude_nk_user_font);
+    {
+        struct nk_color table[NK_COLOR_COUNT];
+        table[NK_COLOR_TEXT] = nk_rgba(239, 240, 241, 255);
+        table[NK_COLOR_WINDOW] = nk_rgba(35, 38, 41, 255);
+        table[NK_COLOR_HEADER] = nk_rgba(49, 54, 59, 255);
+        table[NK_COLOR_BORDER] = nk_rgba(61, 174, 233, 255);
+        table[NK_COLOR_BUTTON] = nk_rgba(49, 54, 59, 255);
+        table[NK_COLOR_BUTTON_HOVER] = nk_rgba(61, 174, 233, 255);
+        table[NK_COLOR_BUTTON_ACTIVE] = nk_rgba(41, 128, 185, 255);
+        table[NK_COLOR_TOGGLE] = nk_rgba(49, 54, 59, 255);
+        table[NK_COLOR_TOGGLE_HOVER] = nk_rgba(61, 174, 233, 255);
+        table[NK_COLOR_TOGGLE_CURSOR] = nk_rgba(61, 174, 233, 255);
+        table[NK_COLOR_SELECT] = nk_rgba(41, 128, 185, 255);
+        table[NK_COLOR_SELECT_ACTIVE] = nk_rgba(61, 174, 233, 255);
+        table[NK_COLOR_SLIDER] = nk_rgba(27, 30, 32, 255);
+        table[NK_COLOR_SLIDER_CURSOR] = nk_rgba(61, 174, 233, 255);
+        table[NK_COLOR_SLIDER_CURSOR_HOVER] = nk_rgba(93, 193, 240, 255);
+        table[NK_COLOR_SLIDER_CURSOR_ACTIVE] = nk_rgba(41, 128, 185, 255);
+        table[NK_COLOR_PROPERTY] = nk_rgba(27, 30, 32, 255);
+        table[NK_COLOR_EDIT] = nk_rgba(27, 30, 32, 255);
+        table[NK_COLOR_EDIT_CURSOR] = nk_rgba(61, 174, 233, 255);
+        table[NK_COLOR_COMBO] = nk_rgba(35, 38, 41, 255);
+        table[NK_COLOR_CHART] = nk_rgba(35, 38, 41, 255);
+        table[NK_COLOR_CHART_COLOR] = nk_rgba(61, 174, 233, 255);
+        table[NK_COLOR_CHART_COLOR_HIGHLIGHT] = nk_rgba(239, 240, 241, 255);
+        table[NK_COLOR_SCROLLBAR] = nk_rgba(27, 30, 32, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR] = nk_rgba(77, 85, 92, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR_HOVER] = nk_rgba(61, 174, 233, 255);
+        table[NK_COLOR_SCROLLBAR_CURSOR_ACTIVE] = nk_rgba(41, 128, 185, 255);
+        table[NK_COLOR_TAB_HEADER] = nk_rgba(49, 54, 59, 255);
+        nk_style_from_table(nk->ctx, table);
+        nk->ctx->style.window.rounding = 4.0f;
+        nk->ctx->style.button.rounding = 4.0f;
+        nk->ctx->style.edit.rounding = 4.0f;
+        nk->ctx->style.window.padding = nk_vec2(8.0f, 8.0f);
+        nk->ctx->style.window.spacing = nk_vec2(6.0f, 6.0f);
+    }
 
     return true;
 }
@@ -306,11 +343,13 @@ void ude_nuklear_push_event(ude_nuklear *nk, const ude_event *event)
         break;
 
     case UDE_EVENT_MOUSE_DOWN:
+        nk_input_motion(nk->ctx, event->data.mouse.x, event->data.mouse.y);
         nk_input_button(nk->ctx, NK_BUTTON_LEFT,
                          event->data.mouse.x, event->data.mouse.y, 1);
         break;
 
     case UDE_EVENT_MOUSE_UP:
+        nk_input_motion(nk->ctx, event->data.mouse.x, event->data.mouse.y);
         nk_input_button(nk->ctx, NK_BUTTON_LEFT,
                          event->data.mouse.x, event->data.mouse.y, 0);
         break;
@@ -411,13 +450,12 @@ bool ude_nuklear_begin_panel(ude_nuklear *nk, const char *title, ude_rect region
     nk_region.w = (float)region.width;
     nk_region.h = (float)region.height;
 
-    /*
-     * Use nk_layout_space_begin to position widgets absolutely within the
-     * overlay region. This gives us precise control over dialog layout.
-     */
-    nk_layout_space_begin(nk->ctx, NK_DYNAMIC, (float)region.height, 100);
-    nk_layout_space_push(nk->ctx, nk_region);
+    if (!nk_begin(nk->ctx, title, nk_region, NK_WINDOW_BORDER | NK_WINDOW_NO_SCROLLBAR)) {
+        nk_end(nk->ctx);
+        return false;
+    }
 
+    nk_layout_row_dynamic(nk->ctx, 26.0f, 1);
     return true;
 }
 
@@ -426,7 +464,7 @@ void ude_nuklear_end_panel(ude_nuklear *nk)
     if (nk == NULL || nk->ctx == NULL)
         return;
 
-    nk_layout_space_end(nk->ctx);
+    nk_end(nk->ctx);
 }
 
 bool ude_nuklear_check(ude_nuklear *nk, const char *label, bool *value)
@@ -466,6 +504,11 @@ void ude_nuklear_input(ude_nuklear *nk, const char *label, char *buffer,
         len = (int)(capacity - 1);
     nk_edit_string(nk->ctx, NK_EDIT_SIMPLE, buffer, &len, (int)capacity,
                    nk_filter_default);
+    if (len < 0)
+        len = 0;
+    if ((size_t)len >= capacity)
+        len = (int)(capacity - 1);
+    buffer[len] = '\0';
 }
 
 void ude_nuklear_label(ude_nuklear *nk, const char *text)
@@ -478,6 +521,10 @@ void ude_nuklear_label(ude_nuklear *nk, const char *text)
 
 void ude_nuklear_separator(ude_nuklear *nk)
 {
-    /* Nuklear v4.13.4 has no simple separator widget; skip. */
-    (void)nk;
+    if (nk == NULL || nk->ctx == NULL)
+        return;
+
+    nk_layout_row_dynamic(nk->ctx, 4.0f, 1);
+    nk_spacing(nk->ctx, 1);
+    nk_layout_row_dynamic(nk->ctx, 26.0f, 1);
 }

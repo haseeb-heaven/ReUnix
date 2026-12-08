@@ -49,29 +49,29 @@ static int start_menu_count = 0;
  * shared catalog is unavailable, e.g. during early init or tests).
  */
 static const ude_app_catalog_entry ude_start_menu_fallback[] = {
-    {0, "Unix - Apps", "Apps", "System", "::", {0x06, 0xb6, 0xd4},
+    {0, "Apps", "Apps", "System", "::", {0x06, 0xb6, 0xd4},
      UDE_DESKTOP_ACTION_OPEN_APP_MANAGER, false},
-    {0, "Unix - Terminal", "Term", "System", ">_", {0x22, 0xc5, 0x5e},
+    {0, "Terminal", "Term", "System", ">_", {0x22, 0xc5, 0x5e},
      UDE_DESKTOP_ACTION_LAUNCH_TERMINAL, false},
-    {0, "Unix - Files", "Files", "System", "[]", {0x38, 0xbd, 0xf8},
+    {0, "Files", "Files", "System", "[]", {0x3d, 0xae, 0xe9},
      UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER, false},
-    {0, "Unix - Editor", "Edit", "Office", "Ed", {0xf5, 0x9e, 0x0b},
+    {0, "Editor", "Edit", "Office", "Ed", {0xf5, 0x9e, 0x0b},
      UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR, false},
-    {0, "Unix - Paint", "Paint", "Graphics", "Pt", {0xa8, 0x55, 0xf7},
+    {0, "Paint", "Paint", "Graphics", "Pt", {0xa8, 0x55, 0xf7},
      UDE_DESKTOP_ACTION_OPEN_PAINT, false},
-    {0, "Unix - Trash", "Trash", "System", "Tr", {0xef, 0x44, 0x44},
+    {0, "Trash", "Trash", "System", "Tr", {0xef, 0x44, 0x44},
      UDE_DESKTOP_ACTION_OPEN_TRASH, false},
-    {0, "Unix - Calculator", "Calc", "Utilities", "+=", {0x06, 0xb6, 0xd4},
+    {0, "Calculator", "Calc", "Utilities", "+=", {0x06, 0xb6, 0xd4},
      UDE_DESKTOP_ACTION_OPEN_CALCULATOR, false},
-    {0, "Unix - Calendar", "Clock", "Utilities", "31", {0xec, 0x48, 0x99},
+    {0, "Calendar", "Clock", "Utilities", "31", {0xec, 0x48, 0x99},
      UDE_DESKTOP_ACTION_OPEN_CLOCK, false},
-    {0, "Unix - Monitor", "Sysmon", "System", "%%", {0x8b, 0x5c, 0xf6},
+    {0, "Monitor", "Sysmon", "System", "%%", {0x8b, 0x5c, 0xf6},
      UDE_DESKTOP_ACTION_OPEN_SYSMON, false},
-    {0, "Unix - Utilities", "Utils", "Unix V7", "$ ", {0x10, 0xb9, 0x81},
+    {0, "Utilities", "Utils", "Unix V7", "$ ", {0x10, 0xb9, 0x81},
      UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER, false},
-    {0, "Unix - Settings", "Prefs", "System", "* ", {0xf4, 0x3f, 0x5e},
+    {0, "Settings", "Prefs", "System", "* ", {0xf4, 0x3f, 0x5e},
      UDE_DESKTOP_ACTION_OPEN_SETTINGS, false},
-    {0, "Unix - Nuklear", "UNuklear", "Utilities", "Nk", {0x14, 0xb8, 0xa6},
+    {0, "Nuklear Studio", "UNuklear", "Utilities", "Nk", {0x14, 0xb8, 0xa6},
      UDE_DESKTOP_ACTION_OPEN_NUKLEAR, false},
     {0, "Sign Out / Lock", "Lock", "System", "@|", {0xdc, 0x26, 0x26},
      UDE_DESKTOP_ACTION_SIGN_OUT, false},
@@ -1600,38 +1600,95 @@ static void draw_clipboard_history(ude_desktop *desktop, ude_framebuffer *frameb
     }
 }
 
+static bool search_contains_ci(const char *haystack, const char *needle)
+{
+    size_t nlen;
+    if (needle == NULL || needle[0] == '\0') {
+        return true;
+    }
+    if (haystack == NULL) {
+        return false;
+    }
+    nlen = strlen(needle);
+    for (size_t i = 0; haystack[i] != '\0'; i++) {
+        size_t j = 0;
+        while (j < nlen && haystack[i + j] != '\0') {
+            char a = haystack[i + j];
+            char b = needle[j];
+            if (a >= 'A' && a <= 'Z') {
+                a = (char)(a + ('a' - 'A'));
+            }
+            if (b >= 'A' && b <= 'Z') {
+                b = (char)(b + ('a' - 'A'));
+            }
+            if (a != b) {
+                break;
+            }
+            j++;
+        }
+        if (j == nlen) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static ude_rect search_panel_rect(const ude_framebuffer *framebuffer)
+{
+    return ude_rect_make(framebuffer->width / 2 - 240, framebuffer->height / 2 - 160, 480, 320);
+}
+
 static void draw_search_panel(ude_desktop *desktop, ude_framebuffer *framebuffer,
                               const ude_theme *theme)
 {
-    (void)desktop; /* Search panel draws to framebuffer directly; desktop state is in theme. */
-    ude_rect panel = ude_rect_make(framebuffer->width / 2 - 200, framebuffer->height / 2 - 120,
-                                   400, 240);
+    ude_rect panel = search_panel_rect(framebuffer);
+    int app_hits = 0;
 
-    /* Panel chrome (same for every dialog). */
     ude_fb_fill_rect(framebuffer, panel, theme->menu_background);
-    ude_fb_draw_outline(framebuffer, panel, 1, theme->window_border);
-    ude_fb_draw_text(framebuffer, panel.x + 16, panel.y + 14, "Search",
-                     theme->title_text, 1, panel);
+    ude_fb_draw_outline(framebuffer, panel, 1, theme->accent);
+    ude_fb_draw_text(framebuffer, panel.x + 16, panel.y + 12,
+                     "Global Search (Apps & Files)", theme->title_text, 1, panel);
 
-    /*
-     * Render the search input with Nuklear. The text input is bound to
-     * desktop->search_query, which is also used by the search results logic.
-     *
-     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
-     * The x86 build uses hand-rolled rendering for the search input.
-     */
 #if defined(UDE_NUKLEAR_AVAILABLE)
     if (desktop->nk.ctx != NULL) {
-        ude_rect content = ude_rect_make(panel.x + 16, panel.y + 44,
-                                          panel.width - 32, panel.height - 56);
-
-        ude_nuklear_begin_panel(&desktop->nk, "Search", content);
-
-        ude_nuklear_input(&desktop->nk, "Search files...",
-                          desktop->search_query, sizeof(desktop->search_query));
-
-        ude_nuklear_end_panel(&desktop->nk);
-
+        ude_rect content = ude_rect_make(panel.x + 12, panel.y + 36,
+                                         panel.width - 24, panel.height - 48);
+        if (ude_nuklear_begin_panel(&desktop->nk, "Search", content)) {
+            ude_nuklear_input(&desktop->nk, "Query", desktop->search_query,
+                              sizeof(desktop->search_query));
+            if (ude_nuklear_button(&desktop->nk, "Search Files")) {
+                ude_search_run(&desktop->search_results, desktop->working_directory,
+                               desktop->search_query, 3, 12);
+            }
+            if (catalog != NULL) {
+                for (int i = 0; i < catalog_count && app_hits < 4; i++) {
+                    if (search_contains_ci(catalog[i].name, desktop->search_query) ||
+                        search_contains_ci(catalog[i].category, desktop->search_query)) {
+                        char label[64];
+                        snprintf(label, sizeof(label), "App: %s", catalog[i].name);
+                        app_hits++;
+                        if (ude_nuklear_button(&desktop->nk, label)) {
+                            desktop->search_open = false;
+                            ude_desktop_execute_action(desktop,
+                                                       (ude_desktop_action)catalog[i].action);
+                        }
+                    }
+                }
+            }
+            for (int i = 0; i < desktop->search_results.count && i < 4; i++) {
+                char label[96];
+                snprintf(label, sizeof(label), "File: %.72s",
+                         desktop->search_results.results[i].path);
+                if (ude_nuklear_button(&desktop->nk, label)) {
+                    desktop->search_open = false;
+                    open_file_from_fileman(desktop, desktop->search_results.results[i].path);
+                }
+            }
+            if (ude_nuklear_button(&desktop->nk, "Close")) {
+                desktop->search_open = false;
+            }
+            ude_nuklear_end_panel(&desktop->nk);
+        }
         ude_nuklear_render(&desktop->nk, content);
     }
 #endif
@@ -1741,19 +1798,19 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
     ude_editor_window_reset();
     ude_apps_reset();
 
-    add_desktop_icon(desktop, "UApps", "::", (ude_color){0x06, 0xb6, 0xd4},
+    add_desktop_icon(desktop, "Apps", "::", (ude_color){0x06, 0xb6, 0xd4},
                      UDE_DESKTOP_ACTION_OPEN_APP_MANAGER);
-    add_desktop_icon(desktop, "UTerminal", ">_", (ude_color){0x22, 0xc5, 0x5e},
+    add_desktop_icon(desktop, "Terminal", ">_", (ude_color){0x22, 0xc5, 0x5e},
                      UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
-    add_desktop_icon(desktop, "UFiles", "[]", (ude_color){0x38, 0xbd, 0xf8},
+    add_desktop_icon(desktop, "Files", "[]", (ude_color){0x3d, 0xae, 0xe9},
                      UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);
-    add_desktop_icon(desktop, "UEditor", "Ed", (ude_color){0xf5, 0x9e, 0x0b},
+    add_desktop_icon(desktop, "Editor", "Ed", (ude_color){0xf5, 0x9e, 0x0b},
                      UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR);
-    add_desktop_icon(desktop, "UPaint", "Pt", (ude_color){0xa8, 0x55, 0xf7},
+    add_desktop_icon(desktop, "Paint", "Pt", (ude_color){0xa8, 0x55, 0xf7},
                      UDE_DESKTOP_ACTION_OPEN_PAINT);
-    add_desktop_icon(desktop, "UTrash", "Tr", (ude_color){0xef, 0x44, 0x44},
+    add_desktop_icon(desktop, "Trash", "Tr", (ude_color){0xef, 0x44, 0x44},
                      UDE_DESKTOP_ACTION_OPEN_TRASH);
-    add_desktop_icon(desktop, "USettings", "* ", (ude_color){0xf4, 0x3f, 0x5e},
+    add_desktop_icon(desktop, "Settings", "* ", (ude_color){0xf4, 0x3f, 0x5e},
                      UDE_DESKTOP_ACTION_OPEN_SETTINGS);
     add_desktop_icon(desktop, "UNuklear", "Nk", (ude_color){0x14, 0xb8, 0xa6},
                      UDE_DESKTOP_ACTION_OPEN_NUKLEAR);
@@ -2619,15 +2676,25 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             mark_rect_dirty(desktop, taskbar_menu_rect(desktop));
             return true;
         }
-        if (desktop->pointer_pressed && !desktop->login_active) {
+        if (!desktop->login_active) {
+            if (desktop->search_open || desktop->quick_settings_open || desktop->lock_active) {
+#if defined(UDE_NUKLEAR_AVAILABLE)
+                ude_nuklear_push_event(&desktop->nk, event);
+#endif
+                mark_scene_dirty(desktop);
+                return true;
+            }
             ude_window *active = ude_wm_active_window(&desktop->window_manager);
             if (active != NULL && active->state != UDE_WINDOW_STATE_MINIMIZED &&
                 active->handle_event != NULL &&
                 ude_rect_contains(ude_wm_window_content_area(active), desktop->pointer_x,
                                   desktop->pointer_y)) {
-                ude_event drag_ev = ude_event_make_mouse(UDE_EVENT_MOUSE_MOVE, desktop->pointer_x,
-                                                         desktop->pointer_y, UDE_MOUSE_BUTTON_LEFT);
-                if (active->handle_event(active, &drag_ev, active->application_context)) {
+                ude_event move_ev = ude_event_make_mouse(UDE_EVENT_MOUSE_MOVE, desktop->pointer_x,
+                                                         desktop->pointer_y,
+                                                         desktop->pointer_pressed
+                                                             ? UDE_MOUSE_BUTTON_LEFT
+                                                             : 0U);
+                if (active->handle_event(active, &move_ev, active->application_context)) {
                     mark_rect_dirty(desktop, ude_wm_window_content_area(active));
                 }
             }
@@ -2721,6 +2788,20 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
         desktop->pointer_y = y;
         desktop->pointer_pressed = true;
 
+        if (desktop->search_open) {
+            ude_rect sp = search_panel_rect(desktop->framebuffer);
+            if (!point_in_rect(x, y, sp)) {
+                desktop->search_open = false;
+                mark_scene_dirty(desktop);
+                return true;
+            }
+#if defined(UDE_NUKLEAR_AVAILABLE)
+            ude_nuklear_push_event(&desktop->nk, event);
+#endif
+            mark_scene_dirty(desktop);
+            return true;
+        }
+
         if (handle_popup_menus_click(desktop, x, y)) {
             return true;
         }
@@ -2777,6 +2858,23 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
         desktop->pointer_pressed = false;
         desktop->dragging_icon_index = -1;
         ude_wm_pointer_release(&desktop->window_manager);
+        if (desktop->search_open || desktop->quick_settings_open || desktop->lock_active) {
+#if defined(UDE_NUKLEAR_AVAILABLE)
+            ude_nuklear_push_event(&desktop->nk, event);
+#endif
+            mark_scene_dirty(desktop);
+            return true;
+        }
+        {
+            ude_window *active = ude_wm_active_window(&desktop->window_manager);
+            if (active != NULL && active->state != UDE_WINDOW_STATE_MINIMIZED &&
+                active->handle_event != NULL &&
+                ude_rect_contains(ude_wm_window_content_area(active), event->data.mouse.x,
+                                  event->data.mouse.y)) {
+                active->handle_event(active, event, active->application_context);
+                mark_rect_dirty(desktop, ude_wm_window_content_area(active));
+            }
+        }
         if (was_dragging) {
             mark_scene_dirty(desktop);
         }
@@ -2784,6 +2882,57 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
     }
 
     if (event->type == UDE_EVENT_KEY_DOWN || event->type == UDE_EVENT_KEY_UP) {
+        if (desktop->search_open && event->type == UDE_EVENT_KEY_DOWN) {
+            int kc = event->data.key.keycode;
+            char ch = event->data.key.character;
+            if (kc == UDE_KEY_ESCAPE) {
+                desktop->search_open = false;
+                mark_scene_dirty(desktop);
+                return true;
+            }
+            if (kc == UDE_KEY_ENTER) {
+                if (catalog != NULL) {
+                    for (int i = 0; i < catalog_count; i++) {
+                        if (search_contains_ci(catalog[i].name, desktop->search_query) ||
+                            search_contains_ci(catalog[i].category, desktop->search_query)) {
+                            desktop->search_open = false;
+                            ude_desktop_execute_action(desktop,
+                                                       (ude_desktop_action)catalog[i].action);
+                            mark_scene_dirty(desktop);
+                            return true;
+                        }
+                    }
+                }
+                if (desktop->search_results.count > 0) {
+                    desktop->search_open = false;
+                    open_file_from_fileman(desktop, desktop->search_results.results[0].path);
+                    mark_scene_dirty(desktop);
+                    return true;
+                }
+                return true;
+            }
+            if (kc == UDE_KEY_BACKSPACE) {
+                size_t len = strlen(desktop->search_query);
+                if (len > 0) {
+                    desktop->search_query[len - 1] = '\0';
+                }
+                ude_search_run(&desktop->search_results, desktop->working_directory,
+                               desktop->search_query, 3, 12);
+                mark_scene_dirty(desktop);
+                return true;
+            }
+            if (ch >= 32 && ch < 127) {
+                size_t len = strlen(desktop->search_query);
+                if (len + 1 < sizeof(desktop->search_query)) {
+                    desktop->search_query[len] = ch;
+                    desktop->search_query[len + 1] = '\0';
+                }
+                ude_search_run(&desktop->search_results, desktop->working_directory,
+                               desktop->search_query, 3, 12);
+                mark_scene_dirty(desktop);
+                return true;
+            }
+        }
         ude_window *active = ude_wm_active_window(&desktop->window_manager);
         if (active != NULL && active->handle_event != NULL) {
             bool handled = active->handle_event(active, event, active->application_context);

@@ -115,6 +115,24 @@ void ude_test_shell_features(void)
         UDE_CHECK(!nk_win->in_use);
     }
 
+    /* Search overlay: open, type query, render with Nuklear, Enter launches match */
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_SEARCH));
+    UDE_CHECK(desktop.search_open);
+    {
+        ude_event k_t = ude_event_make_key(UDE_EVENT_KEY_DOWN, 'T', 'T', 0);
+        ude_event k_e = ude_event_make_key(UDE_EVENT_KEY_DOWN, 'e', 'e', 0);
+        ude_event k_enter = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\n', 0);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &k_t));
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &k_e));
+        ude_desktop_render(&desktop);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &k_enter));
+        UDE_CHECK(!desktop.search_open);
+    }
+
+    /* Utilities app: open and render native C output */
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER));
+    ude_desktop_render(&desktop);
+
     /* Direct Nuklear overlay controller smoke test */
     {
         ude_nuklear nk;

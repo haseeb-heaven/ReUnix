@@ -564,11 +564,66 @@ typedef struct cmd_browser_state {
     int selected;
     int scroll;
     char dir[32];
+    char output[512];
     ude_app_launch_callback callback;
     void *callback_context;
 } cmd_browser_state;
 
 static cmd_browser_state cmd_browser;
+
+static void cmd_browser_run_selected(void)
+{
+    const char *name;
+
+    if (cmd_browser.count <= 0 || cmd_browser.selected < 0 ||
+        cmd_browser.selected >= cmd_browser.count) {
+        snprintf(cmd_browser.output, sizeof(cmd_browser.output), "Select a utility to run.");
+        return;
+    }
+    name = cmd_browser.entries[cmd_browser.selected].name;
+    if (strcmp(name, "uname") == 0) {
+        snprintf(cmd_browser.output, sizeof(cmd_browser.output),
+                 "ReUnix IA-32\nPlatform: %s\nUserland: Research Unix V7",
+                 ude_platform_name());
+    } else if (strcmp(name, "date") == 0) {
+        char clk[32];
+        int tz = ude_platform_get_tz_offset();
+        ude_platform_format_clock(clk, sizeof(clk));
+        snprintf(cmd_browser.output, sizeof(cmd_browser.output),
+                 "Time: %s\nTZ offset: %+d min", clk, tz);
+    } else if (strcmp(name, "mem") == 0) {
+        ude_system_information sinfo;
+        if (ude_platform_get_system_information(&sinfo) && sinfo.memory_stats_available) {
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output),
+                     "Total: %lu MiB\nUsed: %lu MiB\nFree: %lu MiB",
+                     (unsigned long)(sinfo.total_memory_bytes >> 20),
+                     (unsigned long)(sinfo.used_memory_bytes >> 20),
+                     (unsigned long)(sinfo.free_memory_bytes >> 20));
+        } else {
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output), "Memory telemetry unavailable.");
+        }
+    } else if (strcmp(name, "pwd") == 0) {
+        char cwd[128];
+        if (ude_platform_get_working_directory(cwd, sizeof(cwd))) {
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output), "%s", cwd);
+        } else {
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output), "/");
+        }
+    } else {
+        ude_path_information finfo;
+        char full[128];
+        char err[UDE_ERROR_CAPACITY];
+        snprintf(full, sizeof(full), "%s/%s", cmd_browser.dir, name);
+        if (ude_platform_get_path_information(full, &finfo, err, sizeof(err))) {
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output),
+                     "%s\nType: %s\nSize: %lu bytes\nMode: %04o",
+                     full, finfo.is_directory ? "directory" : "file",
+                     (unsigned long)finfo.size, (unsigned int)(finfo.mode & 0777U));
+        } else {
+            snprintf(cmd_browser.output, sizeof(cmd_browser.output), "%s (%s)", full, err);
+        }
+    }
+}
 
 static void cmd_browser_load(const char *dir)
 {
@@ -576,44 +631,92 @@ static void cmd_browser_load(const char *dir)
     int n = ude_platform_list_directory(dir, cmd_browser.entries, 64, err, sizeof(err));
     snprintf(cmd_browser.dir, sizeof(cmd_browser.dir), "%s", dir);
     cmd_browser.count = n > 0 ? n : 0;
+    if (cmd_browser.count == 0) {
+        static const char *builtins[] = {"uname", "date", "mem", "pwd"};
+        for (int i = 0; i < 4; i++) {
+            snprintf(cmd_browser.entries[i].name, sizeof(cmd_browser.entries[i].name), "%s",
+                     builtins[i]);
+            cmd_browser.entries[i].is_directory = false;
+        }
+        cmd_browser.count = 4;
+    }
     cmd_browser.selected = 0;
     cmd_browser.scroll = 0;
+    cmd_browser_run_selected();
 }
 
 static void cmd_browser_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
                  void *context)
 {
     cmd_browser_state *s = (cmd_browser_state *)context;
-    ude_rect bin_btn = ude_rect_make(content_area.x + 10, content_area.y + 8, 70, 22);
-    ude_rect usr_btn = ude_rect_make(content_area.x + 88, content_area.y + 8, 90, 22);
+    ude_rect builtin_btn = ude_rect_make(content_area.x + 8, content_area.y + 8, 72, 22);
+    ude_rect bin_btn = ude_rect_make(content_area.x + 86, content_area.y + 8, 56, 22);
+    ude_rect usr_btn = ude_rect_make(content_area.x + 148, content_area.y + 8, 78, 22);
+    ude_rect term_btn = ude_rect_make(content_area.x + content_area.width - 84, content_area.y + 8, 76, 22);
+    int list_w = (content_area.width - 24) / 2;
     ude_rect list_area = ude_rect_make(content_area.x + 8, content_area.y + 36,
-                                       content_area.width - 16, content_area.height - 46);
+                                       list_w, content_area.height - 44);
+    ude_rect out_area = ude_rect_make(list_area.x + list_w + 8, content_area.y + 36,
+                                      content_area.width - list_w - 24, content_area.height - 44);
     int rows = list_area.height / 18;
+    int out_y = out_area.y + 8;
+    const char *p;
     (void)window;
 
-    ude_fb_fill_rect(framebuffer, content_area, (ude_color){244, 246, 250});
-    ude_fb_fill_rect(framebuffer, bin_btn, (ude_color){216, 224, 236});
-    ude_fb_draw_outline(framebuffer, bin_btn, 1, (ude_color){120, 134, 150});
-    ude_fb_draw_text(framebuffer, bin_btn.x + 14, bin_btn.y + 6, "/bin",
-                     (ude_color){24, 30, 40}, 1, bin_btn);
+    ude_fb_fill_rect(framebuffer, content_area, (ude_color){35, 38, 41});
 
-    ude_fb_fill_rect(framebuffer, usr_btn, (ude_color){216, 224, 236});
-    ude_fb_draw_outline(framebuffer, usr_btn, 1, (ude_color){120, 134, 150});
-    ude_fb_draw_text(framebuffer, usr_btn.x + 12, usr_btn.y + 6, "/usr/bin",
-                     (ude_color){24, 30, 40}, 1, usr_btn);
+    ude_fb_fill_rect(framebuffer, builtin_btn, (ude_color){49, 54, 59});
+    ude_fb_draw_outline(framebuffer, builtin_btn, 1, (ude_color){61, 174, 233});
+    ude_fb_draw_text(framebuffer, builtin_btn.x + 8, builtin_btn.y + 6, "Built-in",
+                     (ude_color){239, 240, 241}, 1, builtin_btn);
 
-    ude_fb_fill_rect(framebuffer, list_area, (ude_color){255, 255, 255});
-    ude_fb_draw_outline(framebuffer, list_area, 1, (ude_color){170, 180, 194});
+    ude_fb_fill_rect(framebuffer, bin_btn, (ude_color){49, 54, 59});
+    ude_fb_draw_outline(framebuffer, bin_btn, 1, (ude_color){88, 96, 104});
+    ude_fb_draw_text(framebuffer, bin_btn.x + 12, bin_btn.y + 6, "/bin",
+                     (ude_color){239, 240, 241}, 1, bin_btn);
+
+    ude_fb_fill_rect(framebuffer, usr_btn, (ude_color){49, 54, 59});
+    ude_fb_draw_outline(framebuffer, usr_btn, 1, (ude_color){88, 96, 104});
+    ude_fb_draw_text(framebuffer, usr_btn.x + 8, usr_btn.y + 6, "/usr/bin",
+                     (ude_color){239, 240, 241}, 1, usr_btn);
+
+    ude_fb_fill_rect(framebuffer, term_btn, (ude_color){41, 128, 185});
+    ude_fb_draw_text(framebuffer, term_btn.x + 8, term_btn.y + 6, "Terminal",
+                     (ude_color){252, 252, 252}, 1, term_btn);
+
+    ude_fb_fill_rect(framebuffer, list_area, (ude_color){27, 30, 32});
+    ude_fb_draw_outline(framebuffer, list_area, 1, (ude_color){58, 64, 70});
 
     for (int r = 0; r < rows && s->scroll + r < s->count; r++) {
         int idx = s->scroll + r;
         ude_rect row = ude_rect_make(list_area.x + 2, list_area.y + 2 + r * 18,
                                      list_area.width - 4, 18);
         if (idx == s->selected) {
-            ude_fb_fill_rect(framebuffer, row, (ude_color){190, 214, 238});
+            ude_fb_fill_rect(framebuffer, row, (ude_color){41, 128, 185});
         }
         ude_fb_draw_text(framebuffer, row.x + 6, row.y + 4, s->entries[idx].name,
-                         (ude_color){24, 30, 40}, 1, row);
+                         (ude_color){239, 240, 241}, 1, row);
+    }
+
+    ude_fb_fill_rect(framebuffer, out_area, (ude_color){27, 30, 32});
+    ude_fb_draw_outline(framebuffer, out_area, 1, (ude_color){58, 64, 70});
+    p = s->output;
+    while (*p != '\0' && out_y < out_area.y + out_area.height - 14) {
+        const char *nl = strchr(p, '\n');
+        char line[64];
+        size_t len = nl != NULL ? (size_t)(nl - p) : strlen(p);
+        if (len >= sizeof(line)) {
+            len = sizeof(line) - 1;
+        }
+        memcpy(line, p, len);
+        line[len] = '\0';
+        ude_fb_draw_text(framebuffer, out_area.x + 8, out_y, line,
+                         (ude_color){239, 240, 241}, 1, out_area);
+        out_y += 16;
+        if (nl == NULL) {
+            break;
+        }
+        p = nl + 1;
     }
 }
 
@@ -621,14 +724,21 @@ static bool cmd_browser_event(ude_window *window, const ude_event *event, void *
 {
     cmd_browser_state *s = (cmd_browser_state *)context;
     ude_rect content_area = ude_wm_window_content_area(window);
-    ude_rect bin_btn = ude_rect_make(content_area.x + 10, content_area.y + 8, 70, 22);
-    ude_rect usr_btn = ude_rect_make(content_area.x + 88, content_area.y + 8, 90, 22);
+    ude_rect builtin_btn = ude_rect_make(content_area.x + 8, content_area.y + 8, 72, 22);
+    ude_rect bin_btn = ude_rect_make(content_area.x + 86, content_area.y + 8, 56, 22);
+    ude_rect usr_btn = ude_rect_make(content_area.x + 148, content_area.y + 8, 78, 22);
+    ude_rect term_btn = ude_rect_make(content_area.x + content_area.width - 84, content_area.y + 8, 76, 22);
+    int list_w = (content_area.width - 24) / 2;
     ude_rect list_area = ude_rect_make(content_area.x + 8, content_area.y + 36,
-                                       content_area.width - 16, content_area.height - 46);
+                                       list_w, content_area.height - 44);
 
     if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
         int x = event->data.mouse.x;
         int y = event->data.mouse.y;
+        if (point_in_rect(x, y, builtin_btn)) {
+            cmd_browser_load("builtin");
+            return true;
+        }
         if (point_in_rect(x, y, bin_btn)) {
             cmd_browser_load("/bin");
             return true;
@@ -637,16 +747,18 @@ static bool cmd_browser_event(ude_window *window, const ude_event *event, void *
             cmd_browser_load("/usr/bin");
             return true;
         }
+        if (point_in_rect(x, y, term_btn)) {
+            if (s->callback != NULL) {
+                s->callback(s->callback_context, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL, NULL);
+            }
+            return true;
+        }
         if (point_in_rect(x, y, list_area)) {
             int row = (y - (list_area.y + 2)) / 18;
             int idx = s->scroll + row;
             if (idx >= 0 && idx < s->count) {
                 s->selected = idx;
-                if (s->callback != NULL) {
-                    char path[128];
-                    snprintf(path, sizeof(path), "%s/%s", s->dir, s->entries[idx].name);
-                    s->callback(s->callback_context, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL, path);
-                }
+                cmd_browser_run_selected();
             }
             return true;
         }
@@ -655,10 +767,16 @@ static bool cmd_browser_event(ude_window *window, const ude_event *event, void *
     if (event->type == UDE_EVENT_KEY_DOWN) {
         if (event->data.key.keycode == UDE_KEY_DOWN && s->selected + 1 < s->count) {
             s->selected++;
+            cmd_browser_run_selected();
             return true;
         }
         if (event->data.key.keycode == UDE_KEY_UP && s->selected > 0) {
             s->selected--;
+            cmd_browser_run_selected();
+            return true;
+        }
+        if (event->data.key.keycode == UDE_KEY_ENTER) {
+            cmd_browser_run_selected();
             return true;
         }
     }
@@ -674,7 +792,7 @@ bool ude_app_open_cmd_browser(ude_window_manager *manager, ude_app_launch_callba
         ude_wm_focus_window(manager, existing);
         return true;
     }
-    existing = ude_wm_create_window(manager, "Unix - Utilities", ude_rect_make(300, 120, 320, 300),
+    existing = ude_wm_create_window(manager, "Unix - Utilities", ude_rect_make(240, 100, 440, 320),
                                     UDE_WINDOW_KIND_SYSTEM_INFORMATION);
     if (existing == NULL) {
         return false;
@@ -682,7 +800,7 @@ bool ude_app_open_cmd_browser(ude_window_manager *manager, ude_app_launch_callba
     memset(&cmd_browser, 0, sizeof(cmd_browser));
     cmd_browser.callback = callback;
     cmd_browser.callback_context = context;
-    cmd_browser_load("/bin");
+    cmd_browser_load("builtin");
     existing->draw = cmd_browser_draw;
     existing->handle_event = cmd_browser_event;
     existing->application_context = &cmd_browser;
