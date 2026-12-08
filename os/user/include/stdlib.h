@@ -14,4 +14,7 @@ void qsort(void *base, size_t count, size_t element_size,
            int (*compare)(const void *, const void *));
 int atoi(const char *string);
 
+
+long strtol(const char *text, char **end, int base);
+unsigned long strtoul(const char *text, char **end, int base);
 #endif

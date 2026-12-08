@@ -22,4 +22,6 @@ char *strchr(const char *string, int ch);
 char *strrchr(const char *string, int ch);
 char *strstr(const char *haystack, const char *needle);
 
+
+char *strdup(const char *text);
 #endif

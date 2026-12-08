@@ -41,12 +41,23 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     (void)lpCmdLine;
     (void)nCmdShow;
 
+    {
+        FILE *diag = fopen("/tmp/diag_main.log", "w");
+        if (diag != NULL) {
+            fprintf(diag, "WinMain start\n");
+            fclose(diag);
+        }
+    }
     UDE_CHECK(ude_fb_create(&framebuffer, 800, 600, UDE_PIXEL_FORMAT_RGB888));
+    fprintf(stderr, "MWTEST fb=%p %dx%d\n", (void *)framebuffer.pixels, framebuffer.width,
+            framebuffer.height);
     UDE_CHECK(mw_ude_attach(&framebuffer));
+    fprintf(stderr, "MWTEST attach\n");
     mw_ude_set_command_handler(test_command_handler, NULL);
 
     UDE_CHECK(mw_ude_window_create("Microwindows on ReUnix",
                                    ude_rect_make(20, 20, 640, 460)));
+    fprintf(stderr, "MWTEST window=%d\n", (int)mw_ude_window_alive());
     UDE_CHECK(mw_ude_window_alive());
     UDE_CHECK(mw_ude_button("OK", ude_rect_make(20, 20, 100, 30), 101));
     UDE_CHECK(mw_ude_edit("initial", ude_rect_make(20, 60, 220, 28), 102));

@@ -5,5 +5,8 @@
 double sqrt(double value);
 double floor(double value);
 double fabs(double value);
+double sin(double value);
+double cos(double value);
+double atan(double value);
 
 #endif

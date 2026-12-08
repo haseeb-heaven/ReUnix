@@ -13,6 +13,9 @@
 #define X_OK 1
 #define W_OK 2
 #define R_OK 4
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2
 
 int close(int fd);
 int read(int fd, void *buffer, unsigned int count);
@@ -27,5 +30,7 @@ int usleep(unsigned long microseconds);
 int isatty(int fd);
 char *getenv(const char *name);
 char *getcwd(char *buffer, size_t size);
+int access(const char *path, int mode);
+void _exit(int status);
 
 #endif

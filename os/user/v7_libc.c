@@ -839,3 +839,24 @@ int fclose(FILE *stream)
     }
     return v7_close(fd);
 }
+
+int fseek(FILE *stream, long offset, int whence)
+{
+    if (stream == NULL || stream->fd < 0) {
+        return -1;
+    }
+    if (v7_lseek(stream->fd, (int32_t)offset, whence) < 0) {
+        return -1;
+    }
+    stream->eof = 0;
+    stream->error = 0;
+    return 0;
+}
+
+long ftell(FILE *stream)
+{
+    if (stream == NULL || stream->fd < 0) {
+        return -1;
+    }
+    return (long)v7_lseek(stream->fd, 0, 1);
+}

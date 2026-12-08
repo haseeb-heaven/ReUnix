@@ -37,4 +37,14 @@ int ferror(FILE *stream);
 int feof(FILE *stream);
 int fclose(FILE *stream);
 
+
+int sprintf(char *buffer, const char *format, ...);
+int sscanf(const char *text, const char *format, ...);
+int vsprintf(char *buffer, const char *format, va_list args);
+
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2
+int fseek(FILE *stream, long offset, int whence);
+long ftell(FILE *stream);
 #endif

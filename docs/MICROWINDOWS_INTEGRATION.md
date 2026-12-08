@@ -43,8 +43,31 @@ window manager, compositor, session, input routing and framebuffer.
 - `Build` integration lives in `tests/ude/CMakeLists.txt` and is skipped when
   the materials kit is absent.
 
+## IA-32 results
+
+- `ARCH=REUNIX` added to the Microwindows Arch.rules plus `config.ude-v7`;
+  `libmwin.a`, `libnano-X.a` and `libmwimages.a` now build for
+  `i386-unknown-none-elf` with the freestanding V7 toolchain.
+- `tools/build-mw-v7-demo.sh` links `build-x86/mwtest` (a.out 0407) from the
+  prototype test, the V7 runtime, the V7 compatibility layer and the three
+  Microwindows libraries.
+- Booted in QEMU (32 MB, IA-32): the guest runs `/usr/bin/mwtest` and writes
+  `PASS microwindows` / `MWTEST EXIT 0`, and the rendered 800x600 PPM was
+  extracted from the disk image.
+- V7 compatibility layer (`gui/ude/v7compat`, `gui/ude/v7compat.c`) supplies
+  the POSIX-shaped headers and libc pieces Microwindows needs; `usleep` and
+  `signal` are explicitly ENOSYS, not silent successes.
+
+## Known limitation
+
+The V7 kernel caps a process at `MAXMEM` (`os/kernel/h/param.h`), so a
+1280x720 32-bit Microwindows shadow (3.6 MB) plus a full UDE framebuffer does
+not fit. The prototype therefore uses a 640x480 Microwindows screen and an
+800x600 UDE framebuffer. Full-screen widget integration needs a memory-limit
+decision or a tiled/shared surface design.
+
 ## Not yet done
 
-IA-32 cross-build of the Microwindows libraries and QEMU boot with the
-prototype inside UDE. The host bridge is proven; the V7 build needs a
-freestanding ARCH configuration and libc compatibility work.
+Connecting the widget API to the real UDE applications (panel, launcher, file
+manager, terminal, settings) inside the desktop session. The standalone
+prototype is proven on both host and IA-32; the application integration is not.
