@@ -183,8 +183,8 @@ ude_app_open_manager(ude_window_manager *manager, ude_app_launch_callback callba
 
 typedef struct calc_state {
     bool in_use;
-    int64_t accumulator;
-    int64_t current;
+    int32_t accumulator;
+    int32_t current;
     char pending_op;
     bool fresh_entry;
     bool error;
@@ -248,7 +248,7 @@ calc_press(calc_state *c, char key)
         if (c->fresh_entry) {
             c->current = key - '0';
             c->fresh_entry = false;
-        } else if (c->current < 100000000LL) {
+        } else if (c->current < 100000000L) {
             c->current = c->current * 10 + (key - '0');
         }
         return;
@@ -274,7 +274,7 @@ calc_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_are
     if (c->error) {
         snprintf(text, sizeof(text), "Error");
     } else {
-        snprintf(text, sizeof(text), "%lld", (long long)c->current);
+        snprintf(text, sizeof(text), "%ld", (long)c->current);
     }
     ude_fb_draw_text(framebuffer, display.x + 10, display.y + 10, text,
                      (ude_color){20, 28, 38}, 1, display);
