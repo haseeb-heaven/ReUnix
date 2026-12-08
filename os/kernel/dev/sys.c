@@ -11,8 +11,7 @@
 #include "../h/tty.h"
 #include "../h/proc.h"
 
-int
-syopen(dev_t dev, int flag)
+int syopen(dev_t dev, int flag)
 {
 	(void)dev;
 
@@ -24,8 +23,7 @@ syopen(dev_t dev, int flag)
 	return 0;
 }
 
-int
-syread(dev_t dev)
+int syread(dev_t dev)
 {
 	(void)dev;
 
@@ -33,8 +31,7 @@ syread(dev_t dev)
 	return 0;
 }
 
-int
-sywrite(dev_t dev)
+int sywrite(dev_t dev)
 {
 	(void)dev;
 
@@ -42,8 +39,7 @@ sywrite(dev_t dev)
 	return 0;
 }
 
-int
-sysioctl(dev_t dev, int cmd, caddr_t addr, int flag)
+int sysioctl(dev_t dev, int cmd, caddr_t addr, int flag)
 {
 	(void)dev;
 

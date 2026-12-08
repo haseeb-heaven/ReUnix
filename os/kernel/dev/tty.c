@@ -65,8 +65,7 @@ char	maptab[] ={
  * establishes a process group for distribution
  * of quits and interrupts from the tty.
  */
-int
-ttyopen(dev_t dev, register struct tty *tp)
+int ttyopen(dev_t dev, register struct tty *tp)
 {
 	register struct proc *pp;
 
@@ -88,8 +87,7 @@ ttyopen(dev_t dev, register struct tty *tp)
 /*
  * set default control characters.
  */
-void
-ttychars(register struct tty *tp)
+void ttychars(register struct tty *tp)
 {
 	tun.t_intrc = CINTR;
 	tun.t_quitc = CQUIT;
@@ -104,8 +102,7 @@ ttychars(register struct tty *tp)
 /*
  * clean tp on last close
  */
-void
-ttyclose(register struct tty *tp)
+void ttyclose(register struct tty *tp)
 {
 
 	tp->t_pgrp = 0;
@@ -116,22 +113,18 @@ ttyclose(register struct tty *tp)
 /*
  * stty/gtty writearound
  */
-void
-stty(void)
+void stty(void)
 {
 	u.u_arg[2] = u.u_arg[1];
 	u.u_arg[1] = TIOCSETP;
-	void
-ioctl(void);
+	void ioctl(void);
 }
 
-void
-gtty(void)
+void gtty(void)
 {
 	u.u_arg[2] = u.u_arg[1];
 	u.u_arg[1] = TIOCGETP;
-	void
-ioctl(void);
+	void ioctl(void);
 }
 
 /*
@@ -139,8 +132,7 @@ ioctl(void);
  * Check legality, execute common code, and switch out to individual
  * device routine.
  */
-void
-ioctl(void)
+void ioctl(void)
 {
 	register struct file *fp;
 	register struct inode *ip;
@@ -176,8 +168,7 @@ ioctl(void)
 /*
  * Common code for several tty ioctl commands
  */
-int
-ttioccomm(int com, register struct tty *tp, caddr_t addr, dev_t dev)
+int ttioccomm(int com, register struct tty *tp, caddr_t addr, dev_t dev)
 {
 	unsigned t;
 	struct ttiocb iocb;
@@ -296,8 +287,7 @@ ttioccomm(int com, register struct tty *tp, caddr_t addr, dev_t dev)
 /*
  * Wait for output to drain, then flush input waiting.
  */
-void
-wflushtty(register struct tty *tp)
+void wflushtty(register struct tty *tp)
 {
 
 	spl5();
@@ -313,8 +303,7 @@ wflushtty(register struct tty *tp)
 /*
  * flush all TTY queues
  */
-void
-flushtty(register struct tty *tp)
+void flushtty(register struct tty *tp)
 {
 	register int s;
 
@@ -341,8 +330,7 @@ flushtty(register struct tty *tp)
  * It waits until a full line has been typed in cooked mode,
  * or until any character has been typed in raw mode.
  */
-int
-canon(register struct tty *tp)
+int canon(register struct tty *tp)
 {
 	register char *bp;
 	char *bp1;
@@ -409,8 +397,7 @@ loop:
 /*
  * block transfer input handler.
  */
-static void
-ttyrend(register struct tty *tp, register char *pb, register char *pe)
+static void ttyrend(register struct tty *tp, register char *pb, register char *pe)
 {
 	int	tandem;
 
@@ -437,8 +424,7 @@ ttyrend(register struct tty *tp, register char *pb, register char *pe)
  * The arguments are the character and the appropriate
  * tty structure.
  */
-int
-ttyinput(register int c, register struct tty *tp)
+int ttyinput(register int c, register struct tty *tp)
 {
 	register int t_flags;
 	register struct chan *cp;
@@ -508,8 +494,7 @@ ttyinput(register int c, register struct tty *tp)
 /*
  * Send stop character on input overflow.
  */
-static void
-ttyblock(register struct tty *tp)
+static void ttyblock(register struct tty *tp)
 {
 register int x;
 	x = q1.c_cc + q2.c_cc;
@@ -533,8 +518,7 @@ register int x;
  * interrupt level for echoing.
  * The arguments are the character and the tty structure.
  */
-void
-ttyoutput(register int c, register struct tty *tp)
+void ttyoutput(register int c, register struct tty *tp)
 {
 	register char *colp;
 	register int ctype;
@@ -664,8 +648,7 @@ ttyoutput(register int c, register struct tty *tp)
  * The name of the routine is passed to the timeout
  * subroutine and it is called during a clock interrupt.
  */
-void
-ttrstrt(caddr_t arg)
+void ttrstrt(caddr_t arg)
 {
 	register struct tty *tp = (struct tty *)arg;
 
@@ -679,8 +662,7 @@ ttrstrt(caddr_t arg)
  * from the interrupt routine to transmit the next
  * character, and after a timeout has finished.
  */
-int
-ttstart(register struct tty *tp)
+int ttstart(register struct tty *tp)
 {
 	register int s;
 
@@ -695,8 +677,7 @@ ttstart(register struct tty *tp)
  * Called from device's read routine after it has
  * calculated the tty-structure given as argument.
  */
-int
-ttread(register struct tty *tp)
+int ttread(register struct tty *tp)
 {
 
 	if ((tp->t_state&CARR_ON)==0)

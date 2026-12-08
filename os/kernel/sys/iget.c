@@ -94,8 +94,7 @@ loop:
 	return(ip);
 }
 
-static void
-iexpand(register struct inode *ip, register struct dinode *dp)
+static void iexpand(register struct inode *ip, register struct dinode *dp)
 {
 	register char *p1;
 	char *p2;
@@ -123,8 +122,7 @@ iexpand(register struct inode *ip, register struct dinode *dp)
  * write the inode out and if necessary,
  * truncate and deallocate the file.
  */
-void
-iput(register struct inode *ip)
+void iput(register struct inode *ip)
 {
 
 	if(ip->i_count == 1) {
@@ -150,8 +148,7 @@ iput(register struct inode *ip)
  * If any are on, update the inode
  * with the current time.
  */
-void
-iupdat(register struct inode *ip, time_t *ta, time_t *tm)
+void iupdat(register struct inode *ip, time_t *ta, time_t *tm)
 {
 	register struct buf *bp;
 	struct dinode *dp;
@@ -204,8 +201,7 @@ iupdat(register struct inode *ip, time_t *ta, time_t *tm)
  * a contiguous free list much longer
  * than FIFO.
  */
-void
-itrunc(register struct inode *ip)
+void itrunc(register struct inode *ip)
 {
 	register int i;
 	dev_t dev;
@@ -242,8 +238,7 @@ itrunc(register struct inode *ip)
 	ip->i_flag |= ICHG|IUPD;
 }
 
-static void
-tloop(dev_t dev, daddr_t bn, int f1, int f2)
+static void tloop(dev_t dev, daddr_t bn, int f1, int f2)
 {
 	register int i;
 	register struct buf *bp;
@@ -304,8 +299,7 @@ maknode(int mode)
  * parameters left as side effects
  * to a call to namei.
  */
-void
-wdir(struct inode *ip)
+void wdir(struct inode *ip)
 {
 
 	if (u.u_pdir->i_nlink <= 0) {

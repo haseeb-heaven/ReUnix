@@ -46,8 +46,7 @@
 static unsigned int fb_phys_addr = 0U;
 static int fb_is_open = 0;
 
-static unsigned int
-pci_read_config32(unsigned int bus, unsigned int device, unsigned int func, unsigned int offset)
+static unsigned int pci_read_config32(unsigned int bus, unsigned int device, unsigned int func, unsigned int offset)
 {
     unsigned int address = 0x80000000U |
                            ((bus & 0xffU) << 16) |
@@ -58,8 +57,7 @@ pci_read_config32(unsigned int bus, unsigned int device, unsigned int func, unsi
     return inl(PCI_CONFIG_DATA_PORT);
 }
 
-static unsigned int
-discover_bochs_vga_bar0(void)
+static unsigned int discover_bochs_vga_bar0(void)
 {
     for (unsigned int device = 0U; device < 32U; device++) {
         unsigned int vendor_device = pci_read_config32(0U, device, 0U, 0x00U);
@@ -74,15 +72,13 @@ discover_bochs_vga_bar0(void)
     return 0U;
 }
 
-static void
-vbe_write_reg(unsigned int index, unsigned int value)
+static void vbe_write_reg(unsigned int index, unsigned int value)
 {
     outw(VBE_DISPI_IOPORT_INDEX, (int)index);
     outw(VBE_DISPI_IOPORT_DATA, (int)value);
 }
 
-static void
-map_framebuffer_pages(unsigned int phys_base)
+static void map_framebuffer_pages(unsigned int phys_base)
 {
     volatile unsigned int *fb_page_table = (volatile unsigned int *)REUNIX_FB_PT_VADDR;
 
@@ -92,8 +88,7 @@ map_framebuffer_pages(unsigned int phys_base)
     invd();
 }
 
-int
-fbopen(dev_t dev, int flag)
+int fbopen(dev_t dev, int flag)
 {
     (void)flag;
 
@@ -127,8 +122,7 @@ fbopen(dev_t dev, int flag)
     return 0;
 }
 
-int
-fbclose(dev_t dev, int flag)
+int fbclose(dev_t dev, int flag)
 {
     (void)dev;
     (void)flag;
@@ -140,16 +134,14 @@ fbclose(dev_t dev, int flag)
     return 0;
 }
 
-int
-fbread(dev_t dev)
+int fbread(dev_t dev)
 {
     (void)dev;
     u.u_error = EINVAL;
     return 0;
 }
 
-int
-fbwrite(dev_t dev)
+int fbwrite(dev_t dev)
 {
     unsigned int offset;
     unsigned int count;
@@ -171,8 +163,7 @@ fbwrite(dev_t dev)
     return 0;
 }
 
-int
-fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
+int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
 {
     (void)dev;
     (void)flag;

@@ -18,8 +18,7 @@
 /*
  * the fstat system call.
  */
-void
-fstat(void)
+void fstat(void)
 {
 	register struct file *fp;
 	register struct a {
@@ -37,8 +36,7 @@ fstat(void)
 /*
  * the stat system call.
  */
-void
-stat(void)
+void stat(void)
 {
 	register struct inode *ip;
 	register struct a {
@@ -58,8 +56,7 @@ stat(void)
  * The basic routine for fstat and stat:
  * get the inode and pass appropriate parts back.
  */
-void
-stat1(register struct inode *ip, struct stat *ub, off_t pipeadj)
+void stat1(register struct inode *ip, struct stat *ub, off_t pipeadj)
 {
 	register struct dinode *dp;
 	register struct buf *bp;
@@ -94,8 +91,7 @@ stat1(register struct inode *ip, struct stat *ub, off_t pipeadj)
 /*
  * the dup system call.
  */
-void
-dup(void)
+void dup(void)
 {
 	register struct file *fp;
 	register struct a {
@@ -132,8 +128,7 @@ dup(void)
 /*
  * the mount system call.
  */
-void
-smount(void)
+void smount(void)
 {
 	dev_t dev;
 	register struct inode *ip;
@@ -199,8 +194,7 @@ out1:
 /*
  * the umount system call.
  */
-void
-sumount(void)
+void sumount(void)
 {
 	dev_t dev;
 	register struct inode *ip;

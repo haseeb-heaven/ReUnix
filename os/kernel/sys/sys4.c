@@ -19,8 +19,7 @@ static void chdirec(struct inode **ipp);
 /*
  * return the current time (old-style entry)
  */
-void
-gtime(void)
+void gtime(void)
 {
 	u.u_r.r_time = time;
 }
@@ -29,8 +28,7 @@ gtime(void)
  * New time entry-- return TOD with milliseconds, timezone,
  * DST flag
  */
-void
-ftime(void)
+void ftime(void)
 {
 	register struct a {
 		struct	timeb	*tp;
@@ -57,8 +55,7 @@ ftime(void)
 /*
  * Set the time
  */
-void
-stime(void)
+void stime(void)
 {
 	register struct a {
 		time_t	time;
@@ -69,8 +66,7 @@ stime(void)
 		time = uap->time;
 }
 
-void
-setuid(void)
+void setuid(void)
 {
 	register int uid;
 	register struct a {
@@ -86,16 +82,14 @@ setuid(void)
 	}
 }
 
-void
-getuid(void)
+void getuid(void)
 {
 
 	u.u_r.r_val1 = u.u_ruid;
 	u.u_r.r_val2 = u.u_uid;
 }
 
-void
-setgid(void)
+void setgid(void)
 {
 	register int gid;
 	register struct a {
@@ -110,30 +104,26 @@ setgid(void)
 	}
 }
 
-void
-getgid(void)
+void getgid(void)
 {
 
 	u.u_r.r_val1 = u.u_rgid;
 	u.u_r.r_val2 = u.u_gid;
 }
 
-void
-getpid(void)
+void getpid(void)
 {
 	u.u_r.r_val1 = u.u_procp->p_pid;
 	u.u_r.r_val2 = u.u_procp->p_ppid;
 }
 
-void
-sync(void)
+void sync(void)
 {
 
 	update();
 }
 
-void
-nice(void)
+void nice(void)
 {
 	register int n;
 	register struct a {
@@ -157,8 +147,7 @@ nice(void)
  * Hard to avoid races here, especially
  * in unlinking directories.
  */
-void
-unlink(void)
+void unlink(void)
 {
 	register struct inode *ip, *pp;
 	struct a {
@@ -207,21 +196,18 @@ out:
 out1:
 	iput(pp);
 }
-void
-chdir(void)
+void chdir(void)
 {
 	chdirec(&u.u_cdir);
 }
 
-void
-chroot(void)
+void chroot(void)
 {
 	if (suser())
 		chdirec(&u.u_rdir);
 }
 
-static void
-chdirec(register struct inode **ipp)
+static void chdirec(register struct inode **ipp)
 {
 	register struct inode *ip;
 	struct a {
@@ -249,8 +235,7 @@ bad:
 	iput(ip);
 }
 
-void
-chmod(void)
+void chmod(void)
 {
 	register struct inode *ip;
 	register struct a {
@@ -271,8 +256,7 @@ chmod(void)
 	iput(ip);
 }
 
-void
-chown(void)
+void chown(void)
 {
 	register struct inode *ip;
 	register struct a {
@@ -290,8 +274,7 @@ chown(void)
 	iput(ip);
 }
 
-void
-ssig(void)
+void ssig(void)
 {
 	register int a;
 	struct a {
@@ -310,8 +293,7 @@ ssig(void)
 	u.u_procp->p_sig &= ~(1<<(a-1));
 }
 
-void
-kill(void)
+void kill(void)
 {
 	register struct proc *p, *q;
 	register int a;
@@ -346,8 +328,7 @@ kill(void)
 		u.u_error = ESRCH;
 }
 
-void
-times(void)
+void times(void)
 {
 	register struct a {
 		time_t	(*times)[4];
@@ -358,8 +339,7 @@ times(void)
 		u.u_error = EFAULT;
 }
 
-void
-profil(void)
+void profil(void)
 {
 	register struct a {
 		short	*bufbase;
@@ -378,8 +358,7 @@ profil(void)
 /*
  * alarm clock signal
  */
-void
-alarm(void)
+void alarm(void)
 {
 	register struct proc *p;
 	register int c;
@@ -398,8 +377,7 @@ alarm(void)
  * indefinite wait.
  * no one should wakeup(&u)
  */
-void
-pause(void)
+void pause(void)
 {
 
 	for(;;)
@@ -409,8 +387,7 @@ pause(void)
 /*
  * mode mask for creation of files
  */
-void
-umask(void)
+void umask(void)
 {
 	register struct a {
 		int	mask;
@@ -427,8 +404,7 @@ umask(void)
  * Set IUPD and IACC times on file.
  * Can't set ICHG.
  */
-void
-utime(void)
+void utime(void)
 {
 	register struct a {
 		char	*fname;

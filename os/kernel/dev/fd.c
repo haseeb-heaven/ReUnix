@@ -95,8 +95,7 @@ static int fdput(int x);
 static int fdget(char *x);
 static int fdrqm(int m);
 
-int
-fdstrategy(struct buf *bp)
+int fdstrategy(struct buf *bp)
 {
 	long sz;
 
@@ -119,8 +118,7 @@ fdstrategy(struct buf *bp)
 	return 0;
 }
 
-static void
-fdstart(void)
+static void fdstart(void)
 {
 	struct buf *bp;
 	daddr_t bn;
@@ -164,8 +162,7 @@ fdstart(void)
 	fdio();
 }
 
-void
-fdintr(void)
+void fdintr(void)
 {
 	struct buf *bp;
 
@@ -205,8 +202,7 @@ fdintr(void)
 	fdstart();
 }
 
-static void
-fdio(void)
+static void fdio(void)
 {
 	unsigned sz;
 
@@ -228,8 +224,7 @@ fdio(void)
 	fdx1();
 }
 
-static void
-fdtimer(caddr_t arg)
+static void fdtimer(caddr_t arg)
 {
 	(void)arg;
 
@@ -252,24 +247,21 @@ fdtimer(caddr_t arg)
 		timeout(fdtimer, NULL, HZ / 5);
 }
 
-int
-fdread(dev_t dev)
+int fdread(dev_t dev)
 {
 
 	physio(fdstrategy, &rfdbuf, dev, B_READ);
 	return 0;
 }
 
-int
-fdwrite(dev_t dev)
+int fdwrite(dev_t dev)
 {
 
 	physio(fdstrategy, &rfdbuf, dev, B_WRITE);
 	return 0;
 }
 
-static void
-fdx1(void)
+static void fdx1(void)
 {
 
 	if (!fd.err) {
@@ -298,8 +290,7 @@ fdx1(void)
 	}
 }
 
-static int
-fdx2(void)
+static int fdx2(void)
 {
 	char av[8];
 	int i, e;
@@ -348,8 +339,7 @@ fdx2(void)
 	}
 }
 
-static void
-fddma(void)
+static void fddma(void)
 {
 
 	/* Set up DMA 1 channel 2. */
@@ -364,8 +354,7 @@ fddma(void)
 	outb(0x0a, 2);
 }
 
-static int
-fdcmd(int cmd)
+static int fdcmd(int cmd)
 {
 	unsigned char av[9];
 	int n, i;
@@ -404,16 +393,14 @@ fdcmd(int cmd)
 	return 0;
 }
 
-static void
-fdrst(void)
+static void fdrst(void)
 {
 
 	outb(FDDOR, 0x10);
 	outb(FDDOR, 0x1c);
 }
 
-static int
-fdsis(char *av)
+static int fdsis(char *av)
 {
 
 	if (fdput(FDCSI) || fdget(av))
@@ -425,8 +412,7 @@ fdsis(char *av)
 	return fdget(av + 1);
 }
 
-static int
-fdput(int x)
+static int fdput(int x)
 {
 	int r;
 
@@ -435,8 +421,7 @@ fdput(int x)
 	return r;
 }
 
-static int
-fdget(char *x)
+static int fdget(char *x)
 {
 	int r;
 
@@ -445,8 +430,7 @@ fdget(char *x)
 	return r;
 }
 
-static int
-fdrqm(int m)
+static int fdrqm(int m)
 {
 	int i, x;
 

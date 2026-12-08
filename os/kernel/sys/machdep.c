@@ -39,8 +39,7 @@ int	szicode = sizeof(icode);
 /*
  * Machine-dependent startup code
  */
-void
-startup(void)
+void startup(void)
 {
 	register int i;
 	int j;
@@ -69,8 +68,7 @@ startup(void)
  * set up a physical address
  * into users virtual address space.
  */
-void
-sysphys(void)
+void sysphys(void)
 {
 	if(!suser())
 		return;
@@ -80,13 +78,11 @@ sysphys(void)
 /*
  * Start the clock.
  */
-void
-clkstart(void)
+void clkstart(void)
 {
 	unsigned c = (0x1234dd + HZ / 2) / HZ;
 
-	void
-readrtc(void);
+	void readrtc(void);
 	/* 8253 pit counter 0 mode 3 */
 	cli();
 	outb(0x43, 0x36);
@@ -99,8 +95,7 @@ readrtc(void);
 /*
  * Let a process handle a signal by simulating a call
  */
-void
-sendsig(caddr_t p, int signo)
+void sendsig(caddr_t p, int signo)
 {
 	register unsigned n;
 	(void)signo;
@@ -116,8 +111,7 @@ sendsig(caddr_t p, int signo)
 /*
  * Set the time from the real time clock.
  */
-void
-readrtc(void)
+void readrtc(void)
 {
         static short days[] = {
     		0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334
@@ -141,8 +135,7 @@ readrtc(void)
 	time += TIMEZONE * 60;
 }
 
-int
-getrtc(int addr)
+int getrtc(int addr)
 {
 	int x;
 
@@ -150,8 +143,7 @@ getrtc(int addr)
 	return (x >> 4) * 10 + (x & 15);
 }
 
-int
-inrtc(int addr)
+int inrtc(int addr)
 {
 	outb(0x70, addr);
 	return inb(0x71);

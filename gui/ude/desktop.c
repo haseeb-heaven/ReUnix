@@ -1037,6 +1037,29 @@ static void draw_top_panel(ude_desktop *desktop, ude_framebuffer *framebuffer)
     }
 }
 
+/*
+ * Scratch buffer for Nuklear's baked font atlas (host build only).
+ * The default font at 13px typically produces a ~256x32 atlas = 8 KiB.
+ * We allocate 64 KiB to be safe. This buffer is only used when
+ * UDE_NUKLEAR_AVAILABLE is defined and Nuklear is initialized.
+ */
+
+/* Forward declarations for overlay renderers. */
+static void draw_lock_screen(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                             const ude_theme *theme);
+static void draw_overview_overlay(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                                  const ude_theme *theme);
+static void draw_quick_settings_overlay(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                                        const ude_theme *theme);
+static void draw_notification_center(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                                     const ude_theme *theme);
+static void draw_clipboard_history(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                                   const ude_theme *theme);
+static void draw_search_panel(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                              const ude_theme *theme);
+static void draw_task_switcher(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                               const ude_theme *theme);
+
 static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
 {
     ude_desktop *desktop = (ude_desktop *)context;
@@ -1157,8 +1180,380 @@ static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
         draw_login_overlay(desktop, framebuffer, theme);
     }
 
+    if (desktop->lock_active) {
+        blur_framebuffer(framebuffer);
+        draw_lock_screen(desktop, framebuffer, theme);
+    }
+
+    if (desktop->overview_open) {
+        draw_overview_overlay(desktop, framebuffer, theme);
+    }
+
+    if (desktop->quick_settings_open) {
+        draw_quick_settings_overlay(desktop, framebuffer, theme);
+    }
+
+    if (desktop->notification_center_open) {
+        draw_notification_center(desktop, framebuffer, theme);
+    }
+
+    if (desktop->clipboard_open) {
+        draw_clipboard_history(desktop, framebuffer, theme);
+    }
+
+    if (desktop->search_open) {
+        draw_search_panel(desktop, framebuffer, theme);
+    }
+
+    if (desktop->switcher_open) {
+        draw_task_switcher(desktop, framebuffer, theme);
+    }
+
     if (!desktop->skip_software_cursor) {
         draw_software_cursor(framebuffer, desktop->pointer_x, desktop->pointer_y);
+    }
+}
+
+static void draw_devices_window(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
+                     void *context)
+{
+    ude_desktop *desktop = (ude_desktop *)context;
+    const ude_theme *theme = desktop->theme;
+    ude_device_registry *registry = &desktop->devices;
+    int count = ude_devices_count(registry);
+
+    (void)window;
+
+    /* Window chrome (same for every window). */
+    ude_fb_fill_rect(framebuffer, content_area, theme->window_background);
+    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 14,
+                     "Removable Devices & Mounted Volumes", theme->title_text, 1, content_area);
+
+    /*
+     * Render the device list with Nuklear (if the Nuklear context is
+     * available). Each device is a label in a scrollable list.
+     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
+     */
+#if defined(UDE_NUKLEAR_AVAILABLE)
+    if (desktop->nk.ctx != NULL && count > 0) {
+        ude_rect list_area = ude_rect_make(content_area.x + 16, content_area.y + 40,
+                                           content_area.width - 32,
+                                           content_area.height - 56);
+
+        ude_nuklear_begin_panel(&desktop->nk, "Devices", list_area);
+
+        for (int i = 0; i < count && i < 20; i++) {
+            const ude_device *dev = ude_devices_get(registry, i);
+            char label[96];
+            snprintf(label, sizeof(label), "%s [%s]", dev->name, dev->path);
+            ude_nuklear_label(&desktop->nk, label);
+        }
+
+        ude_nuklear_end_panel(&desktop->nk);
+
+        ude_nuklear_render(&desktop->nk, list_area);
+    }
+#endif
+    if (count == 0) {
+        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 40,
+                         "No removable devices found.", theme->text_muted, 1, content_area);
+    }
+}
+
+static bool handle_devices_event(ude_window *window, const ude_event *event, void *context)
+{
+    ude_desktop *desktop = (ude_desktop *)context;
+
+    (void)window;
+    (void)desktop; /* Used only when UDE_NUKLEAR_AVAILABLE is defined (host build). */
+
+    /*
+     * Route events to Nuklear for the devices window. Only mouse and keyboard
+     * events are routed; the devices window doesn't have interactive widgets
+     * yet, so this is a placeholder for future expansion.
+     *
+     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
+     */
+#if defined(UDE_NUKLEAR_AVAILABLE)
+    if (desktop->nk.ctx != NULL &&
+        (event->type == UDE_EVENT_MOUSE_MOVE ||
+         event->type == UDE_EVENT_MOUSE_DOWN ||
+         event->type == UDE_EVENT_MOUSE_UP ||
+         event->type == UDE_EVENT_MOUSE_WHEEL ||
+         event->type == UDE_EVENT_KEY_DOWN ||
+         event->type == UDE_EVENT_KEY_UP)) {
+        ude_nuklear_push_event(&desktop->nk, event);
+    }
+#endif
+    (void)event;
+    return false;
+}
+
+static void draw_lock_screen(ude_desktop *desktop, ude_framebuffer *framebuffer, const ude_theme *theme)
+{
+    (void)desktop; /* Lock screen draws to framebuffer directly; desktop state is in theme. */
+    ude_rect card = ude_rect_make((framebuffer->width - 260) / 2,
+                                   (framebuffer->height - 180) / 2, 260, 180);
+
+    /*
+     * Draw the lock screen card background with custom ude_fb_* calls
+     * (panel chrome is the same for every dialog).
+     */
+    ude_fb_fill_rect(framebuffer, card, theme->window_background);
+    ude_fb_draw_outline(framebuffer, card, 2, theme->accent);
+    ude_fb_fill_rect(framebuffer,
+                     ude_rect_make(card.x + 1, card.y + 1, card.width - 2, 28),
+                     theme->title_background);
+    ude_fb_draw_text(framebuffer, card.x + 12, card.y + 9,
+                     "Lock Screen - ReUnix", theme->title_text, 1,
+                     ude_rect_make(card.x, card.y, card.width, 28));
+
+    /*
+     * Render the interactive parts with Nuklear: password input + buttons.
+     * The Nuklear context is owned by the desktop; we push events before
+     * laying out widgets and render after.
+     *
+     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
+     * The x86 freestanding build uses the hand-rolled overlay rendering below.
+     */
+#if defined(UDE_NUKLEAR_AVAILABLE)
+    if (desktop->nk.ctx != NULL) {
+        ude_rect content = ude_rect_make(card.x + 16, card.y + 44,
+                                         card.width - 32, card.height - 56);
+
+        /* Position Nuklear widgets within the content area. */
+        ude_nuklear_begin_panel(&desktop->nk, "Lock", content);
+
+        /* Password label. */
+        ude_nuklear_label(&desktop->nk, "Password:");
+
+        /* Password input field. */
+        ude_rect input_rect = ude_rect_make(content.x, content.y + 18,
+                                            content.width, 26);
+        ude_nuklear_begin_panel(&desktop->nk, "", input_rect);
+        ude_nuklear_input(&desktop->nk, "", desktop->lock_password,
+                          sizeof(desktop->lock_password));
+        ude_nuklear_end_panel(&desktop->nk);
+
+        /* Buttons row. */
+        ude_rect btn_row = ude_rect_make(content.x, content.y + 52,
+                                          content.width, 30);
+        ude_nuklear_begin_panel(&desktop->nk, "", btn_row);
+
+        ude_rect unlock_rect = ude_rect_make(btn_row.x, btn_row.y, 100, 30);
+        ude_nuklear_begin_panel(&desktop->nk, "", unlock_rect);
+        if (ude_nuklear_button(&desktop->nk, "Unlock")) {
+            desktop->lock_submit_requested = true;
+        }
+        ude_nuklear_end_panel(&desktop->nk);
+
+        ude_rect cancel_rect = ude_rect_make(btn_row.x + 110, btn_row.y, 96, 30);
+        ude_nuklear_begin_panel(&desktop->nk, "", cancel_rect);
+        if (ude_nuklear_button(&desktop->nk, "Cancel")) {
+            desktop->lock_cancel_requested = true;
+        }
+        ude_nuklear_end_panel(&desktop->nk);
+
+        ude_nuklear_end_panel(&desktop->nk);
+
+        /* Render the Nuklear command list into the content region. */
+        ude_nuklear_render(&desktop->nk, content);
+    }
+#endif
+}
+
+static void draw_overview_overlay(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                                   const ude_theme *theme)
+{
+    ude_rect panel = ude_rect_make(0, UDE_DESKTOP_TOP_PANEL_HEIGHT,
+                                   framebuffer->width, framebuffer->height - UDE_DESKTOP_TOP_PANEL_HEIGHT
+                                   - UDE_DESKTOP_TASKBAR_HEIGHT);
+    int win_count = 0;
+
+    ude_fb_fill_rect(framebuffer, panel, theme->menu_background);
+    ude_fb_draw_text(framebuffer, panel.x + 16, panel.y + 16, "Overview",
+                     theme->title_text, 1, panel);
+
+    for (int idx = 0; idx < UDE_MAX_WINDOWS; idx++) {
+        ude_window *win = &desktop->window_manager.windows[idx];
+        if (!win->in_use || win->state == UDE_WINDOW_STATE_MINIMIZED) {
+            continue;
+        }
+        ude_rect thumb = ude_rect_make(panel.x + 16 + win_count * 160, panel.y + 50, 150, 100);
+        ude_fb_fill_rect(framebuffer, thumb, theme->window_background);
+        ude_fb_draw_outline(framebuffer, thumb, 1, theme->window_border);
+        ude_fb_draw_text(framebuffer, thumb.x + 8, thumb.y + 8, win->title,
+                         theme->text, 1, thumb);
+        win_count++;
+    }
+    if (win_count == 0) {
+        ude_fb_draw_text(framebuffer, panel.x + 16, panel.y + 50,
+                         "No open windows", theme->text_muted, 1, panel);
+    }
+}
+
+static void draw_quick_settings_overlay(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                                        const ude_theme *theme)
+{
+    (void)desktop; /* Quick settings draws to framebuffer directly; desktop state is in theme. */
+    ude_rect panel = ude_rect_make(framebuffer->width - 280, UDE_DESKTOP_TOP_PANEL_HEIGHT,
+                                   280, framebuffer->height - UDE_DESKTOP_TOP_PANEL_HEIGHT
+                                   - UDE_DESKTOP_TASKBAR_HEIGHT);
+
+    /* Panel chrome (same for every dialog). */
+    ude_fb_fill_rect(framebuffer, panel, theme->menu_background);
+    ude_fb_draw_outline(framebuffer, panel, 1, theme->window_border);
+    ude_fb_draw_text(framebuffer, panel.x + 14, panel.y + 12, "Quick Settings",
+                     theme->title_text, 1, panel);
+
+    /*
+     * Render the interactive toggles with Nuklear. Each toggle is a checkbox
+     * that reflects the desktop's current setting state.
+     *
+     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
+     * The x86 build uses hand-rolled rendering for these toggles.
+     */
+#if defined(UDE_NUKLEAR_AVAILABLE)
+    if (desktop->nk.ctx != NULL) {
+        ude_rect content = ude_rect_make(panel.x + 12, panel.y + 40,
+                                          panel.width - 24, panel.height - 72);
+
+        ude_nuklear_begin_panel(&desktop->nk, "QuickSettings", content);
+
+        /* High Contrast toggle. */
+        ude_nuklear_check(&desktop->nk, "High Contrast",
+                          &desktop->high_contrast);
+
+        /* Reduce Motion toggle. */
+        ude_nuklear_check(&desktop->nk, "Reduce Motion",
+                          &desktop->reduce_motion);
+
+        /* Night Light toggle. */
+        ude_nuklear_check(&desktop->nk, "Night Light",
+                          &desktop->night_light);
+
+        /* Text Scale slider placeholder (static label for now). */
+        ude_nuklear_label(&desktop->nk, "Text Scale");
+
+        /* Close button. */
+        ude_rect close_rect = ude_rect_make(content.x, content.y + content.height - 30,
+                                              content.width, 28);
+        ude_nuklear_begin_panel(&desktop->nk, "", close_rect);
+        if (ude_nuklear_button(&desktop->nk, "Close")) {
+            desktop->quick_settings_close_requested = true;
+        }
+        ude_nuklear_end_panel(&desktop->nk);
+
+        ude_nuklear_end_panel(&desktop->nk);
+
+        ude_nuklear_render(&desktop->nk, content);
+    }
+#endif
+}
+
+static void draw_notification_center(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                                     const ude_theme *theme)
+{
+    ude_rect panel = ude_rect_make(framebuffer->width - 300, UDE_DESKTOP_TOP_PANEL_HEIGHT,
+                                   300, framebuffer->height - UDE_DESKTOP_TOP_PANEL_HEIGHT
+                                   - UDE_DESKTOP_TASKBAR_HEIGHT);
+    ude_rect header = ude_rect_make(panel.x + 1, panel.y + 1, panel.width - 2, 28);
+
+    ude_fb_fill_rect(framebuffer, panel, theme->menu_background);
+    ude_fb_draw_outline(framebuffer, panel, 1, theme->window_border);
+    ude_fb_fill_rect(framebuffer, header, theme->title_background);
+    ude_fb_draw_text(framebuffer, header.x + 10, header.y + 8, "Notifications",
+                     theme->title_text, 1, header);
+    ude_fb_draw_text(framebuffer, panel.x + 14, panel.y + 44,
+                     desktop->notifications.unread_count > 0 ? "%d unread"
+                         : "No new notifications",
+                     theme->text, 1, panel);
+}
+
+static void draw_clipboard_history(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                                   const ude_theme *theme)
+{
+    (void)desktop;
+    ude_rect panel = ude_rect_make(framebuffer->width - 320, UDE_DESKTOP_TOP_PANEL_HEIGHT,
+                                   320, framebuffer->height - UDE_DESKTOP_TOP_PANEL_HEIGHT
+                                   - UDE_DESKTOP_TASKBAR_HEIGHT);
+    ude_rect header = ude_rect_make(panel.x + 1, panel.y + 1, panel.width - 2, 28);
+    int count = ude_clipboard_history_count();
+    int y = panel.y + 40;
+
+    ude_fb_fill_rect(framebuffer, panel, theme->menu_background);
+    ude_fb_draw_outline(framebuffer, panel, 1, theme->window_border);
+    ude_fb_fill_rect(framebuffer, header, theme->title_background);
+    ude_fb_draw_text(framebuffer, header.x + 10, header.y + 8, "Clipboard History",
+                     theme->title_text, 1, header);
+
+    if (count == 0) {
+        ude_fb_draw_text(framebuffer, panel.x + 14, y, "Clipboard is empty",
+                         theme->text_muted, 1, panel);
+        return;
+    }
+
+    for (int i = 0; i < count && y < panel.y + panel.height - 20; i++) {
+        const char *text = ude_clipboard_history_get(i);
+        char label[128];
+        snprintf(label, sizeof(label), "%d: %.80s", i + 1, text);
+        ude_fb_draw_text(framebuffer, panel.x + 14, y, label, theme->text, 1, panel);
+        y += 16;
+    }
+}
+
+static void draw_search_panel(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                              const ude_theme *theme)
+{
+    (void)desktop; /* Search panel draws to framebuffer directly; desktop state is in theme. */
+    ude_rect panel = ude_rect_make(framebuffer->width / 2 - 200, framebuffer->height / 2 - 120,
+                                   400, 240);
+
+    /* Panel chrome (same for every dialog). */
+    ude_fb_fill_rect(framebuffer, panel, theme->menu_background);
+    ude_fb_draw_outline(framebuffer, panel, 1, theme->window_border);
+    ude_fb_draw_text(framebuffer, panel.x + 16, panel.y + 14, "Search",
+                     theme->title_text, 1, panel);
+
+    /*
+     * Render the search input with Nuklear. The text input is bound to
+     * desktop->search_query, which is also used by the search results logic.
+     *
+     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
+     * The x86 build uses hand-rolled rendering for the search input.
+     */
+#if defined(UDE_NUKLEAR_AVAILABLE)
+    if (desktop->nk.ctx != NULL) {
+        ude_rect content = ude_rect_make(panel.x + 16, panel.y + 44,
+                                          panel.width - 32, panel.height - 56);
+
+        ude_nuklear_begin_panel(&desktop->nk, "Search", content);
+
+        ude_nuklear_input(&desktop->nk, "Search files...",
+                          desktop->search_query, sizeof(desktop->search_query));
+
+        ude_nuklear_end_panel(&desktop->nk);
+
+        ude_nuklear_render(&desktop->nk, content);
+    }
+#endif
+}
+
+static void draw_task_switcher(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                               const ude_theme *theme)
+{
+    ude_rect panel = ude_rect_make(framebuffer->width / 2 - 200, framebuffer->height / 2 - 100,
+                                   400, 200);
+    int count = desktop->switcher_count;
+
+    ude_fb_fill_rect(framebuffer, panel, theme->menu_background);
+    ude_fb_draw_outline(framebuffer, panel, 1, theme->window_border);
+    ude_fb_draw_text(framebuffer, panel.x + 16, panel.y + 14, "Task Switcher",
+                     theme->title_text, 1, panel);
+
+    if (count == 0) {
+        ude_fb_draw_text(framebuffer, panel.x + 16, panel.y + 40,
+                         "No other windows", theme->text_muted, 1, panel);
     }
 }
 
@@ -1208,8 +1603,23 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
     snprintf(desktop->working_directory, sizeof(desktop->working_directory), "%s",
              working_directory != NULL ? working_directory : "/");
     snprintf(desktop->active_username, sizeof(desktop->active_username), "root");
+    desktop->active_workspace = 0;
     desktop_load_catalog();
     desktop_load_start_menu();
+    ude_devices_init(&desktop->devices);
+    ude_shortcuts_init(&desktop->shortcuts);
+    ude_notifications_init(&desktop->notifications);
+    ude_session_init(&desktop->session, "/tmp/reunix_session");
+    ude_search_init(&desktop->search_results);
+    ude_widgets_init(&desktop->widgets, framebuffer->width);
+
+    /*
+     * Nuklear overlay controller is initialized separately when the first
+     * overlay is shown. For now, zero-initialize the struct and defer init
+     * to avoid early allocation failures during bring-up.
+     */
+    memset(&desktop->nk, 0, sizeof(desktop->nk));
+
     snprintf(desktop->users[0].username, sizeof(desktop->users[0].username), "root");
     snprintf(desktop->users[0].password, sizeof(desktop->users[0].password), "root");
     desktop->users[0].is_admin = true;
@@ -1275,6 +1685,12 @@ void ude_desktop_begin_login(ude_desktop *desktop, bool setup_mode)
     if (desktop == NULL) {
         return;
     }
+
+    /* Shut down the Nuklear overlay controller before resetting the desktop.
+     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE). */
+#if defined(UDE_NUKLEAR_AVAILABLE)
+    ude_nuklear_shutdown(&desktop->nk);
+#endif
     desktop->login_active = true;
     desktop->login_setup_mode = setup_mode;
     desktop->login_active_field = 0;
@@ -1606,6 +2022,158 @@ bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
     case UDE_DESKTOP_ACTION_EXIT:
         desktop->exit_requested = true;
         return true;
+    case UDE_DESKTOP_ACTION_OPEN_OVERVIEW:
+        desktop->overview_open = !desktop->overview_open;
+        if (desktop->overview_open) {
+            desktop->start_menu_open = false;
+            desktop->context_menu_open = false;
+            desktop->open_menu_index = -1;
+            desktop->quick_settings_open = false;
+            desktop->notification_center_open = false;
+            desktop->clipboard_open = false;
+            desktop->search_open = false;
+            desktop->switcher_open = false;
+        }
+        mark_scene_dirty(desktop);
+        return true;
+    case UDE_DESKTOP_ACTION_OPEN_SEARCH:
+        desktop->search_open = !desktop->search_open;
+        if (desktop->search_open) {
+            desktop->search_query[0] = '\0';
+            ude_search_init(&desktop->search_results);
+            desktop->overview_open = false;
+            desktop->start_menu_open = false;
+            desktop->context_menu_open = false;
+            desktop->open_menu_index = -1;
+            desktop->quick_settings_open = false;
+            desktop->notification_center_open = false;
+            desktop->clipboard_open = false;
+            desktop->switcher_open = false;
+        }
+        mark_scene_dirty(desktop);
+        return true;
+    case UDE_DESKTOP_ACTION_OPEN_NOTIFICATIONS:
+        desktop->notification_center_open = !desktop->notification_center_open;
+        if (desktop->notification_center_open) {
+            desktop->overview_open = false;
+            desktop->start_menu_open = false;
+            desktop->context_menu_open = false;
+            desktop->open_menu_index = -1;
+            desktop->quick_settings_open = false;
+            desktop->clipboard_open = false;
+            desktop->search_open = false;
+            desktop->switcher_open = false;
+        }
+        mark_scene_dirty(desktop);
+        return true;
+    case UDE_DESKTOP_ACTION_OPEN_QUICK_SETTINGS:
+        desktop->quick_settings_open = !desktop->quick_settings_open;
+        if (desktop->quick_settings_open) {
+            desktop->overview_open = false;
+            desktop->start_menu_open = false;
+            desktop->context_menu_open = false;
+            desktop->open_menu_index = -1;
+            desktop->notification_center_open = false;
+            desktop->clipboard_open = false;
+            desktop->search_open = false;
+            desktop->switcher_open = false;
+        }
+        mark_scene_dirty(desktop);
+        return true;
+    case UDE_DESKTOP_ACTION_OPEN_CLIPBOARD:
+        desktop->clipboard_open = !desktop->clipboard_open;
+        if (desktop->clipboard_open) {
+            desktop->clipboard_index = 0;
+            desktop->overview_open = false;
+            desktop->start_menu_open = false;
+            desktop->context_menu_open = false;
+            desktop->open_menu_index = -1;
+            desktop->quick_settings_open = false;
+            desktop->notification_center_open = false;
+            desktop->search_open = false;
+            desktop->switcher_open = false;
+        }
+        mark_scene_dirty(desktop);
+        return true;
+    case UDE_DESKTOP_ACTION_LOCK_SESSION:
+        if (!desktop->lock_active) {
+            desktop->lock_active = true;
+            desktop->lock_password[0] = '\0';
+            desktop->lock_active_field = 0;
+            desktop->lock_submit_requested = false;
+            desktop->lock_cancel_requested = false;
+            desktop->quick_settings_close_requested = false;
+            desktop->overview_open = false;
+            desktop->start_menu_open = false;
+            desktop->context_menu_open = false;
+            desktop->open_menu_index = -1;
+            desktop->quick_settings_open = false;
+            desktop->notification_center_open = false;
+            desktop->clipboard_open = false;
+            desktop->search_open = false;
+            desktop->switcher_open = false;
+            mark_scene_dirty(desktop);
+        }
+        return true;
+    case UDE_DESKTOP_ACTION_SHOW_DESKTOP:
+        desktop->start_menu_open = false;
+        desktop->context_menu_open = false;
+        desktop->open_menu_index = -1;
+        desktop->overview_open = false;
+        desktop->quick_settings_open = false;
+        desktop->notification_center_open = false;
+        desktop->clipboard_open = false;
+        desktop->search_open = false;
+        desktop->switcher_open = false;
+        for (int i = 0; i < UDE_MAX_WINDOWS; i++) {
+            if (desktop->window_manager.windows[i].in_use &&
+                desktop->window_manager.windows[i].state != UDE_WINDOW_STATE_MINIMIZED) {
+                ude_wm_minimize_window(&desktop->window_manager,
+                                       &desktop->window_manager.windows[i]);
+            }
+        }
+        mark_scene_dirty(desktop);
+        return true;
+    case UDE_DESKTOP_ACTION_WORKSPACE_NEXT:
+        desktop->active_workspace = (desktop->active_workspace + 1) % UDE_MAX_WORKSPACES;
+        ude_wm_switch_workspace(&desktop->window_manager, desktop->active_workspace);
+        mark_scene_dirty(desktop);
+        return true;
+    case UDE_DESKTOP_ACTION_WORKSPACE_PREVIOUS:
+        desktop->active_workspace = (desktop->active_workspace + UDE_MAX_WORKSPACES - 1) % UDE_MAX_WORKSPACES;
+        ude_wm_switch_workspace(&desktop->window_manager, desktop->active_workspace);
+        mark_scene_dirty(desktop);
+        return true;
+    case UDE_DESKTOP_ACTION_OPEN_DEVICES:
+        desktop->overview_open = false;
+        desktop->start_menu_open = false;
+        desktop->context_menu_open = false;
+        desktop->open_menu_index = -1;
+        desktop->quick_settings_open = false;
+        desktop->notification_center_open = false;
+        desktop->clipboard_open = false;
+        desktop->search_open = false;
+        desktop->switcher_open = false;
+        {
+            ude_window *existing =
+                ude_wm_window_by_title(&desktop->window_manager, "Unix - Devices");
+            if (existing != NULL) {
+                ude_wm_restore_window(&desktop->window_manager, existing);
+                ude_wm_focus_window(&desktop->window_manager, existing);
+                return true;
+            }
+            existing = ude_wm_create_window(&desktop->window_manager, "Unix - Devices",
+                                            ude_rect_make(300, 160, 480, 320),
+                                            UDE_WINDOW_KIND_DEVICES);
+            if (existing != NULL) {
+                existing->draw = draw_devices_window;
+                existing->handle_event = handle_devices_event;
+                existing->application_context = desktop;
+                mark_scene_dirty(desktop);
+                return true;
+            }
+        }
+        return false;
     case UDE_DESKTOP_ACTION_NONE:
     default:
         return false;
@@ -1955,6 +2523,102 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             }
             return handled;
         }
+
+        /*
+         * Lock screen: route mouse and keyboard events to Nuklear for the
+         * lock dialog. Shortcuts are disabled while the screen is locked.
+         *
+         * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
+         * The x86 build handles Escape directly to cancel the lock screen.
+         */
+#if defined(UDE_NUKLEAR_AVAILABLE)
+        if (desktop->lock_active) {
+            if (event->type == UDE_EVENT_MOUSE_MOVE ||
+                event->type == UDE_EVENT_MOUSE_DOWN ||
+                event->type == UDE_EVENT_MOUSE_UP ||
+                event->type == UDE_EVENT_MOUSE_WHEEL) {
+                ude_nuklear_push_event(&desktop->nk, event);
+                return true;
+            }
+            if (event->type == UDE_EVENT_KEY_DOWN ||
+                event->type == UDE_EVENT_KEY_UP) {
+                /*
+                 * Nuklear handles text input and button activation via
+                 * keyboard (Enter to submit, Escape to cancel). Route the
+                 * key event to Nuklear; the lock dialog buttons will set
+                 * lock_submit_requested / lock_cancel_requested.
+                 */
+                ude_nuklear_push_event(&desktop->nk, event);
+
+                /*
+                 * Also handle Escape directly: cancel the lock screen.
+                 * Nuklear v4.13.4 has no NK_KEY_ESCAPE, so we handle it
+                 * here.
+                 */
+                if (event->type == UDE_EVENT_KEY_DOWN &&
+                    event->data.key.keycode == UDE_KEY_ESCAPE) {
+                    desktop->lock_cancel_requested = true;
+                }
+                return true;
+            }
+        }
+#endif
+        /*
+         * Lock screen escape handling for the x86 build (no Nuklear).
+         * Pressing Escape cancels the lock screen.
+         */
+        if (desktop->lock_active &&
+            event->type == UDE_EVENT_KEY_DOWN &&
+            event->data.key.keycode == UDE_KEY_ESCAPE) {
+            desktop->lock_cancel_requested = true;
+            return true;
+        }
+
+        /* Global keyboard shortcuts (when no window is active or focused). */
+        if (!desktop->login_active && !desktop->lock_active) {
+            ude_desktop_action shortcut_action;
+            if (ude_shortcuts_match(&desktop->shortcuts, event, &shortcut_action)) {
+                ude_desktop_execute_action(desktop, shortcut_action);
+                return true;
+            }
+        }
+    }
+
+    /*
+     * After processing events, check for lock screen button actions.
+     * This must happen after Nuklear has processed the frame's input.
+     */
+    if (desktop->lock_submit_requested) {
+        desktop->lock_submit_requested = false;
+        {
+            int user_idx = -1;
+            for (int i = 0; i < UDE_DESKTOP_MAX_USERS; i++) {
+                if (strcmp(desktop->users[i].username, desktop->active_username) == 0) {
+                    user_idx = i;
+                    break;
+                }
+            }
+            if (user_idx >= 0 &&
+                strcmp(desktop->lock_password, desktop->users[user_idx].password) == 0) {
+                desktop->lock_active = false;
+                desktop->lock_password[0] = '\0';
+                mark_scene_dirty(desktop);
+            } else {
+                desktop->lock_password[0] = '\0';
+                mark_scene_dirty(desktop);
+            }
+        }
+    }
+    if (desktop->lock_cancel_requested) {
+        desktop->lock_cancel_requested = false;
+        desktop->lock_active = false;
+        desktop->lock_password[0] = '\0';
+        mark_scene_dirty(desktop);
+    }
+    if (desktop->quick_settings_close_requested) {
+        desktop->quick_settings_close_requested = false;
+        desktop->quick_settings_open = false;
+        mark_scene_dirty(desktop);
     }
 
     return false;

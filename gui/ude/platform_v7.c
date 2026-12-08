@@ -10,24 +10,21 @@
 static uint64_t monotonic_ms = 0;
 static char active_user_name[32] = "dmr";
 
-void
-reunix_v7_set_active_user(const char *username)
+void reunix_v7_set_active_user(const char *username)
 {
     if (username != NULL && username[0] != '\0') {
         snprintf(active_user_name, sizeof(active_user_name), "%s", username);
     }
 }
 
-static void
-set_error_message(char *error, size_t capacity, const char *message)
+static void set_error_message(char *error, size_t capacity, const char *message)
 {
     if (error != NULL && capacity > 0) {
         snprintf(error, capacity, "%s", message != NULL ? message : "");
     }
 }
 
-static bool
-run_v7_utility(const char *program_path, char *const argv[])
+static bool run_v7_utility(const char *program_path, char *const argv[])
 {
     int pid = v7_fork();
     int status = 0;
@@ -50,8 +47,7 @@ ude_platform_name(void)
     return "ReUnix V7/x86";
 }
 
-uint64_t
-ude_platform_ticks_milliseconds(void)
+uint64_t ude_platform_ticks_milliseconds(void)
 {
     int32_t seconds = v7_time(NULL);
     uint64_t wall_ms = (seconds > 0) ? (uint64_t)seconds * 1000ULL : 0ULL;
@@ -59,8 +55,7 @@ ude_platform_ticks_milliseconds(void)
     return wall_ms > monotonic_ms ? wall_ms : monotonic_ms;
 }
 
-void
-ude_platform_sleep_milliseconds(int milliseconds)
+void ude_platform_sleep_milliseconds(int milliseconds)
 {
     volatile int spin = 0;
     int iterations = milliseconds > 0 ? milliseconds * 2000 : 500;
@@ -70,8 +65,7 @@ ude_platform_sleep_milliseconds(int milliseconds)
     monotonic_ms += (milliseconds > 0) ? (uint64_t)milliseconds : 1ULL;
 }
 
-void
-ude_platform_format_clock(char *buffer, size_t capacity)
+void ude_platform_format_clock(char *buffer, size_t capacity)
 {
     int32_t now = v7_time(NULL);
     uint32_t day_seconds;
@@ -92,8 +86,7 @@ ude_platform_format_clock(char *buffer, size_t capacity)
     snprintf(buffer, capacity, "%02u:%02u:%02u", hours, minutes, seconds);
 }
 
-bool
-ude_platform_get_working_directory(char *path, size_t capacity)
+bool ude_platform_get_working_directory(char *path, size_t capacity)
 {
     if (path == NULL || capacity < 2) {
         return false;
@@ -102,8 +95,7 @@ ude_platform_get_working_directory(char *path, size_t capacity)
     return true;
 }
 
-bool
-ude_platform_get_home_directory(char *path, size_t capacity)
+bool ude_platform_get_home_directory(char *path, size_t capacity)
 {
     if (path == NULL || capacity < 2) {
         return false;
@@ -112,8 +104,7 @@ ude_platform_get_home_directory(char *path, size_t capacity)
     return true;
 }
 
-bool
-ude_platform_join_path(char *destination, size_t capacity, const char *directory,
+bool ude_platform_join_path(char *destination, size_t capacity, const char *directory,
                        const char *name)
 {
     size_t dir_len;
@@ -135,8 +126,7 @@ ude_platform_join_path(char *destination, size_t capacity, const char *directory
     return true;
 }
 
-bool
-ude_platform_parent_path(const char *path, char *destination, size_t capacity)
+bool ude_platform_parent_path(const char *path, char *destination, size_t capacity)
 {
     const char *last_slash;
     size_t length;
@@ -162,8 +152,7 @@ ude_platform_parent_path(const char *path, char *destination, size_t capacity)
     return true;
 }
 
-bool
-ude_platform_is_simple_name(const char *name)
+bool ude_platform_is_simple_name(const char *name)
 {
     if (name == NULL || name[0] == '\0') {
         return false;
@@ -174,8 +163,7 @@ ude_platform_is_simple_name(const char *name)
     return strchr(name, '/') == NULL;
 }
 
-int
-ude_platform_list_directory(const char *path, ude_directory_entry *entries, int capacity,
+int ude_platform_list_directory(const char *path, ude_directory_entry *entries, int capacity,
                             char *error, size_t error_capacity)
 {
     int fd;
@@ -229,8 +217,7 @@ ude_platform_list_directory(const char *path, ude_directory_entry *entries, int 
     return count;
 }
 
-bool
-ude_platform_get_path_information(const char *path, ude_path_information *information,
+bool ude_platform_get_path_information(const char *path, ude_path_information *information,
                                   char *error, size_t error_capacity)
 {
     struct v7_stat st;
@@ -261,8 +248,7 @@ ude_platform_get_path_information(const char *path, ude_path_information *inform
     return true;
 }
 
-bool
-ude_platform_create_directory(const char *path, char *error, size_t error_capacity)
+bool ude_platform_create_directory(const char *path, char *error, size_t error_capacity)
 {
     char *argv[3];
     argv[0] = "mkdir";
@@ -275,8 +261,7 @@ ude_platform_create_directory(const char *path, char *error, size_t error_capaci
     return true;
 }
 
-bool
-ude_platform_remove_file(const char *path, char *error, size_t error_capacity)
+bool ude_platform_remove_file(const char *path, char *error, size_t error_capacity)
 {
     if (path == NULL || v7_unlink(path) < 0) {
         set_error_message(error, error_capacity, "unlink failed");
@@ -285,8 +270,7 @@ ude_platform_remove_file(const char *path, char *error, size_t error_capacity)
     return true;
 }
 
-bool
-ude_platform_remove_directory(const char *path, char *error, size_t error_capacity)
+bool ude_platform_remove_directory(const char *path, char *error, size_t error_capacity)
 {
     char *argv[3];
     argv[0] = "rmdir";
@@ -299,8 +283,7 @@ ude_platform_remove_directory(const char *path, char *error, size_t error_capaci
     return true;
 }
 
-bool
-ude_platform_rename_path(const char *from_path, const char *to_path, char *error,
+bool ude_platform_rename_path(const char *from_path, const char *to_path, char *error,
                          size_t error_capacity)
 {
     char *argv[4];
@@ -315,8 +298,7 @@ ude_platform_rename_path(const char *from_path, const char *to_path, char *error
     return true;
 }
 
-bool
-ude_platform_copy_file(const char *from_path, const char *to_path, char *error,
+bool ude_platform_copy_file(const char *from_path, const char *to_path, char *error,
                        size_t error_capacity)
 {
     int src_fd;
@@ -348,8 +330,7 @@ ude_platform_copy_file(const char *from_path, const char *to_path, char *error,
     return nread >= 0;
 }
 
-bool
-ude_platform_spawn_shell(ude_process *process, const char *working_directory, char *error,
+bool ude_platform_spawn_shell(ude_process *process, const char *working_directory, char *error,
                          size_t error_capacity)
 {
     int stdin_pipe[2];
@@ -431,8 +412,7 @@ ude_platform_spawn_shell(ude_process *process, const char *working_directory, ch
     return true;
 }
 
-int
-ude_platform_process_read(ude_process *process, char *buffer, size_t capacity)
+int ude_platform_process_read(ude_process *process, char *buffer, size_t capacity)
 {
     struct v7_stat st;
     size_t to_read;
@@ -459,8 +439,7 @@ ude_platform_process_read(ude_process *process, char *buffer, size_t capacity)
     return nread;
 }
 
-int
-ude_platform_process_write(ude_process *process, const char *buffer, size_t length)
+int ude_platform_process_write(ude_process *process, const char *buffer, size_t length)
 {
     if (process == NULL || !process->alive || process->input_descriptor < 0 ||
         buffer == NULL || length == 0) {
@@ -469,8 +448,7 @@ ude_platform_process_write(ude_process *process, const char *buffer, size_t leng
     return v7_write(process->input_descriptor, buffer, length);
 }
 
-bool
-ude_platform_process_alive(ude_process *process)
+bool ude_platform_process_alive(ude_process *process)
 {
     if (process == NULL) {
         return false;
@@ -478,8 +456,7 @@ ude_platform_process_alive(ude_process *process)
     return process->alive;
 }
 
-void
-ude_platform_process_close(ude_process *process)
+void ude_platform_process_close(ude_process *process)
 {
     if (process == NULL) {
         return;
@@ -501,8 +478,7 @@ ude_platform_process_close(ude_process *process)
     process->alive = false;
 }
 
-bool
-ude_platform_get_system_information(ude_system_information *information)
+bool ude_platform_get_system_information(ude_system_information *information)
 {
     if (information == NULL) {
         return false;
@@ -517,8 +493,7 @@ ude_platform_get_system_information(ude_system_information *information)
     return true;
 }
 
-bool
-ude_platform_read_file(const char *path, char *buffer, size_t capacity, size_t *out_length,
+bool ude_platform_read_file(const char *path, char *buffer, size_t capacity, size_t *out_length,
                        char *error, size_t error_capacity)
 {
     int fd;
@@ -553,8 +528,7 @@ ude_platform_read_file(const char *path, char *buffer, size_t capacity, size_t *
     return true;
 }
 
-bool
-ude_platform_write_file(const char *path, const char *data, size_t length, char *error,
+bool ude_platform_write_file(const char *path, const char *data, size_t length, char *error,
                         size_t error_capacity)
 {
     int fd;

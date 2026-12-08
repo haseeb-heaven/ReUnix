@@ -25,8 +25,7 @@ static void xuntext(struct text *xp);
  *
  * panic: out of swap space
  */
-void
-xswap(register struct proc *p, int ff, int os)
+void xswap(register struct proc *p, int ff, int os)
 {
 	register int a;
 
@@ -53,8 +52,7 @@ xswap(register struct proc *p, int ff, int os)
  * relinquish use of the shared text segment
  * of a process.
  */
-void
-xfree(void)
+void xfree(void)
 {
 	register struct text *xp;
 	register struct inode *ip;
@@ -88,8 +86,7 @@ xfree(void)
  * If it is being used, but is not currently in core,
  * a swap has to be done to get it back.
  */
-void
-xalloc(register struct inode *ip)
+void xalloc(register struct inode *ip)
 {
 	register struct text *xp;
 	register unsigned ts;
@@ -151,8 +148,7 @@ xalloc(register struct inode *ip)
  * freeing it in the meantime.
  * x_ccount must be 0.
  */
-static void
-xexpand(register struct text *xp)
+static void xexpand(register struct text *xp)
 {
 	if ((xp->x_caddr = malloc(coremap, xp->x_size)) != NULL) {
 		if ((xp->x_flag&XLOAD)==0)
@@ -175,8 +171,7 @@ xexpand(register struct text *xp)
 /*
  * Lock and unlock a text segment from swapping
  */
-void
-xlock(register struct text *xp)
+void xlock(register struct text *xp)
 {
 
 	while(xp->x_flag&XLOCK) {
@@ -186,8 +181,7 @@ xlock(register struct text *xp)
 	xp->x_flag |= XLOCK;
 }
 
-void
-xunlock(register struct text *xp)
+void xunlock(register struct text *xp)
 {
 
 	if (xp->x_flag&XWANT)
@@ -199,8 +193,7 @@ xunlock(register struct text *xp)
  * Decrement the in-core usage count of a shared text segment.
  * When it drops to zero, free the core space.
  */
-void
-xccdec(register struct text *xp)
+void xccdec(register struct text *xp)
 {
 
 	if (xp==NULL || xp->x_ccount==0)
@@ -220,8 +213,7 @@ xccdec(register struct text *xp)
  * free the swap image of all unused saved-text text segments
  * which are from device dev (used by umount system call).
  */
-void
-xumount(register int dev)
+void xumount(register int dev)
 {
 	register struct text *xp;
 
@@ -233,8 +225,7 @@ xumount(register int dev)
 /*
  * remove a shared text segment from the text table, if possible.
  */
-void
-xrele(register struct inode *ip)
+void xrele(register struct inode *ip)
 {
 	register struct text *xp;
 
@@ -249,8 +240,7 @@ xrele(register struct inode *ip)
  * remove text image from the text table.
  * the use count must be zero.
  */
-static void
-xuntext(register struct text *xp)
+static void xuntext(register struct text *xp)
 {
 	register struct inode *ip;
 

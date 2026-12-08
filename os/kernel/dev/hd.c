@@ -90,8 +90,7 @@ static void hdstart(void);
 static void hdio(int st);
 static int hdsm(int st);
 
-int
-hdopen(dev_t dev, int rw)
+int hdopen(dev_t dev, int rw)
 {
 	struct buf *bp;
 	struct ptent *pe;
@@ -120,8 +119,7 @@ hdopen(dev_t dev, int rw)
 	return 0;
 }
 
-int
-hdstrategy(register struct buf *bp)
+int hdstrategy(register struct buf *bp)
 {
 	unsigned sz, nb;
 	int un, pt, pd;
@@ -159,8 +157,7 @@ hdstrategy(register struct buf *bp)
 	return 0;
 }
 
-static void
-hdstart(void)
+static void hdstart(void)
 {
 	struct buf *bp;
 	int un, pt, pd;
@@ -180,8 +177,7 @@ hdstart(void)
 	hdio(0);
 }
 
-void
-hdintr(void)
+void hdintr(void)
 {
 
 	if (hdtab.b_active == 0)
@@ -190,8 +186,7 @@ hdintr(void)
 	hdio(1);
 }
 
-static void
-hdio(int st)
+static void hdio(int st)
 {
 	struct buf *bp;
 	int err;
@@ -215,8 +210,7 @@ hdio(int st)
 	}
 }
 
-static int
-hdsm(int st)
+static int hdsm(int st)
 {
 	int x;
 
@@ -264,24 +258,21 @@ hdsm(int st)
 	return 0;
 }
 
-int
-hdread(dev_t dev)
+int hdread(dev_t dev)
 {
 
 	physio(hdstrategy, &rhdbuf, dev, B_READ);
 	return 0;
 }
 
-int
-hdwrite(dev_t dev)
+int hdwrite(dev_t dev)
 {
 
 	physio(hdstrategy, &rhdbuf, dev, B_WRITE);
 	return 0;
 }
 
-static void
-unptpd(dev_t dev, int *un, int *pt, int *pd)
+static void unptpd(dev_t dev, int *un, int *pt, int *pd)
 {
 
 	*un = (minor(dev) & 0100) >> 6;
@@ -289,8 +280,7 @@ unptpd(dev_t dev, int *un, int *pt, int *pd)
 	*pd = minor(dev) & 07;
 }
 
-static int
-doio(int x)
+static int doio(int x)
 {
 
 	if ((x & (BSY | DRQ)) == DRQ) {
@@ -301,8 +291,7 @@ doio(int x)
 	return x & (BSY | DF | ERR) || (x & DRQ) == 0 ? -1 : 0;
 }
 
-static int
-await(int addr, int mask)
+static int await(int addr, int mask)
 {
 	int i;
 
@@ -312,8 +301,7 @@ await(int addr, int mask)
 	return -1;
 }
 
-static void
-delay(void)
+static void delay(void)
 {
 
 	inb(ASTAT);

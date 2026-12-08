@@ -1,15 +1,18 @@
 /* ReUnix project code; not part of original Research Unix V7. */
 
 #include "ude/ude_input.h"
+#include "ude/ude_clipboard.h"
 #include "ude/ude_platform.h"
 
 #include <stdio.h>
 #include <string.h>
 
 static char ude_clipboard_buffer[4096];
+static char clipboard_history[UDE_CLIPBOARD_HISTORY_MAX][UDE_CLIPBOARD_ENTRY_CAPACITY];
+static int clipboard_history_count;
 static char ude_trash_directory[UDE_PATH_CAPACITY] = "/tmp/trash_root";
 
-void ude_clipboard_set(const char *text)
+static void clipboard_store_current(const char *text)
 {
     if (text == NULL) {
         ude_clipboard_buffer[0] = '\0';
@@ -18,9 +21,58 @@ void ude_clipboard_set(const char *text)
     snprintf(ude_clipboard_buffer, sizeof(ude_clipboard_buffer), "%s", text);
 }
 
+static void clipboard_push_history(const char *text)
+{
+    if (text == NULL || text[0] == '\0')
+        return;
+    if (clipboard_history_count > 0 &&
+        strcmp(clipboard_history[0], text) == 0)
+        return;
+
+    if (clipboard_history_count >= UDE_CLIPBOARD_HISTORY_MAX)
+        clipboard_history_count = UDE_CLIPBOARD_HISTORY_MAX - 1;
+    for (int index = clipboard_history_count; index > 0; index--)
+        memcpy(clipboard_history[index], clipboard_history[index - 1],
+               UDE_CLIPBOARD_ENTRY_CAPACITY);
+    snprintf(clipboard_history[0], UDE_CLIPBOARD_ENTRY_CAPACITY, "%s", text);
+    clipboard_history_count++;
+}
+
+void ude_clipboard_set(const char *text)
+{
+    clipboard_store_current(text);
+    clipboard_push_history(text);
+}
+
 const char *ude_clipboard_get(void)
 {
     return ude_clipboard_buffer;
+}
+
+int ude_clipboard_history_count(void)
+{
+    return clipboard_history_count;
+}
+
+const char *ude_clipboard_history_get(int index)
+{
+    if (index < 0 || index >= clipboard_history_count)
+        return NULL;
+    return clipboard_history[index];
+}
+
+bool ude_clipboard_history_activate(int index)
+{
+    if (index < 0 || index >= clipboard_history_count)
+        return false;
+    clipboard_store_current(clipboard_history[index]);
+    return true;
+}
+
+void ude_clipboard_history_clear(void)
+{
+    clipboard_history_count = 0;
+    clipboard_history[0][0] = '\0';
 }
 
 void ude_trash_set_directory(const char *path)

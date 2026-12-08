@@ -22,8 +22,7 @@ int uphi;
 
 /* sutab and estabut */
 
-void
-sureg(void)
+void sureg(void)
 {
 	register int i, a, n;
 	int taddr, daddr;
@@ -51,8 +50,7 @@ sureg(void)
 	invd();
 }
 
-int
-estabur(unsigned nt, unsigned nd, unsigned ns, int sep, int xrw)
+int estabur(unsigned nt, unsigned nd, unsigned ns, int sep, int xrw)
 {
 	(void)sep;
 	if (nt + nd + ns > 1023)
@@ -70,8 +68,7 @@ err:
 	return (-1);
 }
 
-void
-clearseg(int d)
+void clearseg(int d)
 {
 	unsigned xd;
 
@@ -79,8 +76,7 @@ clearseg(int d)
 	bzero((caddr_t)xd, PGSZ);
 }
 
-void
-copyseg(int s, int d)
+void copyseg(int s, int d)
 {
 	unsigned xs, xd;
 
@@ -91,8 +87,7 @@ copyseg(int s, int d)
 	bcopy((caddr_t)xs, (caddr_t)xd, PGSZ);
 }
 
-unsigned
-physaddr(unsigned addr)
+unsigned physaddr(unsigned addr)
 {
 	unsigned d, t, o, x, z;
 	unsigned *pt;

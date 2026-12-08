@@ -2,8 +2,7 @@
 
 #include <v7_sys.h>
 
-int
-main(int argc, char **argv, char **envp)
+int main(int argc, char **argv, char **envp)
 {
     static const char clear_sequence[] = "\033[2J\033[H";
 

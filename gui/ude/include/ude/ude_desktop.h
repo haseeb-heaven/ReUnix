@@ -6,10 +6,22 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "ude/ude_actions.h"
+#include "ude/ude_clipboard.h"
 #include "ude/ude_compositor.h"
+#include "ude/ude_devices.h"
 #include "ude/ude_event.h"
 #include "ude/ude_fb.h"
+#include "ude/ude_icons.h"
+#include "ude/ude_monitor.h"
+#include "ude/ude_notification.h"
+#include "ude/ude_search.h"
+#include "ude/ude_session.h"
+#include "ude/ude_settings.h"
+#include "ude/ude_nuklear.h"
+#include "ude/ude_shortcut.h"
 #include "ude/ude_theme.h"
+#include "ude/ude_widgets.h"
 #include "ude/ude_wm.h"
 
 #define UDE_DESKTOP_MAX_ICONS 8
@@ -17,26 +29,6 @@
 #define UDE_DESKTOP_ICON_LABEL_CAPACITY 32
 #define UDE_DESKTOP_TOP_PANEL_HEIGHT 28
 #define UDE_DESKTOP_TASKBAR_HEIGHT 36
-
-typedef enum ude_desktop_action {
-    UDE_DESKTOP_ACTION_NONE = 0,
-    UDE_DESKTOP_ACTION_LAUNCH_TERMINAL,
-    UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER,
-    UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR,
-    UDE_DESKTOP_ACTION_OPEN_SETTINGS,
-    UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO,
-    UDE_DESKTOP_ACTION_OPEN_CLOCK,
-    UDE_DESKTOP_ACTION_OPEN_APP_MANAGER,
-    UDE_DESKTOP_ACTION_OPEN_CALCULATOR,
-    UDE_DESKTOP_ACTION_OPEN_SYSMON,
-    UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER,
-    UDE_DESKTOP_ACTION_OPEN_TRASH,
-    UDE_DESKTOP_ACTION_OPEN_PAINT,
-    UDE_DESKTOP_ACTION_TOGGLE_THEME,
-    UDE_DESKTOP_ACTION_TOGGLE_ICONS,
-    UDE_DESKTOP_ACTION_SIGN_OUT,
-    UDE_DESKTOP_ACTION_EXIT
-} ude_desktop_action;
 
 typedef struct ude_user_account {
     char username[32];
@@ -55,6 +47,7 @@ typedef struct ude_desktop_icon {
 
 typedef struct ude_desktop {
     ude_framebuffer *framebuffer;
+    ude_nuklear nk;
     ude_window_manager window_manager;
     ude_compositor compositor;
     const ude_theme *theme;
@@ -98,6 +91,44 @@ typedef struct ude_desktop {
     char active_username[32];
     char login_error[64];
     bool credentials_changed;
+
+    ude_settings settings;
+    ude_notification_center notifications;
+    ude_shortcut_table shortcuts;
+    ude_session session;
+    ude_recent_files recent;
+    ude_device_registry devices;
+    ude_display_layout displays;
+    ude_widget_registry widgets;
+    const ude_icon_theme *icon_theme;
+    bool overview_open;
+    bool quick_settings_open;
+    bool quick_settings_close_requested;
+    bool notification_center_open;
+    bool clipboard_open;
+    bool search_open;
+    bool switcher_open;
+    int switcher_index;
+    int switcher_window_ids[UDE_MAX_WINDOWS];
+    int switcher_count;
+    bool lock_active;
+    char lock_password[32];
+    int lock_active_field;
+    bool lock_submit_requested;
+    bool lock_cancel_requested;
+    char search_query[64];
+    ude_search_state search_results;
+    int clipboard_index;
+    bool panel_visible;
+    bool dock_visible;
+    bool high_contrast;
+    bool reduce_motion;
+    bool night_light;
+    int text_scale;
+    int active_monitor;
+    int active_workspace;
+    bool session_restored;
+    int settings_page;
 } ude_desktop;
 
 void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer,

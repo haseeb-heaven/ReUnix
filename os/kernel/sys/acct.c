@@ -16,8 +16,7 @@
 
 static int compress(time_t t);
 
-void
-sysacct(void)
+void sysacct(void)
 {
 	register struct inode *ip;
 	register struct a {
@@ -54,8 +53,7 @@ sysacct(void)
 /*
  * On exit, write a record on the accounting file.
  */
-void
-acct(void)
+void acct(void)
 {
 	register int i;
 	register struct inode *ip;
@@ -92,8 +90,7 @@ acct(void)
  * Produce a pseudo-floating point representation
  * with 3 bits base-8 exponent, 13 bits fraction.
  */
-static int
-compress(register time_t t)
+static int compress(register time_t t)
 {
 	register int exp = 0, round = 0;
 
@@ -117,8 +114,7 @@ compress(register time_t t)
  * as possible. swapping may still
  * occur if core grows.
  */
-void
-syslock(void)
+void syslock(void)
 {
 	register struct proc *p;
 	register struct a {

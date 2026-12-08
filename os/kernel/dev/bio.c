@@ -124,8 +124,7 @@ breada(dev_t dev, daddr_t blkno, daddr_t rablkno)
  * Write the buffer, waiting for completion.
  * Then release the buffer.
  */
-void
-bwrite(register struct buf *bp)
+void bwrite(register struct buf *bp)
 {
 	register int flag;
 
@@ -153,8 +152,7 @@ bwrite(register struct buf *bp)
  * This can't be done for magtape, since writes must be done
  * in the same order as requested.
  */
-void
-bdwrite(register struct buf *bp)
+void bdwrite(register struct buf *bp)
 {
 	register struct buf *dp;
 
@@ -170,8 +168,7 @@ bdwrite(register struct buf *bp)
 /*
  * Release the buffer, start I/O on it, but don't wait for completion.
  */
-void
-bawrite(register struct buf *bp)
+void bawrite(register struct buf *bp)
 {
 
 	bp->b_flags |= B_ASYNC;
@@ -181,8 +178,7 @@ bawrite(register struct buf *bp)
 /*
  * release the buffer, with no I/O implied.
  */
-void
-brelse(register struct buf *bp)
+void brelse(register struct buf *bp)
 {
 	register struct buf **backp;
 	register int s;
@@ -217,8 +213,7 @@ brelse(register struct buf *bp)
  * See if the block is associated with some buffer
  * (mainly to avoid getting hung up on a wait in breada)
  */
-static int
-incore(dev_t dev, daddr_t blkno)
+static int incore(dev_t dev, daddr_t blkno)
 {
 	register struct buf *bp;
 	register struct buf *dp;
@@ -339,8 +334,7 @@ loop:
  * Wait for I/O completion on the buffer; return errors
  * to the user.
  */
-void
-iowait(register struct buf *bp)
+void iowait(register struct buf *bp)
 {
 
 	spl6();
@@ -354,8 +348,7 @@ iowait(register struct buf *bp)
  * Unlink a buffer from the available list and mark it busy.
  * (internal interface)
  */
-void
-notavail(register struct buf *bp)
+void notavail(register struct buf *bp)
 {
 	register int s;
 
@@ -370,8 +363,7 @@ notavail(register struct buf *bp)
  * Mark I/O complete on a buffer, release it if I/O is asynchronous,
  * and wake up anyone waiting for it.
  */
-void
-iodone(register struct buf *bp)
+void iodone(register struct buf *bp)
 {
 
 	bp->b_flags |= B_DONE;
@@ -386,8 +378,7 @@ iodone(register struct buf *bp)
 /*
  * Zero the core associated with a buffer.
  */
-void
-clrbuf(struct buf *bp)
+void clrbuf(struct buf *bp)
 {
 
 	bzero(bp->b_un.b_addr, BSIZE);
@@ -397,8 +388,7 @@ clrbuf(struct buf *bp)
 /*
  * swap I/O
  */
-void
-swap(int blkno, int coreaddr, register int count, int rdflg)
+void swap(int blkno, int coreaddr, register int count, int rdflg)
 {
 	register struct buf *bp;
 	register int tcount;
@@ -443,8 +433,7 @@ swap(int blkno, int coreaddr, register int count, int rdflg)
  * are flushed out.
  * (from umount and update)
  */
-void
-bflush(dev_t dev)
+void bflush(dev_t dev)
 {
 	register struct buf *bp;
 
@@ -469,8 +458,7 @@ loop:
  *	The device number
  *	Read/write flag
  */
-void
-physio(int (*strat)(struct buf *), register struct buf *bp, dev_t dev, int rw)
+void physio(int (*strat)(struct buf *), register struct buf *bp, dev_t dev, int rw)
 {
 	register unsigned base;
 	register int nb;
@@ -532,8 +520,7 @@ physio(int (*strat)(struct buf *), register struct buf *bp, dev_t dev, int rw)
  * code.  Actually the latter is always true because devices
  * don't yet return specific errors.
  */
-void
-geterror(register struct buf *bp)
+void geterror(register struct buf *bp)
 {
 
 	if (bp->b_flags&B_ERROR)

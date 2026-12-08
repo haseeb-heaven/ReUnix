@@ -16,8 +16,7 @@
 #define UDE_TEST_OUTPUT_DIR "."
 #endif
 
-static void
-send_text_keys(ude_desktop *desktop, const char *text)
+static void send_text_keys(ude_desktop *desktop, const char *text)
 {
     for (int i = 0; text[i] != '\0'; i++) {
         ude_event event = ude_event_make_key(UDE_EVENT_KEY_DOWN, text[i], text[i], 0);
@@ -25,8 +24,7 @@ send_text_keys(ude_desktop *desktop, const char *text)
     }
 }
 
-void
-ude_test_desktop(void)
+void ude_test_desktop(void)
 {
     ude_framebuffer framebuffer;
     ude_desktop desktop;

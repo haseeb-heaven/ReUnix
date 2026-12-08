@@ -32,8 +32,7 @@ char	regloc[10] =
  * get copied back on return.
  * dev is the kind of trap that occurred.
  */
-void
-trap(struct trap tr)
+void trap(struct trap tr)
 {
 	register int i;
 	register int *a;
@@ -177,8 +176,7 @@ out:
 /*
  * stray interrupt
  */
-void
-stray(int dev)
+void stray(int dev)
 {
 	printf("stray interrupt %d ignored\n", dev & ~0x20);
 }
@@ -186,8 +184,7 @@ stray(int dev)
 /*
  * nonexistent system call-- set fatal error code.
  */
-void
-nosys(void)
+void nosys(void)
 {
 	u.u_error = EINVAL;
 }
@@ -195,7 +192,6 @@ nosys(void)
 /*
  * Ignored system call
  */
-void
-nullsys(void)
+void nullsys(void)
 {
 }

@@ -18,7 +18,7 @@
 #include "ude/ude_platform.h"
 #include "ude/UTerminal.h"
 
-#define BLIT_STRIP_ROWS 64
+#define BLIT_STRIP_ROWS 32
 #define CURSOR_PATCH_WIDTH 12
 #define CURSOR_PATCH_HEIGHT 14
 #define REUNIX_USER_DB_PATH "/etc/reunix_users"
@@ -44,8 +44,7 @@ static const char *const cursor_bitmap[CURSOR_PATCH_HEIGHT] = {
     "X.....XX....",
 };
 
-static void
-present_cursor_patch(int fb_fd, const ude_framebuffer *framebuffer,
+static void present_cursor_patch(int fb_fd, const ude_framebuffer *framebuffer,
                      int patch_x, int patch_y, bool draw_cursor)
 {
     uint32_t patch[CURSOR_PATCH_WIDTH * CURSOR_PATCH_HEIGHT];
@@ -100,8 +99,7 @@ present_cursor_patch(int fb_fd, const ude_framebuffer *framebuffer,
     v7_ioctl(fb_fd, REUNIX_FB_IOCTL_BLIT_RECT, &blit);
 }
 
-static void
-present_rect(int fb_fd, const ude_framebuffer *framebuffer, ude_rect rect,
+static void present_rect(int fb_fd, const ude_framebuffer *framebuffer, ude_rect rect,
              int cursor_x, int cursor_y)
 {
     int cx1 = rect.x < 0 ? 0 : rect.x;
@@ -158,8 +156,7 @@ present_rect(int fb_fd, const ude_framebuffer *framebuffer, ude_rect rect,
     }
 }
 
-static void
-present_full_framebuffer(int fb_fd, const ude_framebuffer *framebuffer,
+static void present_full_framebuffer(int fb_fd, const ude_framebuffer *framebuffer,
                          int cursor_x, int cursor_y)
 {
     int width = framebuffer->width;
@@ -200,8 +197,7 @@ present_full_framebuffer(int fb_fd, const ude_framebuffer *framebuffer,
     present_cursor_patch(fb_fd, framebuffer, cursor_x, cursor_y, true);
 }
 
-static int
-load_user_accounts(ude_user_account *accounts, int max_accounts)
+static int load_user_accounts(ude_user_account *accounts, int max_accounts)
 {
     int fd;
     char buf[512];
@@ -250,8 +246,7 @@ load_user_accounts(ude_user_account *accounts, int max_accounts)
     return count;
 }
 
-static void
-save_user_accounts(const ude_user_account *accounts, int count)
+static void save_user_accounts(const ude_user_account *accounts, int count)
 {
     int fd = v7_creat(REUNIX_USER_DB_PATH, 0600);
     char buf[512];
@@ -274,8 +269,7 @@ save_user_accounts(const ude_user_account *accounts, int count)
     v7_close(fd);
 }
 
-static int
-translate_scancode(const struct reunix_kbd_event *kbd)
+static int translate_scancode(const struct reunix_kbd_event *kbd)
 {
     switch (kbd->scancode) {
     case 0x48:
@@ -305,8 +299,7 @@ translate_scancode(const struct reunix_kbd_event *kbd)
     }
 }
 
-static uint32_t
-translate_modifiers(uint8_t raw_modifiers)
+static uint32_t translate_modifiers(uint8_t raw_modifiers)
 {
     uint32_t result = 0;
     if ((raw_modifiers & REUNIX_KBD_MOD_SHIFT) != 0) {
@@ -318,8 +311,7 @@ translate_modifiers(uint8_t raw_modifiers)
     return result;
 }
 
-static bool
-run_boot_splash(int fb_fd, int kbd_fd, ude_framebuffer *framebuffer)
+static bool run_boot_splash(int fb_fd, int kbd_fd, ude_framebuffer *framebuffer)
 {
     int bar_w = 380;
     int bar_h = 18;
@@ -385,15 +377,14 @@ run_boot_splash(int fb_fd, int kbd_fd, ude_framebuffer *framebuffer)
     return true;
 }
 
-int
-main(int argc, char **argv, char **envp)
+int main(int argc, char **argv, char **envp)
 {
     int fb_fd;
     int mouse_fd;
     int kbd_fd;
     struct reunix_fb_info fb_info;
     ude_framebuffer framebuffer;
-    ude_desktop desktop;
+    static ude_desktop desktop;
     ude_user_account loaded_accounts[UDE_DESKTOP_MAX_USERS];
     int loaded_count;
     bool session_launched = false;

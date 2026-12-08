@@ -7,7 +7,7 @@ CPPFLAGS ?=
 LDFLAGS ?=
 
 override CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror
-override CPPFLAGS += -Igui/ude/include -Iinclude -Itests/ude
+override CPPFLAGS += -Igui/ude/include -Iinclude -Itests/ude -Ireunix-materials/third_party/nuklear -DUDE_NUKLEAR_AVAILABLE
 override CPPFLAGS += -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE=1
 override CPPFLAGS += -DUDE_TEST_OUTPUT_DIR=\"$(CURDIR)/$(BUILD_DIR)/tests\"
 override CPPFLAGS += -DREUNIX_VERSION_FILE=\"$(CURDIR)/VERSION\"
@@ -15,8 +15,17 @@ override CPPFLAGS += -DREUNIX_SOURCE_ROOT=\"$(CURDIR)\"
 
 UDE_CORE_SOURCES := \
 	gui/ude/UApps.c \
+	gui/ude/catalog.c \
 	gui/ude/compositor.c \
 	gui/ude/desktop.c \
+	gui/ude/devices.c \
+	gui/ude/icons.c \
+	gui/ude/monitor.c \
+	gui/ude/notification.c \
+	gui/ude/search.c \
+	gui/ude/session.c \
+	gui/ude/settings.c \
+	gui/ude/shortcut.c \
 	gui/ude/UEditor.c \
 	gui/ude/fb.c \
 	gui/ude/fileman.c \
@@ -27,6 +36,9 @@ UDE_CORE_SOURCES := \
 	gui/ude/terminal.c \
 	gui/ude/UTerminal.c \
 	gui/ude/theme.c \
+	gui/ude/vi_mode.c \
+	gui/ude/widgets.c \
+	gui/ude/ude_nuklear.c \
 	gui/ude/wm.c
 
 UDE_CORE_OBJECTS := $(UDE_CORE_SOURCES:%.c=$(BUILD_DIR)/%.o)
@@ -72,6 +84,10 @@ $(BUILD_DIR)/vendor-tests: $(VENDOR_TEST_OBJECTS)
 
 $(BUILD_DIR)/reunix-info: $(BUILD_DIR)/src/reunix_info.o
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
+
+$(BUILD_DIR)/gui/ude/ude_nuklear.o: gui/ude/ude_nuklear.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DNDEBUG -Wno-gnu-offsetof-extensions -Wno-incompatible-pointer-types-discards-qualifiers -Wno-unused-function -Wno-unused-but-set-variable -Wno-macro-redefined -MMD -MP -c -o $@ $<
 
 $(BUILD_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)

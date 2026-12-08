@@ -13,33 +13,28 @@
 #include "../h/inode.h"
 #include "../h/mx.h"
 
-void
-sdata(struct chan *cp)
+void sdata(struct chan *cp)
 {
 	(void)cp;
 }
 
-void
-mcttstart(struct tty *tp)
+void mcttstart(struct tty *tp)
 {
 	(void)tp;
 }
 
-void
-mpxchan(void)
+void mpxchan(void)
 {
 	u.u_error = EINVAL;
 }
 
-void
-mcstart(struct chan *p, caddr_t q)
+void mcstart(struct chan *p, caddr_t q)
 {
 	(void)p;
 	(void)q;
 }
 
-void
-scontrol(struct chan *chan, int s, int c)
+void scontrol(struct chan *chan, int s, int c)
 {
 	(void)chan;
 	(void)s;

@@ -11,8 +11,7 @@
 
 #define	b_cylin	b_resid
 
-void
-disksort(register struct buf *dp, register struct buf *bp)
+void disksort(register struct buf *dp, register struct buf *bp)
 {
 	register struct buf *ap;
 	struct buf *tp;

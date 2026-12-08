@@ -28,8 +28,7 @@ const char *panicstr;
  * Printf should not be used for chit-chat.
  */
 /* VARARGS 1 */
-static void
-kputchar(int c)
+static void kputchar(int c)
 {
 	if (c == '\n') {
 		while ((inb(0x3f8 + 5) & 0x20) == 0)
@@ -42,8 +41,7 @@ kputchar(int c)
 	putchar(c);
 }
 
-void
-printf(const char *fmt, ...)
+void printf(const char *fmt, ...)
 {
 	register int c;
 	__builtin_va_list ap;
@@ -83,8 +81,7 @@ loop:
 /*
  * Print an unsigned integer in base b.
  */
-void
-printn(unsigned long n, int b)
+void printn(unsigned long n, int b)
 {
 	register unsigned long a;	/* XXX */
 
@@ -99,8 +96,7 @@ printn(unsigned long n, int b)
  * It syncs, prints "panic: mesg" and
  * then loops.
  */
-void
-panic(const char *s)
+void panic(const char *s)
 {
 	panicstr = s;
 	printf("panic: %s\n", s);
@@ -115,8 +111,7 @@ panic(const char *s)
  * x and y are the major and minor parts of
  * the device argument.
  */
-void
-prdev(const char *str, dev_t dev)
+void prdev(const char *str, dev_t dev)
 {
 
 	printf("%s on dev %u/%u\n", str, major(dev), minor(dev));
@@ -129,8 +124,7 @@ prdev(const char *str, dev_t dev)
  * and an octal word (usually some error
  * status register) passed as argument.
  */
-void
-deverror(register struct buf *bp, int o1, int o2)
+void deverror(register struct buf *bp, int o1, int o2)
 {
 
 	prdev("err", bp->b_dev);

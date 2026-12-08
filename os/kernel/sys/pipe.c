@@ -25,8 +25,7 @@
  * Allocate 2 file structures.
  * Put it all together with flags.
  */
-void
-pipe(void)
+void pipe(void)
 {
 	register struct inode *ip;
 	register struct file *rf, *wf;
@@ -62,8 +61,7 @@ pipe(void)
 /*
  * Read call directed to a pipe.
  */
-void
-readp(register struct file *fp)
+void readp(register struct file *fp)
 {
 	register struct inode *ip;
 
@@ -117,8 +115,7 @@ loop:
 /*
  * Write call directed to a pipe.
  */
-void
-writep(register struct file *fp)
+void writep(register struct file *fp)
 {
 	register int c;
 	register struct inode *ip;
@@ -190,8 +187,7 @@ loop:
  * If its already locked,
  * set the WANT bit and sleep.
  */
-void
-plock(register struct inode *ip)
+void plock(register struct inode *ip)
 {
 
 	while(ip->i_flag&ILOCK) {
@@ -208,8 +204,7 @@ plock(register struct inode *ip)
  * This routine is also used
  * to unlock inodes in general.
  */
-void
-prele(register struct inode *ip)
+void prele(register struct inode *ip)
 {
 
 	ip->i_flag &= ~ILOCK;

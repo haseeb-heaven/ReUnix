@@ -1,0 +1,70 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#include "ude/ude_catalog.h"
+
+#include <string.h>
+
+static const ude_app_catalog_entry catalog_entries[] = {
+    {1, "Unix - Terminal", "Terminal", "System", ">_", {0x22, 0xc5, 0x5e},
+     UDE_DESKTOP_ACTION_LAUNCH_TERMINAL, true},
+    {2, "Unix - Files", "Files", "System", "[]", {0x38, 0xbd, 0xf8},
+     UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER, true},
+    {3, "Unix - Editor", "Editor", "Office", "Ed", {0xf5, 0x9e, 0x0b},
+     UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR, true},
+    {4, "Unix - Settings", "Settings", "System", "* ", {0xf4, 0x3f, 0x5e},
+     UDE_DESKTOP_ACTION_OPEN_SETTINGS, true},
+    {5, "Unix - Apps", "Apps", "System", "::", {0x06, 0xb6, 0xd4},
+     UDE_DESKTOP_ACTION_OPEN_APP_MANAGER, false},
+    {6, "Unix - Paint", "Paint", "Graphics", "Pt", {0xa8, 0x55, 0xf7},
+     UDE_DESKTOP_ACTION_OPEN_PAINT, false},
+    {7, "Unix - Trash", "Trash", "System", "Tr", {0xef, 0x44, 0x44},
+     UDE_DESKTOP_ACTION_OPEN_TRASH, false},
+    {8, "Unix - Calculator", "Calculator", "Utilities", "+=", {0x06, 0xb6, 0xd4},
+     UDE_DESKTOP_ACTION_OPEN_CALCULATOR, false},
+    {9, "Unix - Monitor", "Monitor", "System", "%%", {0x8b, 0x5c, 0xf6},
+     UDE_DESKTOP_ACTION_OPEN_SYSMON, false},
+    {10, "Unix - Calendar", "Calendar", "Utilities", "31", {0xec, 0x48, 0x99},
+     UDE_DESKTOP_ACTION_OPEN_CLOCK, false},
+    {11, "Unix - Utilities", "Utilities", "Unix V7", "$ ", {0x10, 0xb9, 0x81},
+     UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER, false},
+    {12, "Unix - Info", "Info", "System", "i ", {0x64, 0x74, 0x8b},
+     UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO, false},
+    {13, "Unix - Search", "Search", "System", "/ ", {0x2d, 0xa4, 0x4e},
+     UDE_DESKTOP_ACTION_OPEN_SEARCH, false},
+    {14, "Unix - Devices", "Devices", "System", "HD", {0x0e, 0x9f, 0x8e},
+     UDE_DESKTOP_ACTION_OPEN_DEVICES, false},
+};
+
+const ude_app_catalog_entry *ude_catalog_entries(void)
+{
+    return catalog_entries;
+}
+
+int ude_catalog_count(void)
+{
+    return (int)(sizeof(catalog_entries) / sizeof(catalog_entries[0]));
+}
+
+const ude_app_catalog_entry *ude_catalog_by_identifier(int identifier)
+{
+    for (int index = 0; index < ude_catalog_count(); index++) {
+        if (catalog_entries[index].identifier == identifier)
+            return &catalog_entries[index];
+    }
+    return NULL;
+}
+
+const ude_app_catalog_entry *ude_catalog_by_action(ude_desktop_action action)
+{
+    for (int index = 0; index < ude_catalog_count(); index++) {
+        if (catalog_entries[index].action == action)
+            return &catalog_entries[index];
+    }
+    return NULL;
+}
+
+const char *ude_catalog_short_name(ude_desktop_action action)
+{
+    const ude_app_catalog_entry *entry = ude_catalog_by_action(action);
+    return entry != NULL ? entry->short_name : "App";
+}

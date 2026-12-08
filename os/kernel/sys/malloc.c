@@ -16,8 +16,7 @@
  * is 512 bytes.
  * Algorithm is first-fit.
  */
-int
-malloc(struct map *mp, int size)
+int malloc(struct map *mp, int size)
 {
 	register unsigned int a;
 	register struct map *bp;
@@ -44,8 +43,7 @@ malloc(struct map *mp, int size)
  * Sort aa into map and combine on
  * one or both ends if possible.
  */
-void
-mfree(struct map *mp, int size, register int a)
+void mfree(struct map *mp, int size, register int a)
 {
 	register struct map *bp;
 	register unsigned int t;

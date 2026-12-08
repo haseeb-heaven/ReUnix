@@ -40,8 +40,7 @@ struct
  * Called by tty.c for quits and
  * interrupts.
  */
-void
-signal(register int pgrp, int sig)
+void signal(register int pgrp, int sig)
 {
 	register struct proc *p;
 
@@ -56,8 +55,7 @@ signal(register int pgrp, int sig)
  * Send the specified signal to
  * the specified process.
  */
-void
-psignal(register struct proc *p, register int sig)
+void psignal(register struct proc *p, register int sig)
 {
 
 	if((unsigned)sig >= NSIG)
@@ -81,8 +79,7 @@ psignal(register struct proc *p, register int sig)
  * a flag that asks the process to
  * do something to itself.
  */
-int
-issig(void)
+int issig(void)
 {
 	register int n;
 	register struct proc *p;
@@ -103,8 +100,7 @@ issig(void)
  * informed and the process is able to
  * receive commands from the parent.
  */
-void
-stop(void)
+void stop(void)
 {
 	register struct proc *pp, *cp;
 
@@ -130,8 +126,7 @@ loop:
  *	if(issig())
  *		psig();
  */
-void
-psig(void)
+void psig(void)
 {
 	register int n, p;
 	register struct proc *rp;
@@ -175,8 +170,7 @@ psig(void)
  * find the signal in bit-position
  * representation in p_sig.
  */
-int
-fsig(struct proc *p)
+int fsig(struct proc *p)
 {
 	register int n, i;
 
@@ -199,8 +193,7 @@ fsig(struct proc *p)
  * user.h area followed by the entire
  * data+stack segments.
  */
-int
-core(void)
+int core(void)
 {
 	register struct inode *ip;
 	register unsigned s;
@@ -243,8 +236,7 @@ core(void)
  * true return if successful.
  */
 
-int
-grow(unsigned sp)
+int grow(unsigned sp)
 {
 	register int si, i;
 	register struct proc *p;
@@ -273,8 +265,7 @@ grow(unsigned sp)
 /*
  * sys-trace system call.
  */
-void
-ptrace(void)
+void ptrace(void)
 {
 	register struct proc *p;
 	register struct a {
@@ -320,8 +311,7 @@ ptrace(void)
  * executes to implement the command
  * of the parent process in tracing.
  */
-int
-procxmt(void)
+int procxmt(void)
 {
 	register int i;
 	register int *p;

@@ -179,8 +179,7 @@ static int beepon;
 
 char	*msgbufp = msgbuf;
 
-int
-scopen(dev_t dev, int flag)
+int scopen(dev_t dev, int flag)
 {
 	register struct tty *tp;
 	(void)flag;
@@ -205,8 +204,7 @@ scopen(dev_t dev, int flag)
 	return 0;
 }
 
-int
-scclose(dev_t dev, int flag)
+int scclose(dev_t dev, int flag)
 {
 	(void)dev;
 	(void)flag;
@@ -215,8 +213,7 @@ scclose(dev_t dev, int flag)
 	return 0;
 }
 
-int
-scread(dev_t dev)
+int scread(dev_t dev)
 {
 	(void)dev;
 
@@ -224,8 +221,7 @@ scread(dev_t dev)
 	return 0;
 }
 
-int
-scwrite(dev_t dev)
+int scwrite(dev_t dev)
 {
 	(void)dev;
 
@@ -233,8 +229,7 @@ scwrite(dev_t dev)
 	return 0;
 }
 
-static void
-scxint(caddr_t arg)
+static void scxint(caddr_t arg)
 {
 	register struct tty *tp;
 	(void)arg;
@@ -248,8 +243,7 @@ scxint(caddr_t arg)
 	}
 }
 
-void
-scrint(void)
+void scrint(void)
 {
 	static int ctrl, shift, lock;
 	int st, sn, ch, x, i;
@@ -338,8 +332,7 @@ scrint(void)
 	}
 }
 
-int
-scioctl(dev_t dev, int cmd_arg, caddr_t addr, int flag)
+int scioctl(dev_t dev, int cmd_arg, caddr_t addr, int flag)
 {
 	(void)flag;
 
@@ -348,8 +341,7 @@ scioctl(dev_t dev, int cmd_arg, caddr_t addr, int flag)
 	return 0;
 }
 
-static int
-scstart(struct tty *tp)
+static int scstart(struct tty *tp)
 {
 	register int i, c;
 
@@ -363,16 +355,14 @@ scstart(struct tty *tp)
 	return 0;
 }
 
-static void
-scinit(void)
+static void scinit(void)
 {
 	led = -1;
 	cmd = 1;
 	kbput(KDT, 0xf6);
 }
 
-static void
-scputc(int ch)
+static void scputc(int ch)
 {
 	static int sm, vm, p0, st;
 	static int pos = LROW;
@@ -535,8 +525,7 @@ scputc(int ch)
 	outb(SCRPRT + 1, pos);
 }
 
-static void
-kbput(int prt, int c)
+static void kbput(int prt, int c)
 {
 	int i;
 
@@ -546,8 +535,7 @@ kbput(int prt, int c)
 	outb(prt, c);
 }
 
-static void
-vscroll(int pos, int rev)
+static void vscroll(int pos, int rev)
 {
 	int n;
 
@@ -560,8 +548,7 @@ vscroll(int pos, int rev)
 	clear(rev ? pos : LROW, COLS);
 }
 
-static void
-hscroll(int pos, int col, int ins)
+static void hscroll(int pos, int col, int ins)
 {
 	int n;
 
@@ -574,8 +561,7 @@ hscroll(int pos, int col, int ins)
 	scr[ins ? pos : pos + n] = va | ' ';
 }
 
-static void
-beepoff(caddr_t arg)
+static void beepoff(caddr_t arg)
 {
 	(void)arg;
 	/* 8255 ppi: speaker off */
@@ -583,8 +569,7 @@ beepoff(caddr_t arg)
 	beepon = 0;
 }
 
-static void
-beep(void)
+static void beep(void)
 {
 	int s;
 
@@ -604,8 +589,7 @@ beep(void)
 	splx(s);
 }
 
-static void
-scmov(short *s, short *d, int n)
+static void scmov(short *s, short *d, int n)
 {
 	if (s < d)
 		for (s += n, d += n; n--;)
@@ -615,8 +599,7 @@ scmov(short *s, short *d, int n)
 			*d++ = *s++;
 }
 
-static void
-scset(short *p, int c, int n)
+static void scset(short *p, int c, int n)
 {
 	while (n--)
 		*p++ = c;
@@ -627,8 +610,7 @@ scset(short *p, int c, int n)
  * later retrieval by dmesg, and gets printed on the console
  * if we're not in cursor addressing mode.
  */
-void
-putchar(int c)
+void putchar(int c)
 {
 	if (c && c != '\r') {
 		*msgbufp = c;

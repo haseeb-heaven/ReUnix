@@ -127,8 +127,7 @@ bmap(register struct inode *ip, daddr_t bn, int rwflg)
  * on the last character of the user's read.
  * u_base is in the user address space unless u_segflg is set.
  */
-int
-passc(register int c)
+int passc(register int c)
 {
 
 	if(u.u_segflg)
@@ -151,8 +150,7 @@ passc(register int c)
  * when u_count is exhausted.  u_base is in the user's
  * address space unless u_segflg is set.
  */
-int
-cpass(void)
+int cpass(void)
 {
 	register int c;
 
@@ -175,8 +173,7 @@ cpass(void)
  * Routine which sets a user error; placed in
  * illegal entries in the bdevsw and cdevsw tables.
  */
-int
-nodev(void)
+int nodev(void)
 {
 
 	u.u_error = ENODEV;
@@ -187,8 +184,7 @@ nodev(void)
  * Null routine; placed in insignificant entries
  * in the bdevsw and cdevsw tables.
  */
-int
-nulldev(void)
+int nulldev(void)
 {
 	return(0);
 }

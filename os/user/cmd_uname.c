@@ -5,8 +5,7 @@
 #include <string.h>
 #include <v7_sys.h>
 
-static void
-append_field(char *buffer, size_t capacity, bool *first, const char *value)
+static void append_field(char *buffer, size_t capacity, bool *first, const char *value)
 {
     size_t used = strlen(buffer);
     if (!*first && used + 1U < capacity) {
@@ -17,8 +16,7 @@ append_field(char *buffer, size_t capacity, bool *first, const char *value)
     *first = false;
 }
 
-int
-main(int argc, char **argv, char **envp)
+int main(int argc, char **argv, char **envp)
 {
     bool show_sysname = false;
     bool show_nodename = false;

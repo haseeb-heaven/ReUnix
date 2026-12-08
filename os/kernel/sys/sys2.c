@@ -12,8 +12,7 @@
 /*
  * read system call
  */
-void
-read(void)
+void read(void)
 {
 	rdwr(FREAD);
 }
@@ -21,8 +20,7 @@ read(void)
 /*
  * write system call
  */
-void
-write(void)
+void write(void)
 {
 	rdwr(FWRITE);
 }
@@ -32,8 +30,7 @@ write(void)
  * check permissions, set base, count, and offset,
  * and switch out to readi, writei, or pipe code.
  */
-void
-rdwr(register int mode)
+void rdwr(register int mode)
 {
 	register struct file *fp;
 	register struct inode *ip;
@@ -82,8 +79,7 @@ rdwr(register int mode)
 /*
  * open system call
  */
-void
-open(void)
+void open(void)
 {
 	register struct inode *ip;
 	register struct a {
@@ -101,8 +97,7 @@ open(void)
 /*
  * creat system call
  */
-void
-creat(void)
+void creat(void)
 {
 	register struct inode *ip;
 	register struct a {
@@ -128,8 +123,7 @@ creat(void)
  * Check permissions, allocate an open file structure,
  * and call the device open routine if any.
  */
-void
-open1(register struct inode *ip, register int mode, int trf)
+void open1(register struct inode *ip, register int mode, int trf)
 {
 	register struct file *fp;
 	int i;
@@ -166,8 +160,7 @@ out:
 /*
  * close system call
  */
-void
-close(void)
+void close(void)
 {
 	register struct file *fp;
 	register struct a {
@@ -185,8 +178,7 @@ close(void)
 /*
  * seek system call
  */
-void
-seek(void)
+void seek(void)
 {
 	register struct file *fp;
 	register struct a {
@@ -214,8 +206,7 @@ seek(void)
 /*
  * link system call
  */
-void
-link(void)
+void link(void)
 {
 	register struct inode *ip, *xp;
 	register struct a {
@@ -265,8 +256,7 @@ out:
 /*
  * mknod system call
  */
-void
-mknod(void)
+void mknod(void)
 {
 	register struct inode *ip;
 	register struct a {
@@ -297,8 +287,7 @@ out:
 /*
  * access system call
  */
-void
-saccess(void)
+void saccess(void)
 {
 	register int svuid, svgid;
 	register struct inode *ip;

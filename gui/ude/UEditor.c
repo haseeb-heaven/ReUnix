@@ -7,8 +7,9 @@
 
 #include "ude/ude_font.h"
 #include "ude/ude_platform.h"
+#include "ude/vi_mode.h"
 
-#define EDITOR_MAX_WINDOWS 4
+#define EDITOR_MAX_WINDOWS 2
 #define EDITOR_TOOLBAR_HEIGHT 46
 #define EDITOR_STATUS_HEIGHT 20
 #define EDITOR_LINE_HEIGHT 14
@@ -20,11 +21,12 @@ typedef enum editor_button_id {
     EDITOR_BTN_COPY,
     EDITOR_BTN_PASTE,
     EDITOR_BTN_CLEAR,
+    EDITOR_BTN_VI,
     EDITOR_BTN_COUNT
 } editor_button_id;
 
 static const char *editor_button_labels[EDITOR_BTN_COUNT] = {
-    "New", "Open", "Save", "Copy", "Paste", "Clear"
+    "New", "Open", "Save", "Copy", "Paste", "Clear", "Vi"
 };
 
 #define EDITOR_CONTEXT_ITEMS 5
@@ -48,15 +50,17 @@ typedef struct ude_editor_window {
     int context_menu_x;
     int context_menu_y;
     bool open_dialog_open;
+    bool vi_close_requested;
+    vi_state vi;
     char dialog_dir[UDE_PATH_CAPACITY];
-    ude_directory_entry dialog_entries[UDE_DIRECTORY_ENTRY_CAPACITY];
     int dialog_entry_count;
     int dialog_scroll;
     char status[96];
 } ude_editor_window;
 
-static void
-editor_dialog_refresh(ude_editor_window *ed, const char *dir)
+static ude_directory_entry editor_dialog_entries[UDE_DIRECTORY_ENTRY_CAPACITY];
+
+static void editor_dialog_refresh(ude_editor_window *ed, const char *dir)
 {
     char err[UDE_ERROR_CAPACITY] = {0};
     int count;
@@ -66,14 +70,13 @@ editor_dialog_refresh(ude_editor_window *ed, const char *dir)
     } else if (ed->dialog_dir[0] == '\0') {
         snprintf(ed->dialog_dir, sizeof(ed->dialog_dir), "/");
     }
-    count = ude_platform_list_directory(ed->dialog_dir, ed->dialog_entries,
+    count = ude_platform_list_directory(ed->dialog_dir, editor_dialog_entries,
                                         UDE_DIRECTORY_ENTRY_CAPACITY, err, sizeof(err));
     ed->dialog_entry_count = count > 0 ? count : 0;
     ed->dialog_scroll = 0;
 }
 
-static void
-editor_open_file_dialog(ude_editor_window *ed)
+static void editor_open_file_dialog(ude_editor_window *ed)
 {
     char start_dir[UDE_PATH_CAPACITY];
     const char *slash = strrchr(ed->file_path, '/');
@@ -94,8 +97,7 @@ editor_open_file_dialog(ude_editor_window *ed)
     editor_dialog_refresh(ed, start_dir);
 }
 
-static int
-editor_total_lines(const ude_editor_window *ed)
+static int editor_total_lines(const ude_editor_window *ed)
 {
     int lines = 1;
     for (size_t i = 0; i < ed->length; i++) {
@@ -107,6 +109,46 @@ editor_total_lines(const ude_editor_window *ed)
 }
 
 static ude_editor_window editor_windows[EDITOR_MAX_WINDOWS];
+static bool editor_vi_default_enabled = false;
+static bool editor_vi_preference_loaded = false;
+static ude_settings *editor_settings = NULL;
+
+static void editor_load_vi_mode_preference(void)
+{
+    if (editor_vi_preference_loaded || editor_settings == NULL) {
+        return;
+    }
+    editor_vi_preference_loaded = true;
+    int val = ude_settings_get_int(editor_settings, "vi_mode", -1);
+    if (val >= 0) {
+        editor_vi_default_enabled = (val != 0);
+    }
+}
+
+void ude_editor_set_settings(ude_settings *settings)
+{
+    editor_settings = settings;
+    editor_load_vi_mode_preference();
+}
+
+void ude_editor_set_vi_mode(bool enabled)
+{
+    editor_vi_default_enabled = enabled;
+    if (editor_settings != NULL) {
+        ude_settings_set_int(editor_settings, "vi_mode", enabled ? 1 : 0);
+    }
+}
+
+bool ude_editor_vi_mode_enabled(void)
+{
+    return editor_vi_default_enabled;
+}
+
+static void editor_reset_vi_state(ude_editor_window *ed)
+{
+    bool enabled = ed->vi.enabled;
+    vi_init(&ed->vi, enabled);
+}
 
 static ude_rect
 editor_path_rect(ude_rect content_area)
@@ -115,18 +157,19 @@ editor_path_rect(ude_rect content_area)
 }
 
 static ude_rect
-editor_button_rect(ude_rect content_area, int button_index)
+editor_button_rect(ude_rect content_area, int button_index, const char *label)
 {
     int cursor_x = content_area.x + 4;
     for (int i = 0; i < button_index; i++) {
-        cursor_x += ude_font_text_width(editor_button_labels[i], 1) + 14 + 4;
+        const char *prev_label =
+            (i == EDITOR_BTN_VI) ? "Vi On" : editor_button_labels[i];
+        cursor_x += ude_font_text_width(prev_label, 1) + 14 + 4;
     }
     return ude_rect_make(cursor_x, content_area.y + 24,
-                         ude_font_text_width(editor_button_labels[button_index], 1) + 14, 18);
+                         ude_font_text_width(label, 1) + 14, 18);
 }
 
-static void
-editor_cursor_line_col(const ude_editor_window *ed, int *out_line, int *out_col)
+static void editor_cursor_line_col(const ude_editor_window *ed, int *out_line, int *out_col)
 {
     int line = 0;
     int col = 0;
@@ -146,8 +189,7 @@ editor_cursor_line_col(const ude_editor_window *ed, int *out_line, int *out_col)
     }
 }
 
-static void
-editor_load_file(ude_editor_window *ed, const char *path)
+static void editor_load_file(ude_editor_window *ed, const char *path)
 {
     char error[UDE_ERROR_CAPACITY] = {0};
     size_t out_len = 0;
@@ -171,10 +213,10 @@ editor_load_file(ude_editor_window *ed, const char *path)
         ed->modified = false;
         snprintf(ed->status, sizeof(ed->status), "New buffer: %s", ed->file_path);
     }
+    editor_reset_vi_state(ed);
 }
 
-static void
-editor_save_file(ude_editor_window *ed)
+static void editor_save_file(ude_editor_window *ed)
 {
     char error[UDE_ERROR_CAPACITY] = {0};
     if (ed->file_path[0] == '\0') {
@@ -189,8 +231,7 @@ editor_save_file(ude_editor_window *ed)
     }
 }
 
-static void
-editor_insert_char(ude_editor_window *ed, char ch)
+static void editor_insert_char(ude_editor_window *ed, char ch)
 {
     if (ed->length + 1U >= sizeof(ed->buffer)) {
         return;
@@ -203,8 +244,7 @@ editor_insert_char(ude_editor_window *ed, char ch)
     ed->modified = true;
 }
 
-static void
-editor_backspace(ude_editor_window *ed)
+static void editor_backspace(ude_editor_window *ed)
 {
     if (ed->cursor == 0 || ed->length == 0) {
         return;
@@ -216,8 +256,7 @@ editor_backspace(ude_editor_window *ed)
     ed->modified = true;
 }
 
-static void
-editor_delete_char(ude_editor_window *ed)
+static void editor_delete_char(ude_editor_window *ed)
 {
     if (ed->cursor >= ed->length || ed->length == 0) {
         return;
@@ -228,8 +267,7 @@ editor_delete_char(ude_editor_window *ed)
     ed->modified = true;
 }
 
-static void
-editor_move_vertical(ude_editor_window *ed, int delta_lines)
+static void editor_move_vertical(ude_editor_window *ed, int delta_lines)
 {
     size_t cur_start = ed->cursor;
     size_t col;
@@ -279,8 +317,7 @@ editor_move_vertical(ude_editor_window *ed, int delta_lines)
     }
 }
 
-static void
-editor_copy_line(ude_editor_window *ed)
+static void editor_copy_line(ude_editor_window *ed)
 {
     if (ed->editing_path) {
         ude_clipboard_set(ed->file_path);
@@ -311,8 +348,7 @@ editor_copy_line(ude_editor_window *ed)
     snprintf(ed->status, sizeof(ed->status), "Copied %u chars", (unsigned int)len);
 }
 
-static void
-editor_paste(ude_editor_window *ed)
+static void editor_paste(ude_editor_window *ed)
 {
     const char *clip = ude_clipboard_get();
     size_t pasted = 0;
@@ -347,8 +383,51 @@ editor_paste(ude_editor_window *ed)
     snprintf(ed->status, sizeof(ed->status), "Pasted %u chars", (unsigned int)pasted);
 }
 
-static void
-editor_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
+static bool editor_vi_command(void *context, const char *command, char *message, size_t capacity)
+{
+    ude_editor_window *ed = (ude_editor_window *)context;
+
+    if (ed == NULL || command == NULL)
+        return false;
+
+    if (strcmp(command, "set vi") == 0) {
+        vi_set_enabled(&ed->vi, true);
+        return true;
+    }
+    if (strcmp(command, "set novi") == 0) {
+        vi_set_enabled(&ed->vi, false);
+        return true;
+    }
+    if (strcmp(command, "w") == 0) {
+        editor_save_file(ed);
+        snprintf(message, capacity, "%s", ed->status);
+        return true;
+    }
+    if (strcmp(command, "wq") == 0 || strcmp(command, "x") == 0) {
+        editor_save_file(ed);
+        ed->vi_close_requested = true;
+        snprintf(message, capacity, "Saved and closing");
+        return true;
+    }
+    if (strcmp(command, "q") == 0) {
+        if (ed->modified) {
+            snprintf(message, capacity, "No write since last change (use :q!)");
+            return true;
+        }
+        ed->vi_close_requested = true;
+        snprintf(message, capacity, "Closing");
+        return true;
+    }
+    if (strcmp(command, "q!") == 0) {
+        ed->vi_close_requested = true;
+        snprintf(message, capacity, "Discarded changes");
+        return true;
+    }
+    snprintf(message, capacity, "Unknown command");
+    return true;
+}
+
+static void editor_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
 {
     ude_editor_window *ed = (ude_editor_window *)context;
     ude_rect path_rect = editor_path_rect(content_area);
@@ -383,12 +462,19 @@ editor_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_a
                      (ude_color){24, 30, 40}, 1, path_rect);
 
     for (int i = 0; i < EDITOR_BTN_COUNT; i++) {
-        ude_rect btn = editor_button_rect(content_area, i);
-        ude_fb_fill_rect(framebuffer, btn, (ude_color){214, 224, 236});
+        const char *label = editor_button_labels[i];
+        if (i == EDITOR_BTN_VI)
+            label = ed->vi.enabled ? "Vi On" : "Vi Off";
+        ude_rect btn = editor_button_rect(content_area, i, label);
+        ude_fb_fill_rect(framebuffer, btn,
+                         i == EDITOR_BTN_VI && ed->vi.enabled ? (ude_color){42, 116, 176}
+                                                              : (ude_color){214, 224, 236});
         ude_fb_draw_outline(framebuffer, btn, 1, (ude_color){120, 134, 152});
         ude_fb_draw_text(framebuffer, btn.x + 7,
-                         btn.y + (btn.height - ude_font_text_height(1)) / 2,
-                         editor_button_labels[i], (ude_color){24, 32, 44}, 1, btn);
+                         btn.y + (btn.height - ude_font_text_height(1)) / 2, label,
+                         i == EDITOR_BTN_VI && ed->vi.enabled ? (ude_color){248, 250, 252}
+                                                              : (ude_color){24, 32, 44},
+                         1, btn);
     }
 
     ude_fb_fill_rect(framebuffer, text_area, (ude_color){255, 255, 255});
@@ -453,9 +539,15 @@ editor_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_a
         line_index++;
     }
 
-    ude_fb_fill_rect(framebuffer, status_area, (ude_color){228, 234, 242});
-    snprintf(footer, sizeof(footer), "Ln %d, Col %d  %s  |  %s",
-             cur_line + 1, cur_col + 1, ed->modified ? "[Modified]" : "[Saved]", ed->status);
+    ude_fb_fill_rect(framebuffer, status_area, ed->vi.enabled ? (ude_color){212, 226, 244}
+                                                              : (ude_color){228, 234, 242});
+    {
+        char vi_status[VI_COMMAND_CAPACITY + VI_MESSAGE_CAPACITY];
+        vi_render_status(&ed->vi, vi_status, sizeof(vi_status));
+        snprintf(footer, sizeof(footer), "Ln %d, Col %d  %s  |  %s  |  %s",
+                 cur_line + 1, cur_col + 1, ed->modified ? "[Modified]" : "[Saved]",
+                 vi_status, ed->status);
+    }
     ude_fb_draw_text(framebuffer, status_area.x + 6, status_area.y + 6, footer,
                      (ude_color){40, 48, 60}, 1, status_area);
 
@@ -494,14 +586,14 @@ editor_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_a
                 break;
             }
             rbox = ude_rect_make(list.x + 2, list.y + r * row_h, list.width - 4, row_h);
-            if (ed->dialog_entries[idx].is_directory) {
+            if (editor_dialog_entries[idx].is_directory) {
                 char label[UDE_PATH_CAPACITY + 8];
-                snprintf(label, sizeof(label), "[DIR] %s", ed->dialog_entries[idx].name);
+                snprintf(label, sizeof(label), "[DIR] %s", editor_dialog_entries[idx].name);
                 ude_fb_draw_text(framebuffer, rbox.x + 4, rbox.y + 4, label,
                                  (ude_color){30, 90, 160}, 1, rbox);
             } else {
                 ude_fb_draw_text(framebuffer, rbox.x + 4, rbox.y + 4,
-                                 ed->dialog_entries[idx].name, (ude_color){24, 30, 40}, 1, rbox);
+                                 editor_dialog_entries[idx].name, (ude_color){24, 30, 40}, 1, rbox);
             }
         }
     }
@@ -525,8 +617,7 @@ editor_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_a
     }
 }
 
-static bool
-editor_event(ude_window *window, const ude_event *event, void *context)
+static bool editor_event(ude_window *window, const ude_event *event, void *context)
 {
     ude_editor_window *ed = (ude_editor_window *)context;
     ude_rect content_area;
@@ -597,6 +688,7 @@ editor_event(ude_window *window, const ude_event *event, void *context)
                     ed->length = 0;
                     ed->cursor = 0;
                     ed->modified = true;
+                    editor_reset_vi_state(ed);
                     snprintf(ed->status, sizeof(ed->status), "Cleared buffer");
                 }
             }
@@ -626,8 +718,8 @@ editor_event(ude_window *window, const ude_event *event, void *context)
                 if (idx >= 0 && idx < ed->dialog_entry_count) {
                     char target[UDE_PATH_CAPACITY];
                     if (ude_platform_join_path(target, sizeof(target), ed->dialog_dir,
-                                               ed->dialog_entries[idx].name)) {
-                        if (ed->dialog_entries[idx].is_directory) {
+                                               editor_dialog_entries[idx].name)) {
+                        if (editor_dialog_entries[idx].is_directory) {
                             editor_dialog_refresh(ed, target);
                         } else {
                             ed->open_dialog_open = false;
@@ -647,13 +739,17 @@ editor_event(ude_window *window, const ude_event *event, void *context)
         ed->editing_path = false;
 
         for (int i = 0; i < EDITOR_BTN_COUNT; i++) {
-            if (ude_rect_contains(editor_button_rect(content_area, i), x, y)) {
+            const char *label = editor_button_labels[i];
+            if (i == EDITOR_BTN_VI)
+                label = ed->vi.enabled ? "Vi On" : "Vi Off";
+            if (ude_rect_contains(editor_button_rect(content_area, i, label), x, y)) {
                 if (i == EDITOR_BTN_NEW) {
                     ed->buffer[0] = '\0';
                     ed->length = 0;
                     ed->cursor = 0;
                     ed->scroll_line = 0;
                     ed->modified = false;
+                    editor_reset_vi_state(ed);
                     snprintf(ed->file_path, sizeof(ed->file_path), "/tmp/notes.txt");
                     snprintf(ed->status, sizeof(ed->status), "New document");
                 } else if (i == EDITOR_BTN_OPEN) {
@@ -669,7 +765,12 @@ editor_event(ude_window *window, const ude_event *event, void *context)
                     ed->length = 0;
                     ed->cursor = 0;
                     ed->modified = true;
+                    editor_reset_vi_state(ed);
                     snprintf(ed->status, sizeof(ed->status), "Cleared buffer");
+                } else if (i == EDITOR_BTN_VI) {
+                    vi_set_enabled(&ed->vi, !ed->vi.enabled);
+                    snprintf(ed->status, sizeof(ed->status), "%s mode",
+                             ed->vi.enabled ? "Vi" : "Conventional");
                 }
                 return true;
             }
@@ -726,6 +827,15 @@ editor_event(ude_window *window, const ude_event *event, void *context)
 
     ed->cursor_moved = true;
 
+    if ((event->data.key.modifiers & (UDE_MODIFIER_CONTROL | UDE_MODIFIER_ALT)) ==
+            (UDE_MODIFIER_CONTROL | UDE_MODIFIER_ALT) &&
+        (event->data.key.character == 'v' || event->data.key.character == 'V')) {
+        vi_set_enabled(&ed->vi, !ed->vi.enabled);
+        snprintf(ed->status, sizeof(ed->status), "%s mode",
+                 ed->vi.enabled ? "Vi" : "Conventional");
+        return true;
+    }
+
     if (ed->editing_path) {
         size_t plen = strlen(ed->file_path);
         int key = event->data.key.keycode;
@@ -763,6 +873,24 @@ editor_event(ude_window *window, const ude_event *event, void *context)
             return true;
         }
         return true;
+    }
+
+    if (ed->vi.enabled) {
+        vi_buffer vi_buffer_view;
+        vi_buffer_view.data = ed->buffer;
+        vi_buffer_view.capacity = sizeof(ed->buffer);
+        vi_buffer_view.length = &ed->length;
+        vi_buffer_view.cursor = &ed->cursor;
+        vi_buffer_view.modified = &ed->modified;
+        if (vi_handle_key(&ed->vi, &vi_buffer_view, event, ed, editor_vi_command)) {
+            ed->cursor_moved = true;
+            if (ed->vi_close_requested) {
+                ed->vi_close_requested = false;
+                if (ed->window != NULL && ed->window->manager != NULL)
+                    ude_wm_close_window(ed->window->manager, ed->window);
+            }
+            return true;
+        }
     }
 
     switch (event->data.key.keycode) {
@@ -831,8 +959,7 @@ editor_event(ude_window *window, const ude_event *event, void *context)
     return false;
 }
 
-static void
-editor_close(ude_window *window, void *context)
+static void editor_close(ude_window *window, void *context)
 {
     ude_editor_window *ed = (ude_editor_window *)context;
     (void)window;
@@ -841,8 +968,7 @@ editor_close(ude_window *window, void *context)
     }
 }
 
-bool
-ude_editor_window_open(ude_window_manager *manager, const char *file_path)
+bool ude_editor_window_open(ude_window_manager *manager, const char *file_path)
 {
     ude_editor_window *slot = NULL;
     ude_window *window;
@@ -863,6 +989,7 @@ ude_editor_window_open(ude_window_manager *manager, const char *file_path)
     }
 
     memset(slot, 0, sizeof(*slot));
+    vi_init(&slot->vi, editor_vi_default_enabled);
     window = ude_wm_create_window(manager, "Unix - Editor",
                                   ude_rect_make(220 + offset, 90 + offset, 540, 380),
                                   UDE_WINDOW_KIND_EDITOR);
@@ -884,8 +1011,7 @@ ude_editor_window_open(ude_window_manager *manager, const char *file_path)
     return true;
 }
 
-void
-ude_editor_window_reset(void)
+void ude_editor_window_reset(void)
 {
     memset(editor_windows, 0, sizeof(editor_windows));
 }

@@ -33,8 +33,7 @@ extern int kend;
  * loop at low address in user mode -- /etc/init
  *	cannot be executed.
  */
-int
-main(void)
+int main(void)
 {
 
 	startup();
@@ -95,8 +94,7 @@ main(void)
  * panic: iinit -- cannot read the super
  * block. Usually because of an IO error.
  */
-void
-iinit(void)
+void iinit(void)
 {
 	register struct buf *cp, *bp;
 	register struct filsys *fp;
@@ -132,8 +130,7 @@ char	buffers[NBUF][BSIZE+BSLOP];
  * Initialize the buffer I/O system by freeing
  * all buffers and setting all device buffer lists to empty.
  */
-void
-binit(void)
+void binit(void)
 {
 	register struct buf *bp;
 	register struct buf *dp;

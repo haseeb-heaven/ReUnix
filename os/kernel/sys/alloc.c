@@ -77,8 +77,7 @@ nospace:
  * back on the free list of the
  * specified device.
  */
-void
-free(dev_t dev, daddr_t bno)
+void free(dev_t dev, daddr_t bno)
 {
 	register struct filsys *fp;
 	register struct buf *bp;
@@ -118,8 +117,7 @@ free(dev_t dev, daddr_t bno)
  *
  * bad block on dev x/y -- not in range
  */
-int
-badblock(register struct filsys *fp, daddr_t bn, dev_t dev)
+int badblock(register struct filsys *fp, daddr_t bn, dev_t dev)
 {
 
 	if (bn < fp->s_isize || bn >= fp->s_fsize) {
@@ -218,8 +216,7 @@ loop:
  * to NICINOD I nodes in the super
  * block and throws away any more.
  */
-void
-ifree(dev_t dev, ino_t ino)
+void ifree(dev_t dev, ino_t ino)
 {
 	register struct filsys *fp;
 
@@ -279,8 +276,7 @@ getfs(dev_t dev)
  * the mount table to initiate modified
  * super blocks.
  */
-void
-update(void)
+void update(void)
 {
 	register struct inode *ip;
 	register struct mount *mp;

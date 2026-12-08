@@ -205,8 +205,7 @@ out:
  * Return the next character from the
  * kernel string pointed at by dirp.
  */
-int
-schar(void)
+int schar(void)
 {
 
 	return(*u.u_dirp++ & 0377);
@@ -216,8 +215,7 @@ schar(void)
  * Return the next character from the
  * user string pointed at by dirp.
  */
-int
-uchar(void)
+int uchar(void)
 {
 	register int c;
 

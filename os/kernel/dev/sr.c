@@ -67,8 +67,7 @@ struct tty sr[NSR];
 static int srstart(struct tty *tp);
 static void srparam(struct tty *tp);
 
-int
-sropen(dev_t dev, int flag)
+int sropen(dev_t dev, int flag)
 {
 	struct tty *tp;
 	int port, d;
@@ -96,8 +95,7 @@ sropen(dev_t dev, int flag)
 	return 0;
 }
 
-int
-srclose(dev_t dev, int flag)
+int srclose(dev_t dev, int flag)
 {
 	(void)flag;
 
@@ -105,24 +103,21 @@ srclose(dev_t dev, int flag)
 	return 0;
 }
 
-int
-srread(dev_t dev)
+int srread(dev_t dev)
 {
 
 	ttread(&sr[minor(dev)]);
 	return 0;
 }
 
-int
-srwrite(dev_t dev)
+int srwrite(dev_t dev)
 {
 
 	ttwrite(&sr[minor(dev)]);
 	return 0;
 }
 
-void
-srintr(int dev)
+void srintr(int dev)
 {
 	struct tty *tp;
 	int port, st, c;
@@ -143,8 +138,7 @@ srintr(int dev)
 	}
 }
 
-int
-srioctl(dev_t dev, int cmd, caddr_t addr, int flag)
+int srioctl(dev_t dev, int cmd, caddr_t addr, int flag)
 {
 	struct tty *tp;
 	(void)flag;
@@ -158,8 +152,7 @@ srioctl(dev_t dev, int cmd, caddr_t addr, int flag)
 	return 0;
 }
 
-static int
-srstart(struct tty *tp)
+static int srstart(struct tty *tp)
 {
 	int port, c, i;
 
@@ -188,8 +181,7 @@ srstart(struct tty *tp)
 	return 0;
 }
 
-static void
-srparam(struct tty *tp)
+static void srparam(struct tty *tp)
 {
 	int port, v, d, p;
 

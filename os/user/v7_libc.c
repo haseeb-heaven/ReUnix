@@ -50,8 +50,7 @@ typedef struct alloc_block {
 
 static alloc_block *heap_head = NULL;
 
-static void
-coalesce_free_blocks(void)
+static void coalesce_free_blocks(void)
 {
     alloc_block *cursor = heap_head;
     while (cursor != NULL && cursor->next != NULL) {
@@ -142,8 +141,7 @@ calloc(size_t count, size_t size)
     return pointer;
 }
 
-void
-free(void *pointer)
+void free(void *pointer)
 {
     alloc_block *block;
     if (pointer == NULL) {
@@ -184,14 +182,12 @@ realloc(void *pointer, size_t size)
     return updated;
 }
 
-void
-exit(int status)
+void exit(int status)
 {
     v7_exit(status);
 }
 
-int
-atoi(const char *string)
+int atoi(const char *string)
 {
     int sign = 1;
     int value = 0;
@@ -215,8 +211,7 @@ atoi(const char *string)
     return value * sign;
 }
 
-static void
-swap_bytes(char *left, char *right, size_t size)
+static void swap_bytes(char *left, char *right, size_t size)
 {
     while (size-- > 0) {
         char tmp = *left;
@@ -225,8 +220,7 @@ swap_bytes(char *left, char *right, size_t size)
     }
 }
 
-void
-qsort(void *base, size_t count, size_t element_size,
+void qsort(void *base, size_t count, size_t element_size,
       int (*compare)(const void *, const void *))
 {
     char *bytes = (char *)base;
@@ -291,8 +285,7 @@ memset(void *destination, int value, size_t count)
     return destination;
 }
 
-int
-memcmp(const void *left, const void *right, size_t count)
+int memcmp(const void *left, const void *right, size_t count)
 {
     const uint8_t *a = (const uint8_t *)left;
     const uint8_t *b = (const uint8_t *)right;
@@ -306,8 +299,7 @@ memcmp(const void *left, const void *right, size_t count)
     return 0;
 }
 
-size_t
-strlen(const char *string)
+size_t strlen(const char *string)
 {
     size_t len = 0;
     while (string[len] != '\0') {
@@ -316,8 +308,7 @@ strlen(const char *string)
     return len;
 }
 
-size_t
-strnlen(const char *string, size_t max_len)
+size_t strnlen(const char *string, size_t max_len)
 {
     size_t len = 0;
     while (len < max_len && string[len] != '\0') {
@@ -326,8 +317,7 @@ strnlen(const char *string, size_t max_len)
     return len;
 }
 
-int
-strcmp(const char *left, const char *right)
+int strcmp(const char *left, const char *right)
 {
     while (*left != '\0' && *left == *right) {
         left++;
@@ -336,8 +326,7 @@ strcmp(const char *left, const char *right)
     return (int)(unsigned char)*left - (int)(unsigned char)*right;
 }
 
-int
-strncmp(const char *left, const char *right, size_t count)
+int strncmp(const char *left, const char *right, size_t count)
 {
     while (count-- > 0) {
         if (*left != *right || *left == '\0') {
@@ -444,8 +433,7 @@ int isprint(int ch) { return ch >= 0x20 && ch <= 0x7e; }
 int tolower(int ch) { return isupper(ch) ? (ch - 'A' + 'a') : ch; }
 int toupper(int ch) { return islower(ch) ? (ch - 'a' + 'A') : ch; }
 
-static void
-format_emit_char(char *buffer, size_t capacity, size_t *written, char ch)
+static void format_emit_char(char *buffer, size_t capacity, size_t *written, char ch)
 {
     if (capacity > 0 && *written + 1 < capacity) {
         buffer[*written] = ch;
@@ -453,8 +441,7 @@ format_emit_char(char *buffer, size_t capacity, size_t *written, char ch)
     (*written)++;
 }
 
-static uint64_t
-udivmod_u64(uint64_t dividend, uint32_t divisor, uint32_t *remainder_out)
+static uint64_t udivmod_u64(uint64_t dividend, uint32_t divisor, uint32_t *remainder_out)
 {
     uint64_t quotient = 0;
     uint64_t rem = 0;
@@ -480,8 +467,7 @@ udivmod_u64(uint64_t dividend, uint32_t divisor, uint32_t *remainder_out)
     return quotient;
 }
 
-static void
-format_emit_unsigned(char *buffer, size_t capacity, size_t *written,
+static void format_emit_unsigned(char *buffer, size_t capacity, size_t *written,
                      uint64_t value, unsigned int base, bool uppercase,
                      int width, char pad_char)
 {
@@ -510,8 +496,7 @@ format_emit_unsigned(char *buffer, size_t capacity, size_t *written,
     }
 }
 
-int
-vsnprintf(char *buffer, size_t capacity, const char *format, va_list args)
+int vsnprintf(char *buffer, size_t capacity, const char *format, va_list args)
 {
     size_t written = 0;
 
@@ -629,8 +614,7 @@ vsnprintf(char *buffer, size_t capacity, const char *format, va_list args)
     return (int)written;
 }
 
-int
-snprintf(char *buffer, size_t capacity, const char *format, ...)
+int snprintf(char *buffer, size_t capacity, const char *format, ...)
 {
     va_list args;
     int result;
@@ -645,8 +629,7 @@ static FILE stderr_file = {2, 0};
 FILE *stdout = &stdout_file;
 FILE *stderr = &stderr_file;
 
-int
-fprintf(FILE *stream, const char *format, ...)
+int fprintf(FILE *stream, const char *format, ...)
 {
     char buffer[512];
     va_list args;
@@ -692,8 +675,7 @@ fopen(const char *path, const char *mode)
     return file;
 }
 
-size_t
-fwrite(const void *ptr, size_t size, size_t count, FILE *stream)
+size_t fwrite(const void *ptr, size_t size, size_t count, FILE *stream)
 {
     size_t total = size * count;
     int written;
@@ -708,8 +690,7 @@ fwrite(const void *ptr, size_t size, size_t count, FILE *stream)
     return (size_t)written / size;
 }
 
-int
-fputc(int ch, FILE *stream)
+int fputc(int ch, FILE *stream)
 {
     uint8_t byte = (uint8_t)ch;
     if (stream == NULL || stream->fd < 0) {
@@ -722,8 +703,7 @@ fputc(int ch, FILE *stream)
     return (int)byte;
 }
 
-int
-fclose(FILE *stream)
+int fclose(FILE *stream)
 {
     int fd;
     if (stream == NULL) {

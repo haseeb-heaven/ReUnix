@@ -5,14 +5,15 @@
 #include "ude/UApps.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "ude/ude_catalog.h"
 #include "ude/ude_desktop.h"
 #include "ude/ude_font.h"
 #include "ude/ude_platform.h"
 
-static bool
-point_in_rect(int x, int y, ude_rect rect)
+static bool point_in_rect(int x, int y, ude_rect rect)
 {
     return x >= rect.x && y >= rect.y && x < rect.x + rect.width && y < rect.y + rect.height;
 }
@@ -21,27 +22,10 @@ point_in_rect(int x, int y, ude_rect rect)
  * 1. Application Manager (graphical app launcher grid with double-click)
  * ------------------------------------------------------------------------- */
 
-typedef struct app_catalog_entry {
-    const char *name;
-    const char *category;
-    const char *badge;
-    ude_color color;
-    int action_id;
-} app_catalog_entry;
-
-#define APP_CATALOG_COUNT 10
-static const app_catalog_entry app_catalog[APP_CATALOG_COUNT] = {
-    {"Unix - Terminal", "System", ">_", {0x22, 0xc5, 0x5e}, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
-    {"Unix - Files", "System", "[]", {0x38, 0xbd, 0xf8}, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
-    {"Unix - Editor", "Office", "Ed", {0xf5, 0x9e, 0x0b}, UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-    {"Unix - Paint", "Graphics", "Pt", {0xa8, 0x55, 0xf7}, UDE_DESKTOP_ACTION_OPEN_PAINT},
-    {"Unix - Trash", "System", "Tr", {0xef, 0x44, 0x44}, UDE_DESKTOP_ACTION_OPEN_TRASH},
-    {"Unix - Calc", "Utilities", "+=", {0x06, 0xb6, 0xd4}, 101},
-    {"Unix - Monitor", "System", "%%", {0x8b, 0x5c, 0xf6}, 102},
-    {"Unix - Calendar", "Utilities", "31", {0xec, 0x48, 0x99}, UDE_DESKTOP_ACTION_OPEN_CLOCK},
-    {"Unix - Utils", "Unix V7", "$ ", {0x10, 0xb9, 0x81}, 103},
-    {"Unix - Settings", "System", "* ", {0xf4, 0x3f, 0x5e}, UDE_DESKTOP_ACTION_OPEN_SETTINGS},
-};
+static const ude_app_catalog_entry *app_catalog_entry(int index)
+{
+    return &ude_catalog_entries()[index];
+}
 
 typedef struct app_manager_state {
     bool in_use;
@@ -63,8 +47,7 @@ app_tile_rect(ude_rect content_area, int index)
                          content_area.y + 42 + row * 94, 100, 82);
 }
 
-static void
-app_manager_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
+static void app_manager_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
                  void *context)
 {
     app_manager_state *state = (app_manager_state *)context;
@@ -77,8 +60,9 @@ app_manager_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect cont
                      "Application Manager (Double-click any app to launch)",
                      (ude_color){28, 36, 48}, 1, content_area);
 
-    for (int i = 0; i < APP_CATALOG_COUNT; i++) {
+    for (int i = 0; i < ude_catalog_count(); i++) {
         ude_rect tile = app_tile_rect(content_area, i);
+        const ude_app_catalog_entry *entry = app_catalog_entry(i);
         ude_rect badge = ude_rect_make(tile.x + 28, tile.y + 8, 44, 34);
         bool sel = (state->selected_index == i);
 
@@ -86,12 +70,12 @@ app_manager_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect cont
                          sel ? (ude_color){208, 228, 248} : (ude_color){255, 255, 255});
         ude_fb_draw_outline(framebuffer, tile, sel ? 2 : 1,
                             sel ? (ude_color){42, 116, 176} : (ude_color){190, 200, 214});
-        ude_fb_fill_rect(framebuffer, badge, app_catalog[i].color);
-        ude_fb_draw_text(framebuffer, badge.x + 12, badge.y + 12, app_catalog[i].badge,
+        ude_fb_fill_rect(framebuffer, badge, entry->color);
+        ude_fb_draw_text(framebuffer, badge.x + 12, badge.y + 12, entry->glyph,
                          (ude_color){255, 255, 255}, 1, badge);
-        ude_fb_draw_text(framebuffer, tile.x + 8, tile.y + 48, app_catalog[i].name,
+        ude_fb_draw_text(framebuffer, tile.x + 8, tile.y + 48, entry->short_name,
                          (ude_color){24, 30, 40}, 1, tile);
-        ude_fb_draw_text(framebuffer, tile.x + 8, tile.y + 64, app_catalog[i].category,
+        ude_fb_draw_text(framebuffer, tile.x + 8, tile.y + 64, entry->category,
                          (ude_color){110, 120, 134}, 1, tile);
     }
 
@@ -100,8 +84,7 @@ app_manager_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect cont
                      (ude_color){255, 255, 255}, 1, launch_btn);
 }
 
-static bool
-app_manager_event(ude_window *window, const ude_event *event, void *context)
+static bool app_manager_event(ude_window *window, const ude_event *event, void *context)
 {
     app_manager_state *state = (app_manager_state *)context;
     ude_rect content_area = ude_wm_window_content_area(window);
@@ -113,13 +96,13 @@ app_manager_event(ude_window *window, const ude_event *event, void *context)
         int y = event->data.mouse.y;
 
         if (point_in_rect(x, y, launch_btn) && state->selected_index >= 0 &&
-            state->selected_index < APP_CATALOG_COUNT && state->callback != NULL) {
+            state->selected_index < ude_catalog_count() && state->callback != NULL) {
             state->callback(state->callback_context,
-                            app_catalog[state->selected_index].action_id, NULL);
+                            (int)app_catalog_entry(state->selected_index)->action, NULL);
             return true;
         }
 
-        for (int i = 0; i < APP_CATALOG_COUNT; i++) {
+        for (int i = 0; i < ude_catalog_count(); i++) {
             if (point_in_rect(x, y, app_tile_rect(content_area, i))) {
                 uint64_t now = ude_platform_ticks_milliseconds();
                 bool dbl = (state->last_clicked_index == i &&
@@ -128,7 +111,8 @@ app_manager_event(ude_window *window, const ude_event *event, void *context)
                 state->last_clicked_index = i;
                 state->last_click_ms = now;
                 if (dbl && state->callback != NULL) {
-                    state->callback(state->callback_context, app_catalog[i].action_id, NULL);
+                    state->callback(state->callback_context,
+                                    (int)app_catalog_entry(i)->action, NULL);
                 }
                 return true;
             }
@@ -139,22 +123,20 @@ app_manager_event(ude_window *window, const ude_event *event, void *context)
     if (event->type == UDE_EVENT_KEY_DOWN && event->data.key.keycode == UDE_KEY_ENTER &&
         state->selected_index >= 0 && state->callback != NULL) {
         state->callback(state->callback_context,
-                        app_catalog[state->selected_index].action_id, NULL);
+                        (int)app_catalog_entry(state->selected_index)->action, NULL);
         return true;
     }
     return false;
 }
 
-static void
-app_manager_close(ude_window *window, void *context)
+static void app_manager_close(ude_window *window, void *context)
 {
     (void)window;
     (void)context;
     app_mgr_state.in_use = false;
 }
 
-bool
-ude_app_open_manager(ude_window_manager *manager, ude_app_launch_callback callback, void *context)
+bool ude_app_open_manager(ude_window_manager *manager, ude_app_launch_callback callback, void *context)
 {
     ude_window *existing = ude_wm_window_by_title(manager, "Unix - Apps");
     if (existing != NULL) {
@@ -209,8 +191,7 @@ calc_btn_rect(ude_rect content_area, int index)
     return ude_rect_make(content_area.x + 12 + col * 54, content_area.y + 52 + row * 40, 48, 34);
 }
 
-static void
-calc_apply_op(calc_state *c, char op)
+static void calc_apply_op(calc_state *c, char op)
 {
     if (c->pending_op == '\0') {
         c->accumulator = c->current;
@@ -232,8 +213,7 @@ calc_apply_op(calc_state *c, char op)
     c->fresh_entry = true;
 }
 
-static void
-calc_press(calc_state *c, char key)
+static void calc_press(calc_state *c, char key)
 {
     if (key == 'C' || key == 'c') {
         c->accumulator = 0;
@@ -260,8 +240,7 @@ calc_press(calc_state *c, char key)
     }
 }
 
-static void
-calc_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
+static void calc_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
 {
     calc_state *c = (calc_state *)context;
     ude_rect display = ude_rect_make(content_area.x + 12, content_area.y + 10,
@@ -292,8 +271,7 @@ calc_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_are
     }
 }
 
-static bool
-calc_event(ude_window *window, const ude_event *event, void *context)
+static bool calc_event(ude_window *window, const ude_event *event, void *context)
 {
     calc_state *c = (calc_state *)context;
     ude_rect content_area = ude_wm_window_content_area(window);
@@ -319,16 +297,14 @@ calc_event(ude_window *window, const ude_event *event, void *context)
     return false;
 }
 
-static void
-calc_close(ude_window *window, void *context)
+static void calc_close(ude_window *window, void *context)
 {
     (void)window;
     (void)context;
     calculator_state.in_use = false;
 }
 
-bool
-ude_app_open_calculator(ude_window_manager *manager)
+bool ude_app_open_calculator(ude_window_manager *manager)
 {
     ude_window *existing = ude_wm_window_by_title(manager, "Unix - Calculator");
     if (existing != NULL) {
@@ -364,8 +340,7 @@ typedef struct sysmon_state {
 
 static sysmon_state sysmon_ctx;
 
-static void
-sysmon_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
+static void sysmon_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
 {
     sysmon_state *s = (sysmon_state *)context;
     ude_system_information info;
@@ -403,8 +378,7 @@ sysmon_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_a
                         (ude_color){110, 124, 140});
 }
 
-bool
-ude_app_open_sysmon(ude_window_manager *manager, const char *active_user,
+bool ude_app_open_sysmon(ude_window_manager *manager, const char *active_user,
                     int display_width, int display_height)
 {
     ude_window *existing = ude_wm_window_by_title(manager, "Unix - Monitor");
@@ -434,8 +408,7 @@ ude_app_open_sysmon(ude_window_manager *manager, const char *active_user,
 
 static bool *calendar_clock_24h = NULL;
 
-static void
-calendar_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
+static void calendar_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
               void *context)
 {
     char time_buf[24];
@@ -475,8 +448,7 @@ calendar_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content
                      (ude_color){24, 30, 42}, 1, toggle_btn);
 }
 
-static bool
-calendar_event(ude_window *window, const ude_event *event, void *context)
+static bool calendar_event(ude_window *window, const ude_event *event, void *context)
 {
     ude_rect content_area = ude_wm_window_content_area(window);
     ude_rect toggle_btn = ude_rect_make(content_area.x + 16, content_area.y + 188, 170, 26);
@@ -492,8 +464,7 @@ calendar_event(ude_window *window, const ude_event *event, void *context)
     return false;
 }
 
-bool
-ude_app_open_calendar(ude_window_manager *manager, bool *clock_24h_flag)
+bool ude_app_open_calendar(ude_window_manager *manager, bool *clock_24h_flag)
 {
     ude_window *existing = ude_wm_window_by_title(manager, "Unix - Calendar");
     calendar_clock_24h = clock_24h_flag;
@@ -528,8 +499,7 @@ typedef struct cmd_browser_state {
 
 static cmd_browser_state cmd_browser;
 
-static void
-cmd_browser_load(const char *dir)
+static void cmd_browser_load(const char *dir)
 {
     char err[UDE_ERROR_CAPACITY];
     int n = ude_platform_list_directory(dir, cmd_browser.entries, 64, err, sizeof(err));
@@ -539,8 +509,7 @@ cmd_browser_load(const char *dir)
     cmd_browser.scroll = 0;
 }
 
-static void
-cmd_browser_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
+static void cmd_browser_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
                  void *context)
 {
     cmd_browser_state *s = (cmd_browser_state *)context;
@@ -577,8 +546,7 @@ cmd_browser_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect cont
     }
 }
 
-static bool
-cmd_browser_event(ude_window *window, const ude_event *event, void *context)
+static bool cmd_browser_event(ude_window *window, const ude_event *event, void *context)
 {
     cmd_browser_state *s = (cmd_browser_state *)context;
     ude_rect content_area = ude_wm_window_content_area(window);
@@ -626,8 +594,7 @@ cmd_browser_event(ude_window *window, const ude_event *event, void *context)
     return false;
 }
 
-bool
-ude_app_open_cmd_browser(ude_window_manager *manager, ude_app_launch_callback callback,
+bool ude_app_open_cmd_browser(ude_window_manager *manager, ude_app_launch_callback callback,
                          void *context)
 {
     ude_window *existing = ude_wm_window_by_title(manager, "Unix - Utilities");
@@ -667,8 +634,7 @@ typedef struct image_viewer_state {
 
 static image_viewer_state viewer_state;
 
-static size_t
-parse_ppm_uint(const char *buf, size_t len, size_t *pos, int *out_val)
+static size_t parse_ppm_uint(const char *buf, size_t len, size_t *pos, int *out_val)
 {
     size_t i = *pos;
     int val = 0;
@@ -692,8 +658,7 @@ parse_ppm_uint(const char *buf, size_t len, size_t *pos, int *out_val)
     return i;
 }
 
-static void
-viewer_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
+static void viewer_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
 {
     image_viewer_state *v = (image_viewer_state *)context;
     char info[128];
@@ -737,8 +702,7 @@ viewer_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_a
                      (ude_color){180, 192, 210}, 1, content_area);
 }
 
-bool
-ude_app_open_image_viewer(ude_window_manager *manager, const char *image_path)
+bool ude_app_open_image_viewer(ude_window_manager *manager, const char *image_path)
 {
     char err[UDE_ERROR_CAPACITY];
     ude_window *existing = ude_wm_window_by_title(manager, "Unix - Viewer");
@@ -795,8 +759,7 @@ typedef struct trash_state {
 
 static trash_state trash_ctx;
 
-static void
-trash_refresh(void)
+static void trash_refresh(void)
 {
     char err[UDE_ERROR_CAPACITY] = {0};
     int count = ude_platform_list_directory(trash_ctx.trash_dir, trash_ctx.entries,
@@ -821,8 +784,7 @@ trash_btn_rect(ude_rect area, int idx)
     return ude_rect_make(x, area.y + 8, widths[idx], 22);
 }
 
-static void
-trash_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *ctx)
+static void trash_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *ctx)
 {
     static const char *const labels[4] = {"Restore", "Delete", "Empty Trash", "Refresh"};
     ude_rect list = ude_rect_make(area.x + 8, area.y + 36, area.width - 16, area.height - 62);
@@ -866,8 +828,7 @@ trash_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *ctx)
                      (ude_color){148, 163, 184}, 1, status_bar);
 }
 
-static bool
-trash_event(ude_window *window, const ude_event *ev, void *ctx)
+static bool trash_event(ude_window *window, const ude_event *ev, void *ctx)
 {
     ude_rect area = ude_wm_window_content_area(window);
     ude_rect list = ude_rect_make(area.x + 8, area.y + 36, area.width - 16, area.height - 62);
@@ -940,8 +901,7 @@ trash_event(ude_window *window, const ude_event *ev, void *ctx)
     return true;
 }
 
-bool
-ude_app_open_trash(ude_window_manager *manager, const char *trash_dir, const char *restore_dir)
+bool ude_app_open_trash(ude_window_manager *manager, const char *trash_dir, const char *restore_dir)
 {
     char err[UDE_ERROR_CAPACITY] = {0};
     ude_window *existing = ude_wm_window_by_title(manager, "Unix - Trash");
@@ -974,8 +934,8 @@ ude_app_open_trash(ude_window_manager *manager, const char *trash_dir, const cha
 /* -------------------------------------------------------------------------
  * 8. Unix - Paint (Interactive Pixel Canvas + PPM Export)
  * ------------------------------------------------------------------------- */
-#define PAINT_W 320
-#define PAINT_H 180
+#define PAINT_W 240
+#define PAINT_H 140
 
 static const ude_color paint_palette[8] = {
     {248, 250, 252},
@@ -997,14 +957,12 @@ typedef struct paint_state {
 
 static paint_state paint_ctx;
 
-static void
-paint_clear_canvas(void)
+static void paint_clear_canvas(void)
 {
     memset(paint_ctx.pixels, 255, sizeof(paint_ctx.pixels));
 }
 
-static void
-paint_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *ctx)
+static void paint_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *ctx)
 {
     ude_rect canvas = ude_rect_make(area.x + 8, area.y + 34, PAINT_W, PAINT_H);
     ude_rect clear_btn = ude_rect_make(area.x + 216, area.y + 6, 52, 22);
@@ -1045,8 +1003,7 @@ paint_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *ctx)
                      (ude_color){148, 163, 184}, 1, area);
 }
 
-static void
-paint_dab(int cx, int cy)
+static void paint_dab(int cx, int cy)
 {
     ude_color c = paint_palette[paint_ctx.color_index];
     for (int dy = -2; dy <= 2; dy++) {
@@ -1063,8 +1020,7 @@ paint_dab(int cx, int cy)
     }
 }
 
-static bool
-paint_event(ude_window *window, const ude_event *ev, void *ctx)
+static bool paint_event(ude_window *window, const ude_event *ev, void *ctx)
 {
     ude_rect area = ude_wm_window_content_area(window);
     ude_rect canvas = ude_rect_make(area.x + 8, area.y + 34, PAINT_W, PAINT_H);
@@ -1102,9 +1058,9 @@ paint_event(ude_window *window, const ude_event *ev, void *ctx)
         char path[UDE_PATH_CAPACITY];
         char err[UDE_ERROR_CAPACITY] = {0};
         char header[32];
-        static char ppm_buf[32 + PAINT_W * PAINT_H * 3];
         int hlen = snprintf(header, sizeof(header), "P6\n%d %d\n255\n", PAINT_W, PAINT_H);
-        if (hlen > 0 &&
+        char *ppm_buf = (char *)malloc(32U + sizeof(paint_ctx.pixels));
+        if (ppm_buf != NULL && hlen > 0 &&
             ude_platform_join_path(path, sizeof(path), paint_ctx.save_dir, "drawing.ppm")) {
             memcpy(ppm_buf, header, (size_t)hlen);
             memcpy(ppm_buf + hlen, paint_ctx.pixels, sizeof(paint_ctx.pixels));
@@ -1114,7 +1070,10 @@ paint_event(ude_window *window, const ude_event *ev, void *ctx)
             } else {
                 snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Save failed");
             }
+        } else {
+            snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Out of memory");
         }
+        free(ppm_buf);
         return true;
     }
 
@@ -1125,8 +1084,7 @@ paint_event(ude_window *window, const ude_event *ev, void *ctx)
     return true;
 }
 
-bool
-ude_app_open_paint(ude_window_manager *manager, const char *save_dir)
+bool ude_app_open_paint(ude_window_manager *manager, const char *save_dir)
 {
     ude_window *existing = ude_wm_window_by_title(manager, "Unix - Paint");
     snprintf(paint_ctx.save_dir, sizeof(paint_ctx.save_dir), "%s",
@@ -1152,8 +1110,7 @@ ude_app_open_paint(ude_window_manager *manager, const char *save_dir)
     return true;
 }
 
-void
-ude_apps_reset(void)
+void ude_apps_reset(void)
 {
     memset(&app_mgr_state, 0, sizeof(app_mgr_state));
     memset(&calculator_state, 0, sizeof(calculator_state));

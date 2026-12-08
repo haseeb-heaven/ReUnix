@@ -26,15 +26,13 @@ struct execa {
 	char	**envp;
 };
 
-void
-exec(void)
+void exec(void)
 {
 	((struct execa *)u.u_ap)->envp = NULL;
 	exece();
 }
 
-void
-exece(void)
+void exece(void)
 {
 	register int nc;
 	register char *cp;
@@ -150,8 +148,7 @@ bad:
  * Zero return is normal;
  * non-zero means only the text is being replaced
  */
-static int
-getxfile(register struct inode *ip, int nargc)
+static int getxfile(register struct inode *ip, int nargc)
 {
 	register unsigned ds;
 	register unsigned ts, ss;
@@ -259,8 +256,7 @@ bad:
 /*
  * Clear registers on exec
  */
-static void
-setregs(void)
+static void setregs(void)
 {
 	register int *rp;
 	register char *cp;
@@ -290,8 +286,7 @@ setregs(void)
  * exit system call:
  * pass back caller's arg
  */
-void
-rexit(void)
+void rexit(void)
 {
 	register struct a {
 		int	rval;
@@ -308,8 +303,7 @@ rexit(void)
  * Wake up parent and init processes,
  * and dispose of children.
  */
-void
-exit(int rv)
+void exit(int rv)
 {
 	register int i;
 	register struct proc *p, *q;
@@ -361,8 +355,7 @@ exit(int rv)
  * Look also for stopped (traced) children,
  * and pass back status from them.
  */
-void
-wait(void)
+void wait(void)
 {
 	register int f;
 	register struct proc *p;
@@ -407,8 +400,7 @@ loop:
 /*
  * fork system call.
  */
-void
-fork(void)
+void fork(void)
 {
 	register struct proc *p1, *p2;
 	register int a;
@@ -463,8 +455,7 @@ out:
  * break system call.
  *  -- bad planning: "break" is a dirty word in C.
  */
-void
-sbreak(void)
+void sbreak(void)
 {
 	struct a {
 		char	*nsiz;

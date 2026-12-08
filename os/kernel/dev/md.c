@@ -18,8 +18,7 @@ int mdsz = 4096;		/* size in blocks */
 struct buf mdtab;
 struct buf rmdbuf;
 
-int
-mdstrategy(register struct buf *bp)
+int mdstrategy(register struct buf *bp)
 {
 	unsigned sz, x;
 
@@ -40,16 +39,14 @@ mdstrategy(register struct buf *bp)
 	return 0;
 }
 
-int
-mdread(dev_t dev)
+int mdread(dev_t dev)
 {
 
 	physio(mdstrategy, &rmdbuf, dev, B_READ);
 	return 0;
 }
 
-int
-mdwrite(dev_t dev)
+int mdwrite(dev_t dev)
 {
 
 	physio(mdstrategy, &rmdbuf, dev, B_WRITE);

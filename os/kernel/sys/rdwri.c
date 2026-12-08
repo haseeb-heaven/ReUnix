@@ -20,8 +20,7 @@
  *	u_count		number of bytes to read
  *	u_segflg	read to kernel/user/user I
  */
-void
-readi(register struct inode *ip)
+void readi(register struct inode *ip)
 {
 	struct buf *bp;
 	dev_t dev;
@@ -85,8 +84,7 @@ readi(register struct inode *ip)
  *	u_count		number of bytes to write
  *	u_segflg	write to kernel/user/user I
  */
-void
-writei(register struct inode *ip)
+void writei(register struct inode *ip)
 {
 	struct buf *bp;
 	dev_t dev;
@@ -138,8 +136,7 @@ writei(register struct inode *ip)
  * Return the logical maximum
  * of the 2 arguments.
  */
-int
-max(unsigned a, unsigned b)
+int max(unsigned a, unsigned b)
 {
 
 	if(a > b)
@@ -151,8 +148,7 @@ max(unsigned a, unsigned b)
  * Return the logical minimum
  * of the 2 arguments.
  */
-int
-min(unsigned a, unsigned b)
+int min(unsigned a, unsigned b)
 {
 
 	if(a < b)
@@ -175,8 +171,7 @@ min(unsigned a, unsigned b)
  * If not, its done byte-by-byte with
  * cpass and passc.
  */
-void
-iomove(register caddr_t cp, register int n, int flag)
+void iomove(register caddr_t cp, register int n, int flag)
 {
 	register int t;
 

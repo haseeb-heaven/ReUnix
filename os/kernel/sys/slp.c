@@ -30,8 +30,7 @@ struct proc *slpque[SQSIZE];
  * premature return, and check that the reason for
  * sleeping has gone away.
  */
-void
-sleep(caddr_t chan, int pri)
+void sleep(caddr_t chan, int pri)
 {
 	register struct proc *rp;
 	register int s, h;
@@ -85,8 +84,7 @@ psig:
 /*
  * Wake up all processes sleeping on chan.
  */
-void
-wakeup(register caddr_t chan)
+void wakeup(register caddr_t chan)
 {
 	register struct proc *p, *q;
 	register int i;
@@ -121,8 +119,7 @@ wakeup(register caddr_t chan)
  * 'proc on q' diagnostic, the
  * diagnostic loop can be removed.
  */
-static void
-setrq(struct proc *p)
+static void setrq(struct proc *p)
 {
 	register struct proc *q;
 	register int s;
@@ -143,8 +140,7 @@ out:
  * Set the process running;
  * arrange for it to be swapped in if necessary.
  */
-void
-setrun(register struct proc *p)
+void setrun(register struct proc *p)
 {
 	register caddr_t w;
 
@@ -174,8 +170,7 @@ setrun(register struct proc *p)
  * is set if the priority is better
  * than the currently running process.
  */
-int
-setpri(register struct proc *pp)
+int setpri(register struct proc *pp)
 {
 	register int p;
 
@@ -205,8 +200,7 @@ setpri(register struct proc *pp)
  * selected swapped process.  It is awakened when the
  * core situation changes and in any case once per second.
  */
-void
-sched(void)
+void sched(void)
 {
 	register struct proc *rp, *p;
 	register int outage, inage;
@@ -296,8 +290,7 @@ loop:
  * Allocate data and possible text separately.
  * It would be better to do largest first.
  */
-static int
-swapin(register struct proc *p)
+static int swapin(register struct proc *p)
 {
 	register struct text *xp;
 	register int a;
@@ -333,8 +326,7 @@ swapin(register struct proc *p)
  * the Q of running processes and
  * call the scheduler.
  */
-void
-qswtch(void)
+void qswtch(void)
 {
 
 	setrq(u.u_procp);
@@ -352,8 +344,7 @@ qswtch(void)
  * will return in at most 1HZ time.
  * i.e. its not worth putting an spl() in.
  */
-void
-swtch(void)
+void swtch(void)
 {
 	register int n;
 	register struct proc *p, *q, *pp, *pq;
@@ -432,8 +423,7 @@ loop:
  * sys fork.
  * It returns 1 in the new process, 0 in the old.
  */
-int
-newproc(void)
+int newproc(void)
 {
 	int a1, a2;
 	struct proc *p, *up;
@@ -552,8 +542,7 @@ retry:
  * After the expansion, the caller will take care of copying
  * the user's stack towards or away from the data area.
  */
-void
-expand(int newsize)
+void expand(int newsize)
 {
 	register int i, n;
 	register struct proc *p;
@@ -575,8 +564,7 @@ expand(int newsize)
 	if(a2 == NULL) {
 		xswap(p, 1, n);
 		p->p_flag |= SSWAP;
-		void
-qswtch(void);
+		void qswtch(void);
 		/* no return */
 	}
 	p->p_addr = a2;

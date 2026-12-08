@@ -90,8 +90,7 @@ static void cdio(int st);
 static int cdsm(int st);
 static void delay(void);
 
-int
-cdstrategy(register struct buf *bp)
+int cdstrategy(register struct buf *bp)
 {
 
 	bp->av_forw = (struct buf *)NULL;
@@ -107,8 +106,7 @@ cdstrategy(register struct buf *bp)
 	return 0;
 }
 
-static void
-cdstart(void)
+static void cdstart(void)
 {
 	struct buf *bp;
 	int s;
@@ -134,8 +132,7 @@ cdstart(void)
 	cdio(STCMD);
 }
 
-void
-cdintr(void)
+void cdintr(void)
 {
 
 	if (cdtab.b_active == 0)
@@ -145,8 +142,7 @@ cdintr(void)
 	cdio(STINT);
 }
 
-static void
-cdtimer(caddr_t arg)
+static void cdtimer(caddr_t arg)
 {
 	(void)arg;
 
@@ -164,8 +160,7 @@ cdtimer(caddr_t arg)
 	}
 }
 
-static void
-cdio(int st)
+static void cdio(int st)
 {
 	struct buf *bp;
 	int x;
@@ -191,8 +186,7 @@ cdio(int st)
 	}
 }
 
-static int
-cdsm(int st)
+static int cdsm(int st)
 {
 	char pkt[PKTSZ];
 	int x;
@@ -259,16 +253,14 @@ cdsm(int st)
 	}
 }
 
-int
-cdread(dev_t dev)
+int cdread(dev_t dev)
 {
 
 	physio(cdstrategy, &rcdbuf, dev, B_READ);
 	return 0;
 }
 
-static void
-delay(void)
+static void delay(void)
 {
 
 	inb(ASTAT);

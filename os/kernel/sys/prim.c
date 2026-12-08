@@ -19,8 +19,7 @@ int	cbad;
 /*
  * Character list get/put
  */
-int
-getc(register struct clist *p)
+int getc(register struct clist *p)
 {
 	register struct cblock *bp;
 	register int c, s;
@@ -55,8 +54,7 @@ getc(register struct clist *p)
  * copy clist to buffer.
  * return number of bytes moved.
  */
-int
-q_to_b(register struct clist *q, register char *cp, int cc)
+int q_to_b(register struct clist *q, register char *cp, int cc)
 {
 	register struct cblock *bp;
 	register int s;
@@ -101,8 +99,7 @@ q_to_b(register struct clist *q, register char *cp, int cc)
  * in clist starting at q->c_cf.
  * Stop counting if flag&character is non-null.
  */
-int
-ndqb(register struct clist *q, int flag)
+int ndqb(register struct clist *q, int flag)
 {
 register int cc;
 int s;
@@ -142,8 +139,7 @@ out:
  * Update clist to show that cc characters
  * were removed.  It is assumed that cc < CBSIZE.
  */
-void
-ndflush(register struct clist *q, register int cc)
+void ndflush(register struct clist *q, register int cc)
 {
 register int s;
 
@@ -189,8 +185,7 @@ register int s;
 out:
 	splx(s);
 }
-int
-putc(int c, register struct clist *p)
+int putc(int c, register struct clist *p)
 {
 	register struct cblock *bp;
 	register char *cp;
@@ -229,8 +224,7 @@ putc(int c, register struct clist *p)
  * copy buffer to clist.
  * return number of bytes not transfered.
  */
-int
-b_to_q(register char *cp, register int cc, struct clist *q)
+int b_to_q(register char *cp, register int cc, struct clist *q)
 {
 	register char *cq;
 	register struct cblock *bp;
@@ -274,8 +268,7 @@ out:
  * Initialize clist by freeing all character blocks, then count
  * number of character devices. (Once-only routine)
  */
-void
-cinit(void)
+void cinit(void)
 {
 	register int ccp;
 	register struct cblock *cp;
@@ -298,8 +291,7 @@ cinit(void)
  * integer (2-byte) get/put
  * using clists
  */
-int
-getw(register struct clist *p)
+int getw(register struct clist *p)
 {
 	register int s;
 
@@ -309,8 +301,7 @@ getw(register struct clist *p)
 	return(s | (getc(p)<<8));
 }
 
-int
-putw(int c, register struct clist *p)
+int putw(int c, register struct clist *p)
 {
 	register int s;
 

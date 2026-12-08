@@ -32,8 +32,7 @@ static unsigned int kbd_head = 0U;
 static unsigned int kbd_tail = 0U;
 static int kbd_active = 0;
 
-static void
-ps2_wait_write(void)
+static void ps2_wait_write(void)
 {
     for (int timeout = 100000; timeout > 0; timeout--) {
         if ((inb(KBD_STAT_PORT) & KBD_STAT_IBF) == 0) {
@@ -42,8 +41,7 @@ ps2_wait_write(void)
     }
 }
 
-static void
-ps2_wait_read(void)
+static void ps2_wait_read(void)
 {
     for (int timeout = 100000; timeout > 0; timeout--) {
         if ((inb(KBD_STAT_PORT) & KBD_STAT_OBF) != 0) {
@@ -52,8 +50,7 @@ ps2_wait_read(void)
     }
 }
 
-static void
-ps2_mouse_write(int byte_val)
+static void ps2_mouse_write(int byte_val)
 {
     ps2_wait_write();
     outb(KBD_STAT_PORT, 0xd4);
@@ -61,8 +58,7 @@ ps2_mouse_write(int byte_val)
     outb(KBD_DATA_PORT, byte_val);
 }
 
-static void
-ps2_drain_output(void)
+static void ps2_drain_output(void)
 {
     for (int limit = 64; limit > 0; limit--) {
         if ((inb(KBD_STAT_PORT) & KBD_STAT_OBF) == 0) {
@@ -72,8 +68,7 @@ ps2_drain_output(void)
     }
 }
 
-static void
-ps2_mouse_cmd_arg(int cmd, int arg)
+static void ps2_mouse_cmd_arg(int cmd, int arg)
 {
     ps2_mouse_write(cmd);
     ps2_wait_read();
@@ -83,8 +78,7 @@ ps2_mouse_cmd_arg(int cmd, int arg)
     (void)inb(KBD_DATA_PORT);
 }
 
-static void
-ps2_mouse_init(void)
+static void ps2_mouse_init(void)
 {
     int status;
 
@@ -129,8 +123,7 @@ ps2_mouse_init(void)
     ps2_drain_output();
 }
 
-static int
-clamp_mouse_delta(int value)
+static int clamp_mouse_delta(int value)
 {
     if (value < -10000) {
         return -10000;
@@ -141,8 +134,7 @@ clamp_mouse_delta(int value)
     return value;
 }
 
-static int
-clamp_mouse_wheel(int value)
+static int clamp_mouse_wheel(int value)
 {
     if (value < -120) {
         return -120;
@@ -153,8 +145,7 @@ clamp_mouse_wheel(int value)
     return value;
 }
 
-static void
-mouse_queue_push(int dx, int dy, int wheel, unsigned int buttons)
+static void mouse_queue_push(int dx, int dy, int wheel, unsigned int buttons)
 {
     reunix_u8 masked_buttons = (reunix_u8)(buttons & 0x07U);
     unsigned int next_head;
@@ -183,8 +174,7 @@ mouse_queue_push(int dx, int dy, int wheel, unsigned int buttons)
     mouse_head = next_head;
 }
 
-int
-mouseopen(dev_t dev, int flag)
+int mouseopen(dev_t dev, int flag)
 {
     int saved_ipl;
 
@@ -206,16 +196,14 @@ mouseopen(dev_t dev, int flag)
     return 0;
 }
 
-int
-mouseclose(dev_t dev, int flag)
+int mouseclose(dev_t dev, int flag)
 {
     (void)dev;
     (void)flag;
     return 0;
 }
 
-int
-mouseread(dev_t dev)
+int mouseread(dev_t dev)
 {
     int saved_ipl;
 
@@ -240,8 +228,7 @@ mouseread(dev_t dev)
     return 0;
 }
 
-void
-mouseintr(int dev)
+void mouseintr(int dev)
 {
     (void)dev;
 
@@ -290,8 +277,7 @@ mouseintr(int dev)
     }
 }
 
-int
-kbdopen(dev_t dev, int flag)
+int kbdopen(dev_t dev, int flag)
 {
     int saved_ipl;
 
@@ -309,8 +295,7 @@ kbdopen(dev_t dev, int flag)
     return 0;
 }
 
-int
-kbdclose(dev_t dev, int flag)
+int kbdclose(dev_t dev, int flag)
 {
     int saved_ipl;
 
@@ -324,8 +309,7 @@ kbdclose(dev_t dev, int flag)
     return 0;
 }
 
-int
-kbdread(dev_t dev)
+int kbdread(dev_t dev)
 {
     int saved_ipl;
 
@@ -350,14 +334,12 @@ kbdread(dev_t dev)
     return 0;
 }
 
-int
-reunix_kbd_is_active(void)
+int reunix_kbd_is_active(void)
 {
     return kbd_active;
 }
 
-void
-reunix_kbd_push(int scancode, int ascii, int pressed, int modifiers)
+void reunix_kbd_push(int scancode, int ascii, int pressed, int modifiers)
 {
     unsigned int next_head;
 

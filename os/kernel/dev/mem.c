@@ -19,8 +19,7 @@ extern int end;
 
 static int mmvaloff(int k);
 
-int
-mmread(dev_t dev)
+int mmread(dev_t dev)
 {
 	register int k, c = 0;
 
@@ -34,8 +33,7 @@ mmread(dev_t dev)
 	return 0;
 }
 
-int
-mmwrite(dev_t dev)
+int mmwrite(dev_t dev)
 {
 	register int k, c;
 
@@ -50,8 +48,7 @@ mmwrite(dev_t dev)
 	return 0;
 }
 
-static int
-mmvaloff(int k)
+static int mmvaloff(int k)
 {
 	if (!k) {
 		if (u.u_offset < 0x1000000)
