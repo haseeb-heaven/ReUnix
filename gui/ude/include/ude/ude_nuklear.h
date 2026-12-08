@@ -88,7 +88,16 @@ bool ude_nuklear_button(ude_nuklear *nk, const char *label);
 
 /* A labeled text input. `buffer` holds the current text; `capacity` is its size. */
 void ude_nuklear_input(ude_nuklear *nk, const char *label, char *buffer,
-                       size_t capacity);
+                        size_t capacity);
+
+/* Set dynamic row height and column count. */
+void ude_nuklear_row(ude_nuklear *nk, float height, int columns);
+
+/* Integer slider widget. Returns true when value changes. */
+bool ude_nuklear_slider_int(ude_nuklear *nk, int min_val, int *value, int max_val, int step);
+
+/* Progress bar widget (0..max_val). */
+void ude_nuklear_progress(ude_nuklear *nk, size_t *value, size_t max_val);
 
 /* A labeled static text line (no interaction). */
 void ude_nuklear_label(ude_nuklear *nk, const char *text);

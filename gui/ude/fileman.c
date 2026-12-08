@@ -3,6 +3,7 @@
 #include "ude/ude_fileman.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static void ude_fileman_select_name(ude_file_manager *manager, const char *name)
@@ -634,4 +635,349 @@ void ude_fileman_prompt_backspace(ude_file_manager *manager)
         return;
 
     manager->prompt_text[length - 1] = '\0';
+}
+
+#define UDE_RZA_MAX_RAW 16384U
+#define UDE_RZA_MAX_BUF 33280U
+
+static void rza_put_u32(uint8_t *dst, uint32_t v)
+{
+    dst[0] = (uint8_t)(v & 0xffU);
+    dst[1] = (uint8_t)((v >> 8) & 0xffU);
+    dst[2] = (uint8_t)((v >> 16) & 0xffU);
+    dst[3] = (uint8_t)((v >> 24) & 0xffU);
+}
+
+static uint32_t rza_get_u32(const uint8_t *src)
+{
+    return (uint32_t)src[0] | ((uint32_t)src[1] << 8) |
+           ((uint32_t)src[2] << 16) | ((uint32_t)src[3] << 24);
+}
+
+static size_t rza_rle_encode(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_cap)
+{
+    size_t i = 0;
+    size_t o = 0;
+    while (i < in_len) {
+        uint8_t val = in[i];
+        size_t run = 1;
+        while (i + run < in_len && in[i + run] == val && run < 255U) {
+            run++;
+        }
+        if (o + 2 > out_cap) {
+            return (size_t)-1;
+        }
+        out[o++] = (uint8_t)run;
+        out[o++] = val;
+        i += run;
+    }
+    return o;
+}
+
+static bool rza_rle_decode(const uint8_t *in, size_t in_len, uint8_t *out, size_t orig_len)
+{
+    size_t i = 0;
+    size_t o = 0;
+    while (i + 1 < in_len && o < orig_len) {
+        size_t run = (size_t)in[i++];
+        uint8_t val = in[i++];
+        if (run == 0 || o + run > orig_len) {
+            return false;
+        }
+        for (size_t k = 0; k < run; k++) {
+            out[o++] = val;
+        }
+    }
+    return (i == in_len && o == orig_len);
+}
+
+bool ude_fileman_compress_selected(ude_file_manager *manager)
+{
+    const ude_directory_entry *entry;
+    char src_path[UDE_PATH_CAPACITY];
+    char dst_name[64];
+    char dst_path[UDE_PATH_CAPACITY];
+    char error[UDE_ERROR_CAPACITY] = {0};
+    uint8_t *raw_buf;
+    uint8_t *out_buf;
+
+    if (manager == NULL) {
+        return false;
+    }
+    entry = ude_fileman_selected_entry(manager);
+    if (entry == NULL) {
+        ude_fileman_set_status(manager, "No entry selected");
+        return false;
+    }
+    if (!ude_platform_join_path(src_path, sizeof(src_path), manager->current_path, entry->name)) {
+        ude_fileman_set_status(manager, "Path is too long");
+        return false;
+    }
+    snprintf(dst_name, sizeof(dst_name), "%.56s.rza", entry->name);
+    if (!ude_platform_join_path(dst_path, sizeof(dst_path), manager->current_path, dst_name)) {
+        ude_fileman_set_status(manager, "Archive path too long");
+        return false;
+    }
+
+    raw_buf = (uint8_t *)malloc(UDE_RZA_MAX_RAW);
+    out_buf = (uint8_t *)malloc(UDE_RZA_MAX_BUF);
+    if (raw_buf == NULL || out_buf == NULL) {
+        free(raw_buf);
+        free(out_buf);
+        ude_fileman_set_status(manager, "Out of memory");
+        return false;
+    }
+
+    if (!entry->is_directory) {
+        size_t raw_len = 0;
+        size_t enc_len;
+        size_t nlen = strlen(entry->name);
+        size_t pos = 0;
+
+        if (nlen == 0 || nlen > 60) {
+            free(raw_buf);
+            free(out_buf);
+            ude_fileman_set_status(manager, "Filename too long");
+            return false;
+        }
+        if (!ude_platform_read_file(src_path, (char *)raw_buf, UDE_RZA_MAX_RAW, &raw_len,
+                                    error, sizeof(error))) {
+            free(raw_buf);
+            free(out_buf);
+            ude_fileman_set_status(manager, error[0] ? error : "Read failed");
+            return false;
+        }
+        memcpy(out_buf + pos, "RZA1", 4);
+        pos += 4;
+        out_buf[pos++] = (uint8_t)nlen;
+        memcpy(out_buf + pos, entry->name, nlen);
+        pos += nlen;
+        rza_put_u32(out_buf + pos, (uint32_t)raw_len);
+        pos += 4;
+        enc_len = rza_rle_encode(raw_buf, raw_len, out_buf + pos, UDE_RZA_MAX_BUF - pos);
+        if (enc_len == (size_t)-1) {
+            free(raw_buf);
+            free(out_buf);
+            ude_fileman_set_status(manager, "File too large to compress");
+            return false;
+        }
+        pos += enc_len;
+        if (!ude_platform_write_file(dst_path, (const char *)out_buf, pos, error, sizeof(error))) {
+            free(raw_buf);
+            free(out_buf);
+            ude_fileman_set_status(manager, error[0] ? error : "Write failed");
+            return false;
+        }
+        free(raw_buf);
+        free(out_buf);
+        ude_fileman_refresh(manager);
+        ude_fileman_select_name(manager, dst_name);
+        snprintf(manager->status, sizeof(manager->status), "Compressed -> %s", dst_name);
+        return true;
+    } else {
+        ude_directory_entry dir_items[24];
+        int dir_count = ude_platform_list_directory(src_path, dir_items, 24, error, sizeof(error));
+        uint16_t packed = 0;
+        size_t pos = 6; /* "RZA2" + u16 count */
+
+        if (dir_count < 0) {
+            free(raw_buf);
+            free(out_buf);
+            ude_fileman_set_status(manager, error[0] ? error : "Cannot list folder");
+            return false;
+        }
+        memcpy(out_buf, "RZA2", 4);
+        for (int i = 0; i < dir_count && packed < 16U; i++) {
+            char child_path[UDE_PATH_CAPACITY];
+            size_t raw_len = 0;
+            size_t enc_len;
+            size_t nlen;
+            if (dir_items[i].is_directory || strcmp(dir_items[i].name, ".") == 0 ||
+                strcmp(dir_items[i].name, "..") == 0) {
+                continue;
+            }
+            nlen = strlen(dir_items[i].name);
+            if (nlen == 0 || nlen > 60) {
+                continue;
+            }
+            if (!ude_platform_join_path(child_path, sizeof(child_path), src_path,
+                                        dir_items[i].name)) {
+                continue;
+            }
+            if (!ude_platform_read_file(child_path, (char *)raw_buf, UDE_RZA_MAX_RAW, &raw_len,
+                                        error, sizeof(error))) {
+                continue;
+            }
+            if (pos + 1 + nlen + 8 >= UDE_RZA_MAX_BUF) {
+                break;
+            }
+            out_buf[pos++] = (uint8_t)nlen;
+            memcpy(out_buf + pos, dir_items[i].name, nlen);
+            pos += nlen;
+            rza_put_u32(out_buf + pos, (uint32_t)raw_len);
+            pos += 4;
+            enc_len = rza_rle_encode(raw_buf, raw_len, out_buf + pos + 4,
+                                     UDE_RZA_MAX_BUF - (pos + 4));
+            if (enc_len == (size_t)-1) {
+                pos -= (1 + nlen + 4);
+                break;
+            }
+            rza_put_u32(out_buf + pos, (uint32_t)enc_len);
+            pos += 4 + enc_len;
+            packed++;
+        }
+        out_buf[4] = (uint8_t)(packed & 0xffU);
+        out_buf[5] = (uint8_t)((packed >> 8) & 0xffU);
+        if (!ude_platform_write_file(dst_path, (const char *)out_buf, pos, error, sizeof(error))) {
+            free(raw_buf);
+            free(out_buf);
+            ude_fileman_set_status(manager, error[0] ? error : "Write failed");
+            return false;
+        }
+        free(raw_buf);
+        free(out_buf);
+        ude_fileman_refresh(manager);
+        ude_fileman_select_name(manager, dst_name);
+        snprintf(manager->status, sizeof(manager->status), "Archived %u files -> %s",
+                 (unsigned int)packed, dst_name);
+        return true;
+    }
+}
+
+bool ude_fileman_extract_selected(ude_file_manager *manager)
+{
+    const ude_directory_entry *entry;
+    char src_path[UDE_PATH_CAPACITY];
+    char error[UDE_ERROR_CAPACITY] = {0};
+    uint8_t *in_buf;
+    uint8_t *raw_buf;
+    size_t in_len = 0;
+
+    if (manager == NULL) {
+        return false;
+    }
+    entry = ude_fileman_selected_entry(manager);
+    if (entry == NULL || entry->is_directory) {
+        ude_fileman_set_status(manager, "Select an .rza archive file");
+        return false;
+    }
+    if (!ude_platform_join_path(src_path, sizeof(src_path), manager->current_path, entry->name)) {
+        ude_fileman_set_status(manager, "Path is too long");
+        return false;
+    }
+
+    in_buf = (uint8_t *)malloc(UDE_RZA_MAX_BUF);
+    raw_buf = (uint8_t *)malloc(UDE_RZA_MAX_RAW);
+    if (in_buf == NULL || raw_buf == NULL) {
+        free(in_buf);
+        free(raw_buf);
+        ude_fileman_set_status(manager, "Out of memory");
+        return false;
+    }
+    if (!ude_platform_read_file(src_path, (char *)in_buf, UDE_RZA_MAX_BUF, &in_len,
+                                error, sizeof(error)) || in_len < 6) {
+        free(in_buf);
+        free(raw_buf);
+        ude_fileman_set_status(manager, "Unable to read archive");
+        return false;
+    }
+
+    if (memcmp(in_buf, "RZA1", 4) == 0) {
+        size_t pos = 4;
+        uint8_t nlen = in_buf[pos++];
+        char name[64];
+        uint32_t orig_len;
+        char out_path[UDE_PATH_CAPACITY];
+
+        if (nlen == 0 || nlen > 60 || pos + nlen + 4 > in_len) {
+            free(in_buf);
+            free(raw_buf);
+            ude_fileman_set_status(manager, "Corrupt RZA1 archive");
+            return false;
+        }
+        memcpy(name, in_buf + pos, nlen);
+        name[nlen] = '\0';
+        pos += nlen;
+        orig_len = rza_get_u32(in_buf + pos);
+        pos += 4;
+        if (orig_len > UDE_RZA_MAX_RAW ||
+            !rza_rle_decode(in_buf + pos, in_len - pos, raw_buf, orig_len) ||
+            !ude_platform_join_path(out_path, sizeof(out_path), manager->current_path, name) ||
+            !ude_platform_write_file(out_path, (const char *)raw_buf, orig_len,
+                                     error, sizeof(error))) {
+            free(in_buf);
+            free(raw_buf);
+            ude_fileman_set_status(manager, "Extract failed");
+            return false;
+        }
+        free(in_buf);
+        free(raw_buf);
+        ude_fileman_refresh(manager);
+        ude_fileman_select_name(manager, name);
+        snprintf(manager->status, sizeof(manager->status), "Extracted %s", name);
+        return true;
+    }
+
+    if (memcmp(in_buf, "RZA2", 4) == 0) {
+        uint16_t count = (uint16_t)in_buf[4] | ((uint16_t)in_buf[5] << 8);
+        size_t pos = 6;
+        char dir_name[64];
+        char dir_path[UDE_PATH_CAPACITY];
+        size_t elen = strlen(entry->name);
+        uint16_t extracted = 0;
+
+        snprintf(dir_name, sizeof(dir_name), "%s", entry->name);
+        if (elen > 4 && strcmp(dir_name + elen - 4, ".rza") == 0) {
+            dir_name[elen - 4] = '\0';
+        } else {
+            snprintf(dir_name, sizeof(dir_name), "%.52s_extracted", entry->name);
+        }
+        if (!ude_platform_join_path(dir_path, sizeof(dir_path), manager->current_path, dir_name)) {
+            free(in_buf);
+            free(raw_buf);
+            ude_fileman_set_status(manager, "Directory path too long");
+            return false;
+        }
+        (void)ude_platform_create_directory(dir_path, error, sizeof(error));
+
+        for (uint16_t i = 0; i < count && pos + 9 <= in_len; i++) {
+            uint8_t nlen = in_buf[pos++];
+            char cname[64];
+            uint32_t orig_len;
+            uint32_t enc_len;
+            char cpath[UDE_PATH_CAPACITY];
+
+            if (nlen == 0 || nlen > 60 || pos + nlen + 8 > in_len) {
+                break;
+            }
+            memcpy(cname, in_buf + pos, nlen);
+            cname[nlen] = '\0';
+            pos += nlen;
+            orig_len = rza_get_u32(in_buf + pos);
+            enc_len = rza_get_u32(in_buf + pos + 4);
+            pos += 8;
+            if (pos + enc_len > in_len || orig_len > UDE_RZA_MAX_RAW) {
+                break;
+            }
+            if (rza_rle_decode(in_buf + pos, enc_len, raw_buf, orig_len) &&
+                ude_platform_join_path(cpath, sizeof(cpath), dir_path, cname) &&
+                ude_platform_write_file(cpath, (const char *)raw_buf, orig_len,
+                                        error, sizeof(error))) {
+                extracted++;
+            }
+            pos += enc_len;
+        }
+        free(in_buf);
+        free(raw_buf);
+        ude_fileman_refresh(manager);
+        ude_fileman_select_name(manager, dir_name);
+        snprintf(manager->status, sizeof(manager->status), "Extracted %u files -> %s",
+                 (unsigned int)extracted, dir_name);
+        return true;
+    }
+
+    free(in_buf);
+    free(raw_buf);
+    ude_fileman_set_status(manager, "Not a valid .rza archive");
+    return false;
 }

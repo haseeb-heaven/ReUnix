@@ -600,24 +600,37 @@ int main(int argc, char **argv, char **envp)
         }
 
         if (desktop.scene_dirty) {
+            bool was_full = desktop.dirty_full;
+            bool was_has_rect = desktop.has_dirty_rect;
+            ude_rect was_rect = desktop.dirty_rect;
+            desktop.scene_dirty = false;
+            desktop.dirty_full = false;
+            desktop.has_dirty_rect = false;
             ude_desktop_render(&desktop);
-            if (desktop.dirty_full || !desktop.has_dirty_rect) {
+            if (desktop.dirty_full) {
+                was_full = true;
+                desktop.scene_dirty = false;
+                desktop.dirty_full = false;
+                desktop.has_dirty_rect = false;
+                ude_desktop_render(&desktop);
+            }
+            if (was_full || !was_has_rect) {
                 present_full_framebuffer(fb_fd, &framebuffer, pointer_x, pointer_y);
             } else {
                 if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y) {
                     present_cursor_patch(fb_fd, &framebuffer, presented_cursor_x,
                                          presented_cursor_y, false);
                 }
-                present_rect(fb_fd, &framebuffer, desktop.dirty_rect, pointer_x, pointer_y);
+                present_rect(fb_fd, &framebuffer, was_rect, pointer_x, pointer_y);
                 if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y) {
                     present_cursor_patch(fb_fd, &framebuffer, pointer_x, pointer_y, true);
                 }
             }
-            desktop.scene_dirty = false;
-            desktop.dirty_full = false;
-            desktop.has_dirty_rect = false;
             presented_cursor_x = pointer_x;
             presented_cursor_y = pointer_y;
+            if (desktop.anim_active) {
+                v7_ioctl(fb_fd, REUNIX_FB_IOCTL_WAIT_TICK, NULL);
+            }
         } else if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y) {
             present_cursor_patch(fb_fd, &framebuffer, presented_cursor_x, presented_cursor_y,
                                  false);
@@ -626,7 +639,7 @@ int main(int argc, char **argv, char **envp)
             presented_cursor_y = pointer_y;
         }
 
-        if (!had_event && !desktop.scene_dirty) {
+        if (!had_event && !desktop.scene_dirty && !desktop.anim_active) {
             v7_ioctl(fb_fd, REUNIX_FB_IOCTL_WAIT_TICK, NULL);
         }
     }

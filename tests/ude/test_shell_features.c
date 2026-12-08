@@ -5,6 +5,7 @@
 #include "test_harness.h"
 #include "ude/UGames.h"
 #include "ude/ude_desktop.h"
+#include "ude/ude_fileman.h"
 #include "ude/ude_fb.h"
 #include "ude/ude_notification.h"
 #include "ude/ude_nuklear.h"
@@ -408,6 +409,69 @@ void ude_test_shell_features(void)
                                                   games_win->application_context));
                 UDE_CHECK_EQUAL_INT(1, g_games_cli_called);
                 UDE_CHECK(strcmp("/usr/games/arithmetic", g_games_cli_arg) == 0);
+            }
+        }
+
+        /* File Manager Compress (RZA1) & Extract round-trip test */
+        {
+            static ude_file_manager fm;
+            char err[UDE_ERROR_CAPACITY] = {0};
+            char read_back[64] = {0};
+            size_t rlen = 0;
+            const char *payload = "AAAAABBBBBCCCCCDDDDD_REUNIX_RZA_TEST";
+            ude_platform_create_directory("/tmp/reunix_rza_test", err, sizeof(err));
+            UDE_CHECK(ude_platform_write_file("/tmp/reunix_rza_test/sample.txt", payload,
+                                              strlen(payload), err, sizeof(err)));
+            UDE_CHECK(ude_fileman_initialize(&fm, "/tmp/reunix_rza_test"));
+            {
+                int idx = -1;
+                for (int i = 0; i < fm.entry_count; i++) {
+                    if (strcmp(fm.entries[i].name, "sample.txt") == 0) { idx = i; break; }
+                }
+                UDE_CHECK(idx >= 0);
+                UDE_CHECK(ude_fileman_set_selection(&fm, idx));
+            }
+            UDE_CHECK(ude_fileman_compress_selected(&fm));
+            UDE_CHECK(ude_platform_remove_file("/tmp/reunix_rza_test/sample.txt", err, sizeof(err)));
+            UDE_CHECK(ude_fileman_refresh(&fm));
+            {
+                int idx = -1;
+                for (int i = 0; i < fm.entry_count; i++) {
+                    if (strcmp(fm.entries[i].name, "sample.txt.rza") == 0) { idx = i; break; }
+                }
+                UDE_CHECK(idx >= 0);
+                UDE_CHECK(ude_fileman_set_selection(&fm, idx));
+            }
+            UDE_CHECK(ude_fileman_extract_selected(&fm));
+            UDE_CHECK(ude_platform_read_file("/tmp/reunix_rza_test/sample.txt", read_back,
+                                             sizeof(read_back) - 1, &rlen, err, sizeof(err)));
+            read_back[rlen] = '\0';
+            UDE_CHECK(strcmp(payload, read_back) == 0);
+            (void)ude_platform_remove_file("/tmp/reunix_rza_test/sample.txt", err, sizeof(err));
+            (void)ude_platform_remove_file("/tmp/reunix_rza_test/sample.txt.rza", err, sizeof(err));
+            (void)ude_platform_remove_directory("/tmp/reunix_rza_test", err, sizeof(err));
+        }
+
+        /* Nuklear Studio open + render + window animation tick test */
+        {
+            ude_window *nk_win;
+            UDE_CHECK(ude_desktop_execute_action(&icon_desktop, UDE_DESKTOP_ACTION_OPEN_NUKLEAR));
+            nk_win = ude_wm_window_by_title(&icon_desktop.window_manager, "UNuklear");
+            UDE_CHECK(nk_win != NULL);
+            ude_desktop_render(&icon_desktop);
+
+            /* Trigger minimize animation via titlebar minimize button and tick to completion */
+            {
+                ude_rect min_btn = ude_wm_minimize_button_area(nk_win);
+                ude_event min_ev = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN,
+                                                        min_btn.x + 2, min_btn.y + 2,
+                                                        UDE_MOUSE_BUTTON_LEFT);
+                UDE_CHECK(ude_desktop_handle_event(&icon_desktop, &min_ev));
+                UDE_CHECK(icon_desktop.anim_active);
+                for (int f = 0; f < 10 && icon_desktop.anim_active; f++) {
+                    ude_desktop_tick(&icon_desktop);
+                }
+                UDE_CHECK(!icon_desktop.anim_active);
             }
         }
 

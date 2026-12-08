@@ -164,6 +164,39 @@ static void mark_rect_dirty(ude_desktop *desktop, ude_rect rect)
     }
 }
 
+static ude_rect anim_current_rect(const ude_desktop *desktop)
+{
+    int f = desktop->anim_frame;
+    int n = desktop->anim_total_frames > 0 ? desktop->anim_total_frames : 1;
+    int inv;
+    int eased_num;
+    int eased_den = n * n * n;
+    if (f >= n) {
+        return desktop->anim_to;
+    }
+    inv = n - f;
+    eased_num = eased_den - (inv * inv * inv);
+    return ude_rect_make(
+        desktop->anim_from.x + ((desktop->anim_to.x - desktop->anim_from.x) * eased_num) / eased_den,
+        desktop->anim_from.y + ((desktop->anim_to.y - desktop->anim_from.y) * eased_num) / eased_den,
+        desktop->anim_from.width + ((desktop->anim_to.width - desktop->anim_from.width) * eased_num) / eased_den,
+        desktop->anim_from.height + ((desktop->anim_to.height - desktop->anim_from.height) * eased_num) / eased_den);
+}
+
+static void start_window_anim(ude_desktop *desktop, ude_rect from, ude_rect to)
+{
+    if (desktop == NULL || desktop->reduce_motion) {
+        return;
+    }
+    desktop->anim_active = true;
+    desktop->anim_from = from;
+    desktop->anim_to = to;
+    desktop->anim_prev = from;
+    desktop->anim_frame = 0;
+    desktop->anim_total_frames = 6;
+    mark_scene_dirty(desktop);
+}
+
 static bool point_in_rect(int x, int y, ude_rect rect)
 {
     return x >= rect.x && y >= rect.y && x < rect.x + rect.width && y < rect.y + rect.height;
@@ -900,7 +933,7 @@ static void draw_desktop_background(void *context, ude_framebuffer *framebuffer,
                          1, tile);
         ude_fb_fill_rect(framebuffer, label_pill, (ude_color){14, 20, 32});
         ude_fb_draw_text(framebuffer, label_x, icon->bounds.y + 53, icon->label,
-                         theme->panel_text, 1, icon->bounds);
+                         theme->title_text, 1, icon->bounds);
     }
 }
 
@@ -1328,6 +1361,13 @@ static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
         }
         ude_fb_blend_rect(framebuffer, preview, theme->accent, 56U);
         ude_fb_draw_outline(framebuffer, preview, 2, theme->accent);
+    }
+
+    if (desktop->anim_active) {
+        ude_rect ar = anim_current_rect(desktop);
+        if (ar.width > 4 && ar.height > 4) {
+            ude_fb_draw_outline(framebuffer, ar, 2, theme->accent);
+        }
     }
 
     if (desktop->context_menu_open) {
@@ -2229,32 +2269,74 @@ static void draw_nuklear_app_window(ude_window *window, ude_framebuffer *framebu
                                     ude_rect content_area, void *context)
 {
     ude_desktop *desktop = (ude_desktop *)context;
+    static int nk_demo_slider = 50;
+    static char nk_note[48] = "ReUnix Nuklear Studio";
+    static char nk_status[64] = "Ready";
     (void)framebuffer;
     if (desktop == NULL) {
         return;
     }
 #if defined(UDE_NUKLEAR_AVAILABLE)
-    if (ude_nuklear_begin_panel(&desktop->nk, "UNuklear Control Center", content_area)) {
-        ude_nuklear_label(&desktop->nk, "ReUnix Nuklear UI (C11 / Fixed Pool)");
+    if (ude_nuklear_begin_panel(&desktop->nk, "Nuklear Studio", content_area)) {
+        char info_lbl[64];
+        size_t prog_val = (size_t)nk_demo_slider;
+
+        ude_nuklear_label(&desktop->nk, "ReUnix Nuklear Studio (C11 / Fixed Pool)");
+        snprintf(info_lbl, sizeof(info_lbl), "Status: %s  |  Theme: %s",
+                 nk_status, desktop->theme != NULL ? desktop->theme->name : "Midnight");
+        ude_nuklear_label(&desktop->nk, info_lbl);
         ude_nuklear_separator(&desktop->nk);
+
+        ude_nuklear_row(&desktop->nk, 24.0f, 3);
         if (ude_nuklear_check(&desktop->nk, "Night Light", &desktop->night_light)) {
+            snprintf(nk_status, sizeof(nk_status), "Night Light updated");
             mark_scene_dirty(desktop);
         }
         if (ude_nuklear_check(&desktop->nk, "High Contrast", &desktop->high_contrast)) {
+            snprintf(nk_status, sizeof(nk_status), "High Contrast updated");
             mark_scene_dirty(desktop);
         }
         if (ude_nuklear_check(&desktop->nk, "Reduce Motion", &desktop->reduce_motion)) {
+            snprintf(nk_status, sizeof(nk_status), "Reduce Motion updated");
             mark_scene_dirty(desktop);
         }
-        ude_nuklear_separator(&desktop->nk);
+
+        ude_nuklear_row(&desktop->nk, 26.0f, 2);
         if (ude_nuklear_button(&desktop->nk, "Toggle Theme")) {
             ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_TOGGLE_THEME);
+            snprintf(nk_status, sizeof(nk_status), "Theme toggled");
         }
         if (ude_nuklear_button(&desktop->nk, "Next Wallpaper")) {
             ude_desktop_set_wallpaper(desktop, (desktop->wallpaper_index + 1) % UDE_WALLPAPER_COUNT);
+            snprintf(nk_status, sizeof(nk_status), "Wallpaper #%d", desktop->wallpaper_index + 1);
         }
-        if (ude_nuklear_button(&desktop->nk, "Open Terminal")) {
+
+        ude_nuklear_separator(&desktop->nk);
+        ude_nuklear_row(&desktop->nk, 24.0f, 2);
+        ude_nuklear_label(&desktop->nk, "Widget Slider & Progress:");
+        ude_nuklear_slider_int(&desktop->nk, 0, &nk_demo_slider, 100, 5);
+        ude_nuklear_row(&desktop->nk, 20.0f, 1);
+        ude_nuklear_progress(&desktop->nk, &prog_val, 100U);
+        ude_nuklear_row(&desktop->nk, 26.0f, 1);
+        ude_nuklear_input(&desktop->nk, "Note", nk_note, sizeof(nk_note));
+
+        ude_nuklear_separator(&desktop->nk);
+        ude_nuklear_row(&desktop->nk, 26.0f, 3);
+        if (ude_nuklear_button(&desktop->nk, "Terminal")) {
             ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
+        }
+        if (ude_nuklear_button(&desktop->nk, "Files")) {
+            ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);
+        }
+        if (ude_nuklear_button(&desktop->nk, "UMonitor")) {
+            ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_OPEN_SYSMON);
+        }
+        ude_nuklear_row(&desktop->nk, 26.0f, 3);
+        if (ude_nuklear_button(&desktop->nk, "Editor")) {
+            ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR);
+        }
+        if (ude_nuklear_button(&desktop->nk, "Games")) {
+            ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_OPEN_GAMES);
         }
         if (ude_nuklear_button(&desktop->nk, "Close")) {
             ude_wm_close_window(&desktop->window_manager, window);
@@ -2266,7 +2348,7 @@ static void draw_nuklear_app_window(ude_window *window, ude_framebuffer *framebu
     (void)window;
     ude_fb_fill_rect(framebuffer, content_area, desktop->theme->window_background);
     ude_fb_draw_text(framebuffer, content_area.x + 12, content_area.y + 16,
-                     "UNuklear (Nuklear unavailable)", desktop->theme->text, 1, content_area);
+                     "Nuklear Studio (Nuklear unavailable)", desktop->theme->text, 1, content_area);
 #endif
 }
 
@@ -2401,7 +2483,7 @@ bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
         }
         {
             ude_window *win = ude_wm_create_window(&desktop->window_manager, "UNuklear",
-                                                   ude_rect_make(220, 90, 420, 320),
+                                                   ude_rect_make(200, 72, 440, 360),
                                                    UDE_WINDOW_KIND_GENERIC);
             if (win == NULL) {
                 return false;
@@ -2799,10 +2881,12 @@ static bool handle_taskbar_click(ude_desktop *desktop, int x, int y)
             }
             if (point_in_rect(x, y, wbtn)) {
                 if (win == active && win->state != UDE_WINDOW_STATE_MINIMIZED) {
+                    start_window_anim(desktop, win->frame, wbtn);
                     ude_wm_minimize_window(&desktop->window_manager, win);
                 } else {
                     ude_wm_restore_window(&desktop->window_manager, win);
                     ude_wm_focus_window(&desktop->window_manager, win);
+                    start_window_anim(desktop, wbtn, win->frame);
                 }
                 mark_scene_dirty(desktop);
                 return true;
@@ -2842,9 +2926,24 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
 
         if (desktop->dragging_icon_index >= 0) {
             ude_desktop_icon *icon = &desktop->icons[desktop->dragging_icon_index];
+            ude_rect old_b = icon->bounds;
+            ude_rect new_b;
+            int x0;
+            int y0;
+            int x1;
+            int y1;
             icon->bounds.x = desktop->pointer_x - desktop->icon_drag_offset_x;
             icon->bounds.y = desktop->pointer_y - desktop->icon_drag_offset_y;
-            mark_scene_dirty(desktop);
+            new_b = icon->bounds;
+            x0 = (old_b.x < new_b.x ? old_b.x : new_b.x) - 4;
+            y0 = (old_b.y < new_b.y ? old_b.y : new_b.y) - 4;
+            x1 = ((old_b.x + old_b.width) > (new_b.x + new_b.width)
+                      ? (old_b.x + old_b.width)
+                      : (new_b.x + new_b.width)) + 4;
+            y1 = ((old_b.y + old_b.height) > (new_b.y + new_b.height)
+                      ? (old_b.y + old_b.height)
+                      : (new_b.y + new_b.height)) + 4;
+            mark_rect_dirty(desktop, ude_rect_make(x0, y0, x1 - x0, y1 - y0));
             return true;
         }
         if (desktop->window_manager.drag_mode != UDE_WM_DRAG_NONE) {
@@ -3109,10 +3208,24 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
         {
             ude_wm_hit hit = ude_wm_hit_test(&desktop->window_manager, x, y);
             if (hit.window != NULL) {
+                ude_rect old_f = hit.window->frame;
+                int hit_reg = hit.region;
+                if (hit_reg == UDE_WM_HIT_CLOSE_BUTTON) {
+                    start_window_anim(desktop, old_f,
+                                      ude_rect_make(old_f.x + old_f.width / 2 - 16,
+                                                    old_f.y + old_f.height / 2 - 12, 32, 24));
+                } else if (hit_reg == UDE_WM_HIT_MINIMIZE_BUTTON) {
+                    start_window_anim(desktop, old_f,
+                                      ude_rect_make(old_f.x + old_f.width / 2 - 48,
+                                                    desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT,
+                                                    96, 24));
+                }
                 if (!ude_wm_pointer_press(&desktop->window_manager, x, y,
                                           event->data.mouse.button) &&
-                    hit.region == UDE_WM_HIT_CONTENT && hit.window->handle_event != NULL) {
+                    hit_reg == UDE_WM_HIT_CONTENT && hit.window->handle_event != NULL) {
                     hit.window->handle_event(hit.window, event, hit.window->application_context);
+                } else if (hit_reg == UDE_WM_HIT_MAXIMIZE_BUTTON && hit.window->in_use) {
+                    start_window_anim(desktop, old_f, hit.window->frame);
                 }
                 mark_scene_dirty(desktop);
                 return true;
@@ -3374,6 +3487,27 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
 void ude_desktop_tick(ude_desktop *desktop)
 {
     uint64_t now = ude_platform_ticks_milliseconds();
+    if (desktop->anim_active) {
+        ude_rect curr;
+        desktop->anim_frame++;
+        curr = anim_current_rect(desktop);
+        if (desktop->anim_frame >= desktop->anim_total_frames) {
+            desktop->anim_active = false;
+            mark_scene_dirty(desktop);
+        } else {
+            int x0 = (desktop->anim_prev.x < curr.x ? desktop->anim_prev.x : curr.x) - 4;
+            int y0 = (desktop->anim_prev.y < curr.y ? desktop->anim_prev.y : curr.y) - 4;
+            int x1 = ((desktop->anim_prev.x + desktop->anim_prev.width) > (curr.x + curr.width)
+                          ? (desktop->anim_prev.x + desktop->anim_prev.width)
+                          : (curr.x + curr.width)) + 4;
+            int y1 = ((desktop->anim_prev.y + desktop->anim_prev.height) > (curr.y + curr.height)
+                          ? (desktop->anim_prev.y + desktop->anim_prev.height)
+                          : (curr.y + curr.height)) + 4;
+            desktop->anim_prev = curr;
+            mark_rect_dirty(desktop, ude_rect_make(x0, y0, x1 - x0, y1 - y0));
+            desktop->dirty_full = true;
+        }
+    }
     if (umonitor_tick_window(now)) {
         ude_window *mon = ude_wm_window_by_title(&desktop->window_manager,
                                                 "UMonitor - System Monitor");

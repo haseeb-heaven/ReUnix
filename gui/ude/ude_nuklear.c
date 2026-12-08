@@ -736,6 +736,8 @@ bool ude_nuklear_begin_panel(ude_nuklear *nk, const char *title, ude_rect region
     nk_region.w = (float)region.width;
     nk_region.h = (float)region.height;
 
+    nk_window_set_bounds(nk->ctx, title, nk_region);
+    nk_window_set_focus(nk->ctx, title);
     if (!nk_begin(nk->ctx, title, nk_region, NK_WINDOW_BORDER | NK_WINDOW_NO_SCROLLBAR)) {
         nk_end(nk->ctx);
         return false;
@@ -813,4 +815,31 @@ void ude_nuklear_separator(ude_nuklear *nk)
     nk_layout_row_dynamic(nk->ctx, 4.0f, 1);
     nk_spacing(nk->ctx, 1);
     nk_layout_row_dynamic(nk->ctx, 26.0f, 1);
+}
+
+void ude_nuklear_row(ude_nuklear *nk, float height, int columns)
+{
+    if (nk == NULL || nk->ctx == NULL || columns < 1)
+        return;
+
+    nk_layout_row_dynamic(nk->ctx, height, columns);
+}
+
+bool ude_nuklear_slider_int(ude_nuklear *nk, int min_val, int *value, int max_val, int step)
+{
+    if (nk == NULL || nk->ctx == NULL || value == NULL)
+        return false;
+
+    return nk_slider_int(nk->ctx, min_val, value, max_val, step) != 0;
+}
+
+void ude_nuklear_progress(ude_nuklear *nk, size_t *value, size_t max_val)
+{
+    nk_size v;
+    if (nk == NULL || nk->ctx == NULL || value == NULL || max_val == 0U)
+        return;
+
+    v = (nk_size)*value;
+    nk_progress(nk->ctx, &v, (nk_size)max_val, nk_false);
+    *value = (size_t)v;
 }

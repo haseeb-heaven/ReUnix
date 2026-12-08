@@ -136,6 +136,12 @@ typedef struct ude_desktop {
     bool session_restored;
     int settings_page;
     int wallpaper_index;
+    bool anim_active;
+    ude_rect anim_from;
+    ude_rect anim_to;
+    ude_rect anim_prev;
+    int anim_frame;
+    int anim_total_frames;
 } ude_desktop;
 
 void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer,

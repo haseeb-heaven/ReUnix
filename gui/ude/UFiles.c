@@ -38,9 +38,10 @@ static const char *fileman_button_labels[UDE_FILEMAN_BUTTON_COUNT] = {
     "Open", "Up", "Home", "Refresh", "New File", "New Dir", "Copy", "Paste", "Rename", "Delete",
 };
 
-#define FILEMAN_CONTEXT_ITEM_COUNT 8
+#define FILEMAN_CONTEXT_ITEM_COUNT 10
 static const char *fileman_context_labels[FILEMAN_CONTEXT_ITEM_COUNT] = {
-    "Open", "New File", "New Folder", "Copy", "Paste", "Copy Path", "Rename", "Delete"
+    "Open", "New File", "New Folder", "Copy", "Paste", "Copy Path", "Rename", "Delete",
+    "Compress", "Extract"
 };
 
 static ude_fileman_window fileman_windows[UDE_FILE_MANAGER_WINDOW_CAPACITY];
@@ -345,6 +346,10 @@ static bool ude_fileman_window_mouse_down(ude_fileman_window *fileman_window,
                 ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_RENAME);
             else if (idx == 7)
                 ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_DELETE);
+            else if (idx == 8)
+                ude_fileman_compress_selected(manager);
+            else if (idx == 9)
+                ude_fileman_extract_selected(manager);
             return true;
         }
         return true;
