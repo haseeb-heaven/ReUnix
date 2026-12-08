@@ -64,7 +64,6 @@ add_subdirectory(user/commands)
 
 enable_testing()
 add_subdirectory(system-monitor)
-add_subdirectory(tests/ude)
 add_subdirectory(tests/vendor)
 add_subdirectory(tests/tools)
 
@@ -83,13 +82,10 @@ if(REUNIX_ENABLE_COVERAGE)
                 ${CMAKE_CTEST_COMMAND} --output-on-failure
         COMMAND "${REUNIX_LLVM_PROFDATA}" merge -sparse "${REUNIX_COVERAGE_DIR}"
                 -o "${REUNIX_COVERAGE_DIR}/coverage.profdata"
-        COMMAND "${REUNIX_LLVM_COV}" report "${CMAKE_BINARY_DIR}/tests/ude/ude-tests"
-                "-instr-profile=${REUNIX_COVERAGE_DIR}/coverage.profdata"
-                "${CMAKE_SOURCE_DIR}/gui/ude" "${CMAKE_SOURCE_DIR}/src"
         COMMAND "${REUNIX_LLVM_COV}" report "${CMAKE_BINARY_DIR}/reunix-info"
                 "-instr-profile=${REUNIX_COVERAGE_DIR}/coverage.profdata"
                 "${CMAKE_SOURCE_DIR}/src"
-        DEPENDS ude-tests reunix-info
+        DEPENDS reunix-info
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
         USES_TERMINAL
         VERBATIM

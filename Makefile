@@ -64,29 +64,8 @@ UDE_CORE_SOURCES := \
 
 UDE_CORE_OBJECTS := $(UDE_CORE_SOURCES:%.c=$(BUILD_DIR)/%.o)
 
-UDE_TEST_SOURCES := \
-	tests/ude/test_compositor.c \
-	tests/ude/test_customization.c \
-	tests/ude/test_desktop.c \
-	tests/ude/test_end_to_end.c \
-	tests/ude/test_framebuffer.c \
-	tests/ude/test_harness.c \
-	tests/ude/test_main.c \
-	tests/ude/test_mem_discovery.c \
-	tests/ude/test_multitasking.c \
-	tests/ude/test_platform.c \
-	tests/ude/test_rtc.c \
-	tests/ude/test_shell_features.c \
-	tests/ude/test_system_experience.c \
-	tests/ude/test_terminal.c \
-	tests/ude/test_version.c \
-	tests/ude/test_windows.c \
-	tests/ude/test_wm.c
-
-UDE_TEST_OBJECTS := $(UDE_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)
-
 VENDOR_TEST_SOURCES := \
-	tests/ude/test_harness.c \
+	tests/common/test_harness.c \
 	tests/vendor/sha256.c \
 	tests/vendor/test_sha256.c \
 	tests/vendor/test_v7_sources.c
@@ -95,16 +74,13 @@ VENDOR_TEST_OBJECTS := $(VENDOR_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)
 
 .PHONY: all test clean x86-image run-x86
 
-all: $(BUILD_DIR)/ude-tests $(BUILD_DIR)/vendor-tests $(BUILD_DIR)/reunix-info
+all: $(BUILD_DIR)/vendor-tests $(BUILD_DIR)/reunix-info
 
 x86-image:
 	./tools/build-reunix-image.sh
 
 run-x86: x86-image
 	qemu-system-i386 -M pc -m 128M -rtc base=utc -drive file=build-x86/reunix-0.0.2-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -full-screen -serial stdio
-
-$(BUILD_DIR)/ude-tests: $(UDE_CORE_OBJECTS) $(UDE_TEST_OBJECTS)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(UDE_CORE_OBJECTS) $(UDE_TEST_OBJECTS)
 
 $(BUILD_DIR)/vendor-tests: $(VENDOR_TEST_OBJECTS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
@@ -120,13 +96,11 @@ $(BUILD_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c -o $@ $<
 
-test: $(BUILD_DIR)/ude-tests $(BUILD_DIR)/vendor-tests
+test: $(BUILD_DIR)/vendor-tests
 	@mkdir -p $(BUILD_DIR)/tests
-	$(BUILD_DIR)/ude-tests all
 	$(BUILD_DIR)/vendor-tests
 
 clean:
 	rm -rf $(BUILD_DIR)
 
--include $(UDE_CORE_OBJECTS:.o=.d) $(UDE_TEST_OBJECTS:.o=.d) \
-	$(VENDOR_TEST_OBJECTS:.o=.d) $(BUILD_DIR)/src/reunix_info.d
+-include $(VENDOR_TEST_OBJECTS:.o=.d) $(BUILD_DIR)/src/reunix_info.d

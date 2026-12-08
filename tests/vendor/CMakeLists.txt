@@ -4,11 +4,11 @@ add_executable(vendor-tests
     sha256.c
     test_sha256.c
     test_v7_sources.c
-    ../ude/test_harness.c
+    ../common/test_harness.c
 )
 
 target_include_directories(vendor-tests PRIVATE
-    ../ude
+    ../common
     ${CMAKE_SOURCE_DIR}/tests/vendor
 )
 target_compile_definitions(vendor-tests PRIVATE
