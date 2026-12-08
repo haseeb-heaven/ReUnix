@@ -349,6 +349,11 @@ void kill(void)
 			continue;
 		if(u.u_uid != 0 && u.u_uid != p->p_uid)
 			continue;
+		/* ReUnix: never signal swapper/init or non-live slots (#54). */
+		if (p <= &proc[1] || p->p_stat == SZOMB || p->p_stat == SIDL) {
+			u.u_error = EPERM;
+			return;
+		}
 		f++;
 		psignal(p, uap->signo);
 	}

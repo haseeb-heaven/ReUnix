@@ -56,3 +56,8 @@ For every changed historical file, record:
 - Upstream: `unlink()` in V7 `sys4.c`; pristine `kernel/` untouched.
 - Change: added `reunix_protected_entry()`; `unlink` now returns `EPERM` for a filesystem root inode and for `/bin /etc /dev /usr /lib /tmp /unix /boot` directly under the root, even for root. All other V7 semantics preserved.
 - Tests: kernel compile only; not yet booted in QEMU, so unverified at runtime. Other #54 phases not started.
+
+## `kill` guard for swapper/init/zombie slots (`os/kernel/sys/sys4.c`) — End Proc crash fix
+
+- Change: `kill()` returns `EPERM` instead of signalling `proc[0]`, `proc[1]`, `SZOMB` or `SIDL` slots. UMonitor `End Proc` additionally refuses processes whose parent is init (session/login), zombies and idle slots. Other V7 semantics preserved.
+- Tests: builds and CTest only; crash not reproduced in QEMU, root cause assumed, unverified at runtime.

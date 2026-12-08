@@ -26,12 +26,14 @@ int main(void)
     snprintf(list.items[0].name, sizeof(list.items[0].name), "init");
 
     list.items[1].pid = 12;
+    list.items[1].ppid = 5;
     list.items[1].uid = 1000;
     list.items[1].cpu_pct_tenths = 300U;
     list.items[1].mem_kib = 512U;
     snprintf(list.items[1].name, sizeof(list.items[1].name), "ude");
 
     list.items[2].pid = 25;
+    list.items[2].ppid = 5;
     list.items[2].uid = 0;
     list.items[2].cpu_pct_tenths = 100U;
     list.items[2].mem_kib = 1024U;
@@ -52,6 +54,16 @@ int main(void)
     assert(!umon_process_can_terminate(&list.items[0], 0, true, reason, sizeof(reason)));
     assert(!umon_process_can_terminate(&list.items[2], 1000, false, reason, sizeof(reason)));
     assert(umon_process_can_terminate(&list.items[1], 1000, false, reason, sizeof(reason)));
+
+    /* Session processes (parent init) and zombies are protected */
+    {
+        umon_proc_info p = list.items[1];
+        p.ppid = 1;
+        assert(!umon_process_can_terminate(&p, 1000, true, reason, sizeof(reason)));
+        p.ppid = 5;
+        p.state_char = 'Z';
+        assert(!umon_process_can_terminate(&p, 1000, true, reason, sizeof(reason)));
+    }
 
     /* Caller self-protection check */
     {
