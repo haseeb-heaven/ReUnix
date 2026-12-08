@@ -22,7 +22,7 @@ fi
 
 mkdir -p "${OBJ_DIR}"
 
-CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra -DREUNIX_V7_TARGET -I${ROOT_DIR}/os/user/include -I${ROOT_DIR}/gui/ude/include -I${ROOT_DIR}/system-monitor/include -I${ROOT_DIR}/include -I${ROOT_DIR}/vendor/third_party/nuklear -DUDE_NUKLEAR_AVAILABLE -Wno-gnu-offsetof-extensions -Wno-incompatible-pointer-types-discards-qualifiers -Wno-unused-function -Wno-unused-but-set-variable"
+CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra -DREUNIX_V7_TARGET -I${ROOT_DIR}/os/user/include -I${ROOT_DIR}/gui/ude/include -I${ROOT_DIR}/system-monitor/include -I${ROOT_DIR}/include -I${ROOT_DIR}/userland/v10/include -I${ROOT_DIR}/vendor/third_party/nuklear -DUDE_NUKLEAR_AVAILABLE -Wno-gnu-offsetof-extensions -Wno-incompatible-pointer-types-discards-qualifiers -Wno-unused-function -Wno-unused-but-set-variable"
 
 AS_SRCS="
 os/user/v7_crt0.S
@@ -31,6 +31,7 @@ os/user/v7_syscalls.S
 
 C_SRCS="
 os/user/v7_libc.c
+userland/v10/libtermlib/termlib.c
 os/user/ude_main.c
 gui/ude/UApps.c
 gui/ude/UGames.c
@@ -98,7 +99,7 @@ ${LD} -m elf_i386 -T "${ROOT_DIR}/os/user/linker.ld" -o "${OUT_DIR}/ude.elf" ${O
 "${ELF2AOUT}" --magic 0407 "${OUT_DIR}/ude.elf" "${OUT_DIR}/ude"
 ls -la "${OUT_DIR}/ude"
 
-RUNTIME_OBJS="${OBJ_DIR}/os_user_v7_crt0.S.o ${OBJ_DIR}/os_user_v7_syscalls.S.o ${OBJ_DIR}/os_user_v7_libc.c.o"
+RUNTIME_OBJS="${OBJ_DIR}/os_user_v7_crt0.S.o ${OBJ_DIR}/os_user_v7_syscalls.S.o ${OBJ_DIR}/os_user_v7_libc.c.o ${OBJ_DIR}/userland_v10_libtermlib_termlib.c.o"
 for cmd in clear uname; do
     cmd_obj="${OBJ_DIR}/os_user_cmd_${cmd}.c.o"
     ${CC} ${CFLAGS} -c "${ROOT_DIR}/os/user/cmd_${cmd}.c" -o "${cmd_obj}"
@@ -107,7 +108,7 @@ for cmd in clear uname; do
     ls -la "${OUT_DIR}/${cmd}"
 done
 
-for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice cpio; do
+for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice tput cpio; do
     cmd_obj="${OBJ_DIR}/user_commands_${cmd}.c.o"
     ${CC} ${CFLAGS} -c "${ROOT_DIR}/user/commands/${cmd}.c" -o "${cmd_obj}"
     ${LD} -m elf_i386 -T "${ROOT_DIR}/os/user/linker.ld" -o "${OUT_DIR}/${cmd}.elf" ${RUNTIME_OBJS} "${cmd_obj}"

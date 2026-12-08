@@ -73,3 +73,9 @@ For every changed historical file, record:
 - Upstream: V7 `sysent.c` slot 62 (unused `nosys` entry) and V7 `nice()` in `sys4.c`.
 - Change: slot 62 is now `setprio(pid, nice)`. Root may change any non-kernel process; an owner may only raise the nice value. `proc[0..1]`, `SSYS`, zombie and idle slots are refused. Added `v7_setprio` to the V7 user runtime and a `renice` command. Other syscalls are unchanged.
 - Tests: host command tests, and a QEMU guest test showing `setprio(child,10)` succeeds with `nice=10` read back from the kernel process table, while `setprio(1,10)` returns `EPERM`.
+
+## `getenv` in the V7 user runtime (`os/user/v7_libc.c`)
+
+- Upstream: V7 userland had no `getenv`; the ReUnix freestanding runtime now provides it over `environ`.
+- Change: added `getenv()` and its `stdlib.h` declaration so ported V10 tools can read `TERM`/`TERMCAP`. No existing function changed.
+- Tests: host CTest and the V7/x86 `tput` build; `/etc/termcap` lookup verified in QEMU (`tput -T dumb cols` prints 80).

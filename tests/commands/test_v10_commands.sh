@@ -49,6 +49,12 @@ d" ]
 if "${BIN_DIR}/renice" >/dev/null 2>&1; then exit 1; fi
 if "${BIN_DIR}/renice" 5 999999 >/dev/null 2>&1; then exit 1; fi
 
+# 3g. tput & libtermlib
+TC='test|test terminal:co#90:li#24:cl=\E[H\E[J:cm=\E[%d;%dH:'
+[ "$(TERMCAP="${TC}" "${BIN_DIR}/tput" -T test cols)" = "90" ]
+[ "$(TERMCAP="${TC}" "${BIN_DIR}/tput" -T test clear)" = "$(printf '\033[H\033[J')" ]
+[ "$(TERMCAP="${TC}" "${BIN_DIR}/tput" -T test cup 3 5)" = "$(printf '\033[3;5H')" ]
+
 # 4. cut & paste
 printf "a:b:c\n1:2:3\n" | "${BIN_DIR}/cut" -d: -f1,3 > "${TMP_DIR}/cut.out"
 [ "$(cat "${TMP_DIR}/cut.out" | tr '\n' ';')" = "a:c;1:3;" ]

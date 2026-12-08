@@ -30,6 +30,19 @@ foreach(cmd IN LISTS REUNIX_V10_SINGLE_COMMANDS)
     target_compile_options(cmd_${cmd} PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endforeach()
 
+add_library(v10_termlib STATIC
+    ${CMAKE_SOURCE_DIR}/userland/v10/libtermlib/termlib.c
+)
+target_include_directories(v10_termlib PUBLIC ${CMAKE_SOURCE_DIR}/userland/v10/include)
+target_compile_options(v10_termlib PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
+add_executable(cmd_tput tput.c)
+set_target_properties(cmd_tput PROPERTIES OUTPUT_NAME tput)
+target_link_libraries(cmd_tput PRIVATE v10_termlib)
+target_compile_features(cmd_tput PRIVATE c_std_11)
+target_compile_definitions(cmd_tput PRIVATE _POSIX_C_SOURCE=200809L)
+target_compile_options(cmd_tput PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
 add_executable(cmd_compress compress/compress.c)
 set_target_properties(cmd_compress PROPERTIES OUTPUT_NAME compress)
 target_compile_features(cmd_compress PRIVATE c_std_11)

@@ -32,6 +32,15 @@ Research Unix V10 (`v10/`) is covered by historical academic/research licensing 
 | `cpio` | `user/commands/cpio.c` | Portable `070707` ASCII header (`-o`, `-i`, `-t`, `-v`) |
 | `compress` | `user/commands/compress/compress.c` | 12-bit LZW `.Z` (`0x1f 0x9d`) compress/decompress |
 
+## Libraries (`userland/v10/`)
+
+| V10 library | ReUnix location | Status |
+|---|---|---|
+| `libtermlib` | `userland/v10/libtermlib/termlib.c`, header `userland/v10/include/termlib.h` | Ported clean-room: `tgetent`, `tgetflag`, `tgetnum`, `tgetstr`, `tgoto`, `tputs`; exercised by `tput` against the real `/etc/termcap` in QEMU |
+| `libcurses` | - | Deferred: needs the full termlib surface plus raw-TTY `ioctl` (`gtty`/`stty`) |
+| `libpicfile` | - | Deferred: targets the AT&T 5620 (Jerq) graphics terminal protocol; no compatible display driver in ReUnix |
+| `libdbm`, `libm`, `libmp` | existing `userland/libdbm`, `userland/libm`, `userland/libmp` | Evaluated: keep the working V7 copies; V10 versions are not imported without a compatibility and licensing review |
+
 ## Priority 2 Evaluation
 
 | Component | Compatibility & Dependency Assessment | Status |

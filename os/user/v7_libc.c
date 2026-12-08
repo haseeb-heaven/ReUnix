@@ -839,3 +839,19 @@ int fclose(FILE *stream)
     }
     return v7_close(fd);
 }
+
+char *getenv(const char *name)
+{
+    size_t len;
+
+    if (name == NULL || environ == NULL) {
+        return NULL;
+    }
+    len = strlen(name);
+    for (int i = 0; environ[i] != NULL; i++) {
+        if (strncmp(environ[i], name, len) == 0 && environ[i][len] == '=') {
+            return environ[i] + len + 1;
+        }
+    }
+    return NULL;
+}
