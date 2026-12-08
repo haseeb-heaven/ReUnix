@@ -13,6 +13,8 @@
 #endif
 
 #define REUNIX_MANIFEST_PATH REUNIX_SOURCE_ROOT "/vendor/unix-v7/MANIFEST.sha256"
+#define REUNIX_TUHS_MANIFEST_PATH REUNIX_SOURCE_ROOT "/vendor/unix-v7/TUHS_V7_ONLY.sha256"
+#define REUNIX_V7X86_MANIFEST_PATH REUNIX_SOURCE_ROOT "/vendor/v7x86/MANIFEST.sha256"
 #define REUNIX_MINIMUM_IMPORTED_FILES 1200
 #define REUNIX_MANIFEST_LINE_CAPACITY 1024
 
@@ -109,7 +111,7 @@ static bool read_manifest_entry(char *line, char *digest, char *path, size_t dig
     return true;
 }
 
-static void test_manifest_lists_existing_files(void)
+static int verify_manifest_file(const char *manifest_path)
 {
     char line[REUNIX_MANIFEST_LINE_CAPACITY];
     char digest[65];
@@ -118,11 +120,11 @@ static void test_manifest_lists_existing_files(void)
     int entry_count = 0;
     int missing_count = 0;
     int mismatched_count = 0;
-    FILE *manifest = fopen(REUNIX_MANIFEST_PATH, "rb");
+    FILE *manifest = fopen(manifest_path, "rb");
 
     UDE_CHECK(manifest != NULL);
     if (manifest == NULL)
-        return;
+        return 0;
 
     while (fgets(line, sizeof(line), manifest) != NULL) {
         if (line[0] == '\0' || line[0] == '\n')
@@ -147,7 +149,19 @@ static void test_manifest_lists_existing_files(void)
 
     UDE_CHECK_EQUAL_INT(0, missing_count);
     UDE_CHECK_EQUAL_INT(0, mismatched_count);
-    UDE_CHECK(entry_count >= REUNIX_MINIMUM_IMPORTED_FILES);
+    return entry_count;
+}
+
+static void test_manifest_lists_existing_files(void)
+{
+    int total_count = verify_manifest_file(REUNIX_MANIFEST_PATH);
+    int tuhs_count = verify_manifest_file(REUNIX_TUHS_MANIFEST_PATH);
+    int x86_count = verify_manifest_file(REUNIX_V7X86_MANIFEST_PATH);
+
+    UDE_CHECK(total_count >= REUNIX_MINIMUM_IMPORTED_FILES);
+    UDE_CHECK(tuhs_count > 0);
+    UDE_CHECK(x86_count > 0);
+    UDE_CHECK_EQUAL_INT(total_count, tuhs_count + x86_count);
 }
 
 static void test_source_directories_are_marked(void)

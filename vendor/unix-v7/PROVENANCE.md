@@ -59,13 +59,22 @@ reviewable patch, and record the change in `HISTORICAL_CHANGES.md`.
 The ignored `reunix-materials/` directory still holds the upstream mirror,
 the V7/x86 port, and the boot images used for emulator testing.
 
-## V7/x86 port overlay
+## V7/x86 port separation & manifests
 
-After the V7 base import, files from Robert Nordier's V7/x86 port
+After the TUHS V7 base import, files from Robert Nordier's V7/x86 port
 (`reunix-materials/extracted/v7x86-source/source-tree/`, v7x86-0.8a) were
-overlaid on top. Only x86-port files (additions/replacements needed for the
-IA-32 port) were applied; PDP-11-only kernel configuration/assembly/drivers
-not present in V7/x86 were removed from the x86 kernel tree.
+overlaid for the IA-32 target, and PDP-11-only kernel files not present in
+V7/x86 were omitted.
 
-See `THIRD_PARTY.md` and `docs/SOURCE_LAYERS.md` for the V7/x86 port
-provenance and licensing.
+To keep TUHS Research Unix V7 and Robert Nordier's V7/x86 provenance strictly
+separated, the 1,271 historical files in `MANIFEST.sha256` are partitioned into
+two disjoint manifests (`377 + 894 = 1,271`):
+
+- `vendor/unix-v7/TUHS_V7_ONLY.sha256` — 377 files byte-for-byte identical to
+  unmodified TUHS Research Unix V7.
+- `vendor/v7x86/MANIFEST.sha256` — 894 files added (70) or modified (824) by
+  Robert Nordier's V7/x86 0.8a port, with per-file origin tags in
+  `vendor/v7x86/FILE_ORIGIN.tsv`.
+
+See `vendor/v7x86/PROVENANCE.md`, `THIRD_PARTY.md`, and `docs/SOURCE_LAYERS.md`
+for the V7/x86 port provenance and licensing.

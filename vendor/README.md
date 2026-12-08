@@ -4,8 +4,8 @@ This directory is the provenance boundary for source imported into ReUnix.
 
 ```text
 vendor/
-├── unix-v7/         provenance and checksums for the original V7 source
-├── v7x86/           pristine Robert Nordier V7/x86 port
+├── unix-v7/         provenance and checksums for the TUHS Research Unix V7 base (`TUHS_V7_ONLY.sha256`, combined `MANIFEST.sha256`)
+├── v7x86/           provenance and checksums for Robert Nordier's V7/x86 0.8a port (`MANIFEST.sha256`, `FILE_ORIGIN.tsv`)
 ├── third_party/     reviewed GUI and utility libraries with original licenses
 └── patches/         reviewable downstream patches only
 ```
