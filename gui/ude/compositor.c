@@ -38,33 +38,15 @@ static void ude_compositor_draw_window_shadow(ude_framebuffer *framebuffer, ude_
     }
 }
 
-static void ude_compositor_draw_title_button(ude_framebuffer *framebuffer, ude_rect area,
-                                             ude_wm_hit_region region, ude_color color)
+static void ude_compositor_draw_dot(ude_framebuffer *framebuffer, ude_rect area,
+                                    ude_color color)
 {
     int center_x = area.x + area.width / 2;
     int center_y = area.y + area.height / 2;
-    int half_size = area.width / 4;
 
-    switch (region) {
-    case UDE_WM_HIT_CLOSE_BUTTON:
-        for (int offset = -half_size; offset <= half_size; offset++) {
-            ude_fb_put_pixel(framebuffer, center_x + offset, center_y + offset, color);
-            ude_fb_put_pixel(framebuffer, center_x + offset, center_y - offset, color);
-        }
-        break;
-    case UDE_WM_HIT_MAXIMIZE_BUTTON:
-        ude_fb_draw_outline(framebuffer,
-                            ude_rect_make(center_x - half_size, center_y - half_size,
-                                          half_size * 2 + 1, half_size * 2 + 1),
-                            1, color);
-        break;
-    case UDE_WM_HIT_MINIMIZE_BUTTON:
-        ude_fb_draw_hline(framebuffer, center_x - half_size, center_y + half_size,
-                          half_size * 2 + 1, color);
-        break;
-    default:
-        break;
-    }
+    ude_fb_fill_rect(framebuffer, ude_rect_make(center_x - 1, center_y - 3, 3, 7), color);
+    ude_fb_fill_rect(framebuffer, ude_rect_make(center_x - 3, center_y - 1, 7, 3), color);
+    ude_fb_fill_rect(framebuffer, ude_rect_make(center_x - 2, center_y - 2, 5, 5), color);
 }
 
 static void ude_compositor_draw_resize_corner(ude_framebuffer *framebuffer, ude_window *window,
@@ -129,6 +111,18 @@ void ude_compositor_invalidate_all(ude_compositor *compositor)
     compositor->damage_count = 0;
 }
 
+void ude_compositor_set_clip(ude_compositor *compositor, ude_rect clip)
+{
+    if (compositor == NULL)
+        return;
+    if (ude_rect_is_empty(clip)) {
+        compositor->has_clip = false;
+        return;
+    }
+    compositor->clip = clip;
+    compositor->has_clip = true;
+}
+
 void ude_compositor_mark_damage(ude_compositor *compositor, ude_rect rectangle)
 {
     ude_rect screen_area;
@@ -175,6 +169,13 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
         !window->in_use)
         return;
 
+    if (compositor->has_clip) {
+        ude_rect outer = ude_rect_make(window->frame.x - 6, window->frame.y - 6,
+                                       window->frame.width + 12, window->frame.height + 12);
+        if (!ude_rects_intersect(outer, compositor->clip))
+            return;
+    }
+
     bool is_active = (window == ude_wm_active_window(compositor->windows));
 
     framebuffer = compositor->framebuffer;
@@ -207,7 +208,8 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
     }
     if (is_active) {
         ude_fb_fill_rect(framebuffer,
-                         ude_rect_make(title_area.x, title_area.y, title_area.width, 2),
+                         ude_rect_make(title_area.x, title_area.y + title_area.height - 1,
+                                       title_area.width, 1),
                          compositor->theme->accent);
     }
 
@@ -215,15 +217,12 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
     maximize_area = ude_wm_maximize_button_area(window);
     minimize_area = ude_wm_minimize_button_area(window);
 
-    ude_fb_fill_rect(framebuffer, close_area, (ude_color){239, 68, 68});
-    ude_fb_fill_rect(framebuffer, maximize_area, (ude_color){34, 197, 94});
-    ude_fb_fill_rect(framebuffer, minimize_area, (ude_color){245, 158, 11});
-    ude_compositor_draw_title_button(framebuffer, close_area, UDE_WM_HIT_CLOSE_BUTTON,
-                                     (ude_color){15, 23, 42});
-    ude_compositor_draw_title_button(framebuffer, maximize_area, UDE_WM_HIT_MAXIMIZE_BUTTON,
-                                     (ude_color){15, 23, 42});
-    ude_compositor_draw_title_button(framebuffer, minimize_area, UDE_WM_HIT_MINIMIZE_BUTTON,
-                                     (ude_color){15, 23, 42});
+    ude_compositor_draw_dot(framebuffer, minimize_area,
+                            is_active ? (ude_color){245, 158, 11} : (ude_color){120, 128, 138});
+    ude_compositor_draw_dot(framebuffer, maximize_area,
+                            is_active ? (ude_color){34, 197, 94} : (ude_color){120, 128, 138});
+    ude_compositor_draw_dot(framebuffer, close_area,
+                            is_active ? (ude_color){239, 68, 68} : (ude_color){120, 128, 138});
 
     content_area = ude_wm_window_content_area(window);
     ude_fb_fill_rect(framebuffer, content_area, compositor->theme->window_background);
@@ -242,8 +241,15 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
 
         memcpy(clipped_title, window->title, (size_t)maximum_characters);
         clipped_title[maximum_characters] = '\0';
-        ude_fb_draw_text(framebuffer, title_area.x + 8, text_y, clipped_title, title_text_color,
-                         title_scale, title_area);
+        {
+            int text_width = ude_font_text_width(clipped_title, title_scale);
+            int text_x = title_area.x + 8 + (available_width - text_width) / 2;
+            if (text_x < title_area.x + 8) {
+                text_x = title_area.x + 8;
+            }
+            ude_fb_draw_text(framebuffer, text_x, text_y, clipped_title, title_text_color,
+                             title_scale, title_area);
+        }
     }
 
     if (window->draw != NULL)

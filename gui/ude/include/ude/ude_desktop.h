@@ -85,6 +85,8 @@ typedef struct ude_desktop {
     bool dirty_full;
     bool has_dirty_rect;
     ude_rect dirty_rect;
+    bool frame_partial;
+    ude_rect frame_dirty_rect;
     bool session_ready;
     char trash_directory[256];
     int pointer_x;

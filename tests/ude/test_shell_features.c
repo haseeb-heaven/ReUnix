@@ -460,18 +460,15 @@ void ude_test_shell_features(void)
             UDE_CHECK(nk_win != NULL);
             ude_desktop_render(&icon_desktop);
 
-            /* Trigger minimize animation via titlebar minimize button and tick to completion */
+            /* Trigger minimize via titlebar minimize button; it applies immediately */
             {
                 ude_rect min_btn = ude_wm_minimize_button_area(nk_win);
                 ude_event min_ev = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN,
                                                         min_btn.x + 2, min_btn.y + 2,
                                                         UDE_MOUSE_BUTTON_LEFT);
                 UDE_CHECK(ude_desktop_handle_event(&icon_desktop, &min_ev));
-                UDE_CHECK(icon_desktop.anim_active);
-                for (int f = 0; f < 10 && icon_desktop.anim_active; f++) {
-                    ude_desktop_tick(&icon_desktop);
-                }
                 UDE_CHECK(!icon_desktop.anim_active);
+                UDE_CHECK(nk_win->state == UDE_WINDOW_STATE_MINIMIZED);
             }
         }
 

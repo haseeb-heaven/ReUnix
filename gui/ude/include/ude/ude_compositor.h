@@ -28,6 +28,8 @@ typedef struct ude_compositor {
     void *background_context;
     ude_compositor_overlay_function draw_overlay;
     void *overlay_context;
+    ude_rect clip;
+    bool has_clip;
 } ude_compositor;
 
 void ude_compositor_init(ude_compositor *compositor, ude_framebuffer *framebuffer,
@@ -38,7 +40,7 @@ void ude_compositor_set_background(ude_compositor *compositor,
 void ude_compositor_set_overlay(ude_compositor *compositor,
                                 ude_compositor_overlay_function draw_overlay, void *context);
 void ude_compositor_invalidate_all(ude_compositor *compositor);
-void ude_compositor_mark_damage(ude_compositor *compositor, ude_rect rectangle);
+void ude_compositor_set_clip(ude_compositor *compositor, ude_rect clip);void ude_compositor_mark_damage(ude_compositor *compositor, ude_rect rectangle);
 int ude_compositor_damage_count(const ude_compositor *compositor);
 void ude_compositor_render(ude_compositor *compositor);
 void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *window);

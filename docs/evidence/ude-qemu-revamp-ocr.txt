@@ -1,0 +1,16 @@
+Runtime evidence for the visual revamp: ReUnix 0.0.2 IA-32 image booted in
+QEMU (qemu-system-i386, -M pc -m 32M, VGA 1280x720x32). Text decoded from the
+guest framebuffer at 0xFD000000 using UDE's own 5x7 font.
+
+  ReUnix                          root             20:21:30     top panel
+  Unix - Terminal                                             active window
+  root / System                                               clock widget
+  Memory 2%                                                   system widget
+  Workspace / Windows 2 WS
+  Search apps and files..                                     search widget
+  ReUnix Launcher  root                                       launcher header
+  Terminal   Files   Editor   Settings                         launcher grid
+  Apps Term Files Edit Prefs                                  dock
+  Unix - Files   Unix - Terminal   Search   Quick              dock window list
+
+Screenshot: ude-qemu-revamp.png (QEMU screendump).
