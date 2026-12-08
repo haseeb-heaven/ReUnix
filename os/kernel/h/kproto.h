@@ -238,6 +238,11 @@ void fdintr(void);
 void hdintr(void);
 void cdintr(void);
 
+/* ReUnix kernel security helpers (os/kernel/sys/sys4.c) */
+void reunix_protect_init(void);
+struct inode;
+int reunix_inode_protected(struct inode *ip);
+
 /* ReUnix hardware drivers (os/kernel/reunix/) */
 int fbopen(dev_t dev, int flag);
 int fbclose(dev_t dev, int flag);

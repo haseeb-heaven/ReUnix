@@ -1,0 +1,138 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+/* Clean-room C11 implementation of tail(1), V10-compatible -n/-N options. */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TAIL_MIN_CAPACITY 4096L
+#define TAIL_MAX_CAPACITY 32768L
+#define TAIL_BYTES_PER_LINE 512L
+
+static int tail_stream(FILE *fp, long lines)
+{
+    long capacity;
+    char *buffer;
+    size_t head = 0;
+    size_t length = 0;
+    long newlines = 0;
+    int ch;
+
+    if (lines <= 0) {
+        return 0;
+    }
+    capacity = (lines > 64L ? 64L : lines) * TAIL_BYTES_PER_LINE;
+    if (capacity < TAIL_MIN_CAPACITY) {
+        capacity = TAIL_MIN_CAPACITY;
+    }
+    if (capacity > TAIL_MAX_CAPACITY) {
+        capacity = TAIL_MAX_CAPACITY;
+    }
+    buffer = (char *)malloc((size_t)capacity);
+    if (buffer == NULL) {
+        return 1;
+    }
+
+    while ((ch = fgetc(fp)) != EOF) {
+        if (length == (size_t)capacity) {
+            size_t dropped = 0;
+            while (dropped < length && buffer[(head + dropped) % (size_t)capacity] != '\n') {
+                dropped++;
+            }
+            if (dropped < length) {
+                dropped++;
+                newlines--;
+            }
+            if (dropped == 0) {
+                dropped = 1;
+            }
+            head = (head + dropped) % (size_t)capacity;
+            length -= dropped;
+        }
+        buffer[(head + length) % (size_t)capacity] = (char)ch;
+        length++;
+        if (ch == '\n') {
+            newlines++;
+        }
+    }
+
+    if (length > 0 && buffer[(head + length - 1) % (size_t)capacity] != '\n') {
+        newlines++;
+    }
+    while (newlines > lines && length > 0) {
+        if (buffer[head] == '\n') {
+            newlines--;
+        }
+        head = (head + 1) % (size_t)capacity;
+        length--;
+    }
+    while (length > 0) {
+        putchar(buffer[head]);
+        head = (head + 1) % (size_t)capacity;
+        length--;
+    }
+
+    free(buffer);
+    return ferror(fp) ? 1 : 0;
+}
+
+int main(int argc, char **argv)
+{
+    long lines = 10;
+    int argi = 1;
+    int status = 0;
+    int file_count;
+
+    while (argi < argc && argv[argi][0] == '-' && argv[argi][1] != '\0') {
+        if (strcmp(argv[argi], "--") == 0) {
+            argi++;
+            break;
+        }
+        if (strcmp(argv[argi], "-n") == 0) {
+            if (argi + 1 >= argc) {
+                fprintf(stderr, "tail: option requires an argument -- n\n");
+                return 1;
+            }
+            lines = (long)atoi(argv[++argi]);
+            argi++;
+        } else if (argv[argi][1] >= '0' && argv[argi][1] <= '9') {
+            lines = (long)atoi(argv[argi] + 1);
+            argi++;
+        } else if (argv[argi][1] == 'n' && argv[argi][2] >= '0' && argv[argi][2] <= '9') {
+            lines = (long)atoi(argv[argi] + 2);
+            argi++;
+        } else {
+            fprintf(stderr, "tail: invalid option %s\n", argv[argi]);
+            return 1;
+        }
+    }
+
+    if (lines < 0) {
+        fprintf(stderr, "tail: illegal line count\n");
+        return 1;
+    }
+
+    file_count = argc - argi;
+    if (file_count <= 0) {
+        return tail_stream(stdin, lines);
+    }
+
+    for (int i = argi; i < argc; i++) {
+        FILE *fp = (strcmp(argv[i], "-") == 0) ? stdin : fopen(argv[i], "r");
+        if (fp == NULL) {
+            fprintf(stderr, "tail: cannot open %s\n", argv[i]);
+            status = 1;
+            continue;
+        }
+        if (file_count > 1) {
+            printf("%s==> %s <==\n", i > argi ? "\n" : "", argv[i]);
+        }
+        if (tail_stream(fp, lines) != 0) {
+            status = 1;
+        }
+        if (fp != stdin) {
+            fclose(fp);
+        }
+    }
+    return status;
+}

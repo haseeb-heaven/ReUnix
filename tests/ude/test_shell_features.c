@@ -15,7 +15,7 @@
 #endif
 
 static int g_games_cli_called = 0;
-static char g_games_cli_arg[64] = {0};
+static char g_games_cli_arg[128] = {0};
 
 static bool test_games_cli_cb(void *context, int action_id, const char *argument)
 {
@@ -408,7 +408,8 @@ void ude_test_shell_features(void)
                 UDE_CHECK(games_win->handle_event(games_win, &cli_click,
                                                   games_win->application_context));
                 UDE_CHECK_EQUAL_INT(1, g_games_cli_called);
-                UDE_CHECK(strcmp("/usr/games/arithmetic", g_games_cli_arg) == 0);
+                UDE_CHECK(strcmp("/usr/games/arithmetic||echo 'not installed; use GUI'",
+                                 g_games_cli_arg) == 0);
             }
         }
 

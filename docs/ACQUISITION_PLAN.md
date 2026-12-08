@@ -9,7 +9,8 @@ This document turns the links in `REUNIX.MD` into a controlled acquisition proce
 | V7/x86 source archive | <https://www.nordier.com/v7x86/v7x86-0.8a-all.tar.xz> | `reunix-materials/upstream/v7x86-0.8a-all.tar.xz` | `05236c3635af5cdf1e70bc97b466964fa727e434dd4b80b97d3d85aae84329a7` |
 | V7/x86 reference VM | <https://www.nordier.com/v7x86/releases/v7x86-0.8a-vm.zip> | `reunix-materials/upstream/v7x86-0.8a-vm.zip` | `2813bdab1def102a268576c681313cefc423b5b0db45926d34ce3ae7c29c7b43` |
 | V7 source browser | <https://www.tuhs.org/cgi-bin/utree.pl?file=V7> | `reunix-materials/upstream/v7-reference.html` | `0600eac50d4b9ccb5bfcfaf925a1e44c0cb6aa8b01870069a131ec7b11141e9e` |
-| Nuklear | <https://github.com/Immediate-Mode-UI/Nuklear> | `reunix-materials/third_party/nuklear` | shallow clone; pin commit before use |
+| Research Unix V10 source | <https://github.com/Alhadis/Research-Unix-v10> | `reunix-materials/upstream/research-unix-v10` (fetch with `tools/fetch-v10-source.sh`) | pinned commit `59b9cdae24725c9832d4ff615cf22507d26796f3`; 134 MB `v10/` tree, licensing uncertain, not redistributed |
+| Nuklear | <https://github.com/Immediate-Mode-UI/Nuklear> | `vendor/third_party/nuklear` (tracked: `nuklear.h`, `LICENSE`, `PROVENANCE.md`) | pinned at commit `4a6686d7460b1d2d5c4aae0c1e5d5e4c80c82f87`; `nuklear.h` SHA-256 `6c3324b001c13910a46d9b651bc44781cf515c39a4c92b70f587d965060d8eac` |
 | stb | <https://github.com/nothings/stb> | `reunix-materials/third_party/stb` | shallow clone; pin commit before use |
 | uthash | <https://github.com/troydhanson/uthash> | `reunix-materials/third_party/uthash` | shallow clone; pin commit before use |
 

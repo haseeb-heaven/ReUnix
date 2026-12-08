@@ -220,6 +220,11 @@ void link(void)
 		return;
 	if((ip->i_mode&IFMT)==IFDIR && !suser())
 		goto out;
+	/* ReUnix: do not create aliases of protected system objects (#54). */
+	if (reunix_inode_protected(ip)) {
+		u.u_error = EPERM;
+		goto out;
+	}
 	/*
 	 * Unlock to avoid possibly hanging the namei.
 	 * Sadly, this means races. (Suppose someone

@@ -23,6 +23,7 @@ void umonitor_init(umon_context *ctx, const char *active_user)
 
     ctx->active_tab = UMON_TAB_OVERVIEW;
     ctx->selected_proc_index = -1;
+    ctx->selected_proc_pid = -1;
     ctx->caller_uid = umon_backend_caller_uid();
     snprintf(ctx->active_user, sizeof(ctx->active_user), "%s",
              (active_user != NULL && active_user[0] != '\0') ? active_user : "root");
@@ -45,6 +46,19 @@ bool umonitor_sample(umon_context *ctx, uint64_t now_ms, bool force)
     umon_cpu_update(&ctx->cpu, dt_ms);
     umon_memory_update(&ctx->memory);
     umon_process_update(&ctx->processes);
+    if (ctx->selected_proc_pid >= 0) {
+        bool found = false;
+        for (int i = 0; i < ctx->processes.count; i++) {
+            if (ctx->processes.items[i].pid == ctx->selected_proc_pid) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            ctx->selected_proc_index = -1;
+            ctx->selected_proc_pid = -1;
+        }
+    }
     umon_storage_update(&ctx->storage, dt_ms);
     umon_network_update(&ctx->network, dt_ms);
     umon_system_info_update(&ctx->sys_info);

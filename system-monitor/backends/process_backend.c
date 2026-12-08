@@ -63,6 +63,7 @@ bool umon_backend_read_processes(umon_proc_info *out_items, int max_items, int *
         dst->threads_available = false;
         dst->threads = 1;
         dst->start_time = src->time;
+        dst->is_kernel = (src->flags & 0x02) != 0; /* SSYS: scheduling/kernel proc */
         snprintf(dst->user_name, sizeof(dst->user_name), "%s",
                  src->uid == 0 ? "root" : "user");
         snprintf(dst->name, sizeof(dst->name), "%s", src->name);
@@ -128,6 +129,7 @@ bool umon_backend_read_processes(umon_proc_info *out_items, int max_items, int *
                     dst->threads_available = false;
                     dst->threads = 1;
                     dst->start_time = (uint32_t)buf[i].kp_proc.p_starttime.tv_sec;
+                    dst->is_kernel = (dst->pid == 0);
                     snprintf(dst->user_name, sizeof(dst->user_name), "%s",
                              dst->uid == 0 ? "root" : "user");
                     snprintf(dst->name, sizeof(dst->name), "%s", buf[i].kp_proc.p_comm);
@@ -147,6 +149,7 @@ bool umon_backend_read_processes(umon_proc_info *out_items, int max_items, int *
     out_items[0].state_char = 'R';
     out_items[0].threads_available = false;
     out_items[0].threads = 1;
+    out_items[0].is_kernel = false;
     snprintf(out_items[0].user_name, sizeof(out_items[0].user_name), "%s",
              out_items[0].uid == 0 ? "root" : "user");
     snprintf(out_items[0].name, sizeof(out_items[0].name), "ude-host");

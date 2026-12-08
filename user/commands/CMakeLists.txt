@@ -4,13 +4,20 @@ set(REUNIX_V10_SINGLE_COMMANDS
     cut
     paste
     head
+    tail
     fold
+    expand
+    unexpand
     fmt
     xargs
     dirname
     printenv
     strings
     seq
+    printf
+    id
+    groups
+    vmstat
     cpio
 )
 

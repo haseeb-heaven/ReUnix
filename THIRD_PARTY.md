@@ -21,6 +21,16 @@ The import maps every directory to its V7 source path and records exact upstream
 
 The original copyright and licensing notices are preserved verbatim inside the imported files. No historical file has been modified during the import; the only files that are not original V7 code are the four `NOTICE.md` markers.
 
+## Vendored third-party libraries
+
+These are tracked in `vendor/third_party/` so a clean checkout builds without a separate download. Each keeps its upstream license verbatim.
+
+| Library | Version | License | Used for |
+|---|---|---|---|
+| Nuklear | commit `4a6686d7460b1d2d5c4aae0c1e5d5e4c80c82f87` | MIT or public domain (upstream dual license) | Immediate-mode widgets in selected UDE overlays |
+
+Nuklear provenance and checksums are recorded in `vendor/third_party/nuklear/PROVENANCE.md`.
+
 ## New ReUnix code
 
 New code in this repository is MIT-licensed unless a file says otherwise. The MIT license does not alter historical or third-party terms.

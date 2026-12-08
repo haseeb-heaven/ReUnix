@@ -28,7 +28,13 @@ compile_commands.json
 # Local upstream downloads and cloned dependency worktrees are recorded in
 # docs/ACQUISITION_PLAN.md and are not part of the bootstrap commit.
 vendor/upstream/*
-vendor/third_party/*
+# Third-party clones stay local; reviewed vendored files are tracked explicitly.
+vendor/third_party/stb/
+vendor/third_party/uthash/
+vendor/third_party/nuklear/*
+!vendor/third_party/nuklear/nuklear.h
+!vendor/third_party/nuklear/LICENSE
+!vendor/third_party/nuklear/PROVENANCE.md
 
 # Complete local bring-up materials; tracked manifest lives in docs.
 reunix-materials/

@@ -55,12 +55,14 @@ int main(void)
     assert(!umon_process_can_terminate(&list.items[2], 1000, false, reason, sizeof(reason)));
     assert(umon_process_can_terminate(&list.items[1], 1000, false, reason, sizeof(reason)));
 
-    /* Session processes (parent init) and zombies are protected */
+    /* Kernel processes and zombies are protected; ordinary children of init are not */
     {
         umon_proc_info p = list.items[1];
         p.ppid = 1;
+        assert(umon_process_can_terminate(&p, 1000, true, reason, sizeof(reason)));
+        p.is_kernel = true;
         assert(!umon_process_can_terminate(&p, 1000, true, reason, sizeof(reason)));
-        p.ppid = 5;
+        p.is_kernel = false;
         p.state_char = 'Z';
         assert(!umon_process_can_terminate(&p, 1000, true, reason, sizeof(reason)));
     }

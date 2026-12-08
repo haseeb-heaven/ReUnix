@@ -10,7 +10,7 @@ The ignored `reunix-materials/` directory is the local bring-up kit for building
 | V7/x86 reference VM | <https://www.nordier.com/v7x86/releases/v7x86-0.8a-vm.zip> | `reunix-materials/upstream/v7x86-0.8a-vm.zip` |
 | V7 source browser snapshot | <https://www.tuhs.org/cgi-bin/utree.pl?file=V7> | `reunix-materials/upstream/v7-reference.html` |
 | Original V7 source mirror | <https://github.com/calmsacibis995/v7-src> | `reunix-materials/upstream/original-v7-v7-src/` at commit `c791eee8388f2b1c272ad838f017ef50f3a56e3d`; repository metadata reports no SPDX license |
-| Nuklear | <https://github.com/Immediate-Mode-UI/Nuklear> | `reunix-materials/third_party/nuklear/` |
+| Nuklear | <https://github.com/Immediate-Mode-UI/Nuklear> | vendored in `vendor/third_party/nuklear/` at commit `4a6686d7460b1d2d5c4aae0c1e5d5e4c80c82f87`; local clone at `reunix-materials/third_party/nuklear/` is optional |
 | stb | <https://github.com/nothings/stb> | `reunix-materials/third_party/stb/` |
 | uthash | <https://github.com/troydhanson/uthash> | `reunix-materials/third_party/uthash/` |
 | microui | <https://github.com/rxi/microui> | `reunix-materials/third_party/microui/` at commit `0850aba860959c3e75fb3e97120ca92957f9d057` |

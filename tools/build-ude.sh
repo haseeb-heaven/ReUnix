@@ -22,7 +22,7 @@ fi
 
 mkdir -p "${OBJ_DIR}"
 
-CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra -DREUNIX_V7_TARGET -I${ROOT_DIR}/os/user/include -I${ROOT_DIR}/gui/ude/include -I${ROOT_DIR}/system-monitor/include -I${ROOT_DIR}/include -I${ROOT_DIR}/reunix-materials/third_party/nuklear -DUDE_NUKLEAR_AVAILABLE -Wno-gnu-offsetof-extensions -Wno-incompatible-pointer-types-discards-qualifiers -Wno-unused-function -Wno-unused-but-set-variable"
+CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra -DREUNIX_V7_TARGET -I${ROOT_DIR}/os/user/include -I${ROOT_DIR}/gui/ude/include -I${ROOT_DIR}/system-monitor/include -I${ROOT_DIR}/include -I${ROOT_DIR}/vendor/third_party/nuklear -DUDE_NUKLEAR_AVAILABLE -Wno-gnu-offsetof-extensions -Wno-incompatible-pointer-types-discards-qualifiers -Wno-unused-function -Wno-unused-but-set-variable"
 
 AS_SRCS="
 os/user/v7_crt0.S
@@ -107,7 +107,7 @@ for cmd in clear uname; do
     ls -la "${OUT_DIR}/${cmd}"
 done
 
-for cmd in cut paste head fold fmt xargs dirname printenv strings seq cpio; do
+for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat cpio; do
     cmd_obj="${OBJ_DIR}/user_commands_${cmd}.c.o"
     ${CC} ${CFLAGS} -c "${ROOT_DIR}/user/commands/${cmd}.c" -o "${cmd_obj}"
     ${LD} -m elf_i386 -T "${ROOT_DIR}/os/user/linker.ld" -o "${OUT_DIR}/${cmd}.elf" ${RUNTIME_OBJS} "${cmd_obj}"

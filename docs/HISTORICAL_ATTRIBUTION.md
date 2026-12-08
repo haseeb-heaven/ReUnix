@@ -2,6 +2,17 @@
 
 ReUnix preserves the original Research Unix lineage and its original userland. The canonical attribution record is the preserved upstream source and license material, not a newly inserted signature in historical files.
 
+## Lineage policy
+
+ReUnix's Unix lineage is exclusively Bell Labs / AT&T Unix:
+
+- **Research Unix** from Bell Labs (Unix V7 is the preserved foundation; selected V10 userland material is the modernization source).
+- **Unix System III, System IV and System V** material only where its provenance is recorded and reviewed.
+
+No code from another Unix-like operating system (Linux, BSD, macOS/XNU, Solaris, AIX, Plan 9, or similar) is imported into the ReUnix kernel, userland, shell or desktop. Host-side developer tooling and tests may run on the developer's operating system, but that tooling is not part of ReUnix and is not shipped in the image.
+
+Third-party non-OS libraries used by UDE (currently Nuklear) are GUI-only and are recorded with their upstream licenses in `THIRD_PARTY.md` and `vendor/third_party/`.
+
 ## Historical authors
 
 - Dennis M. Ritchie — co-creator of Unix and the C language.

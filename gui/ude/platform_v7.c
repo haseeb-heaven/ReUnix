@@ -408,18 +408,35 @@ bool ude_platform_remove_directory(const char *path, char *error, size_t error_c
 bool ude_platform_rename_path(const char *from_path, const char *to_path, char *error,
                          size_t error_capacity)
 {
+    struct v7_stat from_stat;
+    struct v7_stat to_stat;
+    bool from_is_directory = false;
+
     if (from_path == NULL || to_path == NULL || from_path[0] == '\0' || to_path[0] == '\0') {
         set_error_message(error, error_capacity, "invalid rename path");
         return false;
     }
-    (void)v7_unlink(to_path);
+    if (v7_stat(from_path, &from_stat) == 0) {
+        from_is_directory = (from_stat.st_mode & V7_S_IFMT) == V7_S_IFDIR;
+    }
+    /* V7 has no rename(2): never remove an existing destination before the
+     * replacement is known to succeed (issue #54 phase 4). */
+    if (v7_stat(to_path, &to_stat) == 0) {
+        set_error_message(error, error_capacity, "destination exists");
+        return false;
+    }
     if (v7_link(from_path, to_path) == 0) {
         if (v7_unlink(from_path) == 0) {
             return true;
         }
         (void)v7_unlink(to_path);
     }
+    if (from_is_directory) {
+        set_error_message(error, error_capacity, "cannot move directory here");
+        return false;
+    }
     if (!ude_platform_copy_file(from_path, to_path, error, error_capacity)) {
+        (void)v7_unlink(to_path);
         return false;
     }
     if (v7_unlink(from_path) < 0) {

@@ -27,6 +27,7 @@ typedef struct umon_proc_info {
     bool threads_available;
     uint16_t threads;
     uint32_t start_time;
+    bool is_kernel;
     char user_name[16];
     char name[32];
 } umon_proc_info;

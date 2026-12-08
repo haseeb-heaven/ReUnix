@@ -49,6 +49,7 @@ typedef struct umon_context {
 
     umon_tab active_tab;
     int selected_proc_index;
+    int32_t selected_proc_pid;
     int proc_scroll;
     char proc_filter[32];
     char status_banner[80];

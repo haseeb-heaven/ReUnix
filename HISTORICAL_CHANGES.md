@@ -51,13 +51,19 @@ For every changed historical file, record:
 - Downstream image artifact: `build-x86/boot` installed as `/boot` in `build-x86/reunix-0.0.2-x86.img`.
 - Change: Replaced `getchar()`'s blocking `int $0x16` wait (`30 e4 cd 16`) at offset `0x31` with `mov $0x000a, %ax; ret` (`b8 0a 00 c3`) so `/boot` automatically loads default `hd(0,0)unix` without pausing for Enter.
 
-## Protected root entries in `unlink` (`os/kernel/sys/sys4.c`) — issue #54 phase 3
+## Protected entries and directories in `unlink` (`os/kernel/sys/sys4.c`) — issue #54 phase 3
 
 - Upstream: `unlink()` in V7 `sys4.c`; pristine `kernel/` untouched.
-- Change: added `reunix_protected_entry()`; `unlink` now returns `EPERM` for a filesystem root inode and for `/bin /etc /dev /usr /lib /tmp /unix /boot` directly under the root, even for root. All other V7 semantics preserved.
-- Tests: kernel compile only; not yet booted in QEMU, so unverified at runtime. Other #54 phases not started.
+- Change: added `reunix_dent_is()`, `reunix_dir_nonempty()` and `reunix_protected_entry()`. `unlink` now returns `EPERM` for a filesystem root inode, for `.`/`..`, and for `/bin /etc /dev /usr /lib /tmp /unix /boot /kernel` directly under the root, even for root. It returns `EEXIST` when anyone, including root, tries to unlink a non-empty directory. `unlink("/")` still returns `ENOENT` from `namei()` before an inode is resolved. All other V7 semantics preserved.
+- Tests: QEMU i386 boot with a serial shell and a guest test binary. Results: non-empty directory `EEXIST`; `/etc` `EPERM`; `unlink("..")` `EPERM`; `unlink(".")` `EPERM`. Other #54 phases not started.
 
 ## `kill` guard for swapper/init/zombie slots (`os/kernel/sys/sys4.c`) — End Proc crash fix
 
-- Change: `kill()` returns `EPERM` instead of signalling `proc[0]`, `proc[1]`, `SZOMB` or `SIDL` slots. UMonitor `End Proc` additionally refuses processes whose parent is init (session/login), zombies and idle slots. Other V7 semantics preserved.
+- Change: `kill()` returns `EPERM` instead of signalling `proc[0]`, `proc[1]`, any `SSYS` kernel process, `SZOMB` or `SIDL` slots. UMonitor `End Proc` protects PID 0/1, kernel (`SSYS`) processes, zombies, idle slots and the caller; ordinary children of `init` can be terminated.
 - Tests: builds and CTest only; crash not reproduced in QEMU, root cause assumed, unverified at runtime.
+
+## Protected system inodes (`os/kernel/sys/sys4.c`, `main.c`, `sys2.c`) — issue #54 phase 3/5
+
+- Upstream: V7 `unlink`, `chmod`, `chown`, `link`; pristine `kernel/` untouched.
+- Change: at boot, `reunix_protect_init()` resolves the inodes of `/bin /etc /dev /usr /lib /unix /boot /kernel`, `/etc/passwd` and `/etc/group` (`/tmp` stays protected by name only, so `mkdir` can link `..` to it). `unlink` refuses those inodes and entries inside `/bin`, `/dev`, `/boot`; `chmod`, `chown` and `link` refuse protected inodes. Existing permission checks are unchanged.
+- Tests: QEMU guest binary. `chmod`/`chown` on `/etc` and `/etc/passwd` return `EPERM`, while `/tmp` entries are allowed; unlink of `/etc/passwd`, `/etc/group`, `/unix`, `/dev/fb0` and `/bin/clear` returns `EPERM`.

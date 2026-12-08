@@ -72,7 +72,7 @@ void umon_ui_draw_processes(ude_framebuffer *fb, ude_rect area, const umon_conte
         const umon_proc_info *p = &ctx->processes.items[idx];
         ude_rect row = ude_rect_make(area.x + 10, y, area.width - 20, 15);
         char line[96];
-        if (idx == ctx->selected_proc_index) {
+        if (p->pid == ctx->selected_proc_pid) {
             ude_fb_fill_rect(fb, row, (ude_color){44, 118, 178});
         } else if ((r & 1) == 0) {
             ude_fb_fill_rect(fb, row, (ude_color){26, 30, 38});
@@ -142,13 +142,17 @@ bool umon_ui_handle_processes_event(ude_rect area, const ude_event *ev, umon_con
             return true;
         }
         if (pt_in(x, y, proc_end_rect(area))) {
-            const umon_proc_info *sel = (ctx->selected_proc_index >= 0 &&
-                                         ctx->selected_proc_index < ctx->processes.count)
-                                            ? &ctx->processes.items[ctx->selected_proc_index]
-                                            : NULL;
+            const umon_proc_info *sel = NULL;
+            for (int si = 0; si < ctx->processes.count; si++) {
+                if (ctx->processes.items[si].pid == ctx->selected_proc_pid) {
+                    sel = &ctx->processes.items[si];
+                    break;
+                }
+            }
             umon_process_terminate(sel, ctx->caller_uid, ctx->caller_is_admin,
                                    ctx->status_banner, sizeof(ctx->status_banner));
             ctx->selected_proc_index = -1;
+            ctx->selected_proc_pid = -1;
             umon_process_update(&ctx->processes);
             return true;
         }
@@ -159,6 +163,7 @@ bool umon_ui_handle_processes_event(ude_rect area, const ude_event *ev, umon_con
             ude_rect row = ude_rect_make(area.x + 10, ry, area.width - 20, 15);
             if (pt_in(x, y, row)) {
                 ctx->selected_proc_index = filtered[r];
+                ctx->selected_proc_pid = ctx->processes.items[filtered[r]].pid;
                 ctx->status_banner[0] = '\0';
                 return true;
             }

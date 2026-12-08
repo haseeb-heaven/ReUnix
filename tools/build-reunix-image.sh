@@ -43,7 +43,7 @@ fi
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/ude" /bin/ude 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/clear" /bin/clear 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/uname" /bin/uname 0755
-for cmd in cut paste head fold fmt xargs dirname printenv strings seq cpio compress; do
+for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat cpio compress; do
     "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/${cmd}" "/bin/${cmd}" 0755
 done
 
@@ -59,7 +59,7 @@ UDE Desktop Environment & IA-32 drivers by the ReUnix project.
 EOF
 
 cat > "${PROFILE_TMP}" << 'EOF'
-PATH=/bin:/usr/bin
+PATH=/usr/bin:/bin
 export PATH
 /etc/mount /dev/hd0e /usr >/dev/null 2>&1
 /etc/update
@@ -68,7 +68,7 @@ echo "Starting ReUnix UDE Desktop..." >/dev/console
 EOF
 
 cat > "${RC_TMP}" << 'EOF'
-PATH=/bin:/usr/bin
+PATH=/usr/bin:/bin
 echo "Refer to the file COPYRIGHT either in the root directory
 or at www.nordier.com/v7x86 for the copyright status of
 the components of this distribution." >/dev/console

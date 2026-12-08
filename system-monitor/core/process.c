@@ -129,9 +129,9 @@ bool umon_process_can_terminate(const umon_proc_info *proc, int32_t caller_uid,
         }
         return false;
     }
-    if (proc->ppid <= 1 || proc->state_char == 'Z' || proc->state_char == 'I') {
+    if (proc->is_kernel || proc->state_char == 'Z' || proc->state_char == 'I') {
         if (reason != NULL && reason_cap > 0) {
-            snprintf(reason, (size_t)reason_cap, "Protected system/session process (PID %d)",
+            snprintf(reason, (size_t)reason_cap, "Protected kernel process (PID %d)",
                      (int)proc->pid);
         }
         return false;

@@ -289,7 +289,7 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
         reunix_u32 free_pages = 0U;
         int saved_ipl = spl7();
 
-        for (int i = 0; i < CMAPSIZ && coremap[i].m_size != 0U; i++) {
+        for (int i = 0; i < CMAPSIZ; i++) {
             free_pages += coremap[i].m_size;
         }
         splx(saved_ipl);
@@ -340,10 +340,6 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
         reunix_u32 run_p = 0U;
         int saved_ipl;
 
-        if (fb_boot_time == 0U && time > 0) {
-            fb_boot_time = (reunix_u32)time;
-        }
-
         for (int i = 0; i < 8; i++) {
             user_t += (reunix_u32)dk_time[i];
             nice_t += (reunix_u32)dk_time[8 + i];
@@ -373,10 +369,10 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
             cstat.disk_transfers[i] = (reunix_u32)dk_numb[i];
             cstat.disk_words[i] = (reunix_u32)dk_wds[i];
         }
-        cstat.boot_time = fb_boot_time;
-        cstat.uptime_seconds = ((reunix_u32)time >= fb_boot_time && fb_boot_time > 0U)
-                                   ? ((reunix_u32)time - fb_boot_time)
-                                   : 0U;
+        cstat.uptime_seconds = (reunix_u32)(lbolt / HZ);
+        cstat.boot_time = ((reunix_u32)time >= cstat.uptime_seconds)
+                              ? (reunix_u32)time - cstat.uptime_seconds
+                              : 0U;
         cstat.hz = (reunix_u32)HZ;
         cstat.swap_total_blocks = (reunix_u32)nswap;
         cstat.swap_free_blocks = swap_free;
@@ -423,10 +419,12 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
                     pname = "swapper";
                 } else if (p->p_pid == 1) {
                     pname = "init";
+                } else if (p->p_stat == SIDL) {
+                    pname = "idle";
                 } else if (p->p_pid == u.u_procp->p_pid) {
                     pname = "ude";
                 } else {
-                    pname = "kernel";
+                    pname = "proc";
                 }
                 for (j = 0; j < 15 && pname[j] != '\0'; j++) {
                     e->name[j] = pname[j];

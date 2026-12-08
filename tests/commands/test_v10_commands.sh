@@ -23,12 +23,44 @@ fi
 [ "$("${BIN_DIR}/seq" 1 5 | "${BIN_DIR}/head" -n 3 | tr '\n' ',')" = "1,2,3," ]
 [ "$("${BIN_DIR}/seq" -s ":" 3 2 7)" = "3:5:7" ]
 
+# 3b. tail
+[ "$("${BIN_DIR}/seq" 1 20 | "${BIN_DIR}/tail" -n 3 | tr '\n' ',')" = "18,19,20," ]
+[ "$("${BIN_DIR}/seq" 1 20 | "${BIN_DIR}/tail" -3 | tr '\n' ',')" = "18,19,20," ]
+[ "$(printf "a\nb\nc\nd\n" | "${BIN_DIR}/tail" -2)" = "c
+d" ]
+[ "$(printf "a\nb" | "${BIN_DIR}/tail" -1)" = "b" ]
+
+# 3c. printf
+[ "$("${BIN_DIR}/printf" '%s %d\n' hello 42)" = "hello 42" ]
+[ "$("${BIN_DIR}/printf" '%05d|%-4s|%x\n' 42 ab 255)" = "00042|ab  |ff" ]
+[ "$("${BIN_DIR}/printf" 'a\tb\n' | wc -c | tr -d ' ')" = "4" ]
+[ "$("${BIN_DIR}/printf" '%*d\n' 5 42)" = "   42" ]
+[ "$("${BIN_DIR}/printf" '%.*s\n' 3 abcdef)" = "abc" ]
+
+# 3d. id & groups
+[ "$("${BIN_DIR}/id" -u | tr -d '\n')" = "$("${BIN_DIR}/id" -U | tr -d '\n')" ]
+"${BIN_DIR}/id" | grep -q '^uid='
+[ -n "$("${BIN_DIR}/groups")" ]
+
+# 3e. vmstat
+"${BIN_DIR}/vmstat" | grep -q 'memory'
+
 # 4. cut & paste
 printf "a:b:c\n1:2:3\n" | "${BIN_DIR}/cut" -d: -f1,3 > "${TMP_DIR}/cut.out"
 [ "$(cat "${TMP_DIR}/cut.out" | tr '\n' ';')" = "a:c;1:3;" ]
 printf "x\ny\n" > "${TMP_DIR}/p1"
 printf "1\n2\n" > "${TMP_DIR}/p2"
 [ "$("${BIN_DIR}/paste" -d: "${TMP_DIR}/p1" "${TMP_DIR}/p2" | tr '\n' ';')" = "x:1;y:2;" ]
+
+# 4b. expand & unexpand
+[ "$(printf 'a\tb\n' | "${BIN_DIR}/expand" | tr '\t' ' ')" = "a       b" ]
+[ "$(printf 'a\tb\n' | "${BIN_DIR}/expand" -4)" = "a   b" ]
+[ "$(printf 'a       b\n' | "${BIN_DIR}/unexpand" -a | tr '\t' '|')" = "a|b" ]
+[ "$(printf '        x\n' | "${BIN_DIR}/unexpand" | tr '\t' '|')" = "|x" ]
+[ "$(printf '        a\n        b\n' | "${BIN_DIR}/unexpand" | tr '\t' '|')" = "|a
+|b" ]
+long_line="$(printf '%600s' ' ' | tr ' ' 'x')"
+[ "$(printf '%s\n' "${long_line}" | "${BIN_DIR}/unexpand" -a | "${BIN_DIR}/expand")" = "${long_line}" ]
 
 # 5. fold & fmt
 [ "$(printf "abcdefghij\n" | "${BIN_DIR}/fold" -w 4 | wc -l | tr -d ' ')" = "3" ]

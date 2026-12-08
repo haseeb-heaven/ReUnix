@@ -1166,7 +1166,7 @@ static void draw_top_panel(ude_desktop *desktop, ude_framebuffer *framebuffer)
 }
 
 /*
- * Scratch buffer for Nuklear's baked font atlas (host build only).
+ * Scratch buffer for Nuklear's baked font atlas (used when UDE_NUKLEAR_AVAILABLE is defined).
  * The default font at 13px typically produces a ~256x32 atlas = 8 KiB.
  * We allocate 64 KiB to be safe. This buffer is only used when
  * UDE_NUKLEAR_AVAILABLE is defined and Nuklear is initialized.
@@ -1492,7 +1492,7 @@ static void draw_devices_window(ude_window *window, ude_framebuffer *framebuffer
     /*
      * Render the device list with Nuklear (if the Nuklear context is
      * available). Each device is a label in a scrollable list.
-     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
+     * Nuklear is enabled when UDE_NUKLEAR_AVAILABLE is defined (host and V7/x86 builds).
      */
 #if defined(UDE_NUKLEAR_AVAILABLE)
     if (desktop->nk.ctx != NULL && count > 0) {
@@ -1525,14 +1525,14 @@ static bool handle_devices_event(ude_window *window, const ude_event *event, voi
     ude_desktop *desktop = (ude_desktop *)context;
 
     (void)window;
-    (void)desktop; /* Used only when UDE_NUKLEAR_AVAILABLE is defined (host build). */
+    (void)desktop; /* Used only when UDE_NUKLEAR_AVAILABLE is defined (UDE_NUKLEAR_AVAILABLE). */
 
     /*
      * Route events to Nuklear for the devices window. Only mouse and keyboard
      * events are routed; the devices window doesn't have interactive widgets
      * yet, so this is a placeholder for future expansion.
      *
-     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
+     * Nuklear is enabled when UDE_NUKLEAR_AVAILABLE is defined (host and V7/x86 builds).
      */
 #if defined(UDE_NUKLEAR_AVAILABLE)
     if (desktop->nk.ctx != NULL &&
@@ -1573,8 +1573,7 @@ static void draw_lock_screen(ude_desktop *desktop, ude_framebuffer *framebuffer,
      * The Nuklear context is owned by the desktop; we push events before
      * laying out widgets and render after.
      *
-     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
-     * The x86 freestanding build uses the hand-rolled overlay rendering below.
+     * Nuklear is enabled when UDE_NUKLEAR_AVAILABLE is defined (host and V7/x86 builds).
      */
 #if defined(UDE_NUKLEAR_AVAILABLE)
     if (desktop->nk.ctx != NULL) {
@@ -1670,8 +1669,7 @@ static void draw_quick_settings_overlay(ude_desktop *desktop, ude_framebuffer *f
      * Render the interactive toggles with Nuklear. Each toggle is a checkbox
      * that reflects the desktop's current setting state.
      *
-     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
-     * The x86 build uses hand-rolled rendering for these toggles.
+     * Nuklear is enabled when UDE_NUKLEAR_AVAILABLE is defined (host and V7/x86 builds).
      */
 #if defined(UDE_NUKLEAR_AVAILABLE)
     if (desktop->nk.ctx != NULL) {
@@ -2026,7 +2024,7 @@ void ude_desktop_begin_login(ude_desktop *desktop, bool setup_mode)
     }
 
     /* Shut down the Nuklear overlay controller before resetting the desktop.
-     * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE). */
+     * Nuklear is enabled when UDE_NUKLEAR_AVAILABLE is defined (host and V7/x86 builds). */
 #if defined(UDE_NUKLEAR_AVAILABLE)
     ude_nuklear_shutdown(&desktop->nk);
 #endif
@@ -3388,8 +3386,7 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
          * Lock screen: route mouse and keyboard events to Nuklear for the
          * lock dialog. Shortcuts are disabled while the screen is locked.
          *
-         * Nuklear is only available in the host build (UDE_NUKLEAR_AVAILABLE).
-         * The x86 build handles Escape directly to cancel the lock screen.
+         * Nuklear is enabled when UDE_NUKLEAR_AVAILABLE is defined (host and V7/x86 builds).
          */
 #if defined(UDE_NUKLEAR_AVAILABLE)
         if (desktop->lock_active) {
@@ -3424,7 +3421,7 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
         }
 #endif
         /*
-         * Lock screen escape handling for the x86 build (no Nuklear).
+         * Lock screen escape handling when Nuklear is not compiled in.
          * Pressing Escape cancels the lock screen.
          */
         if (desktop->lock_active &&
