@@ -22,7 +22,7 @@ fi
 
 mkdir -p "${OBJ_DIR}"
 
-CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra -I${ROOT_DIR}/os/user/include -I${ROOT_DIR}/gui/ude/include -I${ROOT_DIR}/include"
+CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra -I${ROOT_DIR}/os/user/include -I${ROOT_DIR}/gui/ude/include -I${ROOT_DIR}/include -I${ROOT_DIR}/reunix-materials/third_party/nuklear -DUDE_NUKLEAR_AVAILABLE -Wno-gnu-offsetof-extensions -Wno-incompatible-pointer-types-discards-qualifiers -Wno-unused-function -Wno-unused-but-set-variable"
 
 AS_SRCS="
 os/user/v7_crt0.S
@@ -55,6 +55,7 @@ gui/ude/shortcut.c
 gui/ude/terminal.c
 gui/ude/UTerminal.c
 gui/ude/theme.c
+gui/ude/ude_nuklear.c
 gui/ude/widgets.c
 gui/ude/wm.c
 "

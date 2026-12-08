@@ -1613,12 +1613,11 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
     ude_search_init(&desktop->search_results);
     ude_widgets_init(&desktop->widgets, framebuffer->width);
 
-    /*
-     * Nuklear overlay controller is initialized separately when the first
-     * overlay is shown. For now, zero-initialize the struct and defer init
-     * to avoid early allocation failures during bring-up.
-     */
+#if defined(UDE_NUKLEAR_AVAILABLE)
+    ude_nuklear_init(&desktop->nk, framebuffer, NULL, 0);
+#else
     memset(&desktop->nk, 0, sizeof(desktop->nk));
+#endif
 
     snprintf(desktop->users[0].username, sizeof(desktop->users[0].username), "root");
     snprintf(desktop->users[0].password, sizeof(desktop->users[0].password), "root");

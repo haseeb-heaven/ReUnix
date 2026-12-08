@@ -13,28 +13,41 @@
  */
 
 #define NDEBUG
-#define NK_INCLUDE_DEFAULT_ALLOCATOR
-#define NK_INCLUDE_FONT_BAKING
-#define NK_INCLUDE_DEFAULT_FONT
+#define NK_ASSERT(expr) ((void)(expr))
 #define NK_IMPLEMENTATION
 
 #include "nuklear.h"
 #include "ude/ude_nuklear.h"
 
-#include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "ude/ude_fb.h"
+#include "ude/ude_font.h"
 
 /* ----------------------------------------------------------------------
- * Global font atlas — shared across the application lifetime.
+ * Global user font & bounded context memory — shared across host and V7.
  * ---------------------------------------------------------------------- */
 
-static struct nk_font_atlas ude_nk_atlas;
-static struct nk_font *ude_nk_font;
+static struct nk_user_font ude_nk_user_font;
+static uint8_t ude_nk_pool[16 * 1024];
+
+static float ude_nk_text_width_cb(nk_handle handle, float height, const char *text, int len)
+{
+    char buf[128];
+    int copy_len;
+
+    (void)handle;
+    (void)height;
+    if (text == NULL || len <= 0)
+        return 0.0f;
+    copy_len = len < (int)sizeof(buf) - 1 ? len : (int)sizeof(buf) - 1;
+    memcpy(buf, text, (size_t)copy_len);
+    buf[copy_len] = '\0';
+    return (float)ude_font_text_width(buf, 1);
+}
 
 /* ----------------------------------------------------------------------
  * Command-list renderer — iterates Nuklear's draw commands and emits ude_fb_*
@@ -228,11 +241,8 @@ static void ude_nk_render_commands(ude_nuklear *nk, ude_rect region)
 bool ude_nuklear_init(ude_nuklear *nk, ude_framebuffer *framebuffer,
                        void *font_memory, size_t font_memory_capacity)
 {
-    struct nk_font_atlas *atlas;
-    struct nk_font *font;
-    void *baked;
-    int baked_w, baked_h;
-    size_t needed;
+    (void)font_memory;
+    (void)font_memory_capacity;
 
     if (nk == NULL || framebuffer == NULL)
         return false;
@@ -242,57 +252,20 @@ bool ude_nuklear_init(ude_nuklear *nk, ude_framebuffer *framebuffer,
     nk->fb_width = framebuffer->width;
     nk->fb_height = framebuffer->height;
 
-    atlas = &ude_nk_atlas;
-    nk_font_atlas_init_default(atlas);
-    nk_font_atlas_begin(atlas);
-    baked = nk_font_atlas_bake(atlas, &baked_w, &baked_h,
-                                NK_FONT_ATLAS_ALPHA8);
-    if (baked == NULL) {
-        nk_font_atlas_init_default(atlas);
-        return false;
-    }
-    /* Sanity check: the baked atlas should be non-trivial. */
-    if (baked_w <= 0 || baked_h <= 0) {
-        free(baked);
-        nk_font_atlas_init_default(atlas);
-        return false;
-    }
+    ude_nk_user_font.userdata = nk_handle_ptr(NULL);
+    ude_nk_user_font.height = (float)(ude_font_text_height(1) + 4);
+    ude_nk_user_font.width = ude_nk_text_width_cb;
 
-    needed = (size_t)baked_w * (size_t)baked_h;
-    if (font_memory != NULL && font_memory_capacity >= needed) {
-        memcpy(font_memory, baked, needed);
-        nk_font_atlas_end(atlas, nk_handle_ptr(font_memory), NULL);
-    } else {
-        void *fallback = malloc(needed);
-        if (fallback == NULL) {
-            free(baked);
-            nk_font_atlas_init_default(atlas);
-            return false;
-        }
-        memcpy(fallback, baked, needed);
-        nk_font_atlas_end(atlas, nk_handle_ptr(fallback), NULL);
-        nk->font_fallback = fallback;
-    }
-    free(baked);
-
-    font = nk_font_atlas_add_default(atlas, 13.0f, NULL);
-    if (font == NULL) {
-        nk_font_atlas_init_default(atlas);
-        return false;
-    }
-    ude_nk_font = font;
-
-    nk->ctx = calloc(1, sizeof(struct nk_context));
+    nk->ctx = (nk_context *)calloc(1U, sizeof(struct nk_context));
     if (nk->ctx == NULL)
         return false;
 
-    if (!nk_init_default(nk->ctx, &font->handle)) {
+    if (!nk_init_fixed(nk->ctx, ude_nk_pool, sizeof(ude_nk_pool), &ude_nk_user_font)) {
         free(nk->ctx);
         nk->ctx = NULL;
         return false;
     }
-    nk_set_display_size(nk->ctx, (float)nk->fb_width, (float)nk->fb_height);
-    nk_style_set_font(nk->ctx, &font->handle);
+    nk_style_set_font(nk->ctx, &ude_nk_user_font);
 
     return true;
 }
@@ -311,8 +284,6 @@ void ude_nuklear_shutdown(ude_nuklear *nk)
         free(nk->font_fallback);
         nk->font_fallback = NULL;
     }
-    ude_nk_font = NULL;
-    memset(&ude_nk_atlas, 0, sizeof(ude_nk_atlas));
     ude_nk_clip_state.active = false;
 }
 
