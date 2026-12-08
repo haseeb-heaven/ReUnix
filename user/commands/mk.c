@@ -12,13 +12,14 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+extern char **environ;
 #endif
 
 #define MK_MAX_TARGETS 64
 #define MK_MAX_PREREQS 16
 #define MK_MAX_RECIPES 32
 #define MK_LINE 256
-#define MK_MAX_VARS 32
+#define MK_MAX_VARS 96
 #define MK_DEPTH 24
 
 struct mk_var {
@@ -41,6 +42,7 @@ static int mk_target_count;
 static struct mk_var mk_vars[MK_MAX_VARS];
 static int mk_var_count;
 static int mk_dry_run;
+static int mk_keep_going;
 static int mk_failed;
 
 static void trim(char *text)
@@ -196,6 +198,21 @@ static int run_shell(const char *command)
 #endif
 }
 
+static void set_var(const char *name, const char *value)
+{
+    for (int i = mk_var_count - 1; i >= 0; i--) {
+        if (strcmp(mk_vars[i].name, name) == 0) {
+            snprintf(mk_vars[i].value, sizeof(mk_vars[0].value), "%s", value);
+            return;
+        }
+    }
+    if (mk_var_count < MK_MAX_VARS) {
+        snprintf(mk_vars[mk_var_count].name, sizeof(mk_vars[0].name), "%s", name);
+        snprintf(mk_vars[mk_var_count].value, sizeof(mk_vars[0].value), "%s", value);
+        mk_var_count++;
+    }
+}
+
 static int build(const char *name, int depth)
 {
     struct mk_target *target = find_target(name);
@@ -241,16 +258,29 @@ static int build(const char *name, int depth)
     if (needed) {
         for (int i = 0; i < target->recipe_count; i++) {
             char command[MK_LINE];
+            const char *recipe = target->recipe[i];
+            int ignore_error = 0;
 
-            expand(target->recipe[i], command, sizeof(command));
+            while (*recipe == '@' || *recipe == '-' || *recipe == '+') {
+                if (*recipe == '-') {
+                    ignore_error = 1;
+                }
+                recipe++;
+            }
+            set_var("target", name);
+            set_var("prereq", target->prereq_count > 0 ? target->prereq[0] : "");
+            expand(recipe, command, sizeof(command));
             if (command[0] == '\0') {
                 continue;
             }
             if (mk_dry_run) {
                 printf("%s\n", command);
-            } else if (run_shell(command) != 0) {
+            } else if (run_shell(command) != 0 && !ignore_error) {
                 fprintf(stderr, "mk: recipe failed for %s: %s\n", name, command);
                 target->visiting = 0;
+                if (mk_keep_going) {
+                    return 0;
+                }
                 return 1;
             }
         }
@@ -308,7 +338,8 @@ static int parse_line(char *line, struct mk_target **current)
         char *prereq = colon + 1;
         struct mk_target *target;
 
-        snprintf(target_name, sizeof(target_name), "%s", line);
+        expand(line, expanded, sizeof(expanded));
+        snprintf(target_name, sizeof(target_name), "%s", expanded);
         target = find_target(target_name);
         if (target == NULL) {
             target = new_target(target_name);
@@ -352,12 +383,26 @@ int main(int argc, char **argv)
         if (strcmp(argv[argi], "-n") == 0) {
             mk_dry_run = 1;
             argi++;
+        } else if (strcmp(argv[argi], "-k") == 0) {
+            mk_keep_going = 1;
+            argi++;
         } else if (strcmp(argv[argi], "-f") == 0 && argi + 1 < argc) {
             mkfile = argv[argi + 1];
             argi += 2;
         } else {
             fprintf(stderr, "usage: mk [-n] [-f mkfile] [target ...]\n");
             return 1;
+        }
+    }
+    for (int i = 0; environ != NULL && environ[i] != NULL; i++) {
+        const char *entry = environ[i];
+        const char *equals = strchr(entry, '=');
+        if (equals != NULL && (size_t)(equals - entry) < 32) {
+            char name[32];
+            size_t length = (size_t)(equals - entry);
+            memcpy(name, entry, length);
+            name[length] = '\0';
+            set_var(name, equals + 1);
         }
     }
     fp = fopen(mkfile, "r");

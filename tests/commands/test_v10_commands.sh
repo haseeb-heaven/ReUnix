@@ -71,6 +71,19 @@ mkdir -p "${TMP_DIR}/mkwork"
     printf 'changed\n' >> in
     [ -n "$("${BIN_DIR}/mk" -n)" ]
 )
+mkdir -p "${TMP_DIR}/mkfull"
+(
+    cd "${TMP_DIR}/mkfull"
+    printf 'data\n' > in
+    printf 'GREETING = hi\nall: out envout ok\nout: in\n\techo $target:$prereq > names\n\techo made > out\nenvout:\n\techo $GREETING $MK_ENV > envout\nok:\n\t-false\n\t@echo survived > ok\n' > mkfile
+    MK_ENV=fromenv "${BIN_DIR}/mk" all
+    [ "$(cat names)" = "out:in" ]
+    [ "$(cat envout)" = "hi fromenv" ]
+    [ "$(cat ok)" = "survived" ]
+    printf 'bad:\n\tfalse\ngood:\n\techo good > goodout\n' > mkfile2
+    "${BIN_DIR}/mk" -k -f mkfile2 bad good
+    [ -f goodout ]
+)
 
 # 3j. hoc
 [ "$(printf '2+3\n' | "${BIN_DIR}/hoc")" = "5" ]
