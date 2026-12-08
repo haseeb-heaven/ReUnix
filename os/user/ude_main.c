@@ -8,10 +8,13 @@
 #include <v7_sys.h>
 
 #include "reunix/v7_devices.h"
+#include "ude/ude_apps.h"
 #include "ude/ude_desktop.h"
+#include "ude/ude_editor_window.h"
 #include "ude/ude_event.h"
 #include "ude/ude_fb.h"
 #include "ude/ude_fileman_window.h"
+#include "ude/ude_font.h"
 #include "ude/ude_platform.h"
 #include "ude/ude_terminal_window.h"
 
@@ -257,6 +260,73 @@ translate_modifiers(uint8_t raw_modifiers)
     return result;
 }
 
+static bool
+run_boot_splash(int fb_fd, int kbd_fd, ude_framebuffer *framebuffer)
+{
+    int bar_w = 380;
+    int bar_h = 18;
+    int bar_x = (framebuffer->width - bar_w) / 2;
+    int bar_y = framebuffer->height / 2 + 24;
+    int cx = framebuffer->width / 2;
+    int cy = framebuffer->height / 2 - 48;
+    struct reunix_kbd_event kbd_evt;
+
+    /* Drain any leftover keystroke from bootloader Enter. */
+    while (kbd_fd >= 0 && v7_read(kbd_fd, &kbd_evt, sizeof(kbd_evt)) == (int)sizeof(kbd_evt)) {
+    }
+
+    for (int step = 0; step <= 20; step++) {
+        int fill_w = (bar_w - 4) * step / 20;
+
+        ude_fb_fill_gradient(framebuffer,
+                             ude_rect_make(0, 0, framebuffer->width, framebuffer->height),
+                             (ude_color){12, 20, 38}, (ude_color){6, 10, 20});
+
+        /* ReUnix geometric emblem */
+        ude_fb_fill_rect(framebuffer, ude_rect_make(cx - 20, cy - 20, 40, 40),
+                         (ude_color){0x1e, 0x3a, 0x8a});
+        ude_fb_draw_outline(framebuffer, ude_rect_make(cx - 20, cy - 20, 40, 40), 2,
+                            (ude_color){0x38, 0xbd, 0xf8});
+        ude_fb_fill_rect(framebuffer, ude_rect_make(cx - 12, cy - 12, 10, 22),
+                         (ude_color){0x38, 0xbd, 0xf8});
+        ude_fb_fill_rect(framebuffer, ude_rect_make(cx + 2, cy - 12, 10, 22),
+                         (ude_color){0xf8, 0xfa, 0xfc});
+        ude_fb_fill_rect(framebuffer, ude_rect_make(cx - 12, cy + 6, 24, 6),
+                         (ude_color){0x22, 0xc5, 0x5e});
+
+        ude_fb_draw_text(framebuffer, cx - 104, cy + 32,
+                         "ReUnix - Research Unix V7 / IA-32",
+                         (ude_color){236, 242, 250}, 1,
+                         ude_rect_make(0, 0, framebuffer->width, framebuffer->height));
+
+        ude_fb_fill_rect(framebuffer, ude_rect_make(bar_x, bar_y, bar_w, bar_h),
+                         (ude_color){24, 34, 56});
+        ude_fb_draw_outline(framebuffer, ude_rect_make(bar_x, bar_y, bar_w, bar_h), 1,
+                            (ude_color){72, 118, 178});
+        if (fill_w > 0) {
+            ude_fb_fill_rect(framebuffer, ude_rect_make(bar_x + 2, bar_y + 2, fill_w, bar_h - 4),
+                             (ude_color){56, 189, 248});
+        }
+
+        ude_fb_draw_text(framebuffer, cx - 160, bar_y + 34,
+                         "Press any key for Research Unix V7 recovery shell...",
+                         (ude_color){148, 163, 184}, 1,
+                         ude_rect_make(0, 0, framebuffer->width, framebuffer->height));
+
+        present_full_framebuffer(fb_fd, framebuffer, -100, -100);
+
+        for (int sub = 0; sub < 4; sub++) {
+            if (kbd_fd >= 0 &&
+                v7_read(kbd_fd, &kbd_evt, sizeof(kbd_evt)) == (int)sizeof(kbd_evt) &&
+                kbd_evt.pressed) {
+                return false;
+            }
+            ude_platform_sleep_milliseconds(12);
+        }
+    }
+    return true;
+}
+
 int
 main(int argc, char **argv, char **envp)
 {
@@ -321,6 +391,19 @@ main(int argc, char **argv, char **envp)
         }
         v7_close(fb_fd);
         return 1;
+    }
+
+    if (!run_boot_splash(fb_fd, kbd_fd, &framebuffer)) {
+        ude_fb_destroy(&framebuffer);
+        free(blit_strip_buffer);
+        if (kbd_fd >= 0) {
+            v7_close(kbd_fd);
+        }
+        if (mouse_fd >= 0) {
+            v7_close(mouse_fd);
+        }
+        v7_close(fb_fd);
+        return 0;
     }
 
     ude_desktop_init(&desktop, &framebuffer, "/");
@@ -453,6 +536,8 @@ main(int argc, char **argv, char **envp)
         }
     }
 
+    ude_apps_reset();
+    ude_editor_window_reset();
     ude_terminal_window_reset();
     ude_fileman_window_reset();
     ude_fb_destroy(&framebuffer);

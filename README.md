@@ -87,11 +87,11 @@ Architecture: x86 (32 Bit)
 
 Verified end-to-end in QEMU (`qemu-system-i386 -M pc -m 32M -vga std`) running the C11-modernized Research Unix V7/x86 kernel and fullscreen `1280x720x32` UDE desktop (auto-launched on boot):
 
-### BSD-Style Root & User Account Setup / Sign-In
+### Root & User Account Setup / Sign-In
 
-![ReUnix V7/x86 BSD-Style Login](assets/screenshots/desktop-login.png)
+![ReUnix V7/x86 Account Login](assets/screenshots/desktop-login.png)
 
-### Fullscreen KDE-Style UDE Desktop, Start Menu, Terminal, and File Manager
+### Fullscreen ReUnix UDE Desktop, Start Menu, Terminal, and File Manager
 
 ![ReUnix V7/x86 UDE Desktop](assets/screenshots/desktop-boot.png)
 

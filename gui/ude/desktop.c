@@ -1,14 +1,15 @@
 /* ReUnix project code; not part of original Research Unix V7.
- * Fullscreen KDE-inspired UDE desktop shell: wallpaper, top menu panel,
- * KDE-style Start menu, desktop right-click context menu, bottom taskbar/dock,
- * draggable icons, GUI Notepad, Clock & Date, expanded Settings, System Info,
- * BSD-style root + user login/setup, and fast dirty-cursor rendering. */
+ * Fullscreen ReUnix UDE desktop shell: wallpaper, top menu panel, graphical Start
+ * menu, desktop right-click context menu, bottom taskbar/dock, draggable icons,
+ * Application Manager, Notepad, Calculator, System Monitor, Calendar, V7 Tools,
+ * Settings, frosted-glass Login/Setup screen, and fast dirty-cursor rendering. */
 
 #include "ude/ude_desktop.h"
 
 #include <stdio.h>
 #include <string.h>
 
+#include "ude/ude_apps.h"
 #include "ude/ude_editor_window.h"
 #include "ude/ude_fileman_window.h"
 #include "ude/ude_font.h"
@@ -17,8 +18,8 @@
 
 #define UDE_MENU_COUNT 5
 #define UDE_MENU_MAX_ITEMS 4
-#define UDE_START_MENU_COUNT 8
-#define UDE_CONTEXT_MENU_COUNT 7
+#define UDE_START_MENU_COUNT 10
+#define UDE_CONTEXT_MENU_COUNT 8
 #define UDE_DOUBLE_CLICK_MS 1500U
 
 typedef struct ude_menu_item {
@@ -37,19 +38,20 @@ static const ude_menu_spec ude_top_menus[UDE_MENU_COUNT] = {
         "Applications",
         4,
         {
+            {"Application Manager", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
             {"Terminal (/bin/sh)", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
             {"File Manager", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
             {"Notepad Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-            {"Clock & Date", UDE_DESKTOP_ACTION_OPEN_CLOCK},
         },
     },
     {
-        "File",
-        3,
+        "Utilities",
+        4,
         {
-            {"New Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
-            {"Browse Root /", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
-            {"New Note (Notepad)", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+            {"Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
+            {"Calendar & Clock", UDE_DESKTOP_ACTION_OPEN_CLOCK},
+            {"System Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
+            {"V7 Command Browser", UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER},
         },
     },
     {
@@ -81,21 +83,24 @@ static const ude_menu_spec ude_top_menus[UDE_MENU_COUNT] = {
 };
 
 static const ude_menu_item ude_start_menu_items[UDE_START_MENU_COUNT] = {
+    {"Application Manager", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
     {"Terminal (/bin/sh)", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
     {"File Manager", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
     {"Notepad Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-    {"Clock & Date", UDE_DESKTOP_ACTION_OPEN_CLOCK},
+    {"Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
+    {"Calendar & Clock", UDE_DESKTOP_ACTION_OPEN_CLOCK},
+    {"System Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
+    {"V7 Tools Browser", UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER},
     {"System Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
-    {"System Information", UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO},
-    {"Sign Out / Switch User", UDE_DESKTOP_ACTION_SIGN_OUT},
-    {"Exit to V7 Shell", UDE_DESKTOP_ACTION_EXIT},
+    {"Sign Out / Lock", UDE_DESKTOP_ACTION_SIGN_OUT},
 };
 
 static const ude_menu_item ude_context_menu_items[UDE_CONTEXT_MENU_COUNT] = {
+    {"Application Manager", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
     {"Open Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
     {"Open File Manager", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
     {"Open Notepad", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-    {"Clock & Date", UDE_DESKTOP_ACTION_OPEN_CLOCK},
+    {"Open Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
     {"Toggle Theme", UDE_DESKTOP_ACTION_TOGGLE_THEME},
     {"System Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
     {"Sign Out", UDE_DESKTOP_ACTION_SIGN_OUT},
@@ -146,32 +151,32 @@ static ude_rect
 start_button_rect(const ude_desktop *desktop)
 {
     int bar_y = desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT;
-    return ude_rect_make(8, bar_y + 4, 78, UDE_DESKTOP_TASKBAR_HEIGHT - 8);
+    return ude_rect_make(8, bar_y + 4, 44, UDE_DESKTOP_TASKBAR_HEIGHT - 8);
 }
 
 static ude_rect
 start_menu_rect(const ude_desktop *desktop)
 {
     int bar_y = desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT;
-    int height = UDE_START_MENU_COUNT * 24 + 30;
-    return ude_rect_make(8, bar_y - height, 210, height);
+    int height = UDE_START_MENU_COUNT * 24 + 32;
+    return ude_rect_make(8, bar_y - height, 214, height);
 }
 
 static ude_rect
 start_menu_item_rect(const ude_desktop *desktop, int item_index)
 {
     ude_rect menu = start_menu_rect(desktop);
-    return ude_rect_make(menu.x + 4, menu.y + 26 + item_index * 24, menu.width - 8, 22);
+    return ude_rect_make(menu.x + 4, menu.y + 28 + item_index * 24, menu.width - 8, 22);
 }
 
 static ude_rect
 context_menu_rect(const ude_desktop *desktop)
 {
-    int height = UDE_CONTEXT_MENU_COUNT * 24 + 6;
+    int height = UDE_CONTEXT_MENU_COUNT * 24 + 8;
     int x = desktop->context_menu_x;
     int y = desktop->context_menu_y;
-    if (x + 176 > desktop->framebuffer->width) {
-        x = desktop->framebuffer->width - 180;
+    if (x + 188 > desktop->framebuffer->width) {
+        x = desktop->framebuffer->width - 192;
     }
     if (y + height > desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT) {
         y = desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT - height - 4;
@@ -182,28 +187,28 @@ context_menu_rect(const ude_desktop *desktop)
     if (y < UDE_DESKTOP_TOP_PANEL_HEIGHT + 2) {
         y = UDE_DESKTOP_TOP_PANEL_HEIGHT + 2;
     }
-    return ude_rect_make(x, y, 176, height);
+    return ude_rect_make(x, y, 188, height);
 }
 
 static ude_rect
 context_menu_item_rect(const ude_desktop *desktop, int item_index)
 {
     ude_rect box = context_menu_rect(desktop);
-    return ude_rect_make(box.x + 3, box.y + 3 + item_index * 24, box.width - 6, 22);
+    return ude_rect_make(box.x + 4, box.y + 4 + item_index * 24, box.width - 8, 22);
 }
 
 static ude_rect
 taskbar_quick_button_rect(const ude_desktop *desktop, int slot)
 {
     int bar_y = desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT;
-    return ude_rect_make(94 + slot * 56, bar_y + 5, 52, UDE_DESKTOP_TASKBAR_HEIGHT - 10);
+    return ude_rect_make(60 + slot * 56, bar_y + 5, 52, UDE_DESKTOP_TASKBAR_HEIGHT - 10);
 }
 
 static ude_rect
 taskbar_window_button_rect(const ude_desktop *desktop, int visible_slot)
 {
     int bar_y = desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT;
-    int start_x = 94 + 5 * 56 + 10;
+    int start_x = 60 + 5 * 56 + 10;
     return ude_rect_make(start_x + visible_slot * 126, bar_y + 5, 120,
                          UDE_DESKTOP_TASKBAR_HEIGHT - 10);
 }
@@ -216,6 +221,24 @@ open_file_from_fileman(void *context, const char *path)
         return false;
     }
     return ude_editor_window_open(&desktop->window_manager, path);
+}
+
+static bool
+app_launch_bridge(void *context, int action_id, const char *argument)
+{
+    ude_desktop *desktop = (ude_desktop *)context;
+    if (desktop == NULL) {
+        return false;
+    }
+    if (argument != NULL && action_id == UDE_DESKTOP_ACTION_LAUNCH_TERMINAL) {
+        bool ok = ude_terminal_window_run_command(&desktop->window_manager,
+                                                  desktop->working_directory, argument);
+        mark_scene_dirty(desktop);
+        return ok;
+    }
+    bool ok = ude_desktop_execute_action(desktop, (ude_desktop_action)action_id);
+    mark_scene_dirty(desktop);
+    return ok;
 }
 
 static void
@@ -248,50 +271,76 @@ format_display_clock(const ude_desktop *desktop, char *buffer, size_t capacity)
 }
 
 static void
-draw_clock_window(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
-                  void *context)
+blur_framebuffer(ude_framebuffer *framebuffer)
 {
-    ude_desktop *desktop = (ude_desktop *)context;
-    const ude_theme *theme = desktop->theme;
-    char time_buf[24];
-    char mode_buf[48];
-    ude_rect toggle_btn = ude_rect_make(content_area.x + 16, content_area.y + 108, 170, 28);
+    int width;
+    int height;
+    int pitch;
 
-    (void)window;
-    ude_fb_fill_rect(framebuffer, content_area, theme->window_background);
-    format_display_clock(desktop, time_buf, sizeof(time_buf));
+    if (framebuffer == NULL || framebuffer->pixels == NULL ||
+        framebuffer->format != UDE_PIXEL_FORMAT_RGB888) {
+        return;
+    }
 
-    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 16,
-                     "ReUnix System Clock & Date", theme->accent, 1, content_area);
-    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 42,
-                     time_buf, theme->text, 2, content_area);
-    snprintf(mode_buf, sizeof(mode_buf), "Format: %s  |  User: %s",
-             desktop->clock_24h ? "24-Hour" : "12-Hour", desktop->active_username);
-    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 78,
-                     mode_buf, theme->text_muted, 1, content_area);
+    width = framebuffer->width;
+    height = framebuffer->height;
+    pitch = framebuffer->pitch;
 
-    ude_fb_fill_rect(framebuffer, toggle_btn, theme->button);
-    ude_fb_draw_outline(framebuffer, toggle_btn, 1, theme->window_border);
-    ude_fb_draw_text(framebuffer, toggle_btn.x + 14, toggle_btn.y + 10,
-                     desktop->clock_24h ? "Switch to 12-Hour" : "Switch to 24-Hour",
-                     theme->text, 1, toggle_btn);
+    /* Fast 4x4 frosted-glass block blur + dark translucent tint. */
+    for (int y = 0; y < height; y += 4) {
+        int y_end = (y + 4 <= height) ? (y + 4) : height;
+        for (int x = 0; x < width; x += 4) {
+            int x_end = (x + 4 <= width) ? (x + 4) : width;
+            uint32_t sum_r = 0;
+            uint32_t sum_g = 0;
+            uint32_t sum_b = 0;
+            uint32_t count = 0;
+            uint8_t avg_r;
+            uint8_t avg_g;
+            uint8_t avg_b;
+
+            for (int py = y; py < y_end; py++) {
+                const uint8_t *row = framebuffer->pixels + (size_t)py * (size_t)pitch;
+                for (int px = x; px < x_end; px++) {
+                    sum_r += row[px * 3 + 0];
+                    sum_g += row[px * 3 + 1];
+                    sum_b += row[px * 3 + 2];
+                    count++;
+                }
+            }
+            if (count == 0) {
+                continue;
+            }
+            avg_r = (uint8_t)((sum_r / count) * 3U / 5U + 8U);
+            avg_g = (uint8_t)((sum_g / count) * 3U / 5U + 12U);
+            avg_b = (uint8_t)((sum_b / count) * 3U / 5U + 20U);
+
+            for (int py = y; py < y_end; py++) {
+                uint8_t *row = framebuffer->pixels + (size_t)py * (size_t)pitch;
+                for (int px = x; px < x_end; px++) {
+                    row[px * 3 + 0] = avg_r;
+                    row[px * 3 + 1] = avg_g;
+                    row[px * 3 + 2] = avg_b;
+                }
+            }
+        }
+    }
 }
 
-static bool
-handle_clock_event(ude_window *window, const ude_event *event, void *context)
+static void
+draw_reunix_emblem(ude_framebuffer *framebuffer, int cx, int cy)
 {
-    ude_desktop *desktop = (ude_desktop *)context;
-    ude_rect content_area = ude_wm_window_content_area(window);
-    ude_rect toggle_btn = ude_rect_make(content_area.x + 16, content_area.y + 108, 170, 28);
-
-    if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT &&
-        point_in_rect(event->data.mouse.x, event->data.mouse.y, toggle_btn)) {
-        desktop->clock_24h = !desktop->clock_24h;
-        format_display_clock(desktop, desktop->clock_text, sizeof(desktop->clock_text));
-        mark_scene_dirty(desktop);
-        return true;
-    }
-    return false;
+    /* Geometric Unix emblem icon (cyan/blue layered diamonds + dot, no text). */
+    ude_fb_fill_rect(framebuffer, ude_rect_make(cx - 8, cy - 8, 16, 16),
+                     (ude_color){0x1e, 0x3a, 0x8a});
+    ude_fb_draw_outline(framebuffer, ude_rect_make(cx - 8, cy - 8, 16, 16), 1,
+                        (ude_color){0x38, 0xbd, 0xf8});
+    ude_fb_fill_rect(framebuffer, ude_rect_make(cx - 5, cy - 5, 4, 10),
+                     (ude_color){0x38, 0xbd, 0xf8});
+    ude_fb_fill_rect(framebuffer, ude_rect_make(cx + 1, cy - 5, 4, 10),
+                     (ude_color){0xf8, 0xfa, 0xfc});
+    ude_fb_fill_rect(framebuffer, ude_rect_make(cx - 5, cy + 2, 10, 3),
+                     (ude_color){0x22, 0xc5, 0x5e});
 }
 
 static void
@@ -548,7 +597,7 @@ draw_login_overlay(const ude_desktop *desktop, ude_framebuffer *framebuffer, con
         ude_fb_draw_outline(framebuffer, card, 2, theme->accent);
         ude_fb_fill_rect(framebuffer, title_bar, theme->title_background);
         ude_fb_draw_text(framebuffer, title_bar.x + 12, title_bar.y + 9,
-                         "ReUnix BSD-Style Setup - Root & User Account",
+                         "ReUnix Account Setup - Root & User",
                          theme->title_text, 1, title_bar);
 
         ude_fb_draw_text(framebuffer, root_box.x, root_box.y - 15,
@@ -661,7 +710,7 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
     ude_rect taskbar = ude_rect_make(0, framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT,
                                      framebuffer->width, UDE_DESKTOP_TASKBAR_HEIGHT);
     ude_window *active = ude_wm_active_window(&desktop->window_manager);
-    const char *quick_labels[5] = {"Term", "Files", "Note", "Clock", "Prefs"};
+    const char *quick_labels[5] = {"Apps", "Term", "Files", "Note", "Prefs"};
 
     /* Top panel */
     ude_fb_fill_rect(framebuffer, top_panel, theme->panel_background);
@@ -698,20 +747,17 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
                          theme->panel_text, 1, top_panel);
     }
 
-    /* Bottom KDE-style panel: Start button + quick launch + taskbar */
+    /* Bottom panel: graphical ReUnix Start icon + quick launch + taskbar */
     ude_fb_fill_rect(framebuffer, taskbar, theme->panel_background);
     ude_fb_draw_hline(framebuffer, 0, taskbar.y, framebuffer->width, theme->window_border_inactive);
 
     {
         ude_rect start_btn = start_button_rect(desktop);
-        int sw = ude_font_text_width("ReUnix", 1);
         ude_fb_fill_rect(framebuffer, start_btn,
                          desktop->start_menu_open ? theme->accent : theme->title_background);
         ude_fb_draw_outline(framebuffer, start_btn, 1, theme->accent);
-        ude_fb_draw_text(framebuffer, start_btn.x + (start_btn.width - sw) / 2, start_btn.y + 9,
-                         "ReUnix",
-                         desktop->start_menu_open ? theme->accent_text : theme->title_text, 1,
-                         start_btn);
+        draw_reunix_emblem(framebuffer, start_btn.x + start_btn.width / 2,
+                           start_btn.y + start_btn.height / 2);
     }
 
     for (int slot = 0; slot < 5; slot++) {
@@ -745,7 +791,6 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
         }
     }
 
-    /* Top dropdown menu */
     if (desktop->open_menu_index >= 0 && desktop->open_menu_index < UDE_MENU_COUNT) {
         ude_rect drop = menu_dropdown_rect(desktop->open_menu_index);
         const ude_menu_spec *spec = &ude_top_menus[desktop->open_menu_index];
@@ -762,17 +807,16 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
         }
     }
 
-    /* KDE-style Start Menu */
     if (desktop->start_menu_open) {
         ude_rect menu = start_menu_rect(desktop);
-        ude_rect header = ude_rect_make(menu.x + 1, menu.y + 1, menu.width - 2, 22);
+        ude_rect header = ude_rect_make(menu.x + 1, menu.y + 1, menu.width - 2, 24);
         char header_label[64];
 
-        snprintf(header_label, sizeof(header_label), "ReUnix UDE (%s)", desktop->active_username);
+        snprintf(header_label, sizeof(header_label), "ReUnix (%s)", desktop->active_username);
         ude_fb_fill_rect(framebuffer, menu, theme->menu_background);
         ude_fb_draw_outline(framebuffer, menu, 1, theme->accent);
         ude_fb_fill_rect(framebuffer, header, theme->title_background);
-        ude_fb_draw_text(framebuffer, header.x + 8, header.y + 6, header_label,
+        ude_fb_draw_text(framebuffer, header.x + 8, header.y + 7, header_label,
                          theme->title_text, 1, header);
 
         for (int item = 0; item < UDE_START_MENU_COUNT; item++) {
@@ -785,9 +829,10 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
         }
     }
 
-    /* Desktop Right-Click Context Menu */
     if (desktop->context_menu_open) {
         ude_rect box = context_menu_rect(desktop);
+        ude_rect shadow = ude_rect_make(box.x + 3, box.y + 3, box.width, box.height);
+        ude_fb_blend_rect(framebuffer, shadow, (ude_color){0, 0, 0}, 90U);
         ude_fb_fill_rect(framebuffer, box, theme->menu_background);
         ude_fb_draw_outline(framebuffer, box, 1, theme->window_border);
         for (int item = 0; item < UDE_CONTEXT_MENU_COUNT; item++) {
@@ -801,6 +846,7 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
     }
 
     if (desktop->login_active) {
+        blur_framebuffer(framebuffer);
         draw_login_overlay(desktop, framebuffer, theme);
     }
 
@@ -873,15 +919,16 @@ ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const char 
     ude_terminal_window_reset();
     ude_fileman_window_reset();
     ude_editor_window_reset();
+    ude_apps_reset();
 
+    add_desktop_icon(desktop, "Apps", "::", (ude_color){0x06, 0xb6, 0xd4},
+                     UDE_DESKTOP_ACTION_OPEN_APP_MANAGER);
     add_desktop_icon(desktop, "Terminal", ">_", (ude_color){0x22, 0xc5, 0x5e},
                      UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
     add_desktop_icon(desktop, "Files", "[]", (ude_color){0x38, 0xbd, 0xf8},
                      UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);
     add_desktop_icon(desktop, "Notepad", "Ed", (ude_color){0xf5, 0x9e, 0x0b},
                      UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR);
-    add_desktop_icon(desktop, "SysInfo", "i ", (ude_color){0xa7, 0x8b, 0xfa},
-                     UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO);
     add_desktop_icon(desktop, "Settings", "* ", (ude_color){0xf4, 0x3f, 0x5e},
                      UDE_DESKTOP_ACTION_OPEN_SETTINGS);
 }
@@ -1167,7 +1214,7 @@ ude_desktop_set_theme(ude_desktop *desktop, const ude_theme *theme)
 bool
 ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
 {
-    switch (action) {
+    switch ((int)action) {
     case UDE_DESKTOP_ACTION_LAUNCH_TERMINAL:
         return ude_terminal_window_open(&desktop->window_manager, desktop->working_directory);
     case UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER:
@@ -1211,24 +1258,20 @@ ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
         existing->application_context = desktop;
         return true;
     }
-    case UDE_DESKTOP_ACTION_OPEN_CLOCK: {
-        ude_window *existing = ude_wm_window_by_title(&desktop->window_manager, "Clock & Date");
-        if (existing != NULL) {
-            ude_wm_restore_window(&desktop->window_manager, existing);
-            ude_wm_focus_window(&desktop->window_manager, existing);
-            return true;
-        }
-        existing = ude_wm_create_window(&desktop->window_manager, "Clock & Date",
-                                        ude_rect_make(360, 160, 310, 180),
-                                        UDE_WINDOW_KIND_SYSTEM_INFORMATION);
-        if (existing == NULL) {
-            return false;
-        }
-        existing->draw = draw_clock_window;
-        existing->handle_event = handle_clock_event;
-        existing->application_context = desktop;
-        return true;
-    }
+    case UDE_DESKTOP_ACTION_OPEN_CLOCK:
+        return ude_app_open_calendar(&desktop->window_manager, &desktop->clock_24h);
+    case UDE_DESKTOP_ACTION_OPEN_APP_MANAGER:
+        return ude_app_open_manager(&desktop->window_manager, app_launch_bridge, desktop);
+    case UDE_DESKTOP_ACTION_OPEN_CALCULATOR:
+    case 101:
+        return ude_app_open_calculator(&desktop->window_manager);
+    case UDE_DESKTOP_ACTION_OPEN_SYSMON:
+    case 102:
+        return ude_app_open_sysmon(&desktop->window_manager, desktop->active_username,
+                                   desktop->framebuffer->width, desktop->framebuffer->height);
+    case UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER:
+    case 103:
+        return ude_app_open_cmd_browser(&desktop->window_manager, app_launch_bridge, desktop);
     case UDE_DESKTOP_ACTION_TOGGLE_THEME:
         if (desktop->theme == ude_theme_dark()) {
             ude_desktop_set_theme(desktop, ude_theme_light());
@@ -1331,10 +1374,10 @@ handle_taskbar_click(ude_desktop *desktop, int x, int y)
 {
     int bar_y = desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT;
     const ude_desktop_action quick_actions[5] = {
+        UDE_DESKTOP_ACTION_OPEN_APP_MANAGER,
         UDE_DESKTOP_ACTION_LAUNCH_TERMINAL,
         UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER,
         UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR,
-        UDE_DESKTOP_ACTION_OPEN_CLOCK,
         UDE_DESKTOP_ACTION_OPEN_SETTINGS,
     };
 
@@ -1448,13 +1491,13 @@ ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
         desktop->start_menu_open = false;
 
         if (hit.window != NULL && hit.region == UDE_WM_HIT_CONTENT) {
-            desktop->context_menu_open = false;
             ude_wm_focus_window(&desktop->window_manager, hit.window);
-            if (hit.window->handle_event != NULL) {
-                hit.window->handle_event(hit.window, event, hit.window->application_context);
+            if (hit.window->handle_event != NULL &&
+                hit.window->handle_event(hit.window, event, hit.window->application_context)) {
+                desktop->context_menu_open = false;
+                mark_scene_dirty(desktop);
+                return true;
             }
-            mark_scene_dirty(desktop);
-            return true;
         }
 
         if (y >= UDE_DESKTOP_TOP_PANEL_HEIGHT &&
@@ -1482,15 +1525,18 @@ ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
         if (handle_taskbar_click(desktop, x, y)) {
             return true;
         }
-        if (ude_wm_pointer_press(&desktop->window_manager, x, y, event->data.mouse.button)) {
-            ude_window *active = ude_wm_active_window(&desktop->window_manager);
+
+        {
             ude_wm_hit hit = ude_wm_hit_test(&desktop->window_manager, x, y);
-            if (active != NULL && hit.window == active && hit.region == UDE_WM_HIT_CONTENT &&
-                active->handle_event != NULL) {
-                active->handle_event(active, event, active->application_context);
+            if (hit.window != NULL) {
+                if (!ude_wm_pointer_press(&desktop->window_manager, x, y,
+                                          event->data.mouse.button) &&
+                    hit.region == UDE_WM_HIT_CONTENT && hit.window->handle_event != NULL) {
+                    hit.window->handle_event(hit.window, event, hit.window->application_context);
+                }
+                mark_scene_dirty(desktop);
+                return true;
             }
-            mark_scene_dirty(desktop);
-            return true;
         }
 
         for (int idx = 0; idx < desktop->icon_count; idx++) {

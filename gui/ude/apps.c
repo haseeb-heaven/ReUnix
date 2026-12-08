@@ -1,0 +1,659 @@
+/* ReUnix project code; not part of original Research Unix V7.
+ * Graphical userland applications for ReUnix UDE:
+ * Application Manager, Calculator, System Monitor, Calendar & Clock, and V7 Command Browser. */
+
+#include "ude/ude_apps.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "ude/ude_desktop.h"
+#include "ude/ude_font.h"
+#include "ude/ude_platform.h"
+
+static bool
+point_in_rect(int x, int y, ude_rect rect)
+{
+    return x >= rect.x && y >= rect.y && x < rect.x + rect.width && y < rect.y + rect.height;
+}
+
+/* -------------------------------------------------------------------------
+ * 1. Application Manager (graphical app launcher grid with double-click)
+ * ------------------------------------------------------------------------- */
+
+typedef struct app_catalog_entry {
+    const char *name;
+    const char *category;
+    const char *badge;
+    ude_color color;
+    int action_id;
+} app_catalog_entry;
+
+#define APP_CATALOG_COUNT 8
+static const app_catalog_entry app_catalog[APP_CATALOG_COUNT] = {
+    {"Terminal", "System", ">_", {0x22, 0xc5, 0x5e}, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
+    {"Files", "System", "[]", {0x38, 0xbd, 0xf8}, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
+    {"Notepad", "Office", "Ed", {0xf5, 0x9e, 0x0b}, UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+    {"Calculator", "Utilities", "+=", {0x06, 0xb6, 0xd4}, 101},
+    {"SysMonitor", "System", "%%", {0x8b, 0x5c, 0xf6}, 102},
+    {"Calendar", "Utilities", "31", {0xec, 0x48, 0x99}, UDE_DESKTOP_ACTION_OPEN_CLOCK},
+    {"V7 Tools", "Unix V7", "$ ", {0x10, 0xb9, 0x81}, 103},
+    {"Settings", "System", "* ", {0xf4, 0x3f, 0x5e}, UDE_DESKTOP_ACTION_OPEN_SETTINGS},
+};
+
+typedef struct app_manager_state {
+    bool in_use;
+    int selected_index;
+    int last_clicked_index;
+    uint64_t last_click_ms;
+    ude_app_launch_callback callback;
+    void *callback_context;
+} app_manager_state;
+
+static app_manager_state app_mgr_state;
+
+static ude_rect
+app_tile_rect(ude_rect content_area, int index)
+{
+    int col = index % 4;
+    int row = index / 4;
+    return ude_rect_make(content_area.x + 16 + col * 112,
+                         content_area.y + 42 + row * 94, 100, 82);
+}
+
+static void
+app_manager_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
+                 void *context)
+{
+    app_manager_state *state = (app_manager_state *)context;
+    ude_rect launch_btn = ude_rect_make(content_area.x + content_area.width - 104,
+                                        content_area.y + content_area.height - 34, 88, 24);
+    (void)window;
+
+    ude_fb_fill_rect(framebuffer, content_area, (ude_color){244, 246, 250});
+    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 14,
+                     "Application Manager (Double-click any app to launch)",
+                     (ude_color){28, 36, 48}, 1, content_area);
+
+    for (int i = 0; i < APP_CATALOG_COUNT; i++) {
+        ude_rect tile = app_tile_rect(content_area, i);
+        ude_rect badge = ude_rect_make(tile.x + 28, tile.y + 8, 44, 34);
+        bool sel = (state->selected_index == i);
+
+        ude_fb_fill_rect(framebuffer, tile,
+                         sel ? (ude_color){208, 228, 248} : (ude_color){255, 255, 255});
+        ude_fb_draw_outline(framebuffer, tile, sel ? 2 : 1,
+                            sel ? (ude_color){42, 116, 176} : (ude_color){190, 200, 214});
+        ude_fb_fill_rect(framebuffer, badge, app_catalog[i].color);
+        ude_fb_draw_text(framebuffer, badge.x + 12, badge.y + 12, app_catalog[i].badge,
+                         (ude_color){255, 255, 255}, 1, badge);
+        ude_fb_draw_text(framebuffer, tile.x + 8, tile.y + 48, app_catalog[i].name,
+                         (ude_color){24, 30, 40}, 1, tile);
+        ude_fb_draw_text(framebuffer, tile.x + 8, tile.y + 64, app_catalog[i].category,
+                         (ude_color){110, 120, 134}, 1, tile);
+    }
+
+    ude_fb_fill_rect(framebuffer, launch_btn, (ude_color){42, 116, 176});
+    ude_fb_draw_text(framebuffer, launch_btn.x + 18, launch_btn.y + 8, "Launch",
+                     (ude_color){255, 255, 255}, 1, launch_btn);
+}
+
+static bool
+app_manager_event(ude_window *window, const ude_event *event, void *context)
+{
+    app_manager_state *state = (app_manager_state *)context;
+    ude_rect content_area = ude_wm_window_content_area(window);
+    ude_rect launch_btn = ude_rect_make(content_area.x + content_area.width - 104,
+                                        content_area.y + content_area.height - 34, 88, 24);
+
+    if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
+        int x = event->data.mouse.x;
+        int y = event->data.mouse.y;
+
+        if (point_in_rect(x, y, launch_btn) && state->selected_index >= 0 &&
+            state->selected_index < APP_CATALOG_COUNT && state->callback != NULL) {
+            state->callback(state->callback_context,
+                            app_catalog[state->selected_index].action_id, NULL);
+            return true;
+        }
+
+        for (int i = 0; i < APP_CATALOG_COUNT; i++) {
+            if (point_in_rect(x, y, app_tile_rect(content_area, i))) {
+                uint64_t now = ude_platform_ticks_milliseconds();
+                bool dbl = (state->last_clicked_index == i &&
+                            (now - state->last_click_ms) < 1500U);
+                state->selected_index = i;
+                state->last_clicked_index = i;
+                state->last_click_ms = now;
+                if (dbl && state->callback != NULL) {
+                    state->callback(state->callback_context, app_catalog[i].action_id, NULL);
+                }
+                return true;
+            }
+        }
+        return true;
+    }
+
+    if (event->type == UDE_EVENT_KEY_DOWN && event->data.key.keycode == UDE_KEY_ENTER &&
+        state->selected_index >= 0 && state->callback != NULL) {
+        state->callback(state->callback_context,
+                        app_catalog[state->selected_index].action_id, NULL);
+        return true;
+    }
+    return false;
+}
+
+static void
+app_manager_close(ude_window *window, void *context)
+{
+    (void)window;
+    (void)context;
+    app_mgr_state.in_use = false;
+}
+
+bool
+ude_app_open_manager(ude_window_manager *manager, ude_app_launch_callback callback, void *context)
+{
+    ude_window *existing = ude_wm_window_by_title(manager, "Applications");
+    if (existing != NULL) {
+        ude_wm_restore_window(manager, existing);
+        ude_wm_focus_window(manager, existing);
+        return true;
+    }
+    existing = ude_wm_create_window(manager, "Applications", ude_rect_make(180, 90, 480, 290),
+                                    UDE_WINDOW_KIND_SYSTEM_INFORMATION);
+    if (existing == NULL) {
+        return false;
+    }
+    memset(&app_mgr_state, 0, sizeof(app_mgr_state));
+    app_mgr_state.in_use = true;
+    app_mgr_state.last_clicked_index = -1;
+    app_mgr_state.callback = callback;
+    app_mgr_state.callback_context = context;
+    existing->draw = app_manager_draw;
+    existing->handle_event = app_manager_event;
+    existing->close = app_manager_close;
+    existing->application_context = &app_mgr_state;
+    return true;
+}
+
+/* -------------------------------------------------------------------------
+ * 2. GUI Calculator
+ * ------------------------------------------------------------------------- */
+
+typedef struct calc_state {
+    bool in_use;
+    int64_t accumulator;
+    int64_t current;
+    char pending_op;
+    bool fresh_entry;
+    bool error;
+} calc_state;
+
+static calc_state calculator_state;
+
+static const char *const calc_buttons[16] = {
+    "7", "8", "9", "/",
+    "4", "5", "6", "*",
+    "1", "2", "3", "-",
+    "C", "0", "=", "+"
+};
+
+static ude_rect
+calc_btn_rect(ude_rect content_area, int index)
+{
+    int col = index % 4;
+    int row = index / 4;
+    return ude_rect_make(content_area.x + 12 + col * 54, content_area.y + 52 + row * 40, 48, 34);
+}
+
+static void
+calc_apply_op(calc_state *c, char op)
+{
+    if (c->pending_op == '\0') {
+        c->accumulator = c->current;
+    } else if (c->pending_op == '+') {
+        c->accumulator += c->current;
+    } else if (c->pending_op == '-') {
+        c->accumulator -= c->current;
+    } else if (c->pending_op == '*') {
+        c->accumulator *= c->current;
+    } else if (c->pending_op == '/') {
+        if (c->current == 0) {
+            c->error = true;
+            return;
+        }
+        c->accumulator /= c->current;
+    }
+    c->current = c->accumulator;
+    c->pending_op = (op == '=') ? '\0' : op;
+    c->fresh_entry = true;
+}
+
+static void
+calc_press(calc_state *c, char key)
+{
+    if (key == 'C' || key == 'c') {
+        c->accumulator = 0;
+        c->current = 0;
+        c->pending_op = '\0';
+        c->fresh_entry = true;
+        c->error = false;
+        return;
+    }
+    if (c->error) {
+        return;
+    }
+    if (key >= '0' && key <= '9') {
+        if (c->fresh_entry) {
+            c->current = key - '0';
+            c->fresh_entry = false;
+        } else if (c->current < 100000000LL) {
+            c->current = c->current * 10 + (key - '0');
+        }
+        return;
+    }
+    if (key == '+' || key == '-' || key == '*' || key == '/' || key == '=') {
+        calc_apply_op(c, key);
+    }
+}
+
+static void
+calc_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
+{
+    calc_state *c = (calc_state *)context;
+    ude_rect display = ude_rect_make(content_area.x + 12, content_area.y + 10,
+                                     content_area.width - 24, 32);
+    char text[40];
+    (void)window;
+
+    ude_fb_fill_rect(framebuffer, content_area, (ude_color){238, 241, 246});
+    ude_fb_fill_rect(framebuffer, display, (ude_color){255, 255, 255});
+    ude_fb_draw_outline(framebuffer, display, 1, (ude_color){140, 152, 168});
+
+    if (c->error) {
+        snprintf(text, sizeof(text), "Error");
+    } else {
+        snprintf(text, sizeof(text), "%lld", (long long)c->current);
+    }
+    ude_fb_draw_text(framebuffer, display.x + 10, display.y + 10, text,
+                     (ude_color){20, 28, 38}, 1, display);
+
+    for (int i = 0; i < 16; i++) {
+        ude_rect b = calc_btn_rect(content_area, i);
+        bool is_op = (i % 4 == 3 || i == 14);
+        ude_fb_fill_rect(framebuffer, b,
+                         is_op ? (ude_color){42, 116, 176} : (ude_color){216, 224, 236});
+        ude_fb_draw_outline(framebuffer, b, 1, (ude_color){120, 134, 150});
+        ude_fb_draw_text(framebuffer, b.x + 19, b.y + 12, calc_buttons[i],
+                         is_op ? (ude_color){255, 255, 255} : (ude_color){24, 32, 44}, 1, b);
+    }
+}
+
+static bool
+calc_event(ude_window *window, const ude_event *event, void *context)
+{
+    calc_state *c = (calc_state *)context;
+    ude_rect content_area = ude_wm_window_content_area(window);
+
+    if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
+        for (int i = 0; i < 16; i++) {
+            if (point_in_rect(event->data.mouse.x, event->data.mouse.y,
+                              calc_btn_rect(content_area, i))) {
+                calc_press(c, calc_buttons[i][0]);
+                return true;
+            }
+        }
+        return true;
+    }
+    if (event->type == UDE_EVENT_KEY_DOWN) {
+        char ch = event->data.key.character;
+        if (event->data.key.keycode == UDE_KEY_ENTER) {
+            ch = '=';
+        }
+        calc_press(c, ch);
+        return true;
+    }
+    return false;
+}
+
+static void
+calc_close(ude_window *window, void *context)
+{
+    (void)window;
+    (void)context;
+    calculator_state.in_use = false;
+}
+
+bool
+ude_app_open_calculator(ude_window_manager *manager)
+{
+    ude_window *existing = ude_wm_window_by_title(manager, "Calculator");
+    if (existing != NULL) {
+        ude_wm_restore_window(manager, existing);
+        ude_wm_focus_window(manager, existing);
+        return true;
+    }
+    existing = ude_wm_create_window(manager, "Calculator", ude_rect_make(420, 140, 244, 254),
+                                    UDE_WINDOW_KIND_SYSTEM_INFORMATION);
+    if (existing == NULL) {
+        return false;
+    }
+    memset(&calculator_state, 0, sizeof(calculator_state));
+    calculator_state.in_use = true;
+    calculator_state.fresh_entry = true;
+    existing->draw = calc_draw;
+    existing->handle_event = calc_event;
+    existing->close = calc_close;
+    existing->application_context = &calculator_state;
+    return true;
+}
+
+/* -------------------------------------------------------------------------
+ * 3. GUI System Monitor
+ * ------------------------------------------------------------------------- */
+
+typedef struct sysmon_state {
+    char user[32];
+    int width;
+    int height;
+    ude_window_manager *wm;
+} sysmon_state;
+
+static sysmon_state sysmon_ctx;
+
+static void
+sysmon_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
+{
+    sysmon_state *s = (sysmon_state *)context;
+    ude_system_information info;
+    char buf[128];
+    int bar_w = content_area.width - 40;
+    (void)window;
+
+    ude_platform_get_system_information(&info);
+    ude_fb_fill_rect(framebuffer, content_area, (ude_color){244, 246, 250});
+    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 14,
+                     "ReUnix System Monitor", (ude_color){42, 116, 176}, 1, content_area);
+
+    snprintf(buf, sizeof(buf), "Kernel: Thompson-Ritchie V7 (%s %s)", info.system_name, info.machine);
+    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 40, buf,
+                     (ude_color){28, 34, 44}, 1, content_area);
+
+    snprintf(buf, sizeof(buf), "Active User: %s   Open Windows: %d",
+             s->user, ude_wm_visible_window_count(s->wm));
+    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 62, buf,
+                     (ude_color){28, 34, 44}, 1, content_area);
+
+    snprintf(buf, sizeof(buf), "Framebuffer: %dx%dx32 (LFB 0x80000000)", s->width, s->height);
+    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 84, buf,
+                     (ude_color){28, 34, 44}, 1, content_area);
+
+    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 112,
+                     "Physical Memory (14.0 MB):", (ude_color){60, 70, 84}, 1, content_area);
+    ude_fb_fill_rect(framebuffer, ude_rect_make(content_area.x + 16, content_area.y + 130, bar_w, 18),
+                     (ude_color){216, 224, 236});
+    ude_fb_fill_rect(framebuffer,
+                     ude_rect_make(content_area.x + 16, content_area.y + 130, (bar_w * 42) / 100, 18),
+                     (ude_color){34, 197, 94});
+    ude_fb_draw_outline(framebuffer,
+                        ude_rect_make(content_area.x + 16, content_area.y + 130, bar_w, 18), 1,
+                        (ude_color){110, 124, 140});
+}
+
+bool
+ude_app_open_sysmon(ude_window_manager *manager, const char *active_user,
+                    int display_width, int display_height)
+{
+    ude_window *existing = ude_wm_window_by_title(manager, "System Monitor");
+    if (existing != NULL) {
+        ude_wm_restore_window(manager, existing);
+        ude_wm_focus_window(manager, existing);
+        return true;
+    }
+    existing = ude_wm_create_window(manager, "System Monitor", ude_rect_make(260, 140, 400, 200),
+                                    UDE_WINDOW_KIND_SYSTEM_INFORMATION);
+    if (existing == NULL) {
+        return false;
+    }
+    snprintf(sysmon_ctx.user, sizeof(sysmon_ctx.user), "%s",
+             active_user != NULL ? active_user : "root");
+    sysmon_ctx.width = display_width;
+    sysmon_ctx.height = display_height;
+    sysmon_ctx.wm = manager;
+    existing->draw = sysmon_draw;
+    existing->application_context = &sysmon_ctx;
+    return true;
+}
+
+/* -------------------------------------------------------------------------
+ * 4. GUI Calendar & Clock
+ * ------------------------------------------------------------------------- */
+
+static bool *calendar_clock_24h = NULL;
+
+static void
+calendar_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
+              void *context)
+{
+    char time_buf[24];
+    ude_rect toggle_btn = ude_rect_make(content_area.x + 16, content_area.y + 188, 170, 26);
+    static const char *const cal_rows[6] = {
+        "Su Mo Tu We Th Fr Sa",
+        "    1  2  3  4  5  6",
+        " 7  8  9 10 11 12 13",
+        "14 15 16 17 18 19 20",
+        "21 22 23 24 25 26 27",
+        "28 29 30 31         "
+    };
+    (void)window;
+    (void)context;
+
+    ude_fb_fill_rect(framebuffer, content_area, (ude_color){246, 248, 252});
+    ude_platform_format_clock(time_buf, sizeof(time_buf));
+
+    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 12,
+                     "ReUnix Clock & Calendar", (ude_color){42, 116, 176}, 1, content_area);
+    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 34,
+                     time_buf, (ude_color){20, 26, 36}, 2, content_area);
+
+    for (int r = 0; r < 6; r++) {
+        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 72 + r * 18,
+                         cal_rows[r],
+                         r == 0 ? (ude_color){42, 116, 176} : (ude_color){36, 44, 56},
+                         1, content_area);
+    }
+
+    ude_fb_fill_rect(framebuffer, toggle_btn, (ude_color){216, 224, 236});
+    ude_fb_draw_outline(framebuffer, toggle_btn, 1, (ude_color){120, 134, 150});
+    ude_fb_draw_text(framebuffer, toggle_btn.x + 14, toggle_btn.y + 8,
+                     (calendar_clock_24h != NULL && *calendar_clock_24h)
+                         ? "Switch to 12-Hour"
+                         : "Switch to 24-Hour",
+                     (ude_color){24, 30, 42}, 1, toggle_btn);
+}
+
+static bool
+calendar_event(ude_window *window, const ude_event *event, void *context)
+{
+    ude_rect content_area = ude_wm_window_content_area(window);
+    ude_rect toggle_btn = ude_rect_make(content_area.x + 16, content_area.y + 188, 170, 26);
+    (void)context;
+
+    if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT &&
+        point_in_rect(event->data.mouse.x, event->data.mouse.y, toggle_btn)) {
+        if (calendar_clock_24h != NULL) {
+            *calendar_clock_24h = !(*calendar_clock_24h);
+        }
+        return true;
+    }
+    return false;
+}
+
+bool
+ude_app_open_calendar(ude_window_manager *manager, bool *clock_24h_flag)
+{
+    ude_window *existing = ude_wm_window_by_title(manager, "Clock & Date");
+    calendar_clock_24h = clock_24h_flag;
+    if (existing != NULL) {
+        ude_wm_restore_window(manager, existing);
+        ude_wm_focus_window(manager, existing);
+        return true;
+    }
+    existing = ude_wm_create_window(manager, "Clock & Date", ude_rect_make(360, 150, 290, 256),
+                                    UDE_WINDOW_KIND_SYSTEM_INFORMATION);
+    if (existing == NULL) {
+        return false;
+    }
+    existing->draw = calendar_draw;
+    existing->handle_event = calendar_event;
+    return true;
+}
+
+/* -------------------------------------------------------------------------
+ * 5. GUI V7 Command Browser (/bin & /usr/bin)
+ * ------------------------------------------------------------------------- */
+
+typedef struct cmd_browser_state {
+    ude_directory_entry entries[64];
+    int count;
+    int selected;
+    int scroll;
+    char dir[32];
+    ude_app_launch_callback callback;
+    void *callback_context;
+} cmd_browser_state;
+
+static cmd_browser_state cmd_browser;
+
+static void
+cmd_browser_load(const char *dir)
+{
+    char err[UDE_ERROR_CAPACITY];
+    int n = ude_platform_list_directory(dir, cmd_browser.entries, 64, err, sizeof(err));
+    snprintf(cmd_browser.dir, sizeof(cmd_browser.dir), "%s", dir);
+    cmd_browser.count = n > 0 ? n : 0;
+    cmd_browser.selected = 0;
+    cmd_browser.scroll = 0;
+}
+
+static void
+cmd_browser_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
+                 void *context)
+{
+    cmd_browser_state *s = (cmd_browser_state *)context;
+    ude_rect bin_btn = ude_rect_make(content_area.x + 10, content_area.y + 8, 70, 22);
+    ude_rect usr_btn = ude_rect_make(content_area.x + 88, content_area.y + 8, 90, 22);
+    ude_rect list_area = ude_rect_make(content_area.x + 8, content_area.y + 36,
+                                       content_area.width - 16, content_area.height - 46);
+    int rows = list_area.height / 18;
+    (void)window;
+
+    ude_fb_fill_rect(framebuffer, content_area, (ude_color){244, 246, 250});
+    ude_fb_fill_rect(framebuffer, bin_btn, (ude_color){216, 224, 236});
+    ude_fb_draw_outline(framebuffer, bin_btn, 1, (ude_color){120, 134, 150});
+    ude_fb_draw_text(framebuffer, bin_btn.x + 14, bin_btn.y + 6, "/bin",
+                     (ude_color){24, 30, 40}, 1, bin_btn);
+
+    ude_fb_fill_rect(framebuffer, usr_btn, (ude_color){216, 224, 236});
+    ude_fb_draw_outline(framebuffer, usr_btn, 1, (ude_color){120, 134, 150});
+    ude_fb_draw_text(framebuffer, usr_btn.x + 12, usr_btn.y + 6, "/usr/bin",
+                     (ude_color){24, 30, 40}, 1, usr_btn);
+
+    ude_fb_fill_rect(framebuffer, list_area, (ude_color){255, 255, 255});
+    ude_fb_draw_outline(framebuffer, list_area, 1, (ude_color){170, 180, 194});
+
+    for (int r = 0; r < rows && s->scroll + r < s->count; r++) {
+        int idx = s->scroll + r;
+        ude_rect row = ude_rect_make(list_area.x + 2, list_area.y + 2 + r * 18,
+                                     list_area.width - 4, 18);
+        if (idx == s->selected) {
+            ude_fb_fill_rect(framebuffer, row, (ude_color){190, 214, 238});
+        }
+        ude_fb_draw_text(framebuffer, row.x + 6, row.y + 4, s->entries[idx].name,
+                         (ude_color){24, 30, 40}, 1, row);
+    }
+}
+
+static bool
+cmd_browser_event(ude_window *window, const ude_event *event, void *context)
+{
+    cmd_browser_state *s = (cmd_browser_state *)context;
+    ude_rect content_area = ude_wm_window_content_area(window);
+    ude_rect bin_btn = ude_rect_make(content_area.x + 10, content_area.y + 8, 70, 22);
+    ude_rect usr_btn = ude_rect_make(content_area.x + 88, content_area.y + 8, 90, 22);
+    ude_rect list_area = ude_rect_make(content_area.x + 8, content_area.y + 36,
+                                       content_area.width - 16, content_area.height - 46);
+
+    if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
+        int x = event->data.mouse.x;
+        int y = event->data.mouse.y;
+        if (point_in_rect(x, y, bin_btn)) {
+            cmd_browser_load("/bin");
+            return true;
+        }
+        if (point_in_rect(x, y, usr_btn)) {
+            cmd_browser_load("/usr/bin");
+            return true;
+        }
+        if (point_in_rect(x, y, list_area)) {
+            int row = (y - (list_area.y + 2)) / 18;
+            int idx = s->scroll + row;
+            if (idx >= 0 && idx < s->count) {
+                s->selected = idx;
+                if (s->callback != NULL) {
+                    char path[128];
+                    snprintf(path, sizeof(path), "%s/%s", s->dir, s->entries[idx].name);
+                    s->callback(s->callback_context, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL, path);
+                }
+            }
+            return true;
+        }
+        return true;
+    }
+    if (event->type == UDE_EVENT_KEY_DOWN) {
+        if (event->data.key.keycode == UDE_KEY_DOWN && s->selected + 1 < s->count) {
+            s->selected++;
+            return true;
+        }
+        if (event->data.key.keycode == UDE_KEY_UP && s->selected > 0) {
+            s->selected--;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool
+ude_app_open_cmd_browser(ude_window_manager *manager, ude_app_launch_callback callback,
+                         void *context)
+{
+    ude_window *existing = ude_wm_window_by_title(manager, "V7 Utilities");
+    if (existing != NULL) {
+        ude_wm_restore_window(manager, existing);
+        ude_wm_focus_window(manager, existing);
+        return true;
+    }
+    existing = ude_wm_create_window(manager, "V7 Utilities", ude_rect_make(300, 120, 320, 300),
+                                    UDE_WINDOW_KIND_SYSTEM_INFORMATION);
+    if (existing == NULL) {
+        return false;
+    }
+    memset(&cmd_browser, 0, sizeof(cmd_browser));
+    cmd_browser.callback = callback;
+    cmd_browser.callback_context = context;
+    cmd_browser_load("/bin");
+    existing->draw = cmd_browser_draw;
+    existing->handle_event = cmd_browser_event;
+    existing->application_context = &cmd_browser;
+    return true;
+}
+
+void
+ude_apps_reset(void)
+{
+    memset(&app_mgr_state, 0, sizeof(app_mgr_state));
+    memset(&calculator_state, 0, sizeof(calculator_state));
+    memset(&sysmon_ctx, 0, sizeof(sysmon_ctx));
+    memset(&cmd_browser, 0, sizeof(cmd_browser));
+}

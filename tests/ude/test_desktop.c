@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "test_harness.h"
+#include "ude/ude_apps.h"
 #include "ude/ude_desktop.h"
 #include "ude/ude_editor_window.h"
 #include "ude/ude_fb.h"
@@ -37,17 +38,31 @@ ude_test_desktop(void)
     UDE_CHECK(ude_fb_create(&framebuffer, 1024, 768, UDE_PIXEL_FORMAT_RGB888));
     ude_desktop_init(&desktop, &framebuffer, ".");
 
-    /* Launch Terminal, File Manager, GUI Notepad, Clock, System Info, and Settings. */
+    /* Launch Terminal, File Manager, Notepad, Calculator, Application Manager, and Settings. */
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL));
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER));
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR));
-    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_CLOCK));
-    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO));
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_CALCULATOR));
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_APP_MANAGER));
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_SETTINGS));
     UDE_CHECK_EQUAL_INT(6, ude_wm_visible_window_count(&desktop.window_manager));
 
-    /* Open KDE-style Start Menu via bottom-left Start button click. */
-    event = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, 30, 750, UDE_MOUSE_BUTTON_LEFT);
+    /* Verify left-clicking inside Settings content toggles Light theme (regression check). */
+    {
+        ude_window *settings = ude_wm_window_by_title(&desktop.window_manager, "Settings");
+        ude_rect content;
+        UDE_CHECK(settings != NULL);
+        content = ude_wm_window_content_area(settings);
+        event = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, content.x + 190, content.y + 46,
+                                     UDE_MOUSE_BUTTON_LEFT);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+        UDE_CHECK(desktop.theme == ude_theme_light());
+        UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_TOGGLE_THEME));
+        UDE_CHECK(desktop.theme == ude_theme_dark());
+    }
+
+    /* Open Start Menu via bottom-left graphical ReUnix emblem button click. */
+    event = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, 26, 750, UDE_MOUSE_BUTTON_LEFT);
     UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
     UDE_CHECK(desktop.start_menu_open);
 
@@ -76,7 +91,7 @@ ude_test_desktop(void)
     light_checksum = ude_fb_checksum(&framebuffer);
     UDE_CHECK(dark_checksum != light_checksum);
 
-    /* Verify BSD-style root (default root/root) + user setup and sign-in. */
+    /* Verify root (default root/root) + user account setup and sign-in. */
     ude_desktop_begin_login(&desktop, true);
     UDE_CHECK(desktop.login_active);
     UDE_CHECK(desktop.login_setup_mode);
@@ -112,6 +127,7 @@ ude_test_desktop(void)
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_EXIT));
     UDE_CHECK(desktop.exit_requested);
 
+    ude_apps_reset();
     ude_editor_window_reset();
     ude_terminal_window_reset();
     ude_fileman_window_reset();

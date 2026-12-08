@@ -14,6 +14,7 @@ target_include_directories(ude_core PUBLIC
 )
 
 add_library(ude_host STATIC
+    apps.c
     desktop.c
     editor_window.c
     fileman.c
