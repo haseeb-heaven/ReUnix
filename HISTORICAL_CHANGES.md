@@ -50,3 +50,9 @@ For every changed historical file, record:
 - Upstream source: `reunix-materials/extracted/v7x86-source/source-tree/boot` (kept untouched).
 - Downstream image artifact: `build-x86/boot` installed as `/boot` in `build-x86/reunix-0.0.2-x86.img`.
 - Change: Replaced `getchar()`'s blocking `int $0x16` wait (`30 e4 cd 16`) at offset `0x31` with `mov $0x000a, %ax; ret` (`b8 0a 00 c3`) so `/boot` automatically loads default `hd(0,0)unix` without pausing for Enter.
+
+## Protected root entries in `unlink` (`os/kernel/sys/sys4.c`) — issue #54 phase 3
+
+- Upstream: `unlink()` in V7 `sys4.c`; pristine `kernel/` untouched.
+- Change: added `reunix_protected_entry()`; `unlink` now returns `EPERM` for a filesystem root inode and for `/bin /etc /dev /usr /lib /tmp /unix /boot` directly under the root, even for root. All other V7 semantics preserved.
+- Tests: kernel compile only; not yet booted in QEMU, so unverified at runtime. Other #54 phases not started.

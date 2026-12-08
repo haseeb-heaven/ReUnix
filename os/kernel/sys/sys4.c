@@ -142,6 +142,30 @@ void nice(void)
 	u.u_procp->p_nice = n;
 }
 
+/* ReUnix project code; not part of original Research Unix V7.
+ * Names directly under the root of the root filesystem that nobody,
+ * including root, may unlink (issue #54, phase 3). */
+static int reunix_protected_entry(struct inode *pp, struct inode *ip)
+{
+	static const char *const names[] = {
+		"bin", "etc", "dev", "usr", "lib", "tmp", "unix", "boot", 0
+	};
+	int i, j;
+
+	if (ip->i_number == ROOTINO)
+		return 1;
+	if (pp->i_dev != rootdev || pp->i_number != ROOTINO)
+		return 0;
+	for (i = 0; names[i]; i++) {
+		for (j = 0; j < DIRSIZ && names[i][j] == u.u_dent.d_name[j]; j++)
+			if (names[i][j] == '\0')
+				return 1;
+		if (j == DIRSIZ && names[i][j] == '\0')
+			return 1;
+	}
+	return 0;
+}
+
 /*
  * Unlink system call.
  * Hard to avoid races here, especially
@@ -170,6 +194,10 @@ void unlink(void)
 		goto out1;
 	if((ip->i_mode&IFMT)==IFDIR && !suser())
 		goto out;
+	if (reunix_protected_entry(pp, ip)) {
+		u.u_error = EPERM;
+		goto out;
+	}
 	/*
 	 * Don't unlink a mounted file.
 	 */
