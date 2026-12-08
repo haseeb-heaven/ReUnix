@@ -70,6 +70,9 @@ add_subdirectory(tests/tools)
 add_subdirectory(tests/v10)
 
 add_test(NAME reunix-info-smoke COMMAND reunix-info)
+add_test(NAME reunix-accounts
+    COMMAND /bin/sh "${CMAKE_SOURCE_DIR}/tests/commands/test_accounts.sh"
+            "${CMAKE_BINARY_DIR}/user/commands")
 add_test(NAME v10-userland-commands
     COMMAND /bin/sh "${CMAKE_SOURCE_DIR}/tests/commands/test_v10_commands.sh"
             "${CMAKE_BINARY_DIR}/user/commands")

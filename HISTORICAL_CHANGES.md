@@ -85,3 +85,9 @@ For every changed historical file, record:
 - Upstream: V7 `struct proc`, `clock()` accounting and `newproc()`.
 - Change: added `p_utime`/`p_stime` counters, incremented beside `u.u_utime`/`u.u_stime` in `clock()` and zeroed for a new process in `newproc()`. Exported to UMonitor through the `/dev/fb0` process table so per-process CPU% is computed from real tick deltas. The process size now includes shared text.
 - Tests: QEMU guest test reads the tick counters before and after burning CPU and confirms they increase; host CTest covers the delta-to-percentage math.
+
+## Serial transmit path (`os/kernel/dev/sr.c`) — sustained-output reset
+
+- Upstream: V7/x86 8250 serial driver.
+- Change: `srstart()` drains the output queue synchronously and the UART is enabled for receive interrupts only. Waiting for a transmit interrupt after every character let TX interrupts re-enter the handler and overflow the kernel stack after roughly 30 lines of output.
+- Tests: QEMU i386: `seq 1 300` and `ls /bin` now complete without the machine resetting.

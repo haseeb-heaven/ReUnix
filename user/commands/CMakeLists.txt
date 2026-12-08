@@ -21,6 +21,8 @@ set(REUNIX_V10_SINGLE_COMMANDS
     renice
     ps
     mk
+    useradd
+    userdel
     cpio
 )
 
