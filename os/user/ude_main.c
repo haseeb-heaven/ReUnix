@@ -529,6 +529,15 @@ int main(int argc, char **argv, char **envp)
                 ude_desktop_handle_event(&desktop, &ev);
                 had_event = true;
             }
+            if ((mouse_evt.buttons & 0x04U) != (prev_buttons & 0x04U)) {
+                ude_event_type type = (mouse_evt.buttons & 0x04U) != 0
+                                          ? UDE_EVENT_MOUSE_DOWN
+                                          : UDE_EVENT_MOUSE_UP;
+                ude_event ev = ude_event_make_mouse(type, pointer_x, pointer_y,
+                                                    UDE_MOUSE_BUTTON_MIDDLE);
+                ude_desktop_handle_event(&desktop, &ev);
+                had_event = true;
+            }
             if (mouse_evt.wheel != 0) {
                 ude_event ev = ude_event_make_wheel(pointer_x, pointer_y, (int32_t)mouse_evt.wheel);
                 ude_desktop_handle_event(&desktop, &ev);

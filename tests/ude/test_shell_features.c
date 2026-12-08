@@ -9,6 +9,9 @@
 #include "ude/ude_notification.h"
 #include "ude/ude_nuklear.h"
 #include "ude/ude_shortcut.h"
+#if defined(UDE_NUKLEAR_AVAILABLE)
+#include "nuklear.h"
+#endif
 
 void ude_test_shell_features(void)
 {
@@ -229,11 +232,37 @@ void ude_test_shell_features(void)
         memset(&nk, 0, sizeof(nk));
 #if defined(UDE_NUKLEAR_AVAILABLE)
         UDE_CHECK(ude_nuklear_init(&nk, &fb, NULL, 0));
+        {
+            ude_event rdown = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, 40, 40,
+                                                   UDE_MOUSE_BUTTON_RIGHT);
+            ude_event rup = ude_event_make_mouse(UDE_EVENT_MOUSE_UP, 40, 40,
+                                                 UDE_MOUSE_BUTTON_RIGHT);
+            ude_event mdown = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, 50, 50,
+                                                   UDE_MOUSE_BUTTON_MIDDLE);
+            ude_event esc = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ESCAPE, 27, 0);
+            ude_nuklear_push_event(&nk, &rdown);
+            ude_nuklear_push_event(&nk, &rup);
+            ude_nuklear_push_event(&nk, &mdown);
+            ude_nuklear_push_event(&nk, &esc);
+        }
         if (ude_nuklear_begin_panel(&nk, "Quick Settings", panel_region)) {
+            struct nk_command_buffer *canvas = nk_window_get_canvas(nk.ctx);
             ude_nuklear_label(&nk, "ReUnix Shell");
             ude_nuklear_separator(&nk);
             ude_nuklear_check(&nk, "Night Light", &checked);
             (void)ude_nuklear_button(&nk, "Close");
+            if (canvas != NULL) {
+                float pts[6] = {30.0f, 120.0f, 70.0f, 120.0f, 50.0f, 150.0f};
+                nk_stroke_line(canvas, 25.0f, 110.0f, 180.0f, 160.0f, 1.0f, nk_rgb(61, 174, 233));
+                nk_fill_circle(canvas, nk_rect(30, 130, 24, 24), nk_rgb(61, 174, 233));
+                nk_stroke_circle(canvas, nk_rect(60, 130, 24, 24), 1.0f, nk_rgb(239, 240, 241));
+                nk_fill_triangle(canvas, 95.0f, 130.0f, 115.0f, 130.0f, 105.0f, 155.0f,
+                                 nk_rgb(34, 197, 94));
+                nk_fill_polygon(canvas, pts, 3, nk_rgb(245, 158, 11));
+                nk_fill_rect_multi_color(canvas, nk_rect(120, 130, 40, 24),
+                                         nk_rgb(61, 174, 233), nk_rgb(34, 197, 94),
+                                         nk_rgb(168, 85, 247), nk_rgb(239, 68, 68));
+            }
             ude_nuklear_end_panel(&nk);
         }
         ude_nuklear_render(&nk, panel_region);

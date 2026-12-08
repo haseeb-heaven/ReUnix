@@ -582,58 +582,11 @@ static void format_display_clock(const ude_desktop *desktop, char *buffer, size_
 
 static void blur_framebuffer(ude_framebuffer *framebuffer)
 {
-    int width;
-    int height;
-    int pitch;
-
-    if (framebuffer == NULL || framebuffer->pixels == NULL ||
-        framebuffer->format != UDE_PIXEL_FORMAT_RGB888) {
+    if (framebuffer == NULL || framebuffer->pixels == NULL) {
         return;
     }
-
-    width = framebuffer->width;
-    height = framebuffer->height;
-    pitch = framebuffer->pitch;
-
-    /* Fast 4x4 frosted-glass block blur + dark translucent tint. */
-    for (int y = 0; y < height; y += 4) {
-        int y_end = (y + 4 <= height) ? (y + 4) : height;
-        for (int x = 0; x < width; x += 4) {
-            int x_end = (x + 4 <= width) ? (x + 4) : width;
-            uint32_t sum_r = 0;
-            uint32_t sum_g = 0;
-            uint32_t sum_b = 0;
-            uint32_t count = 0;
-            uint8_t avg_r;
-            uint8_t avg_g;
-            uint8_t avg_b;
-
-            for (int py = y; py < y_end; py++) {
-                const uint8_t *row = framebuffer->pixels + (size_t)py * (size_t)pitch;
-                for (int px = x; px < x_end; px++) {
-                    sum_r += row[px * 3 + 0];
-                    sum_g += row[px * 3 + 1];
-                    sum_b += row[px * 3 + 2];
-                    count++;
-                }
-            }
-            if (count == 0) {
-                continue;
-            }
-            avg_r = (uint8_t)((sum_r / count) * 3U / 5U + 8U);
-            avg_g = (uint8_t)((sum_g / count) * 3U / 5U + 12U);
-            avg_b = (uint8_t)((sum_b / count) * 3U / 5U + 20U);
-
-            for (int py = y; py < y_end; py++) {
-                uint8_t *row = framebuffer->pixels + (size_t)py * (size_t)pitch;
-                for (int px = x; px < x_end; px++) {
-                    row[px * 3 + 0] = avg_r;
-                    row[px * 3 + 1] = avg_g;
-                    row[px * 3 + 2] = avg_b;
-                }
-            }
-        }
-    }
+    ude_fb_blend_rect(framebuffer, ude_rect_make(0, 0, framebuffer->width, framebuffer->height),
+                      (ude_color){10, 14, 22}, 140U);
 }
 
 static void draw_reunix_emblem(ude_framebuffer *framebuffer, int cx, int cy)
@@ -2761,7 +2714,11 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
 #if defined(UDE_NUKLEAR_AVAILABLE)
                 ude_nuklear_push_event(&desktop->nk, event);
 #endif
-                mark_scene_dirty(desktop);
+                if (desktop->search_open) {
+                    mark_rect_dirty(desktop, search_panel_rect(desktop->framebuffer));
+                } else {
+                    mark_scene_dirty(desktop);
+                }
                 return true;
             }
             ude_window *active = ude_wm_active_window(&desktop->window_manager);

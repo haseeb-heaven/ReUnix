@@ -102,6 +102,160 @@ static ude_color nk_color_to_ude(struct nk_color c)
     return r;
 }
 
+static void ude_nk_put_pixel_clipped(ude_framebuffer *fb, int x, int y, ude_rect clip, ude_color col)
+{
+    if (x >= clip.x && y >= clip.y && x < clip.x + clip.width && y < clip.y + clip.height) {
+        ude_fb_put_pixel(fb, x, y, col);
+    }
+}
+
+static void ude_nk_draw_line_clipped(ude_framebuffer *fb, int x0, int y0, int x1, int y1,
+                                     int thickness, ude_rect clip, ude_color col)
+{
+    int dx = x1 > x0 ? (x1 - x0) : (x0 - x1);
+    int sx = x0 < x1 ? 1 : -1;
+    int dy = -(y1 > y0 ? (y1 - y0) : (y0 - y1));
+    int sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy;
+    int thick = thickness > 1 ? thickness : 1;
+
+    for (;;) {
+        ude_fb_fill_rect_clipped(fb, ude_rect_make(x0, y0, thick, thick), clip, col);
+        if (x0 == x1 && y0 == y1) {
+            break;
+        }
+        {
+            int e2 = 2 * err;
+            if (e2 >= dy) {
+                err += dy;
+                x0 += sx;
+            }
+            if (e2 <= dx) {
+                err += dx;
+                y0 += sy;
+            }
+        }
+    }
+}
+
+static void ude_nk_fill_ellipse_clipped(ude_framebuffer *fb, int x, int y, int w, int h,
+                                        ude_rect clip, ude_color col)
+{
+    int rx = w / 2;
+    int ry = h / 2;
+    int cx = x + rx;
+    int cy = y + ry;
+    long rx2 = (long)rx * (long)rx;
+    long ry2 = (long)ry * (long)ry;
+
+    if (rx <= 0 || ry <= 0) {
+        ude_fb_fill_rect_clipped(fb, ude_rect_make(x, y, w, h), clip, col);
+        return;
+    }
+    for (int dy = -ry; dy <= ry; dy++) {
+        long rhs = rx2 * (ry2 - (long)dy * (long)dy);
+        int span = 0;
+        while (span <= rx && (long)(span + 1) * (long)(span + 1) * ry2 <= rhs) {
+            span++;
+        }
+        ude_fb_fill_rect_clipped(fb, ude_rect_make(cx - span, cy + dy, span * 2 + 1, 1), clip, col);
+    }
+}
+
+static void ude_nk_stroke_ellipse_clipped(ude_framebuffer *fb, int x, int y, int w, int h,
+                                          int thickness, ude_rect clip, ude_color col)
+{
+    int rx = w / 2;
+    int ry = h / 2;
+    int cx = x + rx;
+    int cy = y + ry;
+    long rx2 = (long)rx * (long)rx;
+    long ry2 = (long)ry * (long)ry;
+    int thick = thickness > 1 ? thickness : 1;
+
+    if (rx <= 0 || ry <= 0) {
+        return;
+    }
+    for (int dy = -ry; dy <= ry; dy++) {
+        long rhs = rx2 * (ry2 - (long)dy * (long)dy);
+        int span = 0;
+        while (span <= rx && (long)(span + 1) * (long)(span + 1) * ry2 <= rhs) {
+            span++;
+        }
+        ude_fb_fill_rect_clipped(fb, ude_rect_make(cx - span, cy + dy, thick, thick), clip, col);
+        ude_fb_fill_rect_clipped(fb, ude_rect_make(cx + span, cy + dy, thick, thick), clip, col);
+    }
+}
+
+static void ude_nk_fill_polygon_clipped(ude_framebuffer *fb, const struct nk_vec2i *pts, int count,
+                                        ude_rect clip, ude_color col)
+{
+    int min_y;
+    int max_y;
+    int nodes[32];
+
+    if (pts == NULL || count < 3) {
+        return;
+    }
+    min_y = pts[0].y;
+    max_y = pts[0].y;
+    for (int i = 1; i < count; i++) {
+        if (pts[i].y < min_y) min_y = pts[i].y;
+        if (pts[i].y > max_y) max_y = pts[i].y;
+    }
+    if (min_y < clip.y) min_y = clip.y;
+    if (max_y >= clip.y + clip.height) max_y = clip.y + clip.height - 1;
+
+    for (int py = min_y; py <= max_y; py++) {
+        int n = 0;
+        int j = count - 1;
+        for (int i = 0; i < count && n < 32; i++) {
+            int yi = pts[i].y;
+            int yj = pts[j].y;
+            if ((yi < py && yj >= py) || (yj < py && yi >= py)) {
+                nodes[n++] = pts[i].x + ((py - yi) * (pts[j].x - pts[i].x)) / (yj - yi);
+            }
+            j = i;
+        }
+        for (int i = 0; i < n - 1; i++) {
+            for (int k = i + 1; k < n; k++) {
+                if (nodes[k] < nodes[i]) {
+                    int tmp = nodes[i];
+                    nodes[i] = nodes[k];
+                    nodes[k] = tmp;
+                }
+            }
+        }
+        for (int i = 0; i + 1 < n; i += 2) {
+            if (nodes[i + 1] >= nodes[i]) {
+                ude_fb_fill_rect_clipped(fb,
+                                         ude_rect_make(nodes[i], py, nodes[i + 1] - nodes[i] + 1, 1),
+                                         clip, col);
+            }
+        }
+    }
+}
+
+/* 16-entry quarter-circle fixed-point sine LUT (scaled by 1024) to avoid libm on V7. */
+static int ude_nk_isin(int deg)
+{
+    static const int qsin[19] = {
+        0, 89, 178, 265, 350, 433, 512, 587, 658, 724,
+        784, 839, 887, 928, 962, 989, 1008, 1020, 1024
+    };
+    int d = deg % 360;
+    if (d < 0) d += 360;
+    if (d <= 90) return qsin[d / 5];
+    if (d <= 180) return qsin[(180 - d) / 5];
+    if (d <= 270) return -qsin[(d - 180) / 5];
+    return -qsin[(360 - d) / 5];
+}
+
+static int ude_nk_icos(int deg)
+{
+    return ude_nk_isin(deg + 90);
+}
+
 static void ude_nk_render_commands(ude_nuklear *nk, ude_rect region)
 {
     const struct nk_command *cmd;
@@ -149,31 +303,9 @@ static void ude_nk_render_commands(ude_nuklear *nk, ude_rect region)
         case NK_COMMAND_LINE: {
             const struct nk_command_line *l =
                 (const struct nk_command_line *)cmd;
-            ude_color col = nk_color_to_ude(l->color);
-            int x0 = (int)l->begin.x;
-            int y0 = (int)l->begin.y;
-            int x1 = (int)l->end.x;
-            int y1 = (int)l->end.y;
-
-            if (x0 == x1 && y0 != y1) {
-                /* Vertical line. */
-                int top = y0 < y1 ? y0 : y1;
-                int bottom = y0 < y1 ? y1 : y0;
-                for (int y = top; y <= bottom; y++) {
-                    ude_fb_fill_rect_clipped(nk->framebuffer,
-                        ude_rect_make(x0, y, 1, 1),
-                        ude_nk_current_clip(), col);
-                }
-            } else if (y0 == y1 && x0 != x1) {
-                /* Horizontal line. */
-                int left = x0 < x1 ? x0 : x1;
-                int right = x0 < x1 ? x1 : x0;
-                for (int x = left; x <= right; x++) {
-                    ude_fb_fill_rect_clipped(nk->framebuffer,
-                        ude_rect_make(x, y0, 1, 1),
-                        ude_nk_current_clip(), col);
-                }
-            }
+            ude_nk_draw_line_clipped(nk->framebuffer, (int)l->begin.x, (int)l->begin.y,
+                                     (int)l->end.x, (int)l->end.y, (int)l->line_thickness,
+                                     ude_nk_current_clip(), nk_color_to_ude(l->color));
             break;
         }
 
@@ -192,10 +324,16 @@ static void ude_nk_render_commands(ude_nuklear *nk, ude_rect region)
             const struct nk_command_rect *r =
                 (const struct nk_command_rect *)cmd;
             ude_color col = nk_color_to_ude(r->color);
-            ude_rect outline = ude_rect_make((int)r->x, (int)r->y,
-                                              (int)r->w, (int)r->h);
-            ude_fb_draw_outline(nk->framebuffer, outline,
-                                (int)r->line_thickness, col);
+            ude_rect clip = ude_nk_current_clip();
+            int t = r->line_thickness > 0 ? (int)r->line_thickness : 1;
+            int rx = (int)r->x;
+            int ry = (int)r->y;
+            int rw = (int)r->w;
+            int rh = (int)r->h;
+            ude_fb_fill_rect_clipped(nk->framebuffer, ude_rect_make(rx, ry, rw, t), clip, col);
+            ude_fb_fill_rect_clipped(nk->framebuffer, ude_rect_make(rx, ry + rh - t, rw, t), clip, col);
+            ude_fb_fill_rect_clipped(nk->framebuffer, ude_rect_make(rx, ry, t, rh), clip, col);
+            ude_fb_fill_rect_clipped(nk->framebuffer, ude_rect_make(rx + rw - t, ry, t, rh), clip, col);
             break;
         }
 
@@ -209,20 +347,158 @@ static void ude_nk_render_commands(ude_nuklear *nk, ude_rect region)
             break;
         }
 
-        case NK_COMMAND_CIRCLE_FILLED:
-        case NK_COMMAND_CIRCLE:
-        case NK_COMMAND_TRIANGLE:
-        case NK_COMMAND_TRIANGLE_FILLED:
-        case NK_COMMAND_POLYGON:
-        case NK_COMMAND_POLYGON_FILLED:
-        case NK_COMMAND_POLYLINE:
-        case NK_COMMAND_CURVE:
-        case NK_COMMAND_RECT_MULTI_COLOR:
-        case NK_COMMAND_IMAGE:
+        case NK_COMMAND_CIRCLE_FILLED: {
+            const struct nk_command_circle_filled *c =
+                (const struct nk_command_circle_filled *)cmd;
+            ude_nk_fill_ellipse_clipped(nk->framebuffer, (int)c->x, (int)c->y,
+                                        (int)c->w, (int)c->h, ude_nk_current_clip(),
+                                        nk_color_to_ude(c->color));
+            break;
+        }
+
+        case NK_COMMAND_CIRCLE: {
+            const struct nk_command_circle *c =
+                (const struct nk_command_circle *)cmd;
+            ude_nk_stroke_ellipse_clipped(nk->framebuffer, (int)c->x, (int)c->y,
+                                          (int)c->w, (int)c->h, (int)c->line_thickness,
+                                          ude_nk_current_clip(), nk_color_to_ude(c->color));
+            break;
+        }
+
+        case NK_COMMAND_TRIANGLE_FILLED: {
+            const struct nk_command_triangle_filled *tr =
+                (const struct nk_command_triangle_filled *)cmd;
+            struct nk_vec2i pts[3] = {tr->a, tr->b, tr->c};
+            ude_nk_fill_polygon_clipped(nk->framebuffer, pts, 3, ude_nk_current_clip(),
+                                        nk_color_to_ude(tr->color));
+            break;
+        }
+
+        case NK_COMMAND_TRIANGLE: {
+            const struct nk_command_triangle *tr =
+                (const struct nk_command_triangle *)cmd;
+            ude_color col = nk_color_to_ude(tr->color);
+            ude_rect clip = ude_nk_current_clip();
+            int t = (int)tr->line_thickness;
+            ude_nk_draw_line_clipped(nk->framebuffer, tr->a.x, tr->a.y, tr->b.x, tr->b.y, t, clip, col);
+            ude_nk_draw_line_clipped(nk->framebuffer, tr->b.x, tr->b.y, tr->c.x, tr->c.y, t, clip, col);
+            ude_nk_draw_line_clipped(nk->framebuffer, tr->c.x, tr->c.y, tr->a.x, tr->a.y, t, clip, col);
+            break;
+        }
+
+        case NK_COMMAND_POLYGON_FILLED: {
+            const struct nk_command_polygon_filled *pg =
+                (const struct nk_command_polygon_filled *)cmd;
+            ude_nk_fill_polygon_clipped(nk->framebuffer, pg->points, (int)pg->point_count,
+                                        ude_nk_current_clip(), nk_color_to_ude(pg->color));
+            break;
+        }
+
+        case NK_COMMAND_POLYGON: {
+            const struct nk_command_polygon *pg =
+                (const struct nk_command_polygon *)cmd;
+            ude_color col = nk_color_to_ude(pg->color);
+            ude_rect clip = ude_nk_current_clip();
+            for (unsigned short i = 0; i < pg->point_count; i++) {
+                unsigned short next = (unsigned short)((i + 1U) % pg->point_count);
+                ude_nk_draw_line_clipped(nk->framebuffer, pg->points[i].x, pg->points[i].y,
+                                         pg->points[next].x, pg->points[next].y,
+                                         (int)pg->line_thickness, clip, col);
+            }
+            break;
+        }
+
+        case NK_COMMAND_POLYLINE: {
+            const struct nk_command_polyline *pl =
+                (const struct nk_command_polyline *)cmd;
+            ude_color col = nk_color_to_ude(pl->color);
+            ude_rect clip = ude_nk_current_clip();
+            for (unsigned short i = 0; i + 1U < pl->point_count; i++) {
+                ude_nk_draw_line_clipped(nk->framebuffer, pl->points[i].x, pl->points[i].y,
+                                         pl->points[i + 1U].x, pl->points[i + 1U].y,
+                                         (int)pl->line_thickness, clip, col);
+            }
+            break;
+        }
+
+        case NK_COMMAND_CURVE: {
+            const struct nk_command_curve *cv =
+                (const struct nk_command_curve *)cmd;
+            ude_nk_draw_line_clipped(nk->framebuffer, cv->begin.x, cv->begin.y,
+                                     cv->end.x, cv->end.y, (int)cv->line_thickness,
+                                     ude_nk_current_clip(), nk_color_to_ude(cv->color));
+            break;
+        }
+
+        case NK_COMMAND_RECT_MULTI_COLOR: {
+            const struct nk_command_rect_multi_color *mc =
+                (const struct nk_command_rect_multi_color *)cmd;
+            ude_rect clip = ude_nk_current_clip();
+            int x0 = (int)mc->x;
+            int y0 = (int)mc->y;
+            int w = (int)mc->w > 0 ? (int)mc->w : 1;
+            int h = (int)mc->h > 0 ? (int)mc->h : 1;
+            for (int py = 0; py < h; py++) {
+                int y = y0 + py;
+                if (y < clip.y || y >= clip.y + clip.height) continue;
+                for (int px = 0; px < w; px++) {
+                    int x = x0 + px;
+                    if (x < clip.x || x >= clip.x + clip.width) continue;
+                    int r_top = (mc->left.r * (w - px) + mc->right.r * px) / w;
+                    int r_bot = (mc->bottom.r * (w - px) + mc->top.r * px) / w;
+                    int g_top = (mc->left.g * (w - px) + mc->right.g * px) / w;
+                    int g_bot = (mc->bottom.g * (w - px) + mc->top.g * px) / w;
+                    int b_top = (mc->left.b * (w - px) + mc->right.b * px) / w;
+                    int b_bot = (mc->bottom.b * (w - px) + mc->top.b * px) / w;
+                    ude_color col = {
+                        (uint8_t)((r_top * (h - py) + r_bot * py) / h),
+                        (uint8_t)((g_top * (h - py) + g_bot * py) / h),
+                        (uint8_t)((b_top * (h - py) + b_bot * py) / h)
+                    };
+                    ude_nk_put_pixel_clipped(nk->framebuffer, x, y, clip, col);
+                }
+            }
+            break;
+        }
+
         case NK_COMMAND_ARC:
-        case NK_COMMAND_ARC_FILLED:
+        case NK_COMMAND_ARC_FILLED: {
+            const struct nk_command_arc *a = (const struct nk_command_arc *)cmd;
+            ude_color col = nk_color_to_ude(a->color);
+            ude_rect clip = ude_nk_current_clip();
+            int deg0 = (int)(a->a[0] * 57.29578f);
+            int deg1 = (int)(a->a[1] * 57.29578f);
+            int r = (int)a->r;
+            int prev_x = (int)a->cx + (r * ude_nk_icos(deg0)) / 1024;
+            int prev_y = (int)a->cy + (r * ude_nk_isin(deg0)) / 1024;
+            if (deg1 < deg0) deg1 += 360;
+            for (int d = deg0 + 10; d <= deg1; d += 10) {
+                int nx = (int)a->cx + (r * ude_nk_icos(d)) / 1024;
+                int ny = (int)a->cy + (r * ude_nk_isin(d)) / 1024;
+                ude_nk_draw_line_clipped(nk->framebuffer, prev_x, prev_y, nx, ny,
+                                         (int)a->line_thickness, clip, col);
+                if (cmd->type == NK_COMMAND_ARC_FILLED) {
+                    struct nk_vec2i tri[3];
+                    tri[0].x = a->cx; tri[0].y = a->cy;
+                    tri[1].x = (short)prev_x; tri[1].y = (short)prev_y;
+                    tri[2].x = (short)nx; tri[2].y = (short)ny;
+                    ude_nk_fill_polygon_clipped(nk->framebuffer, tri, 3, clip, col);
+                }
+                prev_x = nx;
+                prev_y = ny;
+            }
+            break;
+        }
+
+        case NK_COMMAND_IMAGE: {
+            const struct nk_command_image *im = (const struct nk_command_image *)cmd;
+            ude_fb_fill_rect_clipped(nk->framebuffer,
+                                     ude_rect_make((int)im->x, (int)im->y, (int)im->w, (int)im->h),
+                                     ude_nk_current_clip(), nk_color_to_ude(im->col));
+            break;
+        }
+
         default:
-            /* Not needed for the simple overlay dialogs. */
             break;
         }
     }
@@ -342,17 +618,27 @@ void ude_nuklear_push_event(ude_nuklear *nk, const ude_event *event)
         nk_input_motion(nk->ctx, event->data.mouse.x, event->data.mouse.y);
         break;
 
-    case UDE_EVENT_MOUSE_DOWN:
+    case UDE_EVENT_MOUSE_DOWN: {
+        enum nk_buttons btn = NK_BUTTON_LEFT;
+        if (event->data.mouse.button == UDE_MOUSE_BUTTON_RIGHT)
+            btn = NK_BUTTON_RIGHT;
+        else if (event->data.mouse.button == UDE_MOUSE_BUTTON_MIDDLE)
+            btn = NK_BUTTON_MIDDLE;
         nk_input_motion(nk->ctx, event->data.mouse.x, event->data.mouse.y);
-        nk_input_button(nk->ctx, NK_BUTTON_LEFT,
-                         event->data.mouse.x, event->data.mouse.y, 1);
+        nk_input_button(nk->ctx, btn, event->data.mouse.x, event->data.mouse.y, 1);
         break;
+    }
 
-    case UDE_EVENT_MOUSE_UP:
+    case UDE_EVENT_MOUSE_UP: {
+        enum nk_buttons btn = NK_BUTTON_LEFT;
+        if (event->data.mouse.button == UDE_MOUSE_BUTTON_RIGHT)
+            btn = NK_BUTTON_RIGHT;
+        else if (event->data.mouse.button == UDE_MOUSE_BUTTON_MIDDLE)
+            btn = NK_BUTTON_MIDDLE;
         nk_input_motion(nk->ctx, event->data.mouse.x, event->data.mouse.y);
-        nk_input_button(nk->ctx, NK_BUTTON_LEFT,
-                         event->data.mouse.x, event->data.mouse.y, 0);
+        nk_input_button(nk->ctx, btn, event->data.mouse.x, event->data.mouse.y, 0);
         break;
+    }
 
     case UDE_EVENT_MOUSE_WHEEL:
         nk_input_scroll(nk->ctx, nk_vec2(0.0f, (float)-event->data.mouse.wheel));
@@ -397,7 +683,7 @@ void ude_nk_key(struct nk_context *ctx, int keycode, int down, char character)
         nk_input_key(ctx, NK_KEY_ENTER, (nk_bool)down);
         break;
     case UDE_KEY_ESCAPE:
-        /* Nuklear v4.13.4 has no NK_KEY_ESCAPE; consume it here. */
+        nk_input_key(ctx, NK_KEY_TEXT_RESET_MODE, (nk_bool)down);
         break;
     case UDE_KEY_BACKSPACE:
         nk_input_key(ctx, NK_KEY_BACKSPACE, (nk_bool)down);
