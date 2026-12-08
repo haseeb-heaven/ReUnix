@@ -650,9 +650,20 @@ bool ude_platform_read_file(const char *path, char *buffer, size_t capacity, siz
 {
     int fd;
     size_t total = 0;
+    ude_path_information info;
+    char probe_error[UDE_ERROR_CAPACITY];
 
     if (path == NULL || buffer == NULL || capacity == 0) {
         set_error_message(error, error_capacity, "invalid read request");
+        return false;
+    }
+    /* Never read from directories, ttys, pipes or other special files: a
+     * blocking read on a terminal device would freeze the whole desktop
+     * because UDE is a single process. Only regular files are safe. */
+    if (ude_platform_get_path_information(path, &info, probe_error, sizeof(probe_error)) &&
+        (info.is_directory || (!info.is_regular && !info.is_link))) {
+        set_error_message(error, error_capacity,
+                          info.is_directory ? "is a directory" : "not a regular file");
         return false;
     }
     fd = v7_open(path, V7_O_RDONLY);

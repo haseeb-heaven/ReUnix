@@ -532,6 +532,9 @@ static void editor_draw(ude_window *window, ude_framebuffer *framebuffer, ude_re
             }
         }
 
+        if (line_index >= ed->scroll_line + visible_lines) {
+            break;
+        }
         if (pos >= ed->length) {
             break;
         }

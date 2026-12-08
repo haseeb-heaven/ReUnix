@@ -790,14 +790,29 @@ static bool open_file_from_fileman(void *context, const char *path)
         return false;
     }
 
+    memset(&info, 0, sizeof(info));
+    (void)ude_platform_get_path_information(path, &info, err, sizeof(err));
+
+    /* Directories navigate instead of being read as files. */
+    if (info.is_directory) {
+        return ude_fileman_window_open(&desktop->window_manager, path,
+                                       open_file_from_fileman, desktop);
+    }
+
     /* 1. Images -> Unix Viewer */
     if (has_suffix_ci(path, ".ppm") || has_suffix_ci(path, ".pbm") ||
         has_suffix_ci(path, ".pgm") || has_suffix_ci(path, ".bmp")) {
         return ude_app_open_image_viewer(&desktop->window_manager, path);
     }
 
-    memset(&info, 0, sizeof(info));
-    (void)ude_platform_get_path_information(path, &info, err, sizeof(err));
+    /* Devices and other special files are inspected, never read (a tty read
+     * would block the single UDE process and freeze the desktop). */
+    if (!info.is_regular) {
+        snprintf(cmd, sizeof(cmd), "ls -l %s", path);
+        return ude_terminal_window_run_command(&desktop->window_manager,
+                                               desktop->working_directory, cmd);
+    }
+
     (void)ude_platform_read_file(path, sample, sizeof(sample), &sample_len, err, sizeof(err));
 
     /* 2. Shell scripts (.sh or #!) -> run in Unix Terminal */

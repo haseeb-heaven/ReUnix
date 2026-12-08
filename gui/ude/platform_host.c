@@ -717,9 +717,18 @@ bool ude_platform_read_file(const char *path, char *buffer, size_t capacity, siz
 {
     int fd;
     size_t total = 0;
+    ude_path_information info;
+    char probe_error[UDE_ERROR_CAPACITY];
 
     if (path == NULL || buffer == NULL || capacity == 0) {
         ude_platform_set_error(error, error_capacity, "invalid read request");
+        return false;
+    }
+    /* Avoid blocking on FIFOs, terminal devices or directories. */
+    if (ude_platform_get_path_information(path, &info, probe_error, sizeof(probe_error)) &&
+        (info.is_directory || (!info.is_regular && !info.is_link))) {
+        ude_platform_set_error(error, error_capacity,
+                               info.is_directory ? "is a directory" : "not a regular file");
         return false;
     }
     fd = open(path, O_RDONLY);

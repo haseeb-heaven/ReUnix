@@ -548,8 +548,23 @@ static void test_popup_and_overview(void)
     ude_fb_destroy(&framebuffer);
 }
 
+static void test_platform_guards(void)
+{
+    char buffer[64];
+    size_t length = 0;
+    char error[64];
+
+    /* Directories and special files must be refused instead of blocking. */
+    error[0] = '\0';
+    UDE_CHECK(!ude_platform_read_file(".", buffer, sizeof(buffer), &length, error,
+                                      sizeof(error)));
+    UDE_CHECK(error[0] != '\0');
+    UDE_CHECK(length == 0);
+}
+
 void ude_test_plasma_desktop(void)
 {
+    test_platform_guards();
     test_theme_registry();
     test_widget_registry();
     test_desktop_widgets();
