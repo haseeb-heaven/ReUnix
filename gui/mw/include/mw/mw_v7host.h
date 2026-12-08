@@ -1,0 +1,18 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#ifndef MW_V7HOST_H
+#define MW_V7HOST_H
+
+#include <stdbool.h>
+
+/* Wire Microwindows to the V7 framebuffer and input devices.  Call before
+ * creating any Microwindows window.  Returns false when /dev/fb0 is not
+ * usable. */
+bool mw_v7host_start(void);
+
+/* Drain pending mouse and keyboard events into Microwindows.  The session
+ * installs this as a Microwindows timer callback, so it runs inside the
+ * normal message loop. */
+void mw_v7host_poll_input(void);
+
+#endif

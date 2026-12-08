@@ -17,7 +17,8 @@ fi
 
 cmake --build "${ROOT_DIR}/build" --parallel
 "${ROOT_DIR}/tools/build-kernel.sh"
-"${ROOT_DIR}/tools/build-ude.sh"
+"${ROOT_DIR}/tools/build-v7-userland.sh"
+"${ROOT_DIR}/tools/build-mw-session.sh"
 
 mkdir -p "${OUT_DIR}"
 cp "${BASE_IMG}" "${OUT_IMG}"
@@ -39,8 +40,8 @@ fi
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/mouse 020444 9 0
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/kbd 020444 10 0
 
-# Install UDE desktop binary and utilities on partition e (/usr/bin/*).
-"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/ude" /bin/ude 0755
+# Install the Microwindows desktop session and utilities on partition e (/usr/bin/*).
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/mwsession" /bin/mwsession 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/clear" /bin/clear 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/uname" /bin/uname 0755
 for cmd in cut paste head fold fmt xargs dirname printenv strings seq cpio compress; do
@@ -53,9 +54,9 @@ PROFILE_TMP="${OUT_DIR}/profile.tmp"
 RC_TMP="${OUT_DIR}/rc.tmp"
 
 cat > "${MOTD_TMP}" << 'EOF'
-ReUnix 0.0.2 (Research Unix V7 / IA-32)
+ReUnix 0.0.2 (Research Unix / IA-32)
 Historical AT&T Bell Labs Unix foundation by Dennis M. Ritchie and Ken Thompson.
-UDE Desktop Environment & IA-32 drivers by the ReUnix project.
+Microwindows Desktop Environment & IA-32 drivers by the ReUnix project.
 EOF
 
 cat > "${PROFILE_TMP}" << 'EOF'
@@ -63,8 +64,8 @@ PATH=/bin:/usr/bin
 export PATH
 /etc/mount /dev/hd0e /usr >/dev/null 2>&1
 /etc/update
-echo "Starting ReUnix UDE Desktop..." >/dev/console
-/usr/bin/ude </dev/console >/dev/console 2>&1
+echo "Starting ReUnix Microwindows Desktop..." >/dev/console
+/usr/bin/mwsession </dev/console >/dev/console 2>&1
 EOF
 
 cat > "${RC_TMP}" << 'EOF'
@@ -82,8 +83,8 @@ rm -f /tmp/*
 /etc/update
 date >/dev/console
 /etc/cron
-echo "Starting ReUnix UDE Desktop..." >/dev/console
-/usr/bin/ude </dev/console >/dev/console 2>&1
+echo "Starting ReUnix Microwindows Desktop..." >/dev/console
+/usr/bin/mwsession </dev/console >/dev/console 2>&1
 EOF
 
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${MOTD_TMP}" /etc/motd 0644

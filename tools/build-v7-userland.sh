@@ -1,0 +1,43 @@
+#!/bin/sh
+# ReUnix project code; not part of original Research Unix V7.
+# Build the V7 userland utilities installed on the ReUnix image.
+
+set -eu
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+OUT="$ROOT/build-x86"
+OBJ="$OUT/user-obj"
+CC="${CC:-clang}"
+LD="${LD:-ld.lld}"
+ELF2AOUT="$ROOT/build/elf2aout"
+
+if [ ! -x "$ELF2AOUT" ]; then
+    echo "Missing $ELF2AOUT (build host tools first: cmake --build build)" >&2
+    exit 1
+fi
+
+mkdir -p "$OBJ"
+
+CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra -DREUNIX_V7_TARGET -I$ROOT/os/user/include -I$ROOT/gui/mw/v7compat -I$ROOT/include"
+
+${CC} -target i386-unknown-none-elf -m32 -c "$ROOT/os/user/v7_crt0.S" -o "$OBJ/v7_crt0.o"
+${CC} -target i386-unknown-none-elf -m32 -c "$ROOT/os/user/v7_syscalls.S" -o "$OBJ/v7_syscalls.o"
+${CC} ${CFLAGS} -c "$ROOT/os/user/v7_libc.c" -o "$OBJ/v7_libc.o"
+RUNTIME_OBJS="$OBJ/v7_crt0.o $OBJ/v7_syscalls.o $OBJ/v7_libc.o"
+
+for cmd in clear uname; do
+    ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_${cmd}.c" -o "$OBJ/cmd_${cmd}.o"
+    ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/${cmd}.elf" ${RUNTIME_OBJS} "$OBJ/cmd_${cmd}.o"
+    "$ELF2AOUT" --magic 0407 "$OUT/${cmd}.elf" "$OUT/${cmd}"
+done
+
+for cmd in cut paste head fold fmt xargs dirname printenv strings seq cpio; do
+    ${CC} ${CFLAGS} -c "$ROOT/user/commands/${cmd}.c" -o "$OBJ/cmd_${cmd}.o"
+    ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/${cmd}.elf" ${RUNTIME_OBJS} "$OBJ/cmd_${cmd}.o"
+    "$ELF2AOUT" --magic 0407 "$OUT/${cmd}.elf" "$OUT/${cmd}"
+done
+
+${CC} ${CFLAGS} -c "$ROOT/user/commands/compress/compress.c" -o "$OBJ/cmd_compress.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/compress.elf" ${RUNTIME_OBJS} "$OBJ/cmd_compress.o"
+"$ELF2AOUT" --magic 0407 "$OUT/compress.elf" "$OUT/compress"
+ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress"
