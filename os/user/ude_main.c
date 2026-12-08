@@ -331,7 +331,9 @@ main(int argc, char **argv, char **envp)
             present_framebuffer(fb_fd, &framebuffer);
         }
 
-        ude_platform_sleep_milliseconds(15);
+        if (!need_present) {
+            ude_platform_sleep_milliseconds(4);
+        }
     }
 
     ude_terminal_window_reset();

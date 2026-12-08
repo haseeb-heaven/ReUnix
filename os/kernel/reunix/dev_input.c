@@ -104,16 +104,42 @@ ps2_mouse_init(void)
     ps2_drain_output();
 }
 
+static int
+clamp_mouse_delta(int value)
+{
+    if (value < -10000) {
+        return -10000;
+    }
+    if (value > 10000) {
+        return 10000;
+    }
+    return value;
+}
+
 static void
 mouse_queue_push(int dx, int dy, unsigned int buttons)
 {
-    unsigned int next_head = (mouse_head + 1U) % INPUT_QUEUE_CAPACITY;
+    reunix_u8 masked_buttons = (reunix_u8)(buttons & 0x07U);
+    unsigned int next_head;
+
+    if (mouse_head != mouse_tail) {
+        unsigned int prev = (mouse_head + INPUT_QUEUE_CAPACITY - 1U) % INPUT_QUEUE_CAPACITY;
+        if (mouse_queue[prev].buttons == masked_buttons) {
+            mouse_queue[prev].delta_x =
+                (reunix_i16)clamp_mouse_delta((int)mouse_queue[prev].delta_x + dx);
+            mouse_queue[prev].delta_y =
+                (reunix_i16)clamp_mouse_delta((int)mouse_queue[prev].delta_y + dy);
+            return;
+        }
+    }
+
+    next_head = (mouse_head + 1U) % INPUT_QUEUE_CAPACITY;
     if (next_head == mouse_tail) {
         return;
     }
-    mouse_queue[mouse_head].delta_x = (reunix_i16)dx;
-    mouse_queue[mouse_head].delta_y = (reunix_i16)dy;
-    mouse_queue[mouse_head].buttons = (reunix_u8)(buttons & 0x07U);
+    mouse_queue[mouse_head].delta_x = (reunix_i16)clamp_mouse_delta(dx);
+    mouse_queue[mouse_head].delta_y = (reunix_i16)clamp_mouse_delta(dy);
+    mouse_queue[mouse_head].buttons = masked_buttons;
     mouse_queue[mouse_head].reserved = 0U;
     mouse_head = next_head;
 }
@@ -189,7 +215,7 @@ mouseintr(int dev)
         }
         data = inb(KBD_DATA_PORT);
 
-        if (mouse_packet_index == 0U && ((data & 0x08) == 0 || (data & 0xc0) != 0)) {
+        if (mouse_packet_index == 0U && (data & 0x08) == 0) {
             continue;
         }
 
