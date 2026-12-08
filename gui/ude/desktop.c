@@ -1,4 +1,4 @@
-/* ReUnix project code; not part of original Research Unix V7.
+/* ReUnix project code; not part of original AT&T Bell Labs Unix V7.
  * Fullscreen ReUnix UDE desktop shell: wallpaper, top menu panel, graphical Start
  * menu, desktop right-click context menu, bottom taskbar/dock, draggable icons,
  * Unix Apps, Unix Editor, Unix Calculator, Unix Monitor, Unix Calendar, Unix Utils,
@@ -73,7 +73,7 @@ static const ude_app_catalog_entry ude_start_menu_fallback[] = {
      UDE_DESKTOP_ACTION_OPEN_CLOCK, false},
     {0, "Monitor", "Sysmon", "System", "%%", {0x8b, 0x5c, 0xf6},
      UDE_DESKTOP_ACTION_OPEN_SYSMON, false},
-    {0, "Utilities", "Utils", "Unix V7", "$ ", {0x10, 0xb9, 0x81},
+    {0, "Utilities", "Utils", "AT&T Unix", "$ ", {0x10, 0xb9, 0x81},
      UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER, false},
     {0, "Settings", "Prefs", "System", "* ", {0xf4, 0x3f, 0x5e},
      UDE_DESKTOP_ACTION_OPEN_SETTINGS, false},
@@ -1195,7 +1195,7 @@ static void draw_settings_window(ude_window *window, ude_framebuffer *framebuffe
         ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 44,
                          "ReUnix - Thompson-Ritchie Kernel", theme->accent, 1, content_area);
         ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 64,
-                         "Based on Research Unix V7 (Bell Labs, 1979)", theme->text, 1,
+                         "Based on AT&T Bell Labs Unix (1979)", theme->text, 1,
                          content_area);
         ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 80,
                          "Original Unix authors: Dennis M. Ritchie & Ken Thompson",
@@ -1383,9 +1383,9 @@ static void draw_system_info_window(ude_window *window, ude_framebuffer *framebu
     ude_platform_get_system_information(&info);
 
     ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 16,
-                     "ReUnix V7 - Thompson-Ritchie Kernel", theme->accent, 1, content_area);
+                     "ReUnix - Thompson-Ritchie Kernel", theme->accent, 1, content_area);
     ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 38,
-                     "Based on Research Unix V7 (Bell Labs, 1979)", theme->text, 1, content_area);
+                     "Based on AT&T Bell Labs Unix (1979)", theme->text, 1, content_area);
     ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 56,
                      "Original authors: Dennis M. Ritchie & Ken Thompson", theme->text_muted, 1,
                      content_area);

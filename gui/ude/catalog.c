@@ -1,4 +1,4 @@
-/* ReUnix project code; not part of original Research Unix V7. */
+/* ReUnix project code; not part of original AT&T Bell Labs Unix V7. */
 
 #include "ude/ude_catalog.h"
 
@@ -25,7 +25,7 @@ static const ude_app_catalog_entry catalog_entries[] = {
      UDE_DESKTOP_ACTION_OPEN_SYSMON, false},
     {10, "Calendar", "Calendar", "Utilities", "31", {0xec, 0x48, 0x99},
      UDE_DESKTOP_ACTION_OPEN_CLOCK, false},
-    {11, "Utilities", "Utilities", "Unix V7", "$ ", {0x10, 0xb9, 0x81},
+    {11, "Utilities", "Utilities", "AT&T Unix", "$ ", {0x10, 0xb9, 0x81},
      UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER, false},
     {12, "System Info", "Info", "System", "i ", {0x64, 0x74, 0x8b},
      UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO, false},

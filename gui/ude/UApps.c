@@ -1,4 +1,4 @@
-/* ReUnix project code; not part of original Research Unix V7.
+/* ReUnix project code; not part of original AT&T Bell Labs Unix V7.
  * Graphical userland applications for ReUnix UDE:
  * Application Manager, Calculator, System Monitor, Calendar & Clock, and V7 Command Browser. */
 

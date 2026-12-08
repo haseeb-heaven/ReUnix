@@ -1,4 +1,4 @@
-/* ReUnix project code; not part of original Research Unix V7. */
+/* ReUnix project code; not part of original AT&T Bell Labs Unix V7. */
 
 #include "ude/ude_platform.h"
 #include "reunix/v7_devices.h"
@@ -29,7 +29,7 @@ static void set_error_message(char *error, size_t capacity, const char *message)
 const char *
 ude_platform_name(void)
 {
-    return "ReUnix V7/x86";
+    return "ReUnix/x86";
 }
 
 uint64_t ude_platform_ticks_milliseconds(void)
@@ -619,7 +619,7 @@ bool ude_platform_get_system_information(ude_system_information *information)
     }
     memset(information, 0, sizeof(*information));
     snprintf(information->system_name, sizeof(information->system_name), "ReUnix");
-    snprintf(information->release, sizeof(information->release), "0.0.2 (Research Unix V7)");
+    snprintf(information->release, sizeof(information->release), "0.0.2 (AT&T Bell Labs Unix)");
     snprintf(information->machine, sizeof(information->machine), "i386");
     snprintf(information->login_name, sizeof(information->login_name), "%s", active_user_name);
     information->user_identifier = (uint32_t)v7_getuid();

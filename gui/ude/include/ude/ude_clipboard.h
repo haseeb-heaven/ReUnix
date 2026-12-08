@@ -1,4 +1,4 @@
-/* ReUnix project code; not part of original Research Unix V7. */
+/* ReUnix project code; not part of original AT&T Bell Labs Unix V7. */
 
 #ifndef UDE_CLIPBOARD_H
 #define UDE_CLIPBOARD_H

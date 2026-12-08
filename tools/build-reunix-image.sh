@@ -54,7 +54,7 @@ RC_TMP="${OUT_DIR}/rc.tmp"
 
 cat > "${MOTD_TMP}" << 'EOF'
 ReUnix 0.0.2 (Research Unix V7 / IA-32)
-Historical Unix V7 foundation by Dennis M. Ritchie and Ken Thompson.
+Historical AT&T Bell Labs Unix foundation by Dennis M. Ritchie and Ken Thompson.
 UDE Desktop Environment & IA-32 drivers by the ReUnix project.
 EOF
 
