@@ -51,11 +51,20 @@ add_executable(reunix-info
 )
 target_include_directories(reunix-info PRIVATE include)
 
+add_executable(elf2aout
+    src/tools/elf2aout.c
+)
+
+add_executable(v7fs_tool
+    src/tools/v7fs_tool.c
+)
+
 add_subdirectory(gui/ude)
 
 enable_testing()
 add_subdirectory(tests/ude)
 add_subdirectory(tests/vendor)
+add_subdirectory(tests/tools)
 
 add_test(NAME reunix-info-smoke COMMAND reunix-info)
 
