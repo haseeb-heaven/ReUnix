@@ -4,6 +4,7 @@ add_executable(ude-tests
     test_harness.c
     test_main.c
     test_compositor.c
+    test_customization.c
     test_desktop.c
     test_end_to_end.c
     test_framebuffer.c
@@ -35,6 +36,7 @@ add_test(NAME ude-multitasking COMMAND ude-tests multitasking)
 add_test(NAME ude-window-manager COMMAND ude-tests window-manager)
 add_test(NAME ude-input-queue COMMAND ude-tests input-queue)
 add_test(NAME ude-compositor COMMAND ude-tests compositor)
+add_test(NAME ude-customization COMMAND ude-tests customization)
 add_test(NAME ude-desktop COMMAND ude-tests desktop)
 add_test(NAME ude-platform-file-manager COMMAND ude-tests platform-file-manager)
 add_test(NAME ude-rtc COMMAND ude-tests rtc)

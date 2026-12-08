@@ -129,6 +129,7 @@ typedef struct ude_desktop {
     int active_workspace;
     bool session_restored;
     int settings_page;
+    int wallpaper_index;
 } ude_desktop;
 
 void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer,
@@ -136,6 +137,8 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer,
 void ude_desktop_set_accounts(ude_desktop *desktop, const ude_user_account *accounts, int count);
 void ude_desktop_begin_login(ude_desktop *desktop, bool setup_mode);
 void ude_desktop_set_theme(ude_desktop *desktop, const ude_theme *theme);
+void ude_desktop_set_wallpaper(ude_desktop *desktop, int index);
+const char *ude_desktop_wallpaper_name(int index);
 bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event);
 void ude_desktop_tick(ude_desktop *desktop);
 void ude_desktop_render(ude_desktop *desktop);

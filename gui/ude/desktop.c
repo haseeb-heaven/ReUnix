@@ -725,21 +725,55 @@ static void draw_system_info_window(ude_window *window, ude_framebuffer *framebu
                      theme->text, 1, content_area);
 }
 
+#define UDE_WALLPAPER_COUNT 4
+
+static void desktop_wallpaper_colors(int index, const ude_theme *theme, ude_color *top,
+                                     ude_color *bottom, ude_color *glow)
+{
+    switch (index) {
+    case 1:
+        *top = (ude_color){0x1e, 0x29, 0x3b};
+        *bottom = (ude_color){0x0f, 0x17, 0x2a};
+        *glow = (ude_color){0x38, 0xbd, 0xf8};
+        break;
+    case 2:
+        *top = (ude_color){0x0c, 0x4a, 0x6e};
+        *bottom = (ude_color){0x08, 0x2f, 0x49};
+        *glow = (ude_color){0x22, 0xd3, 0xee};
+        break;
+    case 3:
+        *top = (ude_color){0x45, 0x1a, 0x03};
+        *bottom = (ude_color){0x1c, 0x19, 0x17};
+        *glow = (ude_color){0xf5, 0x9e, 0x0b};
+        break;
+    default:
+        *top = theme->desktop_top;
+        *bottom = theme->desktop_bottom;
+        *glow = theme->desktop_glow;
+        break;
+    }
+}
+
 static void draw_desktop_background(void *context, ude_framebuffer *framebuffer, ude_rect area)
 {
     ude_desktop *desktop = (ude_desktop *)context;
     const ude_theme *theme = desktop->theme;
+    ude_color wp_top;
+    ude_color wp_bottom;
+    ude_color wp_glow;
     static const ude_theme *cached_theme = NULL;
+    static int cached_wallpaper = -1;
     static int cached_width = 0;
     static int cached_height = 0;
     static uint8_t cached_rows[768][3];
     static uint8_t scanline[1280 * 3];
 
     (void)area;
+    desktop_wallpaper_colors(desktop->wallpaper_index, theme, &wp_top, &wp_bottom, &wp_glow);
     if (framebuffer->width <= 1280 && framebuffer->height <= 768 &&
         framebuffer->format == UDE_PIXEL_FORMAT_RGB888 && framebuffer->pixels != NULL) {
-        if (cached_theme != theme || cached_width != framebuffer->width ||
-            cached_height != framebuffer->height) {
+        if (cached_theme != theme || cached_wallpaper != desktop->wallpaper_index ||
+            cached_width != framebuffer->width || cached_height != framebuffer->height) {
             int denom = framebuffer->height > 1 ? (framebuffer->height - 1) : 1;
             int glow_y0 = framebuffer->height / 3;
             int glow_y1 = glow_y0 + framebuffer->height / 3;
@@ -747,27 +781,18 @@ static void draw_desktop_background(void *context, ude_framebuffer *framebuffer,
             uint32_t inv_alpha = 255U - alpha;
 
             for (int y = 0; y < framebuffer->height; y++) {
-                uint8_t r = (uint8_t)(theme->desktop_top.red +
-                                      ((int)theme->desktop_bottom.red -
-                                       (int)theme->desktop_top.red) *
-                                          y / denom);
-                uint8_t g = (uint8_t)(theme->desktop_top.green +
-                                      ((int)theme->desktop_bottom.green -
-                                       (int)theme->desktop_top.green) *
-                                          y / denom);
-                uint8_t b = (uint8_t)(theme->desktop_top.blue +
-                                      ((int)theme->desktop_bottom.blue -
-                                       (int)theme->desktop_top.blue) *
-                                          y / denom);
+                uint8_t r = (uint8_t)(wp_top.red +
+                                      ((int)wp_bottom.red - (int)wp_top.red) * y / denom);
+                uint8_t g = (uint8_t)(wp_top.green +
+                                      ((int)wp_bottom.green - (int)wp_top.green) * y / denom);
+                uint8_t b = (uint8_t)(wp_top.blue +
+                                      ((int)wp_bottom.blue - (int)wp_top.blue) * y / denom);
                 if (y >= glow_y0 && y < glow_y1) {
-                    r = (uint8_t)(((uint32_t)theme->desktop_glow.red * alpha +
-                                   (uint32_t)r * inv_alpha) /
+                    r = (uint8_t)(((uint32_t)wp_glow.red * alpha + (uint32_t)r * inv_alpha) /
                                   255U);
-                    g = (uint8_t)(((uint32_t)theme->desktop_glow.green * alpha +
-                                   (uint32_t)g * inv_alpha) /
+                    g = (uint8_t)(((uint32_t)wp_glow.green * alpha + (uint32_t)g * inv_alpha) /
                                   255U);
-                    b = (uint8_t)(((uint32_t)theme->desktop_glow.blue * alpha +
-                                   (uint32_t)b * inv_alpha) /
+                    b = (uint8_t)(((uint32_t)wp_glow.blue * alpha + (uint32_t)b * inv_alpha) /
                                   255U);
                 }
                 cached_rows[y][0] = r;
@@ -775,6 +800,7 @@ static void draw_desktop_background(void *context, ude_framebuffer *framebuffer,
                 cached_rows[y][2] = b;
             }
             cached_theme = theme;
+            cached_wallpaper = desktop->wallpaper_index;
             cached_width = framebuffer->width;
             cached_height = framebuffer->height;
         }
@@ -795,12 +821,12 @@ static void draw_desktop_background(void *context, ude_framebuffer *framebuffer,
     } else {
         ude_fb_fill_gradient(framebuffer,
                              ude_rect_make(0, 0, framebuffer->width, framebuffer->height),
-                             theme->desktop_top, theme->desktop_bottom);
+                             wp_top, wp_bottom);
 
         ude_fb_blend_rect(framebuffer,
                           ude_rect_make(0, framebuffer->height / 3, framebuffer->width,
                                         framebuffer->height / 3),
-                          theme->desktop_glow, 28U);
+                          wp_glow, 28U);
     }
 
     if (!desktop->show_desktop_icons) {
@@ -1591,6 +1617,10 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
     desktop->theme = ude_theme_dark();
     desktop->dragging_icon_index = -1;
     ude_editor_set_settings(&desktop->settings);
+    desktop->wallpaper_index = ude_settings_get_int(&desktop->settings, "wallpaper", 0);
+    if (desktop->wallpaper_index < 0 || desktop->wallpaper_index >= UDE_WALLPAPER_COUNT) {
+        desktop->wallpaper_index = 0;
+    }
     desktop->last_clicked_icon_index = -1;
     desktop->open_menu_index = -1;
     desktop->show_desktop_icons = true;
@@ -1933,6 +1963,33 @@ void ude_desktop_set_theme(ude_desktop *desktop, const ude_theme *theme)
     desktop->theme = theme;
     desktop->window_manager.theme = theme;
     desktop->compositor.theme = theme;
+    mark_scene_dirty(desktop);
+}
+
+const char *ude_desktop_wallpaper_name(int index)
+{
+    switch (index) {
+    case 1:
+        return "Slate Horizon";
+    case 2:
+        return "Ocean Dusk";
+    case 3:
+        return "Amber Dawn";
+    default:
+        return "Theme Default";
+    }
+}
+
+void ude_desktop_set_wallpaper(ude_desktop *desktop, int index)
+{
+    if (desktop == NULL) {
+        return;
+    }
+    if (index < 0 || index >= UDE_WALLPAPER_COUNT) {
+        index = 0;
+    }
+    desktop->wallpaper_index = index;
+    ude_settings_set_int(&desktop->settings, "wallpaper", index);
     mark_scene_dirty(desktop);
 }
 
