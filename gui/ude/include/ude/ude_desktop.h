@@ -57,10 +57,22 @@ typedef struct ude_desktop {
     char working_directory[256];
     char clock_text[16];
     uint64_t last_clock_update_ms;
+    bool login_active;
+    bool login_create_mode;
+    int login_active_field;
+    char login_username[32];
+    char login_password[32];
+    char saved_username[32];
+    char saved_password[32];
+    char active_username[32];
+    char login_error[64];
+    bool credentials_changed;
 } ude_desktop;
 
 void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer,
                       const char *working_directory);
+void ude_desktop_begin_login(ude_desktop *desktop, bool create_mode,
+                             const char *saved_username, const char *saved_password);
 void ude_desktop_set_theme(ude_desktop *desktop, const ude_theme *theme);
 bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event);
 void ude_desktop_tick(ude_desktop *desktop);

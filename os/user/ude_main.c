@@ -16,8 +16,62 @@
 #include "ude/ude_terminal_window.h"
 
 #define BLIT_STRIP_ROWS 32
+#define REUNIX_USER_DB_PATH "/etc/reunix_user"
+
+void reunix_v7_set_active_user(const char *username);
 
 static uint32_t *blit_strip_buffer = NULL;
+
+static bool
+load_saved_credentials(char *username, size_t user_cap, char *password, size_t pass_cap)
+{
+    int fd;
+    char buf[96];
+    int nread;
+    char *colon;
+    char *newline;
+
+    fd = v7_open(REUNIX_USER_DB_PATH, V7_O_RDONLY);
+    if (fd < 0) {
+        return false;
+    }
+    nread = v7_read(fd, buf, sizeof(buf) - 1U);
+    v7_close(fd);
+    if (nread <= 0) {
+        return false;
+    }
+    buf[nread] = '\0';
+    newline = strchr(buf, '\n');
+    if (newline != NULL) {
+        *newline = '\0';
+    }
+    colon = strchr(buf, ':');
+    if (colon == NULL || colon == buf || colon[1] == '\0') {
+        return false;
+    }
+    *colon = '\0';
+    snprintf(username, user_cap, "%s", buf);
+    snprintf(password, pass_cap, "%s", colon + 1);
+    return true;
+}
+
+static void
+save_credentials(const char *username, const char *password)
+{
+    int fd;
+    char buf[96];
+    int len;
+
+    fd = v7_creat(REUNIX_USER_DB_PATH, 0600);
+    if (fd < 0) {
+        return;
+    }
+    len = snprintf(buf, sizeof(buf), "%s:%s\n", username, password);
+    if (len > 0) {
+        v7_write(fd, buf, (size_t)len);
+    }
+    v7_close(fd);
+}
 
 static void
 present_framebuffer(int fb_fd, const ude_framebuffer *framebuffer)
@@ -111,6 +165,10 @@ main(int argc, char **argv, char **envp)
     struct reunix_fb_info fb_info;
     ude_framebuffer framebuffer;
     ude_desktop desktop;
+    char saved_username[32];
+    char saved_password[32];
+    bool has_saved_user;
+    bool session_launched = false;
     int pointer_x;
     int pointer_y;
     uint8_t prev_buttons = 0;
@@ -165,8 +223,11 @@ main(int argc, char **argv, char **envp)
     }
 
     ude_desktop_init(&desktop, &framebuffer, "/");
-    ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);
-    ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
+    saved_username[0] = '\0';
+    saved_password[0] = '\0';
+    has_saved_user = load_saved_credentials(saved_username, sizeof(saved_username),
+                                            saved_password, sizeof(saved_password));
+    ude_desktop_begin_login(&desktop, !has_saved_user, saved_username, saved_password);
 
     pointer_x = (int)fb_info.width / 2;
     pointer_y = (int)fb_info.height / 2;
@@ -251,6 +312,18 @@ main(int argc, char **argv, char **envp)
         }
 
         ude_desktop_tick(&desktop);
+
+        if (!desktop.login_active && !session_launched) {
+            if (desktop.credentials_changed) {
+                save_credentials(desktop.saved_username, desktop.saved_password);
+                desktop.credentials_changed = false;
+            }
+            reunix_v7_set_active_user(desktop.active_username);
+            ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);
+            ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
+            session_launched = true;
+            need_present = true;
+        }
 
         tick_count++;
         if (need_present || (tick_count % 12U) == 0U) {

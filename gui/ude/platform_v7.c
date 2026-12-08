@@ -8,6 +8,15 @@
 #include <v7_sys.h>
 
 static uint64_t monotonic_ms = 0;
+static char active_user_name[32] = "dmr";
+
+void
+reunix_v7_set_active_user(const char *username)
+{
+    if (username != NULL && username[0] != '\0') {
+        snprintf(active_user_name, sizeof(active_user_name), "%s", username);
+    }
+}
 
 static void
 set_error_message(char *error, size_t capacity, const char *message)
@@ -378,14 +387,17 @@ ude_platform_spawn_shell(ude_process *process, const char *working_directory, ch
     }
 
     if (pid == 0) {
+        static char ps1_env[64];
         static char *shell_argv[] = {"sh", "-i", NULL};
         static char *shell_envp[] = {
             "PATH=/bin:/usr/bin",
             "HOME=/",
-            "PS1=dmr@ReUnix:~$ ",
+            ps1_env,
             "TERM=vt100",
             NULL
         };
+
+        snprintf(ps1_env, sizeof(ps1_env), "PS1=%s@ReUnix:~$ ", active_user_name);
 
         v7_close(stdin_pipe[1]);
         v7_close(stdout_pipe[0]);
@@ -498,7 +510,7 @@ ude_platform_get_system_information(ude_system_information *information)
     snprintf(information->system_name, sizeof(information->system_name), "ReUnix");
     snprintf(information->release, sizeof(information->release), "0.0.2 (Research Unix V7)");
     snprintf(information->machine, sizeof(information->machine), "i386");
-    snprintf(information->login_name, sizeof(information->login_name), "dmr");
+    snprintf(information->login_name, sizeof(information->login_name), "%s", active_user_name);
     information->user_identifier = (uint32_t)v7_getuid();
     information->total_memory_bytes = 14016512ULL;
     return true;

@@ -53,6 +53,30 @@ ude_test_desktop(void)
     light_checksum = ude_fb_checksum(&framebuffer);
     UDE_CHECK(dark_checksum != light_checksum);
 
+    /* Verify startup create-account + sign-in login workflow. */
+    ude_desktop_begin_login(&desktop, true, "", "");
+    UDE_CHECK(desktop.login_active);
+    UDE_CHECK(desktop.login_create_mode);
+    {
+        const char *user = "dmr";
+        const char *pass = "v7";
+        for (int i = 0; user[i] != '\0'; i++) {
+            event = ude_event_make_key(UDE_EVENT_KEY_DOWN, user[i], user[i], 0);
+            UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+        }
+        event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_TAB, '\t', 0);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+        for (int i = 0; pass[i] != '\0'; i++) {
+            event = ude_event_make_key(UDE_EVENT_KEY_DOWN, pass[i], pass[i], 0);
+            UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+        }
+        event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\r', 0);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    }
+    UDE_CHECK(!desktop.login_active);
+    UDE_CHECK(desktop.credentials_changed);
+    UDE_CHECK(strcmp(desktop.active_username, "dmr") == 0);
+
     /* Exit action sets exit_requested flag. */
     UDE_CHECK(!desktop.exit_requested);
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_EXIT));

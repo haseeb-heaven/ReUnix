@@ -351,9 +351,11 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
     }
 
     {
-        char status_text[48];
+        char status_text[80];
         int status_w;
-        snprintf(status_text, sizeof(status_text), "V7/x86  %s", desktop->clock_text);
+        snprintf(status_text, sizeof(status_text), "%s  V7/x86  %s",
+                 desktop->active_username[0] != '\0' ? desktop->active_username : "dmr",
+                 desktop->clock_text);
         status_w = ude_font_text_width(status_text, 1);
         ude_fb_draw_text(framebuffer, framebuffer->width - status_w - 12, 10, status_text,
                          theme->panel_text, 1, top_panel);
@@ -412,6 +414,69 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
         }
     }
 
+    if (desktop->login_active) {
+        ude_rect card = ude_rect_make((framebuffer->width - 420) / 2,
+                                      (framebuffer->height - 260) / 2, 420, 260);
+        ude_rect title_bar = ude_rect_make(card.x + 1, card.y + 1, card.width - 2, 28);
+        ude_rect user_box = ude_rect_make(card.x + 24, card.y + 74, card.width - 48, 28);
+        ude_rect pass_box = ude_rect_make(card.x + 24, card.y + 134, card.width - 48, 28);
+        ude_rect submit_btn = ude_rect_make(card.x + 24, card.y + 188,
+                                            desktop->login_create_mode ? 180 : 140, 32);
+        ude_rect new_user_btn = ude_rect_make(card.x + 178, card.y + 188, 120, 32);
+        char masked_pass[32];
+        size_t pass_len = strlen(desktop->login_password);
+        const char *title = desktop->login_create_mode
+                                ? "Welcome to ReUnix - Create Account"
+                                : "Sign In to ReUnix V7/x86";
+        const char *submit_label = desktop->login_create_mode ? "Create & Login" : "Sign In";
+
+        if (pass_len >= sizeof(masked_pass)) {
+            pass_len = sizeof(masked_pass) - 1;
+        }
+        memset(masked_pass, '*', pass_len);
+        masked_pass[pass_len] = '\0';
+
+        ude_fb_fill_rect(framebuffer, card, theme->window_background);
+        ude_fb_draw_outline(framebuffer, card, 2, theme->accent);
+        ude_fb_fill_rect(framebuffer, title_bar, theme->title_background);
+        ude_fb_draw_text(framebuffer, title_bar.x + 12, title_bar.y + 9, title,
+                         theme->title_text, 1, title_bar);
+
+        ude_fb_draw_text(framebuffer, user_box.x, user_box.y - 16, "Username:",
+                         theme->text, 1, card);
+        ude_fb_fill_rect(framebuffer, user_box, theme->field);
+        ude_fb_draw_outline(framebuffer, user_box, 1,
+                            desktop->login_active_field == 0 ? theme->accent
+                                                             : theme->window_border_inactive);
+        ude_fb_draw_text(framebuffer, user_box.x + 8, user_box.y + 9, desktop->login_username,
+                         theme->field_text, 1, user_box);
+
+        ude_fb_draw_text(framebuffer, pass_box.x, pass_box.y - 16, "Password:",
+                         theme->text, 1, card);
+        ude_fb_fill_rect(framebuffer, pass_box, theme->field);
+        ude_fb_draw_outline(framebuffer, pass_box, 1,
+                            desktop->login_active_field == 1 ? theme->accent
+                                                             : theme->window_border_inactive);
+        ude_fb_draw_text(framebuffer, pass_box.x + 8, pass_box.y + 9, masked_pass,
+                         theme->field_text, 1, pass_box);
+
+        ude_fb_fill_rect(framebuffer, submit_btn, theme->accent);
+        ude_fb_draw_text(framebuffer, submit_btn.x + 14, submit_btn.y + 10, submit_label,
+                         theme->accent_text, 1, submit_btn);
+
+        if (!desktop->login_create_mode) {
+            ude_fb_fill_rect(framebuffer, new_user_btn, theme->button);
+            ude_fb_draw_outline(framebuffer, new_user_btn, 1, theme->window_border_inactive);
+            ude_fb_draw_text(framebuffer, new_user_btn.x + 18, new_user_btn.y + 10, "New User",
+                             theme->text, 1, new_user_btn);
+        }
+
+        if (desktop->login_error[0] != '\0') {
+            ude_fb_draw_text(framebuffer, card.x + 24, card.y + 232, desktop->login_error,
+                             (ude_color){0xdc, 0x26, 0x26}, 1, card);
+        }
+    }
+
     /* Software cursor always on top */
     draw_software_cursor(framebuffer, desktop->pointer_x, desktop->pointer_y);
 }
@@ -454,6 +519,7 @@ ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const char 
     desktop->pointer_y = framebuffer->height / 2;
     snprintf(desktop->working_directory, sizeof(desktop->working_directory), "%s",
              working_directory != NULL ? working_directory : "/");
+    snprintf(desktop->active_username, sizeof(desktop->active_username), "dmr");
     ude_platform_format_clock(desktop->clock_text, sizeof(desktop->clock_text));
     desktop->last_clock_update_ms = ude_platform_ticks_milliseconds();
 
@@ -478,6 +544,140 @@ ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const char 
                      UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO);
     add_desktop_icon(desktop, "Settings", "* ", (ude_color){0xf4, 0x3f, 0x5e},
                      UDE_DESKTOP_ACTION_OPEN_SETTINGS);
+}
+
+void
+ude_desktop_begin_login(ude_desktop *desktop, bool create_mode,
+                        const char *saved_username, const char *saved_password)
+{
+    if (desktop == NULL) {
+        return;
+    }
+    desktop->login_active = true;
+    desktop->login_create_mode = create_mode;
+    desktop->login_active_field = 0;
+    desktop->login_username[0] = '\0';
+    desktop->login_password[0] = '\0';
+    desktop->login_error[0] = '\0';
+    desktop->credentials_changed = false;
+    snprintf(desktop->saved_username, sizeof(desktop->saved_username), "%s",
+             saved_username != NULL ? saved_username : "");
+    snprintf(desktop->saved_password, sizeof(desktop->saved_password), "%s",
+             saved_password != NULL ? saved_password : "");
+    ude_compositor_invalidate_all(&desktop->compositor);
+}
+
+static bool
+submit_login_form(ude_desktop *desktop)
+{
+    if (desktop->login_username[0] == '\0' || desktop->login_password[0] == '\0') {
+        snprintf(desktop->login_error, sizeof(desktop->login_error),
+                 "Enter both username and password");
+        return false;
+    }
+
+    if (desktop->login_create_mode) {
+        snprintf(desktop->saved_username, sizeof(desktop->saved_username), "%s",
+                 desktop->login_username);
+        snprintf(desktop->saved_password, sizeof(desktop->saved_password), "%s",
+                 desktop->login_password);
+        snprintf(desktop->active_username, sizeof(desktop->active_username), "%s",
+                 desktop->login_username);
+        desktop->credentials_changed = true;
+        desktop->login_active = false;
+        desktop->login_error[0] = '\0';
+        ude_compositor_invalidate_all(&desktop->compositor);
+        return true;
+    }
+
+    if (strcmp(desktop->login_username, desktop->saved_username) == 0 &&
+        strcmp(desktop->login_password, desktop->saved_password) == 0) {
+        snprintf(desktop->active_username, sizeof(desktop->active_username), "%s",
+                 desktop->saved_username);
+        desktop->login_active = false;
+        desktop->login_error[0] = '\0';
+        ude_compositor_invalidate_all(&desktop->compositor);
+        return true;
+    }
+
+    snprintf(desktop->login_error, sizeof(desktop->login_error),
+             "Invalid username or password");
+    desktop->login_password[0] = '\0';
+    return false;
+}
+
+static bool
+handle_login_event(ude_desktop *desktop, const ude_event *event)
+{
+    int fw = desktop->framebuffer->width;
+    int fh = desktop->framebuffer->height;
+    ude_rect card = ude_rect_make((fw - 420) / 2, (fh - 260) / 2, 420, 260);
+    ude_rect user_box = ude_rect_make(card.x + 24, card.y + 74, card.width - 48, 28);
+    ude_rect pass_box = ude_rect_make(card.x + 24, card.y + 134, card.width - 48, 28);
+    ude_rect submit_btn = ude_rect_make(card.x + 24, card.y + 188,
+                                        desktop->login_create_mode ? 180 : 140, 32);
+    ude_rect new_user_btn = ude_rect_make(card.x + 178, card.y + 188, 120, 32);
+
+    if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
+        int x = event->data.mouse.x;
+        int y = event->data.mouse.y;
+
+        if (point_in_rect(x, y, user_box)) {
+            desktop->login_active_field = 0;
+        } else if (point_in_rect(x, y, pass_box)) {
+            desktop->login_active_field = 1;
+        } else if (point_in_rect(x, y, submit_btn)) {
+            submit_login_form(desktop);
+        } else if (!desktop->login_create_mode && point_in_rect(x, y, new_user_btn)) {
+            desktop->login_create_mode = true;
+            desktop->login_active_field = 0;
+            desktop->login_username[0] = '\0';
+            desktop->login_password[0] = '\0';
+            desktop->login_error[0] = '\0';
+        }
+        ude_compositor_invalidate_all(&desktop->compositor);
+        return true;
+    }
+
+    if (event->type == UDE_EVENT_KEY_DOWN) {
+        int key = event->data.key.keycode;
+        char ch = event->data.key.character;
+        char *field = desktop->login_active_field == 0 ? desktop->login_username
+                                                       : desktop->login_password;
+        size_t len = strlen(field);
+
+        if (key == UDE_KEY_TAB || ch == '\t') {
+            desktop->login_active_field = (desktop->login_active_field == 0) ? 1 : 0;
+            ude_compositor_invalidate_all(&desktop->compositor);
+            return true;
+        }
+        if (key == UDE_KEY_ENTER || ch == '\r' || ch == '\n') {
+            if (desktop->login_active_field == 0 && desktop->login_password[0] == '\0') {
+                desktop->login_active_field = 1;
+            } else {
+                submit_login_form(desktop);
+            }
+            ude_compositor_invalidate_all(&desktop->compositor);
+            return true;
+        }
+        if (key == UDE_KEY_BACKSPACE || ch == '\b' || ch == 127) {
+            if (len > 0) {
+                field[len - 1] = '\0';
+            }
+            ude_compositor_invalidate_all(&desktop->compositor);
+            return true;
+        }
+        if ((unsigned char)ch >= 0x20 && (unsigned char)ch < 0x7f && ch != ':' &&
+            len + 1 < 31U) {
+            field[len] = ch;
+            field[len + 1] = '\0';
+            desktop->login_error[0] = '\0';
+            ude_compositor_invalidate_all(&desktop->compositor);
+            return true;
+        }
+    }
+
+    return true;
 }
 
 void
@@ -667,6 +867,11 @@ ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             desktop->pointer_y = desktop->framebuffer->height - 1;
         }
 
+        if (desktop->login_active) {
+            ude_compositor_invalidate_all(&desktop->compositor);
+            return true;
+        }
+
         if (desktop->dragging_icon_index >= 0) {
             ude_desktop_icon *icon = &desktop->icons[desktop->dragging_icon_index];
             icon->bounds.x = desktop->pointer_x - desktop->icon_drag_offset_x;
@@ -677,6 +882,10 @@ ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
         ude_wm_pointer_move(&desktop->window_manager, desktop->pointer_x, desktop->pointer_y);
         ude_compositor_invalidate_all(&desktop->compositor);
         return true;
+    }
+
+    if (desktop->login_active) {
+        return handle_login_event(desktop, event);
     }
 
     if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
