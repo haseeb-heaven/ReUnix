@@ -38,20 +38,17 @@ static const char *fileman_button_labels[UDE_FILEMAN_BUTTON_COUNT] = {
     "Open", "Up", "Home", "Refresh", "New File", "New Dir", "Copy", "Paste", "Rename", "Delete",
 };
 
-#define FILEMAN_CONTEXT_ITEM_COUNT 9
+#define FILEMAN_CONTEXT_ITEM_COUNT 8
 static const char *fileman_context_labels[FILEMAN_CONTEXT_ITEM_COUNT] = {
-    "Open", "New File", "New Folder", "Copy", "Paste", "Copy Path", "Rename", "Delete",
-    "Run as GUI"
+    "Open", "New File", "New Folder", "Copy", "Paste", "Copy Path", "Rename", "Delete"
 };
 
 static ude_fileman_window fileman_windows[UDE_FILE_MANAGER_WINDOW_CAPACITY];
-static ude_fileman_file_open_function fileman_gui_open_fn = NULL;
-static void *fileman_gui_open_ctx = NULL;
 
 void ude_fileman_window_set_gui_callback(ude_fileman_file_open_function open_gui, void *context)
 {
-    fileman_gui_open_fn = open_gui;
-    fileman_gui_open_ctx = context;
+    (void)open_gui;
+    (void)context;
 }
 
 static int ude_fileman_window_toolbar_height(void)
@@ -348,15 +345,6 @@ static bool ude_fileman_window_mouse_down(ude_fileman_window *fileman_window,
                 ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_RENAME);
             else if (idx == 7)
                 ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_DELETE);
-            else if (idx == 8) {
-                const ude_directory_entry *entry = ude_fileman_selected_entry(manager);
-                char target_path[UDE_PATH_CAPACITY];
-                if (entry != NULL && !entry->is_directory && fileman_gui_open_fn != NULL &&
-                    ude_platform_join_path(target_path, sizeof(target_path),
-                                           manager->current_path, entry->name)) {
-                    fileman_gui_open_fn(fileman_gui_open_ctx, target_path);
-                }
-            }
             return true;
         }
         return true;

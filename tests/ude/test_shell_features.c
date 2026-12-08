@@ -274,4 +274,68 @@ void ude_test_shell_features(void)
     ude_nuklear_shutdown(&desktop.nk);
 #endif
     ude_fb_destroy(&fb);
+
+    /* Desktop icon right-click context menu test */
+    {
+        static ude_framebuffer icon_fb;
+        static ude_desktop icon_desktop;
+        int ix;
+        int iy;
+        int before_windows;
+        int after_windows = 0;
+
+        UDE_CHECK(ude_fb_create(&icon_fb, 1024, 768, UDE_PIXEL_FORMAT_RGB888));
+        ude_desktop_init(&icon_desktop, &icon_fb, "/tmp");
+        icon_desktop.login_active = false;
+        icon_desktop.session_ready = true;
+        UDE_CHECK(icon_desktop.icon_count > 0);
+        ix = icon_desktop.icons[0].bounds.x + 12;
+        iy = icon_desktop.icons[0].bounds.y + 12;
+
+        before_windows = 0;
+        for (int i = 0; i < UDE_MAX_WINDOWS; i++) {
+            if (icon_desktop.window_manager.windows[i].in_use) {
+                before_windows++;
+            }
+        }
+
+        /* Right-click on icon 0 opens icon context menu */
+        {
+            ude_event rclick = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, ix, iy,
+                                                    UDE_MOUSE_BUTTON_RIGHT);
+            UDE_CHECK(ude_desktop_handle_event(&icon_desktop, &rclick));
+            UDE_CHECK(icon_desktop.context_menu_open);
+            UDE_CHECK(icon_desktop.context_menu_icon_index == 0);
+            UDE_CHECK(icon_desktop.icons[0].selected);
+        }
+
+        /* Left-click item 0 ("Open <label>") launches that icon's app */
+        {
+            ude_event lclick = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, ix + 16, iy + 12,
+                                                    UDE_MOUSE_BUTTON_LEFT);
+            UDE_CHECK(ude_desktop_handle_event(&icon_desktop, &lclick));
+            UDE_CHECK(!icon_desktop.context_menu_open);
+            UDE_CHECK(icon_desktop.context_menu_icon_index == -1);
+            for (int i = 0; i < UDE_MAX_WINDOWS; i++) {
+                if (icon_desktop.window_manager.windows[i].in_use) {
+                    after_windows++;
+                }
+            }
+            UDE_CHECK(after_windows > before_windows);
+        }
+
+        /* Right-click empty desktop area opens generic desktop context menu */
+        {
+            ude_event empty_rclick = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, 900, 500,
+                                                          UDE_MOUSE_BUTTON_RIGHT);
+            UDE_CHECK(ude_desktop_handle_event(&icon_desktop, &empty_rclick));
+            UDE_CHECK(icon_desktop.context_menu_open);
+            UDE_CHECK(icon_desktop.context_menu_icon_index == -1);
+        }
+
+#if defined(UDE_NUKLEAR_AVAILABLE)
+        ude_nuklear_shutdown(&icon_desktop.nk);
+#endif
+        ude_fb_destroy(&icon_fb);
+    }
 }

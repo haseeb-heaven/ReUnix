@@ -143,24 +143,33 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
         !window->in_use)
         return;
 
+    bool is_active = (window == ude_wm_active_window(compositor->windows));
+
     framebuffer = compositor->framebuffer;
-    title_color = window == ude_wm_active_window(compositor->windows)
+    title_color = is_active
                       ? compositor->theme->title_background
                       : compositor->theme->title_background_inactive;
     title_text_color = compositor->theme->title_text;
 
     ude_fb_fill_rect(framebuffer,
                      ude_rect_make(window->frame.x + window->frame.width,
-                                   window->frame.y + 2, 2, window->frame.height),
-                     (ude_color){8, 12, 22});
+                                   window->frame.y + 3, 3, window->frame.height),
+                     (ude_color){6, 10, 18});
     ude_fb_fill_rect(framebuffer,
-                     ude_rect_make(window->frame.x + 2,
+                     ude_rect_make(window->frame.x + 3,
                                    window->frame.y + window->frame.height,
-                                   window->frame.width, 2),
-                     (ude_color){8, 12, 22});
-    ude_fb_fill_rect(framebuffer, window->frame, compositor->theme->window_border);
+                                   window->frame.width, 3),
+                     (ude_color){6, 10, 18});
+    ude_fb_fill_rect(framebuffer, window->frame,
+                     is_active ? compositor->theme->window_border
+                               : compositor->theme->window_border_inactive);
     title_area = ude_wm_window_title_area(window);
     ude_fb_fill_rect(framebuffer, title_area, title_color);
+    if (is_active) {
+        ude_fb_fill_rect(framebuffer,
+                         ude_rect_make(title_area.x, title_area.y, title_area.width, 2),
+                         compositor->theme->accent);
+    }
 
     close_area = ude_wm_close_button_area(window);
     maximize_area = ude_wm_maximize_button_area(window);

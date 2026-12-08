@@ -104,15 +104,17 @@ static void desktop_load_start_menu(void)
 }
 
 const ude_menu_item ude_context_menu_items[] = {
-    {"Unix - Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
-    {"Unix - Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
-    {"Unix - Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
-    {"Unix - Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-    {"Unix - Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
+    {"Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
+    {"Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
+    {"Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
+    {"Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+    {"Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
     {"Toggle Theme", UDE_DESKTOP_ACTION_TOGGLE_THEME},
+    {"Toggle Icons", UDE_DESKTOP_ACTION_TOGGLE_ICONS},
     {"Sign Out", UDE_DESKTOP_ACTION_SIGN_OUT},
 };
 #define UDE_CONTEXT_MENU_COUNT (int)(sizeof(ude_context_menu_items) / sizeof(ude_context_menu_items[0]))
+#define UDE_ICON_CONTEXT_MENU_COUNT 4
 
 static void mark_scene_dirty(ude_desktop *desktop)
 {
@@ -217,7 +219,8 @@ start_menu_item_rect(const ude_desktop *desktop, int item_index)
 static ude_rect
 context_menu_rect(const ude_desktop *desktop)
 {
-    int height = UDE_CONTEXT_MENU_COUNT * 24 + 8;
+    int count = (desktop->context_menu_icon_index >= 0) ? UDE_ICON_CONTEXT_MENU_COUNT : UDE_CONTEXT_MENU_COUNT;
+    int height = count * 24 + 8;
     int x = desktop->context_menu_x;
     int y = desktop->context_menu_y;
     if (x + 188 > desktop->framebuffer->width) {
@@ -874,21 +877,28 @@ static void draw_desktop_background(void *context, ude_framebuffer *framebuffer,
 
     for (int index = 0; index < desktop->icon_count; index++) {
         const ude_desktop_icon *icon = &desktop->icons[index];
-        ude_rect tile = ude_rect_make(icon->bounds.x + 14, icon->bounds.y + 4, 44, 40);
+        ude_rect tile = ude_rect_make(icon->bounds.x + 12, icon->bounds.y + 4, 48, 42);
+        ude_rect shadow = ude_rect_make(tile.x + 2, tile.y + 2, tile.width, tile.height);
         int label_width = ude_font_text_width(icon->label, 1);
         int label_x = icon->bounds.x + (icon->bounds.width - label_width) / 2;
+        int glyph_w = ude_font_text_width(icon->badge_glyph, 1);
+        int glyph_x = tile.x + (tile.width - glyph_w) / 2;
+        ude_rect label_pill = ude_rect_make(label_x - 4, icon->bounds.y + 50,
+                                            label_width + 8, 14);
 
         if (icon->selected) {
-            ude_fb_fill_rect(framebuffer, icon->bounds, theme->menu_hover);
+            ude_fb_blend_rect(framebuffer, icon->bounds, theme->accent, 64U);
             ude_fb_draw_outline(framebuffer, icon->bounds, 1, theme->accent);
         }
+        ude_fb_fill_rect(framebuffer, shadow, (ude_color){8, 12, 22});
         ude_fb_fill_rect(framebuffer, tile, theme->icon_tile);
-        ude_fb_draw_outline(framebuffer, tile, 1, icon->badge_color);
-        ude_fb_fill_rect(framebuffer, ude_rect_make(tile.x, tile.y, tile.width, 6),
+        ude_fb_draw_outline(framebuffer, tile, 1, theme->window_border_inactive);
+        ude_fb_fill_rect(framebuffer, ude_rect_make(tile.x + 1, tile.y + 1, tile.width - 2, 4),
                          icon->badge_color);
-        ude_fb_draw_text(framebuffer, tile.x + 12, tile.y + 18, icon->badge_glyph, theme->title_text,
+        ude_fb_draw_text(framebuffer, glyph_x, tile.y + 18, icon->badge_glyph, theme->title_text,
                          1, tile);
-        ude_fb_draw_text(framebuffer, label_x, icon->bounds.y + 52, icon->label,
+        ude_fb_blend_rect(framebuffer, label_pill, (ude_color){10, 14, 22}, 150U);
+        ude_fb_draw_text(framebuffer, label_x, icon->bounds.y + 53, icon->label,
                          theme->panel_text, 1, icon->bounds);
     }
 }
@@ -1074,17 +1084,31 @@ static void draw_top_panel(ude_desktop *desktop, ude_framebuffer *framebuffer)
     {
         ude_rect btn = menu_button_rect();
         bool active_menu = (desktop->open_menu_index == 0);
-        if (active_menu) {
-            ude_fb_fill_rect(framebuffer, btn, theme->accent);
-        }
+        ude_fb_fill_rect(framebuffer, btn, active_menu ? theme->accent : theme->button);
+        ude_fb_draw_outline(framebuffer, btn, 1,
+                            active_menu ? theme->accent : theme->window_border_inactive);
         ude_fb_draw_text(framebuffer, btn.x + 7, btn.y + 7, applications_menu_title,
                          active_menu ? theme->accent_text : theme->panel_text, 1, btn);
+    }
+
+    {
+        int ws_start_x = 128;
+        for (int ws = 0; ws < 4; ws++) {
+            char ws_lbl[4];
+            ude_rect ws_pill = ude_rect_make(ws_start_x + ws * 24, 5, 20,
+                                             UDE_DESKTOP_TOP_PANEL_HEIGHT - 10);
+            bool is_cur = (ws == desktop->active_workspace);
+            snprintf(ws_lbl, sizeof(ws_lbl), "%d", ws + 1);
+            ude_fb_fill_rect(framebuffer, ws_pill, is_cur ? theme->accent : theme->button);
+            ude_fb_draw_text(framebuffer, ws_pill.x + 7, ws_pill.y + 5, ws_lbl,
+                             is_cur ? theme->accent_text : theme->panel_text_muted, 1, ws_pill);
+        }
     }
 
     if (active != NULL) {
         int title_w = ude_font_text_width(active->title, 1);
         int center_x = (framebuffer->width - title_w) / 2;
-        if (center_x > 360) {
+        if (center_x > 240) {
             ude_fb_draw_text(framebuffer, center_x, 10, active->title, theme->panel_text_muted, 1,
                              top_panel);
         }
@@ -1093,12 +1117,17 @@ static void draw_top_panel(ude_desktop *desktop, ude_framebuffer *framebuffer)
     {
         char status_text[80];
         int status_w;
-        snprintf(status_text, sizeof(status_text), "%s  ReUnix  %s",
+        ude_rect pill;
+        snprintf(status_text, sizeof(status_text), "%s  %s",
                  desktop->active_username[0] != '\0' ? desktop->active_username : "root",
                  desktop->clock_text);
         status_w = ude_font_text_width(status_text, 1);
-        ude_fb_draw_text(framebuffer, framebuffer->width - status_w - 12, 10, status_text,
-                         theme->panel_text, 1, top_panel);
+        pill = ude_rect_make(framebuffer->width - status_w - 22, 4, status_w + 14,
+                             UDE_DESKTOP_TOP_PANEL_HEIGHT - 8);
+        ude_fb_fill_rect(framebuffer, pill, theme->button);
+        ude_fb_draw_outline(framebuffer, pill, 1, theme->window_border_inactive);
+        ude_fb_draw_text(framebuffer, pill.x + 7, pill.y + 6, status_text,
+                         theme->panel_text, 1, pill);
     }
 }
 
@@ -1136,30 +1165,44 @@ static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
 
     draw_top_panel(desktop, framebuffer);
 
-    /* Bottom panel: graphical ReUnix Start icon + quick launch + taskbar */
+    /* Bottom dock: ReUnix launcher + color-coded quick launch + active window pills + status */
     ude_fb_fill_rect(framebuffer, taskbar, theme->panel_background);
-    ude_fb_draw_hline(framebuffer, 0, taskbar.y, framebuffer->width, theme->window_border_inactive);
+    ude_fb_draw_hline(framebuffer, 0, taskbar.y, framebuffer->width, theme->accent);
 
     {
         ude_rect start_btn = start_button_rect(desktop);
         ude_fb_fill_rect(framebuffer, start_btn,
-                         desktop->start_menu_open ? theme->accent : theme->title_background);
+                         desktop->start_menu_open ? theme->accent : theme->button);
         ude_fb_draw_outline(framebuffer, start_btn, 1, theme->accent);
         draw_reunix_emblem(framebuffer, start_btn.x + start_btn.width / 2,
                            start_btn.y + start_btn.height / 2);
     }
 
-    for (int slot = 0; slot < 5; slot++) {
-        ude_rect qbtn = taskbar_quick_button_rect(desktop, slot);
-        int tw = ude_font_text_width(quick_labels[slot], 1);
-        ude_fb_fill_rect(framebuffer, qbtn, theme->button);
-        ude_fb_draw_outline(framebuffer, qbtn, 1, theme->window_border_inactive);
-        ude_fb_draw_text(framebuffer, qbtn.x + (qbtn.width - tw) / 2, qbtn.y + 9,
-                         quick_labels[slot], theme->text, 1, qbtn);
+    {
+        static const ude_color quick_accents[5] = {
+            {56, 182, 255},
+            {52, 211, 153},
+            {251, 191, 36},
+            {167, 139, 250},
+            {248, 113, 113}
+        };
+        for (int slot = 0; slot < 5; slot++) {
+            ude_rect qbtn = taskbar_quick_button_rect(desktop, slot);
+            int tw = ude_font_text_width(quick_labels[slot], 1);
+            bool hovered = point_in_rect(desktop->pointer_x, desktop->pointer_y, qbtn);
+            ude_fb_fill_rect(framebuffer, qbtn, hovered ? theme->menu_hover : theme->button);
+            ude_fb_draw_outline(framebuffer, qbtn, 1, theme->window_border_inactive);
+            ude_fb_fill_rect(framebuffer,
+                             ude_rect_make(qbtn.x + 2, qbtn.y + qbtn.height - 3, qbtn.width - 4, 2),
+                             quick_accents[slot]);
+            ude_fb_draw_text(framebuffer, qbtn.x + (qbtn.width - tw) / 2, qbtn.y + 8,
+                             quick_labels[slot], theme->text, 1, qbtn);
+        }
     }
 
     {
         int win_slot = 0;
+        int max_win_x = framebuffer->width - 132;
         for (int idx = 0; idx < UDE_MAX_WINDOWS; idx++) {
             ude_window *win = &desktop->window_manager.windows[idx];
             ude_rect wbtn;
@@ -1168,16 +1211,41 @@ static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
                 continue;
             }
             wbtn = taskbar_window_button_rect(desktop, win_slot++);
-            if (wbtn.x + wbtn.width > framebuffer->width - 8) {
+            if (wbtn.x + wbtn.width > max_win_x) {
                 break;
             }
             is_focused = (win == active && win->state != UDE_WINDOW_STATE_MINIMIZED);
             ude_fb_fill_rect(framebuffer, wbtn,
-                             is_focused ? theme->accent : theme->title_background_inactive);
-            ude_fb_draw_outline(framebuffer, wbtn, 1, theme->window_border_inactive);
+                             is_focused ? theme->title_background : theme->button);
+            ude_fb_draw_outline(framebuffer, wbtn, 1,
+                                is_focused ? theme->accent : theme->window_border_inactive);
+            if (is_focused) {
+                ude_fb_fill_rect(framebuffer,
+                                 ude_rect_make(wbtn.x + 2, wbtn.y + 1, wbtn.width - 4, 2),
+                                 theme->accent);
+            }
             ude_fb_draw_text(framebuffer, wbtn.x + 8, wbtn.y + 9, win->title,
-                             is_focused ? theme->accent_text : theme->panel_text, 1, wbtn);
+                             is_focused ? theme->text : theme->panel_text_muted, 1, wbtn);
         }
+    }
+
+    {
+        ude_rect search_pill = ude_rect_make(framebuffer->width - 122, taskbar.y + 6, 56,
+                                             UDE_DESKTOP_TASKBAR_HEIGHT - 12);
+        ude_rect quick_pill = ude_rect_make(framebuffer->width - 62, taskbar.y + 6, 54,
+                                            UDE_DESKTOP_TASKBAR_HEIGHT - 12);
+        ude_fb_fill_rect(framebuffer, search_pill,
+                         desktop->search_open ? theme->accent : theme->button);
+        ude_fb_draw_outline(framebuffer, search_pill, 1, theme->window_border_inactive);
+        ude_fb_draw_text(framebuffer, search_pill.x + 8, search_pill.y + 8, "Search",
+                         desktop->search_open ? theme->accent_text : theme->panel_text, 1,
+                         search_pill);
+        ude_fb_fill_rect(framebuffer, quick_pill,
+                         desktop->quick_settings_open ? theme->accent : theme->button);
+        ude_fb_draw_outline(framebuffer, quick_pill, 1, theme->window_border_inactive);
+        ude_fb_draw_text(framebuffer, quick_pill.x + 9, quick_pill.y + 8, "Quick",
+                         desktop->quick_settings_open ? theme->accent_text : theme->panel_text, 1,
+                         quick_pill);
     }
 
     if (desktop->open_menu_index == 0 && catalog != NULL) {
@@ -1263,17 +1331,40 @@ static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
 
     if (desktop->context_menu_open) {
         ude_rect box = context_menu_rect(desktop);
-        ude_rect shadow = ude_rect_make(box.x + 2, box.y + 2, box.width, box.height);
+        ude_rect shadow = ude_rect_make(box.x + 3, box.y + 3, box.width, box.height);
+        int icon_idx = desktop->context_menu_icon_index;
+        int count = (icon_idx >= 0 && icon_idx < desktop->icon_count)
+                        ? UDE_ICON_CONTEXT_MENU_COUNT
+                        : UDE_CONTEXT_MENU_COUNT;
         ude_fb_fill_rect(framebuffer, shadow, (ude_color){8, 12, 22});
         ude_fb_fill_rect(framebuffer, box, theme->menu_background);
-        ude_fb_draw_outline(framebuffer, box, 1, theme->window_border);
-        for (int item = 0; item < UDE_CONTEXT_MENU_COUNT; item++) {
+        ude_fb_draw_outline(framebuffer, box, 1, theme->window_border_inactive);
+        ude_fb_fill_rect(framebuffer, ude_rect_make(box.x + 1, box.y + 1, box.width - 2, 2),
+                         theme->accent);
+        for (int item = 0; item < count; item++) {
             ude_rect irect = context_menu_item_rect(desktop, item);
+            char label_buf[48];
+            const char *label = NULL;
+            if (icon_idx >= 0 && icon_idx < desktop->icon_count) {
+                if (item == 0) {
+                    snprintf(label_buf, sizeof(label_buf), "Open %s",
+                             desktop->icons[icon_idx].label);
+                    label = label_buf;
+                } else if (item == 1) {
+                    label = "Hide Icons";
+                } else if (item == 2) {
+                    label = "Toggle Theme";
+                } else {
+                    label = "Settings";
+                }
+            } else {
+                label = ude_context_menu_items[item].label;
+            }
             if (point_in_rect(desktop->pointer_x, desktop->pointer_y, irect)) {
                 ude_fb_fill_rect(framebuffer, irect, theme->menu_hover);
             }
             ude_fb_draw_text(framebuffer, irect.x + 8, irect.y + 6,
-                             ude_context_menu_items[item].label, theme->text, 1, irect);
+                             label, theme->text, 1, irect);
         }
     }
 
@@ -1781,6 +1872,7 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
         desktop->wallpaper_index = 0;
     }
     desktop->last_clicked_icon_index = -1;
+    desktop->context_menu_icon_index = -1;
     desktop->open_menu_index = -1;
     desktop->show_desktop_icons = true;
     desktop->clock_24h = true;
@@ -2523,11 +2615,28 @@ static bool handle_popup_menus_click(ude_desktop *desktop, int x, int y)
 
     if (desktop->context_menu_open) {
         ude_rect cbox = context_menu_rect(desktop);
+        int icon_idx = desktop->context_menu_icon_index;
         desktop->context_menu_open = false;
+        desktop->context_menu_icon_index = -1;
         if (point_in_rect(x, y, cbox)) {
-            for (int item = 0; item < UDE_CONTEXT_MENU_COUNT; item++) {
+            int count = (icon_idx >= 0 && icon_idx < desktop->icon_count)
+                            ? UDE_ICON_CONTEXT_MENU_COUNT
+                            : UDE_CONTEXT_MENU_COUNT;
+            for (int item = 0; item < count; item++) {
                 if (point_in_rect(x, y, context_menu_item_rect(desktop, item))) {
-                    ude_desktop_execute_action(desktop, ude_context_menu_items[item].action);
+                    if (icon_idx >= 0 && icon_idx < desktop->icon_count) {
+                        if (item == 0) {
+                            ude_desktop_execute_action(desktop, desktop->icons[icon_idx].action);
+                        } else if (item == 1) {
+                            desktop->show_desktop_icons = false;
+                        } else if (item == 2) {
+                            ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_TOGGLE_THEME);
+                        } else if (item == 3) {
+                            ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_OPEN_SETTINGS);
+                        }
+                    } else {
+                        ude_desktop_execute_action(desktop, ude_context_menu_items[item].action);
+                    }
                     break;
                 }
             }
@@ -2584,6 +2693,17 @@ static bool handle_popup_menus_click(ude_desktop *desktop, int x, int y)
             mark_scene_dirty(desktop);
             return true;
         }
+        for (int ws = 0; ws < 4; ws++) {
+            ude_rect ws_pill = ude_rect_make(128 + ws * 24, 5, 20,
+                                             UDE_DESKTOP_TOP_PANEL_HEIGHT - 10);
+            if (point_in_rect(x, y, ws_pill)) {
+                desktop->open_menu_index = -1;
+                desktop->active_workspace = ws;
+                ude_wm_switch_workspace(&desktop->window_manager, ws);
+                mark_scene_dirty(desktop);
+                return true;
+            }
+        }
         desktop->open_menu_index = -1;
         mark_scene_dirty(desktop);
         return true;
@@ -2633,14 +2753,37 @@ static bool handle_taskbar_click(ude_desktop *desktop, int x, int y)
     }
 
     {
+        ude_rect search_pill = ude_rect_make(desktop->framebuffer->width - 122, bar_y + 6, 56,
+                                             UDE_DESKTOP_TASKBAR_HEIGHT - 12);
+        ude_rect quick_pill = ude_rect_make(desktop->framebuffer->width - 62, bar_y + 6, 54,
+                                            UDE_DESKTOP_TASKBAR_HEIGHT - 12);
+        if (point_in_rect(x, y, search_pill)) {
+            ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_OPEN_SEARCH);
+            mark_scene_dirty(desktop);
+            return true;
+        }
+        if (point_in_rect(x, y, quick_pill)) {
+            ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_OPEN_QUICK_SETTINGS);
+            mark_scene_dirty(desktop);
+            return true;
+        }
+    }
+
+    {
         int win_slot = 0;
+        int max_win_x = desktop->framebuffer->width - 132;
         ude_window *active = ude_wm_active_window(&desktop->window_manager);
         for (int idx = 0; idx < UDE_MAX_WINDOWS; idx++) {
             ude_window *win = &desktop->window_manager.windows[idx];
+            ude_rect wbtn;
             if (!win->in_use) {
                 continue;
             }
-            if (point_in_rect(x, y, taskbar_window_button_rect(desktop, win_slot++))) {
+            wbtn = taskbar_window_button_rect(desktop, win_slot++);
+            if (wbtn.x + wbtn.width > max_win_x) {
+                break;
+            }
+            if (point_in_rect(x, y, wbtn)) {
                 if (win == active && win->state != UDE_WINDOW_STATE_MINIMIZED) {
                     ude_wm_minimize_window(&desktop->window_manager, win);
                 } else {
@@ -2850,6 +2993,18 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
 
         if (y >= UDE_DESKTOP_TOP_PANEL_HEIGHT &&
             y < desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT) {
+            desktop->context_menu_icon_index = -1;
+            if (desktop->show_desktop_icons) {
+                for (int i = desktop->icon_count - 1; i >= 0; i--) {
+                    if (point_in_rect(x, y, desktop->icons[i].bounds)) {
+                        for (int j = 0; j < desktop->icon_count; j++) {
+                            desktop->icons[j].selected = (j == i);
+                        }
+                        desktop->context_menu_icon_index = i;
+                        break;
+                    }
+                }
+            }
             desktop->context_menu_open = true;
             desktop->context_menu_x = x;
             desktop->context_menu_y = y;
