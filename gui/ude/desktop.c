@@ -15,11 +15,9 @@
 #include "ude/ude_font.h"
 #include "ude/ude_platform.h"
 #include "ude/UTerminal.h"
+#include "ude/ude_catalog.h"
 
-#define UDE_MENU_COUNT 5
-#define UDE_MENU_MAX_ITEMS 4
 #define UDE_START_MENU_COUNT 12
-#define UDE_CONTEXT_MENU_COUNT 10
 #define UDE_DOUBLE_CLICK_MS 1500U
 
 typedef struct ude_menu_item {
@@ -27,91 +25,91 @@ typedef struct ude_menu_item {
     ude_desktop_action action;
 } ude_menu_item;
 
-typedef struct ude_menu_spec {
-    const char *title;
-    int item_count;
-    ude_menu_item items[UDE_MENU_MAX_ITEMS];
-} ude_menu_spec;
+/* Single consolidated "Applications" menu driven by the shared app catalog.
+ * Replaces the old five duplicated top menus (Applications, Utilities, View,
+ * Settings, Help) with one menu so app names and lists appear only once.
+ */
+static const ude_app_catalog_entry *catalog = NULL;
+static int catalog_count = 0;
 
-static const ude_menu_spec ude_top_menus[UDE_MENU_COUNT] = {
-    {
-        "Applications",
-        4,
-        {
-            {"Unix - Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
-            {"Unix - Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
-            {"Unix - Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
-            {"Unix - Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-        },
-    },
-    {
-        "Utilities",
-        4,
-        {
-            {"Unix - Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
-            {"Unix - Calendar", UDE_DESKTOP_ACTION_OPEN_CLOCK},
-            {"Unix - Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
-            {"Unix - Utilities", UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER},
-        },
-    },
-    {
-        "View",
-        3,
-        {
-            {"Toggle Dark / Light", UDE_DESKTOP_ACTION_TOGGLE_THEME},
-            {"Toggle Desktop Icons", UDE_DESKTOP_ACTION_TOGGLE_ICONS},
-            {"Unix - Info", UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO},
-        },
-    },
-    {
-        "Settings",
-        3,
-        {
-            {"Unix - Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
-            {"Switch Theme", UDE_DESKTOP_ACTION_TOGGLE_THEME},
-            {"Sign Out / Switch User", UDE_DESKTOP_ACTION_SIGN_OUT},
-        },
-    },
-    {
-        "Help",
-        2,
-        {
-            {"About ReUnix", UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO},
-            {"Exit to V7 Shell", UDE_DESKTOP_ACTION_EXIT},
-        },
-    },
+static void desktop_load_catalog(void)
+{
+    catalog = ude_catalog_entries();
+    catalog_count = ude_catalog_count();
+}
+
+/* Start menu items are now drawn from the shared app catalog (pinned first,
+ * then the rest). Fallback to the original static list when the catalog is
+ * empty (for example during early init or tests).
+ */
+static const ude_app_catalog_entry *start_menu_items = NULL;
+static int start_menu_count = 0;
+
+/* Fallback start menu items using the catalog entry layout (for when the
+ * shared catalog is unavailable, e.g. during early init or tests).
+ */
+static const ude_app_catalog_entry ude_start_menu_fallback[] = {
+    {0, "Unix - Apps", "Apps", "System", "::", {0x06, 0xb6, 0xd4},
+     UDE_DESKTOP_ACTION_OPEN_APP_MANAGER, false},
+    {0, "Unix - Terminal", "Term", "System", ">_", {0x22, 0xc5, 0x5e},
+     UDE_DESKTOP_ACTION_LAUNCH_TERMINAL, false},
+    {0, "Unix - Files", "Files", "System", "[]", {0x38, 0xbd, 0xf8},
+     UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER, false},
+    {0, "Unix - Editor", "Edit", "Office", "Ed", {0xf5, 0x9e, 0x0b},
+     UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR, false},
+    {0, "Unix - Paint", "Paint", "Graphics", "Pt", {0xa8, 0x55, 0xf7},
+     UDE_DESKTOP_ACTION_OPEN_PAINT, false},
+    {0, "Unix - Trash", "Trash", "System", "Tr", {0xef, 0x44, 0x44},
+     UDE_DESKTOP_ACTION_OPEN_TRASH, false},
+    {0, "Unix - Calculator", "Calc", "Utilities", "+=", {0x06, 0xb6, 0xd4},
+     UDE_DESKTOP_ACTION_OPEN_CALCULATOR, false},
+    {0, "Unix - Calendar", "Clock", "Utilities", "31", {0xec, 0x48, 0x99},
+     UDE_DESKTOP_ACTION_OPEN_CLOCK, false},
+    {0, "Unix - Monitor", "Sysmon", "System", "%%", {0x8b, 0x5c, 0xf6},
+     UDE_DESKTOP_ACTION_OPEN_SYSMON, false},
+    {0, "Unix - Utilities", "Utils", "Unix V7", "$ ", {0x10, 0xb9, 0x81},
+     UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER, false},
+    {0, "Unix - Settings", "Prefs", "System", "* ", {0xf4, 0x3f, 0x5e},
+     UDE_DESKTOP_ACTION_OPEN_SETTINGS, false},
+    {0, "Sign Out / Lock", "Lock", "System", "@|", {0xdc, 0x26, 0x26},
+     UDE_DESKTOP_ACTION_SIGN_OUT, false},
 };
 
-static const ude_menu_item ude_start_menu_items[UDE_START_MENU_COUNT] = {
+static void desktop_load_start_menu(void)
+{
+    start_menu_items = NULL;
+    start_menu_count = 0;
+    if (catalog == NULL) {
+        start_menu_items = ude_start_menu_fallback;
+        start_menu_count = (int)(sizeof(ude_start_menu_fallback) / sizeof(ude_start_menu_fallback[0]));
+        return;
+    }
+    for (int i = 0; i < catalog_count; i++) {
+        if (catalog[i].pinned) {
+            start_menu_items = &catalog[i];
+            start_menu_count = 1;
+            for (int j = i + 1; j < catalog_count; j++) {
+                if (catalog[j].pinned) {
+                    start_menu_count++;
+                }
+            }
+            break;
+        }
+    }
+}
+
+const ude_menu_item ude_context_menu_items[] = {
     {"Unix - Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
     {"Unix - Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
     {"Unix - Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
     {"Unix - Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-    {"Unix - Paint", UDE_DESKTOP_ACTION_OPEN_PAINT},
-    {"Unix - Trash", UDE_DESKTOP_ACTION_OPEN_TRASH},
-    {"Unix - Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
-    {"Unix - Calendar", UDE_DESKTOP_ACTION_OPEN_CLOCK},
-    {"Unix - Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
-    {"Unix - Utilities", UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER},
     {"Unix - Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
-    {"Sign Out / Lock", UDE_DESKTOP_ACTION_SIGN_OUT},
-};
-
-static const ude_menu_item ude_context_menu_items[UDE_CONTEXT_MENU_COUNT] = {
-    {"Unix - Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
-    {"Unix - Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
-    {"Unix - Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
-    {"Unix - Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-    {"Unix - Paint", UDE_DESKTOP_ACTION_OPEN_PAINT},
-    {"Unix - Trash", UDE_DESKTOP_ACTION_OPEN_TRASH},
-    {"Unix - Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
     {"Toggle Theme", UDE_DESKTOP_ACTION_TOGGLE_THEME},
-    {"Unix - Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
     {"Sign Out", UDE_DESKTOP_ACTION_SIGN_OUT},
 };
+#define UDE_CONTEXT_MENU_COUNT (int)(sizeof(ude_context_menu_items) / sizeof(ude_context_menu_items[0]))
 
-static void
-mark_scene_dirty(ude_desktop *desktop)
+static void mark_scene_dirty(ude_desktop *desktop)
 {
     ude_compositor_invalidate_all(&desktop->compositor);
     desktop->scene_dirty = true;
@@ -119,8 +117,7 @@ mark_scene_dirty(ude_desktop *desktop)
     desktop->has_dirty_rect = false;
 }
 
-static void
-mark_rect_dirty(ude_desktop *desktop, ude_rect rect)
+static void mark_rect_dirty(ude_desktop *desktop, ude_rect rect)
 {
     int cx1 = rect.x < 0 ? 0 : rect.x;
     int cy1 = rect.y < 0 ? 0 : rect.y;
@@ -159,37 +156,34 @@ mark_rect_dirty(ude_desktop *desktop, ude_rect rect)
     }
 }
 
-static bool
-point_in_rect(int x, int y, ude_rect rect)
+static bool point_in_rect(int x, int y, ude_rect rect)
 {
     return x >= rect.x && y >= rect.y && x < rect.x + rect.width && y < rect.y + rect.height;
 }
 
+static const char *applications_menu_title = "Applications";
+
 static ude_rect
-menu_button_rect(int menu_index)
+menu_button_rect(void)
 {
-    int cursor_x = 8;
-    for (int index = 0; index < menu_index; index++) {
-        int text_w = ude_font_text_width(ude_top_menus[index].title, 1);
-        cursor_x += text_w + 18;
-    }
-    return ude_rect_make(cursor_x, 3, ude_font_text_width(ude_top_menus[menu_index].title, 1) + 14,
+    return ude_rect_make(8, 3,
+                         ude_font_text_width(applications_menu_title, 1) + 14,
                          UDE_DESKTOP_TOP_PANEL_HEIGHT - 6);
 }
 
 static ude_rect
-menu_dropdown_rect(int menu_index)
+menu_dropdown_rect(void)
 {
-    ude_rect button = menu_button_rect(menu_index);
+    ude_rect button = menu_button_rect();
     int item_height = 24;
-    int height = ude_top_menus[menu_index].item_count * item_height + 6;
+    int height = catalog_count * item_height + 6;
     return ude_rect_make(button.x, UDE_DESKTOP_TOP_PANEL_HEIGHT, 196, height);
 }
 
 static ude_rect
-menu_item_rect(int menu_index, int item_index)
+menu_item_rect(int item_index)
 {
-    ude_rect dropdown = menu_dropdown_rect(menu_index);
+    ude_rect dropdown = menu_dropdown_rect();
     return ude_rect_make(dropdown.x + 3, dropdown.y + 3 + item_index * 24, dropdown.width - 6, 22);
 }
 
@@ -204,7 +198,7 @@ static ude_rect
 start_menu_rect(const ude_desktop *desktop)
 {
     int bar_y = desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT;
-    int height = UDE_START_MENU_COUNT * 24 + 32;
+    int height = (start_menu_count > 0 ? start_menu_count : 12) * 24 + 32;
     return ude_rect_make(8, bar_y - height, 214, height);
 }
 
@@ -261,8 +255,7 @@ taskbar_window_button_rect(const ude_desktop *desktop, int visible_slot)
 
 static void desktop_save_user_prefs(const ude_desktop *desktop);
 
-static void
-desktop_close_all_windows(ude_desktop *desktop)
+static void desktop_close_all_windows(ude_desktop *desktop)
 {
     if (desktop == NULL) {
         return;
@@ -279,8 +272,7 @@ desktop_close_all_windows(ude_desktop *desktop)
     ude_clipboard_set("");
 }
 
-static void
-desktop_save_user_prefs(const ude_desktop *desktop)
+static void desktop_save_user_prefs(const ude_desktop *desktop)
 {
     char path[UDE_PATH_CAPACITY];
     char buf[128];
@@ -300,8 +292,7 @@ desktop_save_user_prefs(const ude_desktop *desktop)
     }
 }
 
-static void
-desktop_prepare_user_session(ude_desktop *desktop)
+static void desktop_prepare_user_session(ude_desktop *desktop)
 {
     char home[UDE_PATH_CAPACITY];
     char prefs_path[UDE_PATH_CAPACITY];
@@ -365,8 +356,7 @@ desktop_prepare_user_session(ude_desktop *desktop)
     mark_scene_dirty(desktop);
 }
 
-static bool
-has_suffix_ci(const char *path, const char *suffix)
+static bool has_suffix_ci(const char *path, const char *suffix)
 {
     size_t path_len = strlen(path);
     size_t suffix_len = strlen(suffix);
@@ -389,8 +379,7 @@ has_suffix_ci(const char *path, const char *suffix)
     return true;
 }
 
-static bool
-is_aout_executable(const char *header, size_t len)
+static bool is_aout_executable(const char *header, size_t len)
 {
     uint16_t magic;
     if (len < 2U) {
@@ -403,8 +392,7 @@ is_aout_executable(const char *header, size_t len)
             header[3] == 'F');
 }
 
-static bool
-looks_like_text(const char *sample, size_t len)
+static bool looks_like_text(const char *sample, size_t len)
 {
     for (size_t i = 0; i < len; i++) {
         unsigned char c = (unsigned char)sample[i];
@@ -418,8 +406,7 @@ looks_like_text(const char *sample, size_t len)
     return true;
 }
 
-static bool
-open_file_from_fileman(void *context, const char *path)
+static bool open_file_from_fileman(void *context, const char *path)
 {
     ude_desktop *desktop = (ude_desktop *)context;
     ude_path_information info;
@@ -472,8 +459,7 @@ open_file_from_fileman(void *context, const char *path)
                                            desktop->working_directory, cmd);
 }
 
-static bool
-app_launch_bridge(void *context, int action_id, const char *argument)
+static bool app_launch_bridge(void *context, int action_id, const char *argument)
 {
     ude_desktop *desktop = (ude_desktop *)context;
     if (desktop == NULL) {
@@ -490,8 +476,7 @@ app_launch_bridge(void *context, int action_id, const char *argument)
     return ok;
 }
 
-static void
-format_display_clock(const ude_desktop *desktop, char *buffer, size_t capacity)
+static void format_display_clock(const ude_desktop *desktop, char *buffer, size_t capacity)
 {
     char raw[16];
     int hours = 0;
@@ -519,8 +504,7 @@ format_display_clock(const ude_desktop *desktop, char *buffer, size_t capacity)
     }
 }
 
-static void
-blur_framebuffer(ude_framebuffer *framebuffer)
+static void blur_framebuffer(ude_framebuffer *framebuffer)
 {
     int width;
     int height;
@@ -576,8 +560,7 @@ blur_framebuffer(ude_framebuffer *framebuffer)
     }
 }
 
-static void
-draw_reunix_emblem(ude_framebuffer *framebuffer, int cx, int cy)
+static void draw_reunix_emblem(ude_framebuffer *framebuffer, int cx, int cy)
 {
     /* Geometric Unix emblem icon (cyan/blue layered diamonds + dot, no text). */
     ude_fb_fill_rect(framebuffer, ude_rect_make(cx - 8, cy - 8, 16, 16),
@@ -592,8 +575,7 @@ draw_reunix_emblem(ude_framebuffer *framebuffer, int cx, int cy)
                      (ude_color){0x22, 0xc5, 0x5e});
 }
 
-static void
-draw_settings_window(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
+static void draw_settings_window(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
                      void *context)
 {
     ude_desktop *desktop = (ude_desktop *)context;
@@ -652,8 +634,7 @@ draw_settings_window(ude_window *window, ude_framebuffer *framebuffer, ude_rect 
                      theme->text, 1, exit_btn);
 }
 
-static bool
-handle_settings_event(ude_window *window, const ude_event *event, void *context)
+static bool handle_settings_event(ude_window *window, const ude_event *event, void *context)
 {
     ude_desktop *desktop = (ude_desktop *)context;
     ude_rect content_area = ude_wm_window_content_area(window);
@@ -708,8 +689,7 @@ handle_settings_event(ude_window *window, const ude_event *event, void *context)
     return false;
 }
 
-static void
-draw_system_info_window(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
+static void draw_system_info_window(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area,
                         void *context)
 {
     ude_desktop *desktop = (ude_desktop *)context;
@@ -745,8 +725,7 @@ draw_system_info_window(ude_window *window, ude_framebuffer *framebuffer, ude_re
                      theme->text, 1, content_area);
 }
 
-static void
-draw_desktop_background(void *context, ude_framebuffer *framebuffer, ude_rect area)
+static void draw_desktop_background(void *context, ude_framebuffer *framebuffer, ude_rect area)
 {
     ude_desktop *desktop = (ude_desktop *)context;
     const ude_theme *theme = desktop->theme;
@@ -849,8 +828,7 @@ draw_desktop_background(void *context, ude_framebuffer *framebuffer, ude_rect ar
     }
 }
 
-static void
-draw_software_cursor(ude_framebuffer *framebuffer, int cursor_x, int cursor_y)
+static void draw_software_cursor(ude_framebuffer *framebuffer, int cursor_x, int cursor_y)
 {
     static const char *const cursor_rows[14] = {
         "X...........",
@@ -883,8 +861,7 @@ draw_software_cursor(ude_framebuffer *framebuffer, int cursor_x, int cursor_y)
     }
 }
 
-static void
-draw_login_overlay(const ude_desktop *desktop, ude_framebuffer *framebuffer, const ude_theme *theme)
+static void draw_login_overlay(const ude_desktop *desktop, ude_framebuffer *framebuffer, const ude_theme *theme)
 {
     if (desktop->login_setup_mode) {
         ude_rect card = ude_rect_make((framebuffer->width - 460) / 2,
@@ -1019,8 +996,7 @@ draw_login_overlay(const ude_desktop *desktop, ude_framebuffer *framebuffer, con
     }
 }
 
-static void
-draw_top_panel(ude_desktop *desktop, ude_framebuffer *framebuffer)
+static void draw_top_panel(ude_desktop *desktop, ude_framebuffer *framebuffer)
 {
     const ude_theme *theme = desktop->theme;
     ude_rect top_panel = ude_rect_make(0, 0, framebuffer->width, UDE_DESKTOP_TOP_PANEL_HEIGHT);
@@ -1030,13 +1006,13 @@ draw_top_panel(ude_desktop *desktop, ude_framebuffer *framebuffer)
     ude_fb_draw_hline(framebuffer, 0, UDE_DESKTOP_TOP_PANEL_HEIGHT - 1, framebuffer->width,
                       theme->window_border_inactive);
 
-    for (int index = 0; index < UDE_MENU_COUNT; index++) {
-        ude_rect btn = menu_button_rect(index);
-        bool active_menu = (desktop->open_menu_index == index);
+    {
+        ude_rect btn = menu_button_rect();
+        bool active_menu = (desktop->open_menu_index == 0);
         if (active_menu) {
             ude_fb_fill_rect(framebuffer, btn, theme->accent);
         }
-        ude_fb_draw_text(framebuffer, btn.x + 7, btn.y + 7, ude_top_menus[index].title,
+        ude_fb_draw_text(framebuffer, btn.x + 7, btn.y + 7, applications_menu_title,
                          active_menu ? theme->accent_text : theme->panel_text, 1, btn);
     }
 
@@ -1061,8 +1037,7 @@ draw_top_panel(ude_desktop *desktop, ude_framebuffer *framebuffer)
     }
 }
 
-static void
-draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
+static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
 {
     ude_desktop *desktop = (ude_desktop *)context;
     const ude_theme *theme = desktop->theme;
@@ -1117,18 +1092,17 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
         }
     }
 
-    if (desktop->open_menu_index >= 0 && desktop->open_menu_index < UDE_MENU_COUNT) {
-        ude_rect drop = menu_dropdown_rect(desktop->open_menu_index);
-        const ude_menu_spec *spec = &ude_top_menus[desktop->open_menu_index];
+    if (desktop->open_menu_index == 0 && catalog != NULL) {
+        ude_rect drop = menu_dropdown_rect();
 
         ude_fb_fill_rect(framebuffer, drop, theme->menu_background);
         ude_fb_draw_outline(framebuffer, drop, 1, theme->window_border);
-        for (int item = 0; item < spec->item_count; item++) {
-            ude_rect irect = menu_item_rect(desktop->open_menu_index, item);
+        for (int item = 0; item < catalog_count; item++) {
+            ude_rect irect = menu_item_rect(item);
             if (point_in_rect(desktop->pointer_x, desktop->pointer_y, irect)) {
                 ude_fb_fill_rect(framebuffer, irect, theme->menu_hover);
             }
-            ude_fb_draw_text(framebuffer, irect.x + 8, irect.y + 7, spec->items[item].label,
+            ude_fb_draw_text(framebuffer, irect.x + 8, irect.y + 7, catalog[item].name,
                              theme->text, 1, irect);
         }
     }
@@ -1145,13 +1119,20 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
         ude_fb_draw_text(framebuffer, header.x + 8, header.y + 7, header_label,
                          theme->title_text, 1, header);
 
-        for (int item = 0; item < UDE_START_MENU_COUNT; item++) {
+        int item_count = start_menu_count > 0 ? start_menu_count : UDE_START_MENU_COUNT;
+        for (int item = 0; item < item_count; item++) {
             ude_rect irect = start_menu_item_rect(desktop, item);
+            const char *label;
+            if (start_menu_items != NULL && item < start_menu_count) {
+                const ude_app_catalog_entry *entry = &start_menu_items[item];
+                label = entry->name;
+            } else {
+                label = ude_start_menu_fallback[item].name;
+            }
             if (point_in_rect(desktop->pointer_x, desktop->pointer_y, irect)) {
                 ude_fb_fill_rect(framebuffer, irect, theme->menu_hover);
             }
-            ude_fb_draw_text(framebuffer, irect.x + 8, irect.y + 6,
-                             ude_start_menu_items[item].label, theme->text, 1, irect);
+            ude_fb_draw_text(framebuffer, irect.x + 8, irect.y + 6, label, theme->text, 1, irect);
         }
     }
 
@@ -1181,8 +1162,7 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
     }
 }
 
-static void
-add_desktop_icon(ude_desktop *desktop, const char *label, const char *badge_glyph,
+static void add_desktop_icon(ude_desktop *desktop, const char *label, const char *badge_glyph,
                  ude_color badge_color, ude_desktop_action action)
 {
     int idx = desktop->icon_count;
@@ -1203,8 +1183,7 @@ add_desktop_icon(ude_desktop *desktop, const char *label, const char *badge_glyp
     desktop->icon_count++;
 }
 
-void
-ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const char *working_directory)
+void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const char *working_directory)
 {
     ude_rect work_area;
 
@@ -1216,6 +1195,7 @@ ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const char 
     desktop->framebuffer = framebuffer;
     desktop->theme = ude_theme_dark();
     desktop->dragging_icon_index = -1;
+    ude_editor_set_settings(&desktop->settings);
     desktop->last_clicked_icon_index = -1;
     desktop->open_menu_index = -1;
     desktop->show_desktop_icons = true;
@@ -1228,6 +1208,8 @@ ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const char 
     snprintf(desktop->working_directory, sizeof(desktop->working_directory), "%s",
              working_directory != NULL ? working_directory : "/");
     snprintf(desktop->active_username, sizeof(desktop->active_username), "root");
+    desktop_load_catalog();
+    desktop_load_start_menu();
     snprintf(desktop->users[0].username, sizeof(desktop->users[0].username), "root");
     snprintf(desktop->users[0].password, sizeof(desktop->users[0].password), "root");
     desktop->users[0].is_admin = true;
@@ -1266,8 +1248,7 @@ ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const char 
     ude_trash_set_directory(desktop->trash_directory);
 }
 
-void
-ude_desktop_set_accounts(ude_desktop *desktop, const ude_user_account *accounts, int count)
+void ude_desktop_set_accounts(ude_desktop *desktop, const ude_user_account *accounts, int count)
 {
     int copied = 0;
     if (desktop == NULL) {
@@ -1289,8 +1270,7 @@ ude_desktop_set_accounts(ude_desktop *desktop, const ude_user_account *accounts,
     desktop->user_count = copied;
 }
 
-void
-ude_desktop_begin_login(ude_desktop *desktop, bool setup_mode)
+void ude_desktop_begin_login(ude_desktop *desktop, bool setup_mode)
 {
     if (desktop == NULL) {
         return;
@@ -1310,8 +1290,7 @@ ude_desktop_begin_login(ude_desktop *desktop, bool setup_mode)
     mark_scene_dirty(desktop);
 }
 
-static bool
-submit_login_form(ude_desktop *desktop)
+static bool submit_login_form(ude_desktop *desktop)
 {
     if (desktop->login_setup_mode) {
         if (desktop->setup_root_password[0] == '\0') {
@@ -1380,8 +1359,7 @@ submit_login_form(ude_desktop *desktop)
     return false;
 }
 
-static bool
-handle_login_event(ude_desktop *desktop, const ude_event *event)
+static bool handle_login_event(ude_desktop *desktop, const ude_event *event)
 {
     int fw = desktop->framebuffer->width;
     int fh = desktop->framebuffer->height;
@@ -1532,8 +1510,7 @@ handle_login_event(ude_desktop *desktop, const ude_event *event)
     }
 }
 
-void
-ude_desktop_set_theme(ude_desktop *desktop, const ude_theme *theme)
+void ude_desktop_set_theme(ude_desktop *desktop, const ude_theme *theme)
 {
     if (desktop == NULL || theme == NULL) {
         return;
@@ -1544,8 +1521,7 @@ ude_desktop_set_theme(ude_desktop *desktop, const ude_theme *theme)
     mark_scene_dirty(desktop);
 }
 
-bool
-ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
+bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
 {
     switch ((int)action) {
     case UDE_DESKTOP_ACTION_LAUNCH_TERMINAL:
@@ -1636,14 +1612,17 @@ ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
     }
 }
 
-static bool
-handle_popup_menus_click(ude_desktop *desktop, int x, int y)
+static bool handle_popup_menus_click(ude_desktop *desktop, int x, int y)
 {
-    if (desktop->open_menu_index >= 0 && desktop->open_menu_index < UDE_MENU_COUNT) {
-        const ude_menu_spec *spec = &ude_top_menus[desktop->open_menu_index];
-        for (int item = 0; item < spec->item_count; item++) {
-            if (point_in_rect(x, y, menu_item_rect(desktop->open_menu_index, item))) {
-                ude_desktop_action act = spec->items[item].action;
+    /* Single consolidated "Applications" menu (index 0 only).
+     * Replaces the old five duplicated top menus with one menu so app names
+     * and lists appear only once. The catalog-driven menu is the sole top-level
+     * menu now.
+     */
+    if (desktop->open_menu_index == 0 && catalog != NULL) {
+        for (int item = 0; item < catalog_count; item++) {
+            if (point_in_rect(x, y, menu_item_rect(item))) {
+                ude_desktop_action act = (ude_desktop_action)catalog[item].action;
                 desktop->open_menu_index = -1;
                 ude_desktop_execute_action(desktop, act);
                 mark_scene_dirty(desktop);
@@ -1653,13 +1632,16 @@ handle_popup_menus_click(ude_desktop *desktop, int x, int y)
     }
 
     if (desktop->start_menu_open && point_in_rect(x, y, start_menu_rect(desktop))) {
-        for (int item = 0; item < UDE_START_MENU_COUNT; item++) {
+        for (int item = 0; item < start_menu_count; item++) {
             if (point_in_rect(x, y, start_menu_item_rect(desktop, item))) {
                 desktop->start_menu_open = false;
-                ude_desktop_execute_action(desktop, ude_start_menu_items[item].action);
+                ude_desktop_execute_action(desktop, start_menu_items[item].action);
                 mark_scene_dirty(desktop);
                 return true;
             }
+        }
+        if (start_menu_count == 0) {
+            desktop->start_menu_open = false;
         }
         return true;
     }
@@ -1688,12 +1670,10 @@ handle_popup_menus_click(ude_desktop *desktop, int x, int y)
             mark_scene_dirty(desktop);
             return true;
         }
-        for (int idx = 0; idx < UDE_MENU_COUNT; idx++) {
-            if (point_in_rect(x, y, menu_button_rect(idx))) {
-                desktop->open_menu_index = (desktop->open_menu_index == idx) ? -1 : idx;
-                mark_scene_dirty(desktop);
-                return true;
-            }
+        if (point_in_rect(x, y, menu_button_rect())) {
+            desktop->open_menu_index = (desktop->open_menu_index == 0) ? -1 : 0;
+            mark_scene_dirty(desktop);
+            return true;
         }
         desktop->open_menu_index = -1;
         mark_scene_dirty(desktop);
@@ -1710,8 +1690,7 @@ handle_popup_menus_click(ude_desktop *desktop, int x, int y)
     return false;
 }
 
-static bool
-handle_taskbar_click(ude_desktop *desktop, int x, int y)
+static bool handle_taskbar_click(ude_desktop *desktop, int x, int y)
 {
     int bar_y = desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT;
     const ude_desktop_action quick_actions[5] = {
@@ -1768,8 +1747,7 @@ handle_taskbar_click(ude_desktop *desktop, int x, int y)
     return true;
 }
 
-bool
-ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
+bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
 {
     if (desktop == NULL || event == NULL) {
         return false;
@@ -1808,8 +1786,8 @@ ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             mark_scene_dirty(desktop);
             return true;
         }
-        if (desktop->open_menu_index >= 0) {
-            mark_rect_dirty(desktop, menu_dropdown_rect(desktop->open_menu_index));
+        if (desktop->open_menu_index == 0 && catalog != NULL) {
+            mark_rect_dirty(desktop, menu_dropdown_rect());
             return true;
         }
         if (desktop->start_menu_open) {
@@ -1982,8 +1960,7 @@ ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
     return false;
 }
 
-void
-ude_desktop_tick(ude_desktop *desktop)
+void ude_desktop_tick(ude_desktop *desktop)
 {
     uint64_t now = ude_platform_ticks_milliseconds();
     if (ude_terminal_window_pump_all() > 0) {
@@ -2013,8 +1990,7 @@ ude_desktop_tick(ude_desktop *desktop)
     }
 }
 
-void
-ude_desktop_render(ude_desktop *desktop)
+void ude_desktop_render(ude_desktop *desktop)
 {
     if (!desktop->dirty_full && desktop->has_dirty_rect && !desktop->login_active &&
         !desktop->start_menu_open && !desktop->context_menu_open &&
