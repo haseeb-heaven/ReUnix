@@ -1,0 +1,64 @@
+#!/bin/sh
+# ReUnix project code; not part of original Research Unix V7.
+# Build the IA-32 V7/x86 UDE userland binary -> build-x86/ude (a.out magic 0407).
+
+set -eu
+
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+OUT_DIR="${ROOT_DIR}/build-x86"
+OBJ_DIR="${OUT_DIR}/user-obj"
+
+CC="${CC:-clang}"
+LD="${LD:-/opt/homebrew/opt/llvm/bin/ld.lld}"
+if [ ! -x "${LD}" ]; then
+    LD="ld.lld"
+fi
+
+ELF2AOUT="${ROOT_DIR}/build/elf2aout"
+if [ ! -x "${ELF2AOUT}" ]; then
+    echo "Missing ${ELF2AOUT}. Build host tools first (cmake --build build)." >&2
+    exit 1
+fi
+
+mkdir -p "${OBJ_DIR}"
+
+CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra -I${ROOT_DIR}/os/user/include -I${ROOT_DIR}/gui/ude/include -I${ROOT_DIR}/include"
+
+AS_SRCS="
+os/user/v7_crt0.S
+os/user/v7_syscalls.S
+"
+
+C_SRCS="
+os/user/v7_libc.c
+os/user/ude_main.c
+gui/ude/compositor.c
+gui/ude/desktop.c
+gui/ude/fb.c
+gui/ude/fileman.c
+gui/ude/fileman_window.c
+gui/ude/font.c
+gui/ude/input.c
+gui/ude/platform_v7.c
+gui/ude/terminal.c
+gui/ude/terminal_window.c
+gui/ude/theme.c
+gui/ude/wm.c
+"
+
+OBJS=""
+for src in ${AS_SRCS}; do
+    obj="${OBJ_DIR}/$(echo "${src}" | tr '/' '_').o"
+    ${CC} -target i386-unknown-none-elf -m32 -c "${ROOT_DIR}/${src}" -o "${obj}"
+    OBJS="${OBJS} ${obj}"
+done
+
+for src in ${C_SRCS}; do
+    obj="${OBJ_DIR}/$(echo "${src}" | tr '/' '_').o"
+    ${CC} ${CFLAGS} -c "${ROOT_DIR}/${src}" -o "${obj}"
+    OBJS="${OBJS} ${obj}"
+done
+
+${LD} -m elf_i386 -T "${ROOT_DIR}/os/user/linker.ld" -o "${OUT_DIR}/ude.elf" ${OBJS}
+"${ELF2AOUT}" --magic 0407 "${OUT_DIR}/ude.elf" "${OUT_DIR}/ude"
+ls -la "${OUT_DIR}/ude"

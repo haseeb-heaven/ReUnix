@@ -1,0 +1,737 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#include <ctype.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <v7_sys.h>
+
+extern char _end[];
+
+static char *current_break = NULL;
+
+void *
+v7_sbrk(int32_t increment)
+{
+    char *previous;
+    char *target;
+
+    if (current_break == NULL) {
+        current_break = _end;
+    }
+
+    previous = current_break;
+    if (increment == 0) {
+        return previous;
+    }
+
+    target = previous + increment;
+    if (v7_brk(target) < 0) {
+        return (void *)-1;
+    }
+
+    current_break = target;
+    return previous;
+}
+
+typedef struct alloc_block {
+    size_t size;
+    int is_free;
+    struct alloc_block *next;
+} alloc_block;
+
+#define ALLOC_ALIGN(value) (((value) + 7U) & ~7U)
+#define ALLOC_HEADER_SIZE ALLOC_ALIGN(sizeof(alloc_block))
+#define ALLOC_MIN_CHUNK (64U * 1024U)
+
+static alloc_block *heap_head = NULL;
+
+static void
+coalesce_free_blocks(void)
+{
+    alloc_block *cursor = heap_head;
+    while (cursor != NULL && cursor->next != NULL) {
+        char *cursor_end = (char *)cursor + ALLOC_HEADER_SIZE + cursor->size;
+        if (cursor->is_free && cursor->next->is_free &&
+            cursor_end == (char *)cursor->next) {
+            cursor->size += ALLOC_HEADER_SIZE + cursor->next->size;
+            cursor->next = cursor->next->next;
+            continue;
+        }
+        cursor = cursor->next;
+    }
+}
+
+void *
+malloc(size_t size)
+{
+    size_t aligned_size;
+    alloc_block *cursor;
+    alloc_block *tail = NULL;
+    size_t request_bytes;
+    void *memory;
+    alloc_block *fresh;
+
+    if (size == 0) {
+        size = 8;
+    }
+    aligned_size = ALLOC_ALIGN(size);
+
+    for (cursor = heap_head; cursor != NULL; cursor = cursor->next) {
+        tail = cursor;
+        if (cursor->is_free && cursor->size >= aligned_size) {
+            if (cursor->size >= aligned_size + ALLOC_HEADER_SIZE + 16U) {
+                alloc_block *split = (alloc_block *)((char *)cursor + ALLOC_HEADER_SIZE + aligned_size);
+                split->size = cursor->size - aligned_size - ALLOC_HEADER_SIZE;
+                split->is_free = 1;
+                split->next = cursor->next;
+                cursor->size = aligned_size;
+                cursor->next = split;
+            }
+            cursor->is_free = 0;
+            return (char *)cursor + ALLOC_HEADER_SIZE;
+        }
+    }
+
+    request_bytes = ALLOC_HEADER_SIZE + aligned_size;
+    if (request_bytes < ALLOC_MIN_CHUNK) {
+        request_bytes = ALLOC_MIN_CHUNK;
+    }
+    request_bytes = ALLOC_ALIGN(request_bytes);
+
+    memory = v7_sbrk((int32_t)request_bytes);
+    if (memory == (void *)-1) {
+        return NULL;
+    }
+
+    fresh = (alloc_block *)memory;
+    fresh->size = request_bytes - ALLOC_HEADER_SIZE;
+    fresh->is_free = 0;
+    fresh->next = NULL;
+
+    if (fresh->size >= aligned_size + ALLOC_HEADER_SIZE + 16U) {
+        alloc_block *remainder = (alloc_block *)((char *)fresh + ALLOC_HEADER_SIZE + aligned_size);
+        remainder->size = fresh->size - aligned_size - ALLOC_HEADER_SIZE;
+        remainder->is_free = 1;
+        remainder->next = NULL;
+        fresh->size = aligned_size;
+        fresh->next = remainder;
+    }
+
+    if (heap_head == NULL) {
+        heap_head = fresh;
+    } else if (tail != NULL) {
+        tail->next = fresh;
+    }
+
+    return (char *)fresh + ALLOC_HEADER_SIZE;
+}
+
+void *
+calloc(size_t count, size_t size)
+{
+    size_t total = count * size;
+    void *pointer = malloc(total);
+    if (pointer != NULL) {
+        memset(pointer, 0, total);
+    }
+    return pointer;
+}
+
+void
+free(void *pointer)
+{
+    alloc_block *block;
+    if (pointer == NULL) {
+        return;
+    }
+    block = (alloc_block *)((char *)pointer - ALLOC_HEADER_SIZE);
+    block->is_free = 1;
+    coalesce_free_blocks();
+}
+
+void *
+realloc(void *pointer, size_t size)
+{
+    alloc_block *block;
+    void *updated;
+    size_t copy_bytes;
+
+    if (pointer == NULL) {
+        return malloc(size);
+    }
+    if (size == 0) {
+        free(pointer);
+        return NULL;
+    }
+
+    block = (alloc_block *)((char *)pointer - ALLOC_HEADER_SIZE);
+    if (block->size >= size) {
+        return pointer;
+    }
+
+    updated = malloc(size);
+    if (updated == NULL) {
+        return NULL;
+    }
+    copy_bytes = block->size < size ? block->size : size;
+    memcpy(updated, pointer, copy_bytes);
+    free(pointer);
+    return updated;
+}
+
+void
+exit(int status)
+{
+    v7_exit(status);
+}
+
+int
+atoi(const char *string)
+{
+    int sign = 1;
+    int value = 0;
+
+    if (string == NULL) {
+        return 0;
+    }
+    while (isspace((unsigned char)*string)) {
+        string++;
+    }
+    if (*string == '-') {
+        sign = -1;
+        string++;
+    } else if (*string == '+') {
+        string++;
+    }
+    while (isdigit((unsigned char)*string)) {
+        value = value * 10 + (*string - '0');
+        string++;
+    }
+    return value * sign;
+}
+
+static void
+swap_bytes(char *left, char *right, size_t size)
+{
+    while (size-- > 0) {
+        char tmp = *left;
+        *left++ = *right;
+        *right++ = tmp;
+    }
+}
+
+void
+qsort(void *base, size_t count, size_t element_size,
+      int (*compare)(const void *, const void *))
+{
+    char *bytes = (char *)base;
+    size_t i;
+    size_t j;
+
+    if (base == NULL || count < 2 || element_size == 0 || compare == NULL) {
+        return;
+    }
+
+    for (i = 0; i < count - 1; i++) {
+        for (j = i + 1; j < count; j++) {
+            char *left = bytes + i * element_size;
+            char *right = bytes + j * element_size;
+            if (compare(left, right) > 0) {
+                swap_bytes(left, right, element_size);
+            }
+        }
+    }
+}
+
+void *
+memcpy(void *destination, const void *source, size_t count)
+{
+    uint8_t *dst = (uint8_t *)destination;
+    const uint8_t *src = (const uint8_t *)source;
+    while (count-- > 0) {
+        *dst++ = *src++;
+    }
+    return destination;
+}
+
+void *
+memmove(void *destination, const void *source, size_t count)
+{
+    uint8_t *dst = (uint8_t *)destination;
+    const uint8_t *src = (const uint8_t *)source;
+    if (dst == src || count == 0) {
+        return destination;
+    }
+    if (dst < src) {
+        while (count-- > 0) {
+            *dst++ = *src++;
+        }
+    } else {
+        dst += count;
+        src += count;
+        while (count-- > 0) {
+            *--dst = *--src;
+        }
+    }
+    return destination;
+}
+
+void *
+memset(void *destination, int value, size_t count)
+{
+    uint8_t *dst = (uint8_t *)destination;
+    while (count-- > 0) {
+        *dst++ = (uint8_t)value;
+    }
+    return destination;
+}
+
+int
+memcmp(const void *left, const void *right, size_t count)
+{
+    const uint8_t *a = (const uint8_t *)left;
+    const uint8_t *b = (const uint8_t *)right;
+    while (count-- > 0) {
+        if (*a != *b) {
+            return (int)*a - (int)*b;
+        }
+        a++;
+        b++;
+    }
+    return 0;
+}
+
+size_t
+strlen(const char *string)
+{
+    size_t len = 0;
+    while (string[len] != '\0') {
+        len++;
+    }
+    return len;
+}
+
+size_t
+strnlen(const char *string, size_t max_len)
+{
+    size_t len = 0;
+    while (len < max_len && string[len] != '\0') {
+        len++;
+    }
+    return len;
+}
+
+int
+strcmp(const char *left, const char *right)
+{
+    while (*left != '\0' && *left == *right) {
+        left++;
+        right++;
+    }
+    return (int)(unsigned char)*left - (int)(unsigned char)*right;
+}
+
+int
+strncmp(const char *left, const char *right, size_t count)
+{
+    while (count-- > 0) {
+        if (*left != *right || *left == '\0') {
+            return (int)(unsigned char)*left - (int)(unsigned char)*right;
+        }
+        left++;
+        right++;
+    }
+    return 0;
+}
+
+char *
+strcpy(char *destination, const char *source)
+{
+    char *out = destination;
+    while ((*out++ = *source++) != '\0') {
+    }
+    return destination;
+}
+
+char *
+strncpy(char *destination, const char *source, size_t count)
+{
+    char *out = destination;
+    while (count > 0 && *source != '\0') {
+        *out++ = *source++;
+        count--;
+    }
+    while (count-- > 0) {
+        *out++ = '\0';
+    }
+    return destination;
+}
+
+char *
+strcat(char *destination, const char *source)
+{
+    char *out = destination + strlen(destination);
+    strcpy(out, source);
+    return destination;
+}
+
+char *
+strncat(char *destination, const char *source, size_t count)
+{
+    char *out = destination + strlen(destination);
+    while (count-- > 0 && *source != '\0') {
+        *out++ = *source++;
+    }
+    *out = '\0';
+    return destination;
+}
+
+char *
+strchr(const char *string, int ch)
+{
+    char target = (char)ch;
+    while (*string != '\0') {
+        if (*string == target) {
+            return (char *)string;
+        }
+        string++;
+    }
+    return target == '\0' ? (char *)string : NULL;
+}
+
+char *
+strrchr(const char *string, int ch)
+{
+    char target = (char)ch;
+    const char *match = NULL;
+    while (*string != '\0') {
+        if (*string == target) {
+            match = string;
+        }
+        string++;
+    }
+    return target == '\0' ? (char *)string : (char *)match;
+}
+
+char *
+strstr(const char *haystack, const char *needle)
+{
+    size_t needle_len = strlen(needle);
+    if (needle_len == 0) {
+        return (char *)haystack;
+    }
+    while (*haystack != '\0') {
+        if (*haystack == *needle && strncmp(haystack, needle, needle_len) == 0) {
+            return (char *)haystack;
+        }
+        haystack++;
+    }
+    return NULL;
+}
+
+int isspace(int ch) { return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f' || ch == '\v'; }
+int isdigit(int ch) { return ch >= '0' && ch <= '9'; }
+int isupper(int ch) { return ch >= 'A' && ch <= 'Z'; }
+int islower(int ch) { return ch >= 'a' && ch <= 'z'; }
+int isalpha(int ch) { return isupper(ch) || islower(ch); }
+int isalnum(int ch) { return isalpha(ch) || isdigit(ch); }
+int isprint(int ch) { return ch >= 0x20 && ch <= 0x7e; }
+int tolower(int ch) { return isupper(ch) ? (ch - 'A' + 'a') : ch; }
+int toupper(int ch) { return islower(ch) ? (ch - 'a' + 'A') : ch; }
+
+static void
+format_emit_char(char *buffer, size_t capacity, size_t *written, char ch)
+{
+    if (capacity > 0 && *written + 1 < capacity) {
+        buffer[*written] = ch;
+    }
+    (*written)++;
+}
+
+static uint64_t
+udivmod_u64(uint64_t dividend, uint32_t divisor, uint32_t *remainder_out)
+{
+    uint64_t quotient = 0;
+    uint64_t rem = 0;
+
+    if (dividend <= UINT32_MAX) {
+        uint32_t d32 = (uint32_t)dividend;
+        if (remainder_out != NULL) {
+            *remainder_out = d32 % divisor;
+        }
+        return (uint64_t)(d32 / divisor);
+    }
+
+    for (int bit = 63; bit >= 0; bit--) {
+        rem = (rem << 1) | ((dividend >> bit) & 1ULL);
+        if (rem >= divisor) {
+            rem -= divisor;
+            quotient |= (1ULL << bit);
+        }
+    }
+    if (remainder_out != NULL) {
+        *remainder_out = (uint32_t)rem;
+    }
+    return quotient;
+}
+
+static void
+format_emit_unsigned(char *buffer, size_t capacity, size_t *written,
+                     uint64_t value, unsigned int base, bool uppercase,
+                     int width, char pad_char)
+{
+    static const char lower_digits[] = "0123456789abcdef";
+    static const char upper_digits[] = "0123456789ABCDEF";
+    const char *digits = uppercase ? upper_digits : lower_digits;
+    char temp[32];
+    int count = 0;
+
+    if (value == 0) {
+        temp[count++] = '0';
+    } else {
+        while (value > 0 && count < (int)sizeof(temp)) {
+            uint32_t rem = 0;
+            value = udivmod_u64(value, base, &rem);
+            temp[count++] = digits[rem];
+        }
+    }
+
+    while (width > count) {
+        format_emit_char(buffer, capacity, written, pad_char);
+        width--;
+    }
+    while (count > 0) {
+        format_emit_char(buffer, capacity, written, temp[--count]);
+    }
+}
+
+int
+vsnprintf(char *buffer, size_t capacity, const char *format, va_list args)
+{
+    size_t written = 0;
+
+    while (*format != '\0') {
+        char pad_char = ' ';
+        int width = 0;
+        int is_long = 0;
+        int is_long_long = 0;
+
+        if (*format != '%') {
+            format_emit_char(buffer, capacity, &written, *format++);
+            continue;
+        }
+        format++;
+
+        if (*format == '%') {
+            format_emit_char(buffer, capacity, &written, *format++);
+            continue;
+        }
+
+        if (*format == '0') {
+            pad_char = '0';
+            format++;
+        }
+        while (isdigit((unsigned char)*format)) {
+            width = width * 10 + (*format - '0');
+            format++;
+        }
+        while (*format == 'l') {
+            if (is_long) {
+                is_long_long = 1;
+            }
+            is_long = 1;
+            format++;
+        }
+        if (*format == 'z') {
+            is_long = 1;
+            format++;
+        }
+
+        switch (*format) {
+        case 'c':
+            format_emit_char(buffer, capacity, &written, (char)va_arg(args, int));
+            break;
+        case 's': {
+            const char *str = va_arg(args, const char *);
+            int len;
+            if (str == NULL) {
+                str = "(null)";
+            }
+            len = (int)strlen(str);
+            while (width > len) {
+                format_emit_char(buffer, capacity, &written, ' ');
+                width--;
+            }
+            while (*str != '\0') {
+                format_emit_char(buffer, capacity, &written, *str++);
+            }
+            break;
+        }
+        case 'd':
+        case 'i': {
+            int64_t val = is_long_long ? va_arg(args, int64_t)
+                        : is_long      ? (int64_t)va_arg(args, long)
+                                       : (int64_t)va_arg(args, int);
+            uint64_t mag;
+            if (val < 0) {
+                format_emit_char(buffer, capacity, &written, '-');
+                mag = (uint64_t)(-val);
+                if (width > 0) {
+                    width--;
+                }
+            } else {
+                mag = (uint64_t)val;
+            }
+            format_emit_unsigned(buffer, capacity, &written, mag, 10, false, width, pad_char);
+            break;
+        }
+        case 'u': {
+            uint64_t val = is_long_long ? va_arg(args, uint64_t)
+                         : is_long      ? (uint64_t)va_arg(args, unsigned long)
+                                        : (uint64_t)va_arg(args, unsigned int);
+            format_emit_unsigned(buffer, capacity, &written, val, 10, false, width, pad_char);
+            break;
+        }
+        case 'x':
+        case 'X': {
+            uint64_t val = is_long_long ? va_arg(args, uint64_t)
+                         : is_long      ? (uint64_t)va_arg(args, unsigned long)
+                                        : (uint64_t)va_arg(args, unsigned int);
+            format_emit_unsigned(buffer, capacity, &written, val, 16, (*format == 'X'),
+                                 width, pad_char);
+            break;
+        }
+        case 'p': {
+            uintptr_t ptr = (uintptr_t)va_arg(args, void *);
+            format_emit_char(buffer, capacity, &written, '0');
+            format_emit_char(buffer, capacity, &written, 'x');
+            format_emit_unsigned(buffer, capacity, &written, (uint64_t)ptr, 16, false, 8, '0');
+            break;
+        }
+        default:
+            format_emit_char(buffer, capacity, &written, *format);
+            break;
+        }
+        if (*format != '\0') {
+            format++;
+        }
+    }
+
+    if (capacity > 0) {
+        size_t nul_index = written < capacity ? written : capacity - 1;
+        buffer[nul_index] = '\0';
+    }
+    return (int)written;
+}
+
+int
+snprintf(char *buffer, size_t capacity, const char *format, ...)
+{
+    va_list args;
+    int result;
+    va_start(args, format);
+    result = vsnprintf(buffer, capacity, format, args);
+    va_end(args);
+    return result;
+}
+
+static FILE stdout_file = {1, 0};
+static FILE stderr_file = {2, 0};
+FILE *stdout = &stdout_file;
+FILE *stderr = &stderr_file;
+
+int
+fprintf(FILE *stream, const char *format, ...)
+{
+    char buffer[512];
+    va_list args;
+    int len;
+    if (stream == NULL || stream->fd < 0) {
+        return -1;
+    }
+    va_start(args, format);
+    len = vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+    if (len > 0) {
+        size_t out_len = (size_t)len < sizeof(buffer) ? (size_t)len : sizeof(buffer) - 1;
+        v7_write(stream->fd, buffer, out_len);
+    }
+    return len;
+}
+
+FILE *
+fopen(const char *path, const char *mode)
+{
+    int fd;
+    FILE *file;
+    if (path == NULL || mode == NULL) {
+        return NULL;
+    }
+    if (mode[0] == 'w') {
+        fd = v7_creat(path, 0644);
+    } else if (mode[0] == 'r') {
+        fd = v7_open(path, V7_O_RDONLY);
+    } else {
+        return NULL;
+    }
+    if (fd < 0) {
+        return NULL;
+    }
+    file = (FILE *)malloc(sizeof(FILE));
+    if (file == NULL) {
+        v7_close(fd);
+        return NULL;
+    }
+    file->fd = fd;
+    file->error = 0;
+    return file;
+}
+
+size_t
+fwrite(const void *ptr, size_t size, size_t count, FILE *stream)
+{
+    size_t total = size * count;
+    int written;
+    if (stream == NULL || stream->fd < 0 || total == 0) {
+        return 0;
+    }
+    written = v7_write(stream->fd, ptr, total);
+    if (written < 0) {
+        stream->error = 1;
+        return 0;
+    }
+    return (size_t)written / size;
+}
+
+int
+fputc(int ch, FILE *stream)
+{
+    uint8_t byte = (uint8_t)ch;
+    if (stream == NULL || stream->fd < 0) {
+        return EOF;
+    }
+    if (v7_write(stream->fd, &byte, 1) != 1) {
+        stream->error = 1;
+        return EOF;
+    }
+    return (int)byte;
+}
+
+int
+fclose(FILE *stream)
+{
+    int fd;
+    if (stream == NULL) {
+        return -1;
+    }
+    fd = stream->fd;
+    if (stream != &stdout_file && stream != &stderr_file) {
+        free(stream);
+    }
+    return v7_close(fd);
+}

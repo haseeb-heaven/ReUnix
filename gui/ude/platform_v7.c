@@ -1,0 +1,505 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#include "ude/ude_platform.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <v7_sys.h>
+
+static uint64_t monotonic_ms = 0;
+
+static void
+set_error_message(char *error, size_t capacity, const char *message)
+{
+    if (error != NULL && capacity > 0) {
+        snprintf(error, capacity, "%s", message != NULL ? message : "");
+    }
+}
+
+static bool
+run_v7_utility(const char *program_path, char *const argv[])
+{
+    int pid = v7_fork();
+    int status = 0;
+    if (pid < 0) {
+        return false;
+    }
+    if (pid == 0) {
+        v7_execve(program_path, argv, environ);
+        v7_exit(127);
+    }
+    if (v7_wait(&status) < 0) {
+        return false;
+    }
+    return status == 0;
+}
+
+const char *
+ude_platform_name(void)
+{
+    return "ReUnix V7/x86";
+}
+
+uint64_t
+ude_platform_ticks_milliseconds(void)
+{
+    int32_t seconds = v7_time(NULL);
+    uint64_t wall_ms = (seconds > 0) ? (uint64_t)seconds * 1000ULL : 0ULL;
+    monotonic_ms += 16ULL;
+    return wall_ms > monotonic_ms ? wall_ms : monotonic_ms;
+}
+
+void
+ude_platform_sleep_milliseconds(int milliseconds)
+{
+    volatile int spin = 0;
+    int iterations = milliseconds > 0 ? milliseconds * 8000 : 1000;
+    for (int i = 0; i < iterations; i++) {
+        spin++;
+    }
+    monotonic_ms += (milliseconds > 0) ? (uint64_t)milliseconds : 1ULL;
+}
+
+void
+ude_platform_format_clock(char *buffer, size_t capacity)
+{
+    int32_t now = v7_time(NULL);
+    uint32_t day_seconds;
+    uint32_t hours;
+    uint32_t minutes;
+    uint32_t seconds;
+
+    if (buffer == NULL || capacity == 0) {
+        return;
+    }
+    if (now < 0) {
+        now = 0;
+    }
+    day_seconds = (uint32_t)now % 86400U;
+    hours = day_seconds / 3600U;
+    minutes = (day_seconds % 3600U) / 60U;
+    seconds = day_seconds % 60U;
+    snprintf(buffer, capacity, "%02u:%02u:%02u", hours, minutes, seconds);
+}
+
+bool
+ude_platform_get_working_directory(char *path, size_t capacity)
+{
+    if (path == NULL || capacity < 2) {
+        return false;
+    }
+    snprintf(path, capacity, "/");
+    return true;
+}
+
+bool
+ude_platform_get_home_directory(char *path, size_t capacity)
+{
+    if (path == NULL || capacity < 2) {
+        return false;
+    }
+    snprintf(path, capacity, "/");
+    return true;
+}
+
+bool
+ude_platform_join_path(char *destination, size_t capacity, const char *directory,
+                       const char *name)
+{
+    size_t dir_len;
+    if (destination == NULL || capacity == 0 || directory == NULL || name == NULL) {
+        return false;
+    }
+    if (name[0] == '/') {
+        snprintf(destination, capacity, "%s", name);
+        return true;
+    }
+    dir_len = strlen(directory);
+    if (dir_len == 0 || (dir_len == 1 && directory[0] == '/')) {
+        snprintf(destination, capacity, "/%s", name);
+    } else if (directory[dir_len - 1] == '/') {
+        snprintf(destination, capacity, "%s%s", directory, name);
+    } else {
+        snprintf(destination, capacity, "%s/%s", directory, name);
+    }
+    return true;
+}
+
+bool
+ude_platform_parent_path(const char *path, char *destination, size_t capacity)
+{
+    const char *last_slash;
+    size_t length;
+
+    if (path == NULL || destination == NULL || capacity == 0) {
+        return false;
+    }
+    if (strcmp(path, "/") == 0) {
+        snprintf(destination, capacity, "/");
+        return true;
+    }
+    last_slash = strrchr(path, '/');
+    if (last_slash == NULL || last_slash == path) {
+        snprintf(destination, capacity, "/");
+        return true;
+    }
+    length = (size_t)(last_slash - path);
+    if (length >= capacity) {
+        length = capacity - 1;
+    }
+    memcpy(destination, path, length);
+    destination[length] = '\0';
+    return true;
+}
+
+bool
+ude_platform_is_simple_name(const char *name)
+{
+    if (name == NULL || name[0] == '\0') {
+        return false;
+    }
+    if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) {
+        return false;
+    }
+    return strchr(name, '/') == NULL;
+}
+
+int
+ude_platform_list_directory(const char *path, ude_directory_entry *entries, int capacity,
+                            char *error, size_t error_capacity)
+{
+    int fd;
+    struct v7_direct dir_entry;
+    int count = 0;
+
+    if (path == NULL || entries == NULL || capacity <= 0) {
+        set_error_message(error, error_capacity, "invalid directory request");
+        return -1;
+    }
+
+    fd = v7_open(path, V7_O_RDONLY);
+    if (fd < 0) {
+        set_error_message(error, error_capacity, "unable to open directory");
+        return -1;
+    }
+
+    while (count < capacity && v7_read(fd, &dir_entry, sizeof(dir_entry)) == (int)sizeof(dir_entry)) {
+        char name_buf[15];
+        char full_path[UDE_PATH_CAPACITY];
+        struct v7_stat st;
+        ude_directory_entry *out;
+
+        if (dir_entry.d_ino == 0) {
+            continue;
+        }
+        memcpy(name_buf, dir_entry.d_name, 14);
+        name_buf[14] = '\0';
+        if (strcmp(name_buf, ".") == 0 || strcmp(name_buf, "..") == 0) {
+            continue;
+        }
+
+        out = &entries[count];
+        memset(out, 0, sizeof(*out));
+        snprintf(out->name, sizeof(out->name), "%s", name_buf);
+        out->inode = dir_entry.d_ino;
+
+        ude_platform_join_path(full_path, sizeof(full_path), path, name_buf);
+        if (v7_stat(full_path, &st) == 0) {
+            uint16_t fmt = st.st_mode & V7_S_IFMT;
+            out->mode = st.st_mode;
+            out->size = (st.st_size >= 0) ? (uint32_t)st.st_size : 0U;
+            out->is_directory = (fmt == V7_S_IFDIR);
+            out->is_regular = (fmt == V7_S_IFREG);
+            out->is_link = false;
+        }
+        count++;
+    }
+
+    v7_close(fd);
+    return count;
+}
+
+bool
+ude_platform_get_path_information(const char *path, ude_path_information *information,
+                                  char *error, size_t error_capacity)
+{
+    struct v7_stat st;
+    const char *base;
+    uint16_t fmt;
+
+    if (path == NULL || information == NULL) {
+        set_error_message(error, error_capacity, "invalid path");
+        return false;
+    }
+    if (v7_stat(path, &st) < 0) {
+        set_error_message(error, error_capacity, "stat failed");
+        return false;
+    }
+
+    memset(information, 0, sizeof(*information));
+    base = strrchr(path, '/');
+    snprintf(information->name, sizeof(information->name), "%s",
+             (base != NULL && base[1] != '\0') ? base + 1 : path);
+    fmt = st.st_mode & V7_S_IFMT;
+    information->inode = st.st_ino;
+    information->mode = st.st_mode;
+    information->size = (st.st_size >= 0) ? (uint32_t)st.st_size : 0U;
+    information->owner_identifier = (uint32_t)st.st_uid;
+    information->is_directory = (fmt == V7_S_IFDIR);
+    information->is_regular = (fmt == V7_S_IFREG);
+    information->is_link = false;
+    return true;
+}
+
+bool
+ude_platform_create_directory(const char *path, char *error, size_t error_capacity)
+{
+    char *argv[3];
+    argv[0] = "mkdir";
+    argv[1] = (char *)path;
+    argv[2] = NULL;
+    if (!run_v7_utility("/bin/mkdir", argv)) {
+        set_error_message(error, error_capacity, "mkdir failed");
+        return false;
+    }
+    return true;
+}
+
+bool
+ude_platform_remove_file(const char *path, char *error, size_t error_capacity)
+{
+    if (path == NULL || v7_unlink(path) < 0) {
+        set_error_message(error, error_capacity, "unlink failed");
+        return false;
+    }
+    return true;
+}
+
+bool
+ude_platform_remove_directory(const char *path, char *error, size_t error_capacity)
+{
+    char *argv[3];
+    argv[0] = "rmdir";
+    argv[1] = (char *)path;
+    argv[2] = NULL;
+    if (!run_v7_utility("/bin/rmdir", argv)) {
+        set_error_message(error, error_capacity, "rmdir failed");
+        return false;
+    }
+    return true;
+}
+
+bool
+ude_platform_rename_path(const char *from_path, const char *to_path, char *error,
+                         size_t error_capacity)
+{
+    char *argv[4];
+    argv[0] = "mv";
+    argv[1] = (char *)from_path;
+    argv[2] = (char *)to_path;
+    argv[3] = NULL;
+    if (!run_v7_utility("/bin/mv", argv)) {
+        set_error_message(error, error_capacity, "mv failed");
+        return false;
+    }
+    return true;
+}
+
+bool
+ude_platform_copy_file(const char *from_path, const char *to_path, char *error,
+                       size_t error_capacity)
+{
+    int src_fd;
+    int dst_fd;
+    char buffer[512];
+    int nread;
+
+    src_fd = v7_open(from_path, V7_O_RDONLY);
+    if (src_fd < 0) {
+        set_error_message(error, error_capacity, "cannot open source file");
+        return false;
+    }
+    dst_fd = v7_creat(to_path, 0644);
+    if (dst_fd < 0) {
+        v7_close(src_fd);
+        set_error_message(error, error_capacity, "cannot create destination file");
+        return false;
+    }
+    while ((nread = v7_read(src_fd, buffer, sizeof(buffer))) > 0) {
+        if (v7_write(dst_fd, buffer, (size_t)nread) != nread) {
+            v7_close(src_fd);
+            v7_close(dst_fd);
+            set_error_message(error, error_capacity, "write failed");
+            return false;
+        }
+    }
+    v7_close(src_fd);
+    v7_close(dst_fd);
+    return nread >= 0;
+}
+
+bool
+ude_platform_spawn_shell(ude_process *process, const char *working_directory, char *error,
+                         size_t error_capacity)
+{
+    int stdin_pipe[2];
+    int stdout_pipe[2];
+    int pid;
+
+    if (process == NULL) {
+        set_error_message(error, error_capacity, "invalid process struct");
+        return false;
+    }
+    memset(process, 0, sizeof(*process));
+    process->identifier = -1;
+    process->input_descriptor = -1;
+    process->output_descriptor = -1;
+
+    if (v7_pipe(stdin_pipe) < 0) {
+        set_error_message(error, error_capacity, "stdin pipe failed");
+        return false;
+    }
+    if (v7_pipe(stdout_pipe) < 0) {
+        v7_close(stdin_pipe[0]);
+        v7_close(stdin_pipe[1]);
+        set_error_message(error, error_capacity, "stdout pipe failed");
+        return false;
+    }
+
+    pid = v7_fork();
+    if (pid < 0) {
+        v7_close(stdin_pipe[0]);
+        v7_close(stdin_pipe[1]);
+        v7_close(stdout_pipe[0]);
+        v7_close(stdout_pipe[1]);
+        set_error_message(error, error_capacity, "fork failed");
+        return false;
+    }
+
+    if (pid == 0) {
+        static char *shell_argv[] = {"sh", "-i", NULL};
+        static char *shell_envp[] = {
+            "PATH=/bin:/usr/bin",
+            "HOME=/",
+            "PS1=dmr@ReUnix:~$ ",
+            "TERM=vt100",
+            NULL
+        };
+
+        v7_close(stdin_pipe[1]);
+        v7_close(stdout_pipe[0]);
+
+        v7_close(0);
+        v7_dup(stdin_pipe[0]);
+        v7_close(1);
+        v7_dup(stdout_pipe[1]);
+        v7_close(2);
+        v7_dup(stdout_pipe[1]);
+
+        v7_close(stdin_pipe[0]);
+        v7_close(stdout_pipe[1]);
+
+        if (working_directory != NULL && working_directory[0] != '\0') {
+            v7_chdir(working_directory);
+        }
+        v7_execve("/bin/sh", shell_argv, shell_envp);
+        v7_exit(127);
+    }
+
+    v7_close(stdin_pipe[0]);
+    v7_close(stdout_pipe[1]);
+
+    process->identifier = pid;
+    process->input_descriptor = stdin_pipe[1];
+    process->output_descriptor = stdout_pipe[0];
+    process->alive = true;
+    process->exit_status = 0;
+    return true;
+}
+
+int
+ude_platform_process_read(ude_process *process, char *buffer, size_t capacity)
+{
+    struct v7_stat st;
+    size_t to_read;
+    int nread;
+
+    if (process == NULL || !process->alive || process->output_descriptor < 0 ||
+        buffer == NULL || capacity == 0) {
+        return 0;
+    }
+
+    /* Check pipe byte count via fstat() so the GUI event loop never blocks. */
+    if (v7_fstat(process->output_descriptor, &st) < 0 || st.st_size <= 0) {
+        return 0;
+    }
+
+    to_read = (size_t)st.st_size;
+    if (to_read > capacity) {
+        to_read = capacity;
+    }
+    nread = v7_read(process->output_descriptor, buffer, to_read);
+    if (nread <= 0) {
+        return 0;
+    }
+    return nread;
+}
+
+int
+ude_platform_process_write(ude_process *process, const char *buffer, size_t length)
+{
+    if (process == NULL || !process->alive || process->input_descriptor < 0 ||
+        buffer == NULL || length == 0) {
+        return -1;
+    }
+    return v7_write(process->input_descriptor, buffer, length);
+}
+
+bool
+ude_platform_process_alive(ude_process *process)
+{
+    if (process == NULL) {
+        return false;
+    }
+    return process->alive;
+}
+
+void
+ude_platform_process_close(ude_process *process)
+{
+    if (process == NULL) {
+        return;
+    }
+    if (process->input_descriptor >= 0) {
+        v7_close(process->input_descriptor);
+        process->input_descriptor = -1;
+    }
+    if (process->output_descriptor >= 0) {
+        v7_close(process->output_descriptor);
+        process->output_descriptor = -1;
+    }
+    if (process->identifier > 0 && process->alive) {
+        int status = 0;
+        v7_kill(process->identifier, 9);
+        v7_wait(&status);
+        process->exit_status = status;
+    }
+    process->alive = false;
+}
+
+bool
+ude_platform_get_system_information(ude_system_information *information)
+{
+    if (information == NULL) {
+        return false;
+    }
+    memset(information, 0, sizeof(*information));
+    snprintf(information->system_name, sizeof(information->system_name), "ReUnix");
+    snprintf(information->release, sizeof(information->release), "0.0.2 (Research Unix V7)");
+    snprintf(information->machine, sizeof(information->machine), "i386");
+    snprintf(information->login_name, sizeof(information->login_name), "dmr");
+    information->user_identifier = (uint32_t)v7_getuid();
+    information->total_memory_bytes = 14016512ULL;
+    return true;
+}

@@ -1,0 +1,96 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+.text
+.globl v7_errno
+.globl v7_par_uid
+.globl cerror
+
+cerror:
+    mov %eax, v7_errno
+    mov $-1, %eax
+    ret
+
+.macro V7_SYSCALL name, num
+.globl \name
+\name:
+    mov $\num, %eax
+    int $0x30
+    jc cerror
+    ret
+.endm
+
+V7_SYSCALL v7_exit, 1
+V7_SYSCALL v7_read, 3
+V7_SYSCALL v7_write, 4
+V7_SYSCALL v7_open, 5
+V7_SYSCALL v7_close, 6
+V7_SYSCALL v7_creat, 8
+V7_SYSCALL v7_unlink, 10
+V7_SYSCALL v7_chdir, 12
+V7_SYSCALL v7_time, 13
+V7_SYSCALL v7_stat, 18
+V7_SYSCALL v7_lseek, 19
+V7_SYSCALL v7_getpid, 20
+V7_SYSCALL v7_getuid, 24
+V7_SYSCALL v7_fstat, 28
+V7_SYSCALL v7_kill, 37
+V7_SYSCALL v7_dup, 41
+V7_SYSCALL v7_execve, 59
+
+/*
+ * V7 fork() returns to int+2 in the child process and int+4 in the parent.
+ * The 2-byte short jmp right after int $0x30 is required by the kernel ABI.
+ */
+.globl v7_fork
+v7_fork:
+    mov $2, %eax
+    int $0x30
+    jmp 1f
+    jnc 2f
+    jmp cerror
+1:
+    mov %eax, v7_par_uid
+    xor %eax, %eax
+2:
+    ret
+
+.globl v7_wait
+v7_wait:
+    mov $7, %eax
+    int $0x30
+    jc cerror
+    mov 4(%esp), %ecx
+    jecxz 1f
+    mov %edx, (%ecx)
+1:
+    ret
+
+.globl v7_brk
+v7_brk:
+    mov $17, %eax
+    int $0x30
+    jc cerror
+    xor %eax, %eax
+    ret
+
+.globl v7_pipe
+v7_pipe:
+    mov $42, %eax
+    int $0x30
+    jc cerror
+    mov 4(%esp), %ecx
+    mov %eax, (%ecx)
+    mov %edx, 4(%ecx)
+    xor %eax, %eax
+    ret
+
+.globl v7_ioctl
+v7_ioctl:
+    mov $54, %eax
+    int $0x30
+    jc cerror
+    xor %eax, %eax
+    ret
+
+.comm v7_errno, 4, 4
+.comm v7_par_uid, 4, 4

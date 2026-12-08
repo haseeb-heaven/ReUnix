@@ -1,0 +1,28 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#ifndef REUNIX_USER_STDIO_H
+#define REUNIX_USER_STDIO_H
+
+#include <stdarg.h>
+#include <stddef.h>
+
+#define EOF (-1)
+
+typedef struct v7_file {
+    int fd;
+    int error;
+} FILE;
+
+extern FILE *stdout;
+extern FILE *stderr;
+
+int vsnprintf(char *buffer, size_t capacity, const char *format, va_list args);
+int snprintf(char *buffer, size_t capacity, const char *format, ...);
+int fprintf(FILE *stream, const char *format, ...);
+
+FILE *fopen(const char *path, const char *mode);
+size_t fwrite(const void *ptr, size_t size, size_t count, FILE *stream);
+int fputc(int ch, FILE *stream);
+int fclose(FILE *stream);
+
+#endif
