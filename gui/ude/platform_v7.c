@@ -35,15 +35,16 @@ ude_platform_name(void)
 uint64_t ude_platform_ticks_milliseconds(void)
 {
     int32_t seconds = v7_time(NULL);
-    uint64_t wall_ms = (seconds > 0) ? (uint64_t)seconds * 1000ULL : 0ULL;
-    monotonic_ms += 16ULL;
-    return wall_ms > monotonic_ms ? wall_ms : monotonic_ms;
+    if (seconds > 0) {
+        return (uint64_t)seconds * 1000ULL;
+    }
+    return monotonic_ms;
 }
 
 void ude_platform_sleep_milliseconds(int milliseconds)
 {
     volatile int spin = 0;
-    int iterations = milliseconds > 0 ? milliseconds * 2000 : 500;
+    int iterations = milliseconds > 0 ? milliseconds * 200 : 100;
     for (int i = 0; i < iterations; i++) {
         spin++;
     }
@@ -85,6 +86,21 @@ void ude_platform_set_tz_offset(int offset_minutes)
 
 bool ude_platform_get_time_info(uint32_t *out_utc_epoch, bool *out_rtc_valid)
 {
+    static int32_t cached_v7_sec = -1;
+    static uint32_t cached_utc = 0U;
+    static bool cached_valid = false;
+    int32_t cur_sec = v7_time(NULL);
+
+    if (cur_sec == cached_v7_sec && cached_v7_sec >= 0) {
+        if (out_utc_epoch != NULL) {
+            *out_utc_epoch = cached_utc;
+        }
+        if (out_rtc_valid != NULL) {
+            *out_rtc_valid = cached_valid;
+        }
+        return cached_valid;
+    }
+
     int fb_fd = v7_open("/dev/fb0", V7_O_RDONLY);
     if (fb_fd >= 0) {
         struct reunix_time_info tinfo;
@@ -92,23 +108,28 @@ bool ude_platform_get_time_info(uint32_t *out_utc_epoch, bool *out_rtc_valid)
         int rc = v7_ioctl(fb_fd, REUNIX_FB_IOCTL_GET_TIME_INFO, &tinfo);
         v7_close(fb_fd);
         if (rc == 0) {
+            cached_v7_sec = cur_sec;
+            cached_utc = tinfo.utc_epoch;
+            cached_valid = (tinfo.rtc_valid != 0U);
             if (out_utc_epoch != NULL) {
-                *out_utc_epoch = tinfo.utc_epoch;
+                *out_utc_epoch = cached_utc;
             }
             if (out_rtc_valid != NULL) {
-                *out_rtc_valid = (tinfo.rtc_valid != 0U);
+                *out_rtc_valid = cached_valid;
             }
             return true;
         }
     }
-    int32_t fallback = v7_time(NULL);
+    cached_v7_sec = cur_sec;
+    cached_utc = cur_sec > 0 ? (uint32_t)cur_sec : 0U;
+    cached_valid = (cur_sec > 0);
     if (out_utc_epoch != NULL) {
-        *out_utc_epoch = fallback > 0 ? (uint32_t)fallback : 0U;
+        *out_utc_epoch = cached_utc;
     }
     if (out_rtc_valid != NULL) {
-        *out_rtc_valid = (fallback > 0);
+        *out_rtc_valid = cached_valid;
     }
-    return fallback > 0;
+    return cached_valid;
 }
 
 void ude_platform_format_clock(char *buffer, size_t capacity)

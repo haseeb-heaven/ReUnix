@@ -835,7 +835,17 @@ static void draw_desktop_background(void *context, ude_framebuffer *framebuffer,
         }
 
         size_t row_bytes = (size_t)framebuffer->width * 3U;
-        for (int y = 0; y < framebuffer->height; y++) {
+        int y_start = 0;
+        int y_end = framebuffer->height;
+        if (desktop->has_dirty_rect && !desktop->dirty_full) {
+            if (desktop->dirty_rect.y > y_start) {
+                y_start = desktop->dirty_rect.y;
+            }
+            if (desktop->dirty_rect.y + desktop->dirty_rect.height < y_end) {
+                y_end = desktop->dirty_rect.y + desktop->dirty_rect.height;
+            }
+        }
+        for (int y = y_start; y < y_end; y++) {
             uint8_t r = cached_rows[y][0];
             uint8_t g = cached_rows[y][1];
             uint8_t b = cached_rows[y][2];
@@ -1187,30 +1197,52 @@ static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
 
     if (desktop->start_menu_open) {
         ude_rect menu = start_menu_rect(desktop);
-        ude_rect header = ude_rect_make(menu.x + 1, menu.y + 1, menu.width - 2, 24);
-        char header_label[64];
-
-        snprintf(header_label, sizeof(header_label), "ReUnix (%s)", desktop->active_username);
-        ude_fb_fill_rect(framebuffer, menu, theme->menu_background);
-        ude_fb_draw_outline(framebuffer, menu, 1, theme->accent);
-        ude_fb_fill_rect(framebuffer, header, theme->title_background);
-        ude_fb_draw_text(framebuffer, header.x + 8, header.y + 7, header_label,
-                         theme->title_text, 1, header);
-
         int item_count = start_menu_count > 0 ? start_menu_count : UDE_START_MENU_COUNT;
-        for (int item = 0; item < item_count; item++) {
-            ude_rect irect = start_menu_item_rect(desktop, item);
-            const char *label;
-            if (start_menu_items != NULL && item < start_menu_count) {
-                const ude_app_catalog_entry *entry = &start_menu_items[item];
-                label = entry->name;
-            } else {
-                label = ude_start_menu_fallback[item].name;
+#if defined(UDE_NUKLEAR_AVAILABLE)
+        if (desktop->nk.ctx != NULL &&
+            ude_nuklear_begin_panel(&desktop->nk, "ReUnix Launcher", menu)) {
+            char header_label[64];
+            snprintf(header_label, sizeof(header_label), "ReUnix (%s)", desktop->active_username);
+            ude_nuklear_label(&desktop->nk, header_label);
+            ude_nuklear_separator(&desktop->nk);
+            for (int item = 0; item < item_count; item++) {
+                const char *label = (start_menu_items != NULL && item < start_menu_count)
+                                        ? start_menu_items[item].name
+                                        : ude_start_menu_fallback[item].name;
+                ude_desktop_action act = (start_menu_items != NULL && item < start_menu_count)
+                                             ? (ude_desktop_action)start_menu_items[item].action
+                                             : ude_start_menu_fallback[item].action;
+                if (ude_nuklear_button(&desktop->nk, label)) {
+                    desktop->start_menu_open = false;
+                    ude_desktop_execute_action(desktop, act);
+                }
             }
-            if (point_in_rect(desktop->pointer_x, desktop->pointer_y, irect)) {
-                ude_fb_fill_rect(framebuffer, irect, theme->menu_hover);
+            ude_nuklear_end_panel(&desktop->nk);
+            ude_nuklear_render(&desktop->nk, menu);
+        } else
+#endif
+        {
+            ude_rect header = ude_rect_make(menu.x + 1, menu.y + 1, menu.width - 2, 24);
+            char header_label[64];
+
+            snprintf(header_label, sizeof(header_label), "ReUnix (%s)", desktop->active_username);
+            ude_fb_fill_rect(framebuffer, menu, theme->menu_background);
+            ude_fb_draw_outline(framebuffer, menu, 1, theme->accent);
+            ude_fb_fill_rect(framebuffer, header, theme->title_background);
+            ude_fb_draw_text(framebuffer, header.x + 8, header.y + 7, header_label,
+                             theme->title_text, 1, header);
+
+            for (int item = 0; item < item_count; item++) {
+                ude_rect irect = start_menu_item_rect(desktop, item);
+                const char *label = (start_menu_items != NULL && item < start_menu_count)
+                                        ? start_menu_items[item].name
+                                        : ude_start_menu_fallback[item].name;
+                if (point_in_rect(desktop->pointer_x, desktop->pointer_y, irect)) {
+                    ude_fb_fill_rect(framebuffer, irect, theme->menu_hover);
+                }
+                ude_fb_draw_text(framebuffer, irect.x + 8, irect.y + 6, label, theme->text, 1,
+                                 irect);
             }
-            ude_fb_draw_text(framebuffer, irect.x + 8, irect.y + 6, label, theme->text, 1, irect);
         }
     }
 
