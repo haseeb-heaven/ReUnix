@@ -10,6 +10,9 @@
 #include "../h/user.h"
 #include "../h/buf.h"
 #include "../h/map.h"
+#include "../h/proc.h"
+#include "../h/mount.h"
+#include "../h/filsys.h"
 #include "reunix/v7_devices.h"
 
 extern unsigned int reunix_mem_detected_pages;
@@ -52,6 +55,7 @@ extern unsigned int reunix_rtc_valid;
 static unsigned int fb_phys_addr = 0U;
 static int fb_is_open = 0;
 static int fb_tick_chan = 0;
+static reunix_u32 fb_boot_time = 0U;
 
 static void fb_tick_wakeup(caddr_t arg)
 {
@@ -119,6 +123,9 @@ int fbopen(dev_t dev, int flag)
     }
 
     if (!fb_is_open) {
+        if (fb_boot_time == 0U && time > 0) {
+            fb_boot_time = (reunix_u32)time;
+        }
         vbe_write_reg(VBE_DISPI_INDEX_ENABLE, VBE_DISPI_DISABLED);
         vbe_write_reg(VBE_DISPI_INDEX_XRES, REUNIX_FB_WIDTH);
         vbe_write_reg(VBE_DISPI_INDEX_YRES, REUNIX_FB_HEIGHT);
@@ -308,6 +315,149 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
         timeout(fb_tick_wakeup, (caddr_t)&fb_tick_chan, 1);
         sleep((caddr_t)&fb_tick_chan, PZERO + 1);
         splx(saved_ipl);
+        return 0;
+    }
+
+    if (cmd == REUNIX_FB_IOCTL_GET_CPU_STAT) {
+        struct reunix_cpu_stat cstat;
+        reunix_u32 user_t = 0U;
+        reunix_u32 nice_t = 0U;
+        reunix_u32 sys_t = 0U;
+        reunix_u32 idle_t = 0U;
+        reunix_u32 swap_free = 0U;
+        reunix_u32 total_p = 0U;
+        reunix_u32 run_p = 0U;
+        int saved_ipl;
+
+        if (fb_boot_time == 0U && time > 0) {
+            fb_boot_time = (reunix_u32)time;
+        }
+
+        for (int i = 0; i < 8; i++) {
+            user_t += (reunix_u32)dk_time[i];
+            nice_t += (reunix_u32)dk_time[8 + i];
+            sys_t += (reunix_u32)dk_time[16 + i];
+            idle_t += (reunix_u32)dk_time[24 + i];
+        }
+
+        saved_ipl = spl7();
+        for (int i = 0; i < SMAPSIZ && swapmap[i].m_size != 0U; i++) {
+            swap_free += swapmap[i].m_size;
+        }
+        for (int i = 0; i < NPROC; i++) {
+            if (proc[i].p_stat != 0) {
+                total_p++;
+                if (proc[i].p_stat == SRUN) {
+                    run_p++;
+                }
+            }
+        }
+        splx(saved_ipl);
+
+        cstat.user_ticks = user_t;
+        cstat.nice_ticks = nice_t;
+        cstat.sys_ticks = sys_t;
+        cstat.idle_ticks = idle_t;
+        for (int i = 0; i < 3; i++) {
+            cstat.disk_transfers[i] = (reunix_u32)dk_numb[i];
+            cstat.disk_words[i] = (reunix_u32)dk_wds[i];
+        }
+        cstat.boot_time = fb_boot_time;
+        cstat.uptime_seconds = ((reunix_u32)time >= fb_boot_time && fb_boot_time > 0U)
+                                   ? ((reunix_u32)time - fb_boot_time)
+                                   : 0U;
+        cstat.hz = (reunix_u32)HZ;
+        cstat.swap_total_blocks = (reunix_u32)nswap;
+        cstat.swap_free_blocks = swap_free;
+        cstat.runnable_procs = run_p;
+        cstat.total_procs = total_p;
+        if (copyout((caddr_t)&cstat, addr, sizeof(cstat)) < 0) {
+            u.u_error = EFAULT;
+        }
+        return 0;
+    }
+
+    if (cmd == REUNIX_FB_IOCTL_GET_PROCS) {
+        struct reunix_proc_table ptable;
+        reunix_u32 count = 0U;
+        int saved_ipl = spl7();
+
+        for (int i = 0; i < NPROC && count < REUNIX_PROC_TABLE_CAP; i++) {
+            const struct proc *p = &proc[i];
+            struct reunix_proc_entry *e;
+            const char *pname = "proc";
+            int j;
+            if (p->p_stat == 0) {
+                continue;
+            }
+            e = &ptable.entries[count++];
+            e->pid = (reunix_i32)p->p_pid;
+            e->ppid = (reunix_i32)p->p_ppid;
+            e->uid = (reunix_i32)p->p_uid;
+            e->pgrp = (reunix_i32)p->p_pgrp;
+            e->state = (reunix_u8)p->p_stat;
+            e->pri = (reunix_i8)p->p_pri;
+            e->nice = (reunix_i8)p->p_nice;
+            e->cpu = (reunix_u8)p->p_cpu;
+            e->time = (reunix_u32)(unsigned char)p->p_time;
+            e->size_bytes = (reunix_u32)p->p_size * 4096U;
+            e->flags = (reunix_u16)p->p_flag;
+            if (p->p_pid == 0) {
+                pname = "swapper";
+            } else if (p->p_pid == 1) {
+                pname = "init";
+            } else if (p->p_pid == u.u_procp->p_pid) {
+                pname = "ude";
+            }
+            for (j = 0; j < 15 && pname[j] != '\0'; j++) {
+                e->name[j] = pname[j];
+            }
+            e->name[j] = '\0';
+        }
+        splx(saved_ipl);
+        ptable.count = count;
+        if (copyout((caddr_t)&ptable, addr, sizeof(ptable)) < 0) {
+            u.u_error = EFAULT;
+        }
+        return 0;
+    }
+
+    if (cmd == REUNIX_FB_IOCTL_GET_MOUNTS) {
+        struct reunix_mount_table mtable;
+        reunix_u32 count = 0U;
+
+        for (int i = 0; i < NMOUNT && count < REUNIX_MOUNT_TABLE_CAP; i++) {
+            const struct mount *mp = &mount[i];
+            struct reunix_mount_entry *e;
+            const struct filsys *fp;
+            int j;
+            if (mp->m_bufp == NULL) {
+                continue;
+            }
+            fp = (const struct filsys *)mp->m_bufp->b_un.b_addr;
+            if (fp == NULL) {
+                continue;
+            }
+            e = &mtable.entries[count++];
+            e->dev = (reunix_u32)mp->m_dev;
+            e->total_blocks = (reunix_u32)fp->s_fsize;
+            e->free_blocks = (reunix_u32)fp->s_tfree;
+            e->inode_blocks = (reunix_u32)fp->s_isize;
+            e->free_inodes = (reunix_u32)fp->s_tinode;
+            e->readonly = (reunix_u32)(fp->s_ronly != 0 ? 1U : 0U);
+            for (j = 0; j < 6; j++) {
+                e->fname[j] = fp->s_fname[j];
+                e->fpack[j] = fp->s_fpack[j];
+            }
+            e->fname[6] = '\0';
+            e->fname[7] = '\0';
+            e->fpack[6] = '\0';
+            e->fpack[7] = '\0';
+        }
+        mtable.count = count;
+        if (copyout((caddr_t)&mtable, addr, sizeof(mtable)) < 0) {
+            u.u_error = EFAULT;
+        }
         return 0;
     }
 

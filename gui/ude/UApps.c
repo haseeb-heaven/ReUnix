@@ -3,6 +3,7 @@
  * Application Manager, Calculator, System Monitor, Calendar & Clock, and V7 Command Browser. */
 
 #include "ude/UApps.h"
+#include "monitor.h"
 #include "reunix/rtc_math.h"
 
 #include <stdio.h>
@@ -342,104 +343,12 @@ bool ude_app_open_calculator(ude_window_manager *manager)
  * 3. GUI System Monitor
  * ------------------------------------------------------------------------- */
 
-typedef struct sysmon_state {
-    char user[32];
-    int width;
-    int height;
-    ude_window_manager *wm;
-} sysmon_state;
-
-static sysmon_state sysmon_ctx;
-
-static void sysmon_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
-{
-    sysmon_state *s = (sysmon_state *)context;
-    ude_system_information info;
-    char buf[128];
-    int bar_w = content_area.width - 40;
-    (void)window;
-
-    ude_platform_get_system_information(&info);
-    ude_fb_fill_rect(framebuffer, content_area, (ude_color){244, 246, 250});
-    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 14,
-                     "ReUnix System Monitor", (ude_color){42, 116, 176}, 1, content_area);
-
-    snprintf(buf, sizeof(buf), "Kernel: Thompson-Ritchie V7 (%s %s)", info.system_name, info.machine);
-    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 40, buf,
-                     (ude_color){28, 34, 44}, 1, content_area);
-
-    snprintf(buf, sizeof(buf), "Active User: %s   Open Windows: %d",
-             s->user, ude_wm_visible_window_count(s->wm));
-    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 62, buf,
-                     (ude_color){28, 34, 44}, 1, content_area);
-
-    snprintf(buf, sizeof(buf), "Framebuffer: %dx%dx32 (LFB 0x80000000)", s->width, s->height);
-    ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 84, buf,
-                     (ude_color){28, 34, 44}, 1, content_area);
-
-    if (info.memory_stats_available && info.total_memory_bytes > 0ULL) {
-        uint32_t det_mib = (uint32_t)(info.detected_memory_bytes >> 20);
-        uint32_t use_mib = (uint32_t)(info.total_memory_bytes >> 20);
-        uint32_t used_mib = (uint32_t)(info.used_memory_bytes >> 20);
-        uint32_t free_mib = (uint32_t)(info.free_memory_bytes >> 20);
-        uint32_t res_mib = (uint32_t)(info.reserved_memory_bytes >> 20);
-        uint32_t total_k = (uint32_t)(info.total_memory_bytes >> 10);
-        uint32_t used_k = (uint32_t)(info.used_memory_bytes >> 10);
-        int fill_w = 0;
-
-        snprintf(buf, sizeof(buf), "RAM: Detected %u MiB | Usable %u MiB", det_mib, use_mib);
-        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 106, buf,
-                         (ude_color){60, 70, 84}, 1, content_area);
-        snprintf(buf, sizeof(buf), "Used %u MiB | Free %u MiB | Reserved %u MiB",
-                 used_mib, free_mib, res_mib);
-        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 122, buf,
-                         (ude_color){60, 70, 84}, 1, content_area);
-        if (total_k > 0U) {
-            fill_w = (int)((used_k * (uint32_t)bar_w) / total_k);
-            if (fill_w > bar_w) {
-                fill_w = bar_w;
-            }
-        }
-        ude_fb_fill_rect(framebuffer,
-                         ude_rect_make(content_area.x + 16, content_area.y + 140, bar_w, 16),
-                         (ude_color){216, 224, 236});
-        if (fill_w > 0) {
-            ude_fb_fill_rect(framebuffer,
-                             ude_rect_make(content_area.x + 16, content_area.y + 140, fill_w, 16),
-                             (ude_color){34, 197, 94});
-        }
-        ude_fb_draw_outline(framebuffer,
-                            ude_rect_make(content_area.x + 16, content_area.y + 140, bar_w, 16), 1,
-                            (ude_color){110, 124, 140});
-    } else {
-        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 112,
-                         "Physical Memory: Unavailable", (ude_color){180, 60, 60}, 1,
-                         content_area);
-    }
-}
-
 bool ude_app_open_sysmon(ude_window_manager *manager, const char *active_user,
                     int display_width, int display_height)
 {
-    ude_window *existing = ude_wm_window_by_title(manager, "Unix - Monitor");
-    if (existing != NULL) {
-        ude_wm_restore_window(manager, existing);
-        ude_wm_focus_window(manager, existing);
-        return true;
-    }
-    existing = ude_wm_create_window(manager, "Unix - Monitor", ude_rect_make(260, 140, 400, 200),
-                                    UDE_WINDOW_KIND_SYSTEM_INFORMATION);
-    if (existing == NULL) {
-        return false;
-    }
-    snprintf(sysmon_ctx.user, sizeof(sysmon_ctx.user), "%s",
-             active_user != NULL ? active_user : "root");
-    sysmon_ctx.width = display_width;
-    sysmon_ctx.height = display_height;
-    sysmon_ctx.wm = manager;
-    existing->draw = sysmon_draw;
-    existing->application_context = &sysmon_ctx;
-    return true;
+    (void)display_width;
+    (void)display_height;
+    return umonitor_open_window(manager, active_user);
 }
 
 /* -------------------------------------------------------------------------
@@ -1578,9 +1487,9 @@ void ude_apps_reset(void)
 {
     memset(&app_mgr_state, 0, sizeof(app_mgr_state));
     memset(&calculator_state, 0, sizeof(calculator_state));
-    memset(&sysmon_ctx, 0, sizeof(sysmon_ctx));
     memset(&cmd_browser, 0, sizeof(cmd_browser));
     memset(&viewer_state, 0, sizeof(viewer_state));
     memset(&trash_ctx, 0, sizeof(trash_ctx));
     memset(&paint_ctx, 0, sizeof(paint_ctx));
+    umonitor_reset();
 }

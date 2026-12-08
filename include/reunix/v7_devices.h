@@ -26,6 +26,9 @@ typedef int8_t reunix_i8;
 #define REUNIX_FB_IOCTL_GET_MEM_INFO 0x5203
 #define REUNIX_FB_IOCTL_GET_TIME_INFO 0x5204
 #define REUNIX_FB_IOCTL_WAIT_TICK 0x5205
+#define REUNIX_FB_IOCTL_GET_CPU_STAT 0x5206
+#define REUNIX_FB_IOCTL_GET_PROCS 0x5207
+#define REUNIX_FB_IOCTL_GET_MOUNTS 0x5208
 
 #define REUNIX_KBD_MOD_SHIFT 0x01U
 #define REUNIX_KBD_MOD_CTRL 0x02U
@@ -73,6 +76,62 @@ struct reunix_mem_info {
 struct reunix_time_info {
     reunix_u32 utc_epoch;
     reunix_u32 rtc_valid;
+};
+
+struct reunix_cpu_stat {
+    reunix_u32 user_ticks;
+    reunix_u32 nice_ticks;
+    reunix_u32 sys_ticks;
+    reunix_u32 idle_ticks;
+    reunix_u32 disk_transfers[3];
+    reunix_u32 disk_words[3];
+    reunix_u32 uptime_seconds;
+    reunix_u32 boot_time;
+    reunix_u32 hz;
+    reunix_u32 swap_total_blocks;
+    reunix_u32 swap_free_blocks;
+    reunix_u32 runnable_procs;
+    reunix_u32 total_procs;
+};
+
+#define REUNIX_PROC_TABLE_CAP 32
+
+struct reunix_proc_entry {
+    reunix_i32 pid;
+    reunix_i32 ppid;
+    reunix_i32 uid;
+    reunix_i32 pgrp;
+    reunix_u8 state;
+    reunix_i8 pri;
+    reunix_i8 nice;
+    reunix_u8 cpu;
+    reunix_u32 time;
+    reunix_u32 size_bytes;
+    reunix_u16 flags;
+    char name[16];
+};
+
+struct reunix_proc_table {
+    reunix_u32 count;
+    struct reunix_proc_entry entries[REUNIX_PROC_TABLE_CAP];
+};
+
+#define REUNIX_MOUNT_TABLE_CAP 8
+
+struct reunix_mount_entry {
+    reunix_u32 dev;
+    reunix_u32 total_blocks;
+    reunix_u32 free_blocks;
+    reunix_u32 inode_blocks;
+    reunix_u32 free_inodes;
+    reunix_u32 readonly;
+    char fname[8];
+    char fpack[8];
+};
+
+struct reunix_mount_table {
+    reunix_u32 count;
+    struct reunix_mount_entry entries[REUNIX_MOUNT_TABLE_CAP];
 };
 
 #endif

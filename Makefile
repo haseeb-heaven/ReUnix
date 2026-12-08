@@ -7,7 +7,7 @@ CPPFLAGS ?=
 LDFLAGS ?=
 
 override CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror
-override CPPFLAGS += -Igui/ude/include -Iinclude -Itests/ude -Ireunix-materials/third_party/nuklear -DUDE_NUKLEAR_AVAILABLE
+override CPPFLAGS += -Igui/ude/include -Isystem-monitor/include -Iinclude -Itests/ude -Ireunix-materials/third_party/nuklear -DUDE_NUKLEAR_AVAILABLE
 override CPPFLAGS += -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE=1
 override CPPFLAGS += -DUDE_TEST_OUTPUT_DIR=\"$(CURDIR)/$(BUILD_DIR)/tests\"
 override CPPFLAGS += -DREUNIX_VERSION_FILE=\"$(CURDIR)/VERSION\"
@@ -40,7 +40,27 @@ UDE_CORE_SOURCES := \
 	gui/ude/vi_mode.c \
 	gui/ude/widgets.c \
 	gui/ude/ude_nuklear.c \
-	gui/ude/wm.c
+	gui/ude/wm.c \
+	system-monitor/core/monitor.c \
+	system-monitor/core/sampler.c \
+	system-monitor/core/process.c \
+	system-monitor/core/cpu.c \
+	system-monitor/core/memory.c \
+	system-monitor/core/storage.c \
+	system-monitor/core/network.c \
+	system-monitor/core/system_info.c \
+	system-monitor/backends/unix_kernel.c \
+	system-monitor/backends/process_backend.c \
+	system-monitor/backends/memory_backend.c \
+	system-monitor/backends/storage_backend.c \
+	system-monitor/backends/network_backend.c \
+	system-monitor/ui/dashboard.c \
+	system-monitor/ui/process_view.c \
+	system-monitor/ui/cpu_view.c \
+	system-monitor/ui/memory_view.c \
+	system-monitor/ui/storage_view.c \
+	system-monitor/ui/network_view.c \
+	system-monitor/ui/graphs.c
 
 UDE_CORE_OBJECTS := $(UDE_CORE_SOURCES:%.c=$(BUILD_DIR)/%.o)
 

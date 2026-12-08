@@ -5,6 +5,7 @@
  * Unix Settings, frosted-glass Login/Setup screen, and fast dirty-cursor rendering. */
 
 #include "ude/ude_desktop.h"
+#include "monitor.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -3373,6 +3374,16 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
 void ude_desktop_tick(ude_desktop *desktop)
 {
     uint64_t now = ude_platform_ticks_milliseconds();
+    if (umonitor_tick_window(now)) {
+        ude_window *mon = ude_wm_window_by_title(&desktop->window_manager,
+                                                "UMonitor - System Monitor");
+        if (mon != NULL && mon == ude_wm_active_window(&desktop->window_manager) &&
+            mon->state != UDE_WINDOW_STATE_MINIMIZED && !desktop->login_active) {
+            mark_rect_dirty(desktop, ude_wm_window_content_area(mon));
+        } else {
+            mark_scene_dirty(desktop);
+        }
+    }
     if (ude_terminal_window_pump_all() > 0) {
         ude_window *active = ude_wm_active_window(&desktop->window_manager);
         if (active != NULL && active->kind == UDE_WINDOW_KIND_TERMINAL &&

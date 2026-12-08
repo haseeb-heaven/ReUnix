@@ -63,6 +63,7 @@ add_subdirectory(gui/ude)
 add_subdirectory(user/commands)
 
 enable_testing()
+add_subdirectory(system-monitor)
 add_subdirectory(tests/ude)
 add_subdirectory(tests/vendor)
 add_subdirectory(tests/tools)
