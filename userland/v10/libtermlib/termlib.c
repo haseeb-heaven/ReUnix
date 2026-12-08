@@ -323,13 +323,11 @@ char *tgoto(const char *cap, int col, int row)
             py++;
             cap++;
             break;
-        case 'n': {
-            int swap = px;
-            px = py ^ 0140;
-            py = swap ^ 0140;
+        case 'n':
+            px ^= 0140;
+            py ^= 0140;
             cap++;
             break;
-        }
         case 'B': {
             int value = flip ? px : py;
             out = tb_putnum(out, ((value / 10) << 4) + (value % 10), 0);
@@ -350,6 +348,8 @@ char *tgoto(const char *cap, int col, int row)
     return result;
 }
 
+/* Padding sequences ($<...>) are stripped: ReUnix terminals do not need the
+ * historical delay characters, and emitting fake ones would corrupt output. */
 int tputs(const char *cp, int affcnt, int (*outc)(int))
 {
     (void)affcnt;

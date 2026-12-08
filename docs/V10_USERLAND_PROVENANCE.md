@@ -54,6 +54,17 @@ Research Unix V10 (`v10/`) is covered by historical academic/research licensing 
 | `libcurses`, `libtermlib` | Need `/etc/termcap` plus raw-TTY `ioctl` support | Deferred |
 | `libpicfile`, `libmp`, `libm`, `libdbm` | Compare against existing `userland/` copies before importing | Deferred |
 
+## Networking and IPC evaluation
+
+| V10 component | Evaluation | Status |
+|---|---|---|
+| `v10/ipc/` | Uses V10 kernel IPC services (message queues, semaphores, shared memory) that the V7 kernel does not provide | Deferred; requires new kernel subsystems |
+| `v10/netfs/` | Remote filesystem over the V10 networking stack; ReUnix V7 has no network stack | Deferred; not compatible with the current kernel |
+
+## Headers
+
+`userland/v10/include/` holds only headers for ported components (`termlib.h`). V7 headers are not overwritten.
+
 ## Verification
 
 - **Host CTest**: `tests/commands/test_v10_commands.sh` (`v10-userland-commands`) verifies all 18 utilities, pipes, exit codes, and error cases.
