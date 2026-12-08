@@ -103,3 +103,9 @@ For every changed historical file, record:
 - Upstream: V7 `unlink()` treated the `ISVTX` bit as a text-segment hint only.
 - Change: in a directory with the sticky bit set, an entry may be removed only by root, the file owner or the directory owner. Non-sticky directories keep the historical behavior.
 - Tests: QEMU guest binary with `setuid` children: uid 6 gets `EPERM` in a 1777 directory, the file owner succeeds, and uid 6 still removes the file from a non-sticky 777 directory.
+
+## Privileged `mount`/`umount` (`os/kernel/sys/sys3.c`) — issue #54 phase 5
+
+- Upstream: V7 `smount()` and `sumount()` relied on block-device permissions instead of checking the caller.
+- Change: both return `EPERM` unless `suser()`. Added `v7_mount`/`v7_umount` wrappers to the V7 user runtime.
+- Tests: QEMU guest binary: uid 5 gets `EPERM` from both calls.

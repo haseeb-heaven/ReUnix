@@ -32,6 +32,7 @@ downstream C11 tree under `os/` and `gui/`.
 | 13 | Sustained serial output reset the machine (recursive TX interrupts overflowed the kernel stack) | `os/kernel/dev/sr.c` | Drain the output queue synchronously; receive-only UART interrupts | QEMU: `seq 1 300` and `ls /bin` complete |
 | 14 | Any user could hard-link another user's file | `os/kernel/sys/sys2.c` | Non-root callers may only link files they own | QEMU: uid 5 linking `/bin/sh` `EPERM`; own file and root allowed |
 | 15 | Any user could delete another user's file in a shared directory | `os/kernel/sys/sys4.c` | Sticky-directory semantics: only root, the file owner or the directory owner may unlink in a 1777 directory | QEMU: uid 6 `EPERM` in sticky `/tmp`, owner succeeds, uid 6 succeeds in a non-sticky 777 directory |
+| 16 | `mount`/`umount` did not check the caller (relied on device permissions) | `os/kernel/sys/sys3.c` | Require `suser()` in both calls | QEMU: uid 5 gets `EPERM` from both |
 
 ## Open
 

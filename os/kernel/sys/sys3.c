@@ -143,6 +143,9 @@ void smount(void)
 	} *uap;
 
 	uap = (struct a *)u.u_ap;
+	/* ReUnix: mounting is privileged even if a device node is accessible. */
+	if (!suser())
+		return;
 	dev = getmdev();
 	if(u.u_error)
 		return;
@@ -204,6 +207,9 @@ void sumount(void)
 		char	*fspec;
 	};
 
+	/* ReUnix: unmounting is privileged like mounting. */
+	if (!suser())
+		return;
 	dev = getmdev();
 	if(u.u_error)
 		return;

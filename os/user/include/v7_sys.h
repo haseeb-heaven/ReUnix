@@ -66,6 +66,8 @@ int v7_getgid(void);
 int v7_fstat(int fd, struct v7_stat *st);
 int v7_kill(int pid, int sig);
 int v7_dup(int fd);
+int v7_mount(const char *special, const char *directory, int readonly);
+int v7_umount(const char *special);
 int v7_pipe(int fds[2]);
 int v7_ioctl(int fd, int request, void *arg);
 int v7_execve(const char *path, char *const argv[], char *const envp[]);
