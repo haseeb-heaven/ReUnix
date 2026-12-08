@@ -5,6 +5,8 @@
 #include <string.h>
 
 #include "ude/ude_font.h"
+#include "ude/ude_icons.h"
+#include "ude/ude_style.h"
 
 static ude_color ude_compositor_darken(ude_color color, int amount)
 {
@@ -206,6 +208,36 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
         ude_fb_fill_gradient(framebuffer, sheen, title_color,
                              ude_compositor_darken(title_color, 14));
     }
+    {
+        ude_icon_kind icon;
+        switch (window->kind) {
+        case UDE_WINDOW_KIND_TERMINAL:
+            icon = UDE_ICON_TERMINAL;
+            break;
+        case UDE_WINDOW_KIND_FILE_MANAGER:
+            icon = UDE_ICON_FILES;
+            break;
+        case UDE_WINDOW_KIND_SETTINGS:
+            icon = UDE_ICON_SETTINGS;
+            break;
+        case UDE_WINDOW_KIND_SYSTEM_INFORMATION:
+            icon = UDE_ICON_MONITOR;
+            break;
+        case UDE_WINDOW_KIND_EDITOR:
+            icon = UDE_ICON_EDITOR;
+            break;
+        case UDE_WINDOW_KIND_DEVICES:
+            icon = UDE_ICON_CLIPBOARD;
+            break;
+        default:
+            icon = UDE_ICON_APPS;
+            break;
+        }
+        ude_icon_draw(framebuffer, icon,
+                      ude_rect_make(title_area.x + 6,
+                                    title_area.y + (title_area.height - 12) / 2, 12, 12),
+                      title_text_color, compositor->theme->accent);
+    }
     if (is_active) {
         ude_fb_fill_rect(framebuffer,
                          ude_rect_make(title_area.x, title_area.y + title_area.height - 1,
@@ -230,7 +262,7 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
     if (window->title[0] != '\0') {
         int text_y = title_area.y + (title_area.height -
                                      ude_font_text_height(title_scale)) / 2;
-        int available_width = close_area.x - title_area.x - 12;
+        int available_width = close_area.x - title_area.x - 34;
         int maximum_characters = available_width / ude_font_advance(title_scale);
         char clipped_title[UDE_WINDOW_TITLE_CAPACITY];
 
@@ -243,9 +275,9 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
         clipped_title[maximum_characters] = '\0';
         {
             int text_width = ude_font_text_width(clipped_title, title_scale);
-            int text_x = title_area.x + 8 + (available_width - text_width) / 2;
-            if (text_x < title_area.x + 8) {
-                text_x = title_area.x + 8;
+            int text_x = title_area.x + 22 + (available_width - text_width) / 2;
+            if (text_x < title_area.x + 22) {
+                text_x = title_area.x + 22;
             }
             ude_fb_draw_text(framebuffer, text_x, text_y, clipped_title, title_text_color,
                              title_scale, title_area);

@@ -3,6 +3,7 @@
 add_library(ude_core STATIC
     font.c
     fb.c
+    style.c
     compositor.c
     input.c
     theme.c

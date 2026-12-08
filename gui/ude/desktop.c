@@ -2101,9 +2101,12 @@ static void draw_top_panel(ude_desktop *desktop, ude_framebuffer *framebuffer)
     if (active != NULL) {
         int title_w = ude_font_text_width(active->title, 1);
         int center_x = (framebuffer->width - title_w) / 2;
-        if (center_x > 240) {
+        ude_rect tray = panel_clipboard_rect(desktop);
+        int available = tray.x - 240;
+        if (center_x > 240 && available > 40) {
+            ude_rect clip = ude_rect_make(240, 0, available, UDE_DESKTOP_TOP_PANEL_HEIGHT);
             ude_fb_draw_text(framebuffer, center_x, 10, active->title, theme->panel_text_muted, 1,
-                             top_panel);
+                             clip);
         }
     }
 

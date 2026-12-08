@@ -39,6 +39,7 @@ gui/ude/compositor.c
 gui/ude/desktop.c
 gui/ude/devices.c
 gui/ude/font.c
+gui/ude/style.c
 gui/ude/UEditor.c
 gui/ude/fb.c
 gui/ude/fileman.c
