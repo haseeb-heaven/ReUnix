@@ -29,6 +29,10 @@ fi
 [ "$(printf "a\nb\nc\nd\n" | "${BIN_DIR}/tail" -2)" = "c
 d" ]
 [ "$(printf "a\nb" | "${BIN_DIR}/tail" -1)" = "b" ]
+[ "$("${BIN_DIR}/seq" 1 20 | "${BIN_DIR}/tail" +18 | tr '\n' ',')" = "18,19,20," ]
+[ "$(printf 'abcdef' | "${BIN_DIR}/tail" -c 3)" = "def" ]
+[ "$(printf 'abcdef' | "${BIN_DIR}/tail" -c +3)" = "cdef" ]
+[ "$(printf 'abc' | "${BIN_DIR}/tail" -c 100)" = "abc" ]
 
 # 3c. printf
 [ "$("${BIN_DIR}/printf" '%s %d\n' hello 42)" = "hello 42" ]

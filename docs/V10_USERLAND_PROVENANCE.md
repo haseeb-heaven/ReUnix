@@ -18,7 +18,7 @@ All 17 commands named in issue #55 are implemented, plus `fmt`, `cpio`, `compres
 | `cut` | `-c`, `-f`, `-d`, `-s`, range lists |
 | `paste` | `-d`, `-s`, multi-file and `-` stdin |
 | `head` | `-n N` / `-N`, multi-file headers |
-| `tail` | `-n N` / `-N`, multi-file headers, `-` stdin; bounded ring buffer |
+| `tail` | `-n N` / `-N`, `-c N`, `+N` from start, multi-file headers, `-` stdin; bounded ring buffer |
 | `fold` | `-w N` / `-N`, `-s` space break, tab columns |
 | `expand` | `-t list` / `-N`, default 8-column stops |
 | `unexpand` | `-a`, leading blanks by default |
