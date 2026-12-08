@@ -33,7 +33,6 @@ static int surface_offset_x;
 static int surface_offset_y;
 static int pointer_x;
 static int pointer_y;
-static int pointer_buttons;
 static bool host_started;
 
 static int clamp_int(int value, int low, int high)
@@ -144,8 +143,16 @@ void mw_v7host_poll_input(void)
             buttons |= MWBUTTON_R;
         if ((mouse_event.buttons & 0x04U) != 0U)
             buttons |= MWBUTTON_M;
-        pointer_buttons = buttons;
         GsHandleMouseStatus((GR_COORD)pointer_x, (GR_COORD)pointer_y, buttons);
+        if (mouse_event.wheel > 0) {
+            GsHandleMouseStatus((GR_COORD)pointer_x, (GR_COORD)pointer_y,
+                                buttons | MWBUTTON_SCROLLUP);
+            GsHandleMouseStatus((GR_COORD)pointer_x, (GR_COORD)pointer_y, buttons);
+        } else if (mouse_event.wheel < 0) {
+            GsHandleMouseStatus((GR_COORD)pointer_x, (GR_COORD)pointer_y,
+                                buttons | MWBUTTON_SCROLLDN);
+            GsHandleMouseStatus((GR_COORD)pointer_x, (GR_COORD)pointer_y, buttons);
+        }
     }
 
     while (kbd_fd >= 0 &&
@@ -188,7 +195,6 @@ bool mw_v7host_start(void)
     surface_offset_y = ((int)fb_info.height - surface_height) / 2;
     pointer_x = surface_width / 2;
     pointer_y = surface_height / 2;
-    pointer_buttons = 0;
 
     mouse_fd = v7_open("/dev/mouse", V7_O_RDONLY);
     kbd_fd = v7_open("/dev/kbd", V7_O_RDONLY);

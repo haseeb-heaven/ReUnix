@@ -106,6 +106,10 @@ int main(int argc, char **argv)
     mw_debug_log("session: GrOpen ok\n");
 
     gc = GrNewGC();
+    if (gc == 0) {
+        mw_debug_log("session: GrNewGC failed\n");
+        return 1;
+    }
     desktop_window = GrNewWindow(GR_ROOT_WINDOW_ID, 0, 0, DESKTOP_WIDTH, DESKTOP_HEIGHT, 0,
                                  GR_RGB(96, 112, 128), 0);
     panel_window = GrNewWindow(desktop_window, 0, DESKTOP_HEIGHT - 36, DESKTOP_WIDTH, 36, 0,
