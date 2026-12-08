@@ -53,6 +53,23 @@ All 17 commands named in issue #55 are implemented, plus `fmt`, `cpio`, `compres
 
 `userland/v10/include/` holds only headers for ported components (`termlib.h`). V7 headers are not overwritten.
 
+## Development-tool comparison (V10 vs V7)
+
+The V7 tree already contains `utils/lex`, `utils/yacc` and `utils/lint`; the V10
+copies differ substantially and were not imported.
+
+| Tool | V10 source | Difference from the V7 copy | Porting requirement |
+|---|---|---|---|
+| `lex` | `v10/cmd/lex/` | `parser.y`, `ldefs.c`, `sub1.c`, `once.c` and `header.c` differ; V10 adds `ncform`, `o.lex` and an `old/` tree | Reconcile the grammar and regenerate the parser tables; test against V7 lex grammars |
+| `yacc` | `v10/cmd/yacc/` | The V10 version is the 1978 strongly-typed yacc: `%start`, `%type`/`%union`-style typing, better error recovery, nonterminal productivity checks, `# line` directives in `y.tab.c`, and `yaccpar`/`yaccnews`/`yaccdiffs` documentation | Import the V10 `yaccpar` and `y1`-`y4` changes together; existing grammars should keep working |
+| `lint` | `v10/cmd/lint/` | V10 lint is a multi-pass implementation (`cgram.c`, `lint1.c`, `lint2.c`, `lint.sh`, `lint.h`, `llib-lc`, `llib-lipc`); V7 has the older single `lint.c` | Needs the V10 C grammar, the lint libraries and a compatible C preprocessor |
+
+**Differential tests:** original V10 binaries cannot be built here (they need
+the V10 libc, headers and kernel interfaces, and there is no V10 toolchain), so
+behavioural diffing against a running V10 is not possible. What is done instead:
+source-level comparison against the pinned snapshot, POSIX-documented behaviour
+tests for the ported commands, and QEMU runs inside ReUnix.
+
 ## Remaining V10 evaluation
 
 | Component | Assessment | Status |
