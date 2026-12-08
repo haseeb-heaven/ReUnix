@@ -52,9 +52,12 @@ VENDOR_TEST_SOURCES := \
 
 VENDOR_TEST_OBJECTS := $(VENDOR_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)
 
-.PHONY: all test clean
+.PHONY: all test clean x86-image
 
 all: $(BUILD_DIR)/ude-tests $(BUILD_DIR)/vendor-tests $(BUILD_DIR)/reunix-info
+
+x86-image:
+	./tools/build-reunix-image.sh
 
 $(BUILD_DIR)/ude-tests: $(UDE_CORE_OBJECTS) $(UDE_TEST_OBJECTS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(UDE_CORE_OBJECTS) $(UDE_TEST_OBJECTS)

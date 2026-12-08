@@ -1,0 +1,70 @@
+#!/bin/sh
+# ReUnix project code; not part of original Research Unix V7.
+# Assemble the complete bootable IA-32 ReUnix V7/x86 disk image -> build-x86/reunix-0.0.2-x86.img.
+
+set -eu
+
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+OUT_DIR="${ROOT_DIR}/build-x86"
+BASE_IMG="${ROOT_DIR}/reunix-materials/extracted/v7x86-vm/v7x86-0.8a-vm/hd0.img"
+OUT_IMG="${OUT_DIR}/reunix-0.0.2-x86.img"
+V7FS_TOOL="${ROOT_DIR}/build/v7fs_tool"
+
+if [ ! -f "${BASE_IMG}" ]; then
+    echo "Missing baseline image: ${BASE_IMG}" >&2
+    exit 1
+fi
+
+cmake --build "${ROOT_DIR}/build" --parallel
+"${ROOT_DIR}/tools/build-kernel.sh"
+"${ROOT_DIR}/tools/build-ude.sh"
+
+mkdir -p "${OUT_DIR}"
+cp "${BASE_IMG}" "${OUT_IMG}"
+
+# Install C11-modernized ReUnix V7/x86 kernel.
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/unix" /unix 0755
+
+# Create character device nodes for framebuffer, mouse, and keyboard.
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/fb0 020666 8 0
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/mouse 020444 9 0
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/kbd 020444 10 0
+
+# Install UDE desktop binary on partition e (/usr/bin/ude).
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/ude" /bin/ude 0755
+
+# Write ReUnix /etc/motd and /etc/rc.
+MOTD_TMP="${OUT_DIR}/motd.tmp"
+RC_TMP="${OUT_DIR}/rc.tmp"
+
+cat > "${MOTD_TMP}" << 'EOF'
+ReUnix 0.0.2 (Research Unix V7 / IA-32)
+Historical Unix V7 foundation by Dennis M. Ritchie and Ken Thompson.
+UDE Desktop Environment & IA-32 drivers by the ReUnix project.
+EOF
+
+cat > "${RC_TMP}" << 'EOF'
+PATH=/bin:/usr/bin
+echo "Refer to the file COPYRIGHT either in the root directory
+or at www.nordier.com/v7x86 for the copyright status of
+the components of this distribution." >/dev/console
+rm -f /etc/mtab
+cat /dev/null >/etc/utmp
+/etc/mount /dev/hd0e /usr
+rm -f /usr/spool/lpd/lock
+: /etc/accton /usr/adm/acct
+rm -f /usr/tmp/*
+rm -f /tmp/*
+/etc/update
+date >/dev/console
+/etc/cron
+echo "Starting ReUnix UDE Desktop..." >/dev/console
+/usr/bin/ude </dev/console >/dev/console 2>&1
+EOF
+
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${MOTD_TMP}" /etc/motd 0644
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${RC_TMP}" /etc/rc 0644
+rm -f "${MOTD_TMP}" "${RC_TMP}"
+
+echo "Built bootable image: ${OUT_IMG}"
+ls -lh "${OUT_IMG}"

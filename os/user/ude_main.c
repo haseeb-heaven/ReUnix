@@ -165,8 +165,8 @@ main(int argc, char **argv, char **envp)
     }
 
     ude_desktop_init(&desktop, &framebuffer, "/");
-    ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
     ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);
+    ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
 
     pointer_x = (int)fb_info.width / 2;
     pointer_y = (int)fb_info.height / 2;
@@ -188,7 +188,7 @@ main(int argc, char **argv, char **envp)
         while (mouse_fd >= 0 &&
                v7_read(mouse_fd, &mouse_evt, sizeof(mouse_evt)) == (int)sizeof(mouse_evt)) {
             int next_x = pointer_x + (int)mouse_evt.delta_x;
-            int next_y = pointer_y - (int)mouse_evt.delta_y;
+            int next_y = pointer_y + (int)mouse_evt.delta_y;
 
             if (next_x < 0) {
                 next_x = 0;

@@ -95,3 +95,30 @@ it demonstrates neither the desktop nor a graphical session. A ReUnix image name
 
 This demo is strictly 32-bit x86. It is a feasibility and baseline test, not the ReUnix desktop. Do not add another architecture until the x86 baseline, kernel boundary, image build, and desktop vertical slice are working.
 
+## ReUnix V7/x86 + UDE bootable disk image
+
+Build the host tools, C11-modernized V7/x86 kernel (`build-x86/unix`), IA-32 UDE binary (`build-x86/ude`), and complete bootable disk image (`build-x86/reunix-0.0.2-x86.img`):
+
+```sh
+cmake -S . -B build
+cmake --build build --parallel
+make x86-image
+```
+
+Boot the image in QEMU:
+
+```sh
+qemu-system-i386 \
+  -M pc \
+  -m 32M \
+  -drive file=build-x86/reunix-0.0.2-x86.img,format=raw,media=disk \
+  -vga std \
+  -serial stdio
+```
+
+1. At `BOOT [hd(0,0)unix]:`, press `Enter` to load `/unix`.
+2. At the single-user `#` shell prompt, press `Ctrl+D` to run `/etc/rc`, mount `/usr`, and launch `/usr/bin/ude` at `1024x768x32` over `/dev/fb0`, `/dev/mouse`, and `/dev/kbd`.
+3. Inside UDE, use the top panel, bottom dock, desktop icons, File Manager, and Terminal (`dmr@ReUnix:~$ `) running real Research Unix V7 `/bin/sh` commands (`ls /`, `cat /etc/motd`).
+4. Press `Ctrl+Q` (or File -> Exit) to exit UDE and return to the V7 console.
+
+
