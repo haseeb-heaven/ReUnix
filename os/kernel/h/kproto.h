@@ -42,6 +42,10 @@ void bcopy(caddr_t from, caddr_t to, int count);
 void bzero(caddr_t addr, int count);
 int inb(int port);
 void outb(int port, int val);
+int inw(int port);
+void outw(int port, int val);
+unsigned inl(int port);
+void outl(int port, unsigned val);
 void insw(int port, caddr_t addr, int count);
 void outsw(int port, caddr_t addr, int count);
 unsigned ld_cr0(void);
@@ -233,5 +237,23 @@ void srintr(int irq);
 void fdintr(void);
 void hdintr(void);
 void cdintr(void);
+
+/* ReUnix hardware drivers (os/kernel/reunix/) */
+int fbopen(dev_t dev, int flag);
+int fbclose(dev_t dev, int flag);
+int fbread(dev_t dev);
+int fbwrite(dev_t dev);
+int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag);
+
+int mouseopen(dev_t dev, int flag);
+int mouseclose(dev_t dev, int flag);
+int mouseread(dev_t dev);
+void mouseintr(int dev);
+
+int kbdopen(dev_t dev, int flag);
+int kbdclose(dev_t dev, int flag);
+int kbdread(dev_t dev);
+int reunix_kbd_is_active(void);
+void reunix_kbd_push(int scancode, int ascii, int pressed, int modifiers);
 
 #endif

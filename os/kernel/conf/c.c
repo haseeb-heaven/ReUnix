@@ -85,6 +85,9 @@ struct cdevsw cdevsw[] =
     { NULL_COPEN, NULL_CCLOSE, fdread,  fdwrite,     NODEV_CIOCTL, NULL_CSTOP, 0 },   /* fd = 5 */
     { NULL_COPEN, NULL_CCLOSE, mdread,  mdwrite,     NODEV_CIOCTL, NULL_CSTOP, 0 },   /* md = 6 */
     { NULL_COPEN, NULL_CCLOSE, cdread,  NODEV_CWRITE, NODEV_CIOCTL, NULL_CSTOP, 0 },  /* cd = 7 */
+    { fbopen,     fbclose,     fbread,  fbwrite,     fbioctl,      NULL_CSTOP, 0 },   /* fb = 8 */
+    { mouseopen,  mouseclose,  mouseread, NODEV_CWRITE, NODEV_CIOCTL, NULL_CSTOP, 0 }, /* mouse = 9 */
+    { kbdopen,    kbdclose,    kbdread, NODEV_CWRITE, NODEV_CIOCTL, NULL_CSTOP, 0 },   /* kbd = 10 */
     { 0, 0, 0, 0, 0, 0, 0 }
 };
 

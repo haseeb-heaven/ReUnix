@@ -194,7 +194,10 @@ _start:
 	add	$PGSZ,%eax
 	loop	1b
 
-	lea	(922*4)+(6*PGSZ)(%ebx),%edi
+	lea	(921*4)+(6*PGSZ)(%ebx),%edi
+	lea	9*PGSZ(%ebx),%eax
+	movb	$0x3,%al
+	stosl			// PTE 921 = fbpt (0x7ff99000)
 	lea	0*PGSZ(%ebx),%eax
 	movb	$0x3,%al
 	stosl
@@ -786,6 +789,33 @@ outb:
 	outb	%al,%dx
 	ret
 
+.globl	inw
+inw:
+	mov	0x4(%esp),%edx
+	xor	%eax,%eax
+	inw	%dx,%ax
+	ret
+
+.globl	outw
+outw:
+	mov	0x4(%esp),%edx
+	movw	0x8(%esp),%ax
+	outw	%ax,%dx
+	ret
+
+.globl	inl
+inl:
+	mov	0x4(%esp),%edx
+	inl	%dx,%eax
+	ret
+
+.globl	outl
+outl:
+	mov	0x4(%esp),%edx
+	movl	0x8(%esp),%eax
+	outl	%eax,%dx
+	ret
+
 .globl	insw
 insw:
 	push	%edi
@@ -865,7 +895,7 @@ inttbl:	.long clock			// irq0 timer
 	.long stray			// irq9
 	.long stray			// irq10
 	.long stray			// irq11
-	.long stray			// irq12
+	.long mouseintr			// irq12 ps/2 mouse
 	.long stray			// irq13
 	.long hdintr			// irq14 hard drive
 	.long cdintr			// irq15 cdrom drive
@@ -883,7 +913,7 @@ ipltbl:	.long IPL6			// irq0 timer
 	.long 0				// irq9
 	.long 0				// irq10
 	.long 0				// irq11
-	.long 0				// irq12
+	.long IPL4			// irq12 ps/2 mouse
 	.long 0				// irq13
 	.long IPL5			// irq14 hard drive
 	.long IPL5			// irq15 cdrom drive

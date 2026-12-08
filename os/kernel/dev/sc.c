@@ -255,6 +255,10 @@ scrint(void)
 	int st, sn, ch, x, i;
 
 	for (i = 1024; i != 0 && (st = inb(KST)) & KOB; i--) {
+		if (st & 0x20) {
+			mouseintr(0);
+			continue;
+		}
 		sn = inb(KDT);
 		if ((st & (KTO | KPE)) != 0)
 			continue;
@@ -311,13 +315,19 @@ scrint(void)
 						x ^= 1;
 				}
 				ch = map[x][sn];
-				if (ch != 0xff) {
+				if (reunix_kbd_is_active()) {
+					int mods = (shift ? 1 : 0) | (ctrl ? 2 : 0);
+					reunix_kbd_push(sn, ch == 0xff ? 0 : ch, 1, mods);
+				} else if (ch != 0xff) {
 					if (ch & 0x80) {
 						ttyinput(033, &sc);
 						ch &= 0x7f;
 					}
 					ttyinput(ch, &sc);
 				}
+			} else if (reunix_kbd_is_active() && (sn & BRK) && (sn & 0x7f) < 0x60) {
+				int mods = (shift ? 1 : 0) | (ctrl ? 2 : 0);
+				reunix_kbd_push(sn & 0x7f, 0, 0, mods);
 			}
 		}
 		if (led != lock && !cmd) {

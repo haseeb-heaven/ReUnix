@@ -1,0 +1,285 @@
+/* ReUnix project code; not part of original Research Unix V7.
+ * Non-blocking PS/2 mouse (/dev/mouse, char major 9) and raw keyboard
+ * (/dev/kbd, char major 10) device drivers for UDE. */
+
+#define REUNIX_KERNEL
+#include "../h/param.h"
+#include "../h/systm.h"
+#include "../h/dir.h"
+#include "../h/user.h"
+#include "../h/buf.h"
+#include "reunix/v7_devices.h"
+
+#define KBD_DATA_PORT 0x60
+#define KBD_STAT_PORT 0x64
+#define KBD_STAT_OBF 0x01
+#define KBD_STAT_IBF 0x02
+#define KBD_STAT_AUX 0x20
+
+#define INPUT_QUEUE_CAPACITY 128U
+
+static struct reunix_mouse_event mouse_queue[INPUT_QUEUE_CAPACITY];
+static unsigned int mouse_head = 0U;
+static unsigned int mouse_tail = 0U;
+static unsigned char mouse_packet[3];
+static unsigned int mouse_packet_index = 0U;
+static int mouse_initialized = 0;
+
+static struct reunix_kbd_event kbd_queue[INPUT_QUEUE_CAPACITY];
+static unsigned int kbd_head = 0U;
+static unsigned int kbd_tail = 0U;
+static int kbd_active = 0;
+
+static void
+ps2_wait_write(void)
+{
+    for (int timeout = 100000; timeout > 0; timeout--) {
+        if ((inb(KBD_STAT_PORT) & KBD_STAT_IBF) == 0) {
+            return;
+        }
+    }
+}
+
+static void
+ps2_wait_read(void)
+{
+    for (int timeout = 100000; timeout > 0; timeout--) {
+        if ((inb(KBD_STAT_PORT) & KBD_STAT_OBF) != 0) {
+            return;
+        }
+    }
+}
+
+static void
+ps2_mouse_write(int byte_val)
+{
+    ps2_wait_write();
+    outb(KBD_STAT_PORT, 0xd4);
+    ps2_wait_write();
+    outb(KBD_DATA_PORT, byte_val);
+}
+
+static void
+ps2_mouse_init(void)
+{
+    int status;
+
+    ps2_wait_write();
+    outb(KBD_STAT_PORT, 0xa8); /* Enable auxiliary PS/2 port */
+
+    ps2_wait_write();
+    outb(KBD_STAT_PORT, 0x20); /* Read controller command byte */
+    ps2_wait_read();
+    status = inb(KBD_DATA_PORT);
+
+    status |= 0x02;  /* Enable IRQ 12 */
+    status &= ~0x20; /* Enable aux clock */
+
+    ps2_wait_write();
+    outb(KBD_STAT_PORT, 0x60); /* Write controller command byte */
+    ps2_wait_write();
+    outb(KBD_DATA_PORT, status);
+
+    ps2_mouse_write(0xf6); /* Set defaults */
+    ps2_wait_read();
+    (void)inb(KBD_DATA_PORT);
+
+    ps2_mouse_write(0xf4); /* Enable data reporting */
+    ps2_wait_read();
+    (void)inb(KBD_DATA_PORT);
+}
+
+static void
+mouse_queue_push(int dx, int dy, unsigned int buttons)
+{
+    unsigned int next_head = (mouse_head + 1U) % INPUT_QUEUE_CAPACITY;
+    if (next_head == mouse_tail) {
+        return;
+    }
+    mouse_queue[mouse_head].delta_x = (reunix_i16)dx;
+    mouse_queue[mouse_head].delta_y = (reunix_i16)dy;
+    mouse_queue[mouse_head].buttons = (reunix_u8)(buttons & 0x07U);
+    mouse_queue[mouse_head].reserved = 0U;
+    mouse_head = next_head;
+}
+
+int
+mouseopen(dev_t dev, int flag)
+{
+    int saved_ipl;
+
+    (void)flag;
+    if (minor(dev) != 0) {
+        u.u_error = ENXIO;
+        return 0;
+    }
+
+    saved_ipl = spl7();
+    mouse_head = 0U;
+    mouse_tail = 0U;
+    mouse_packet_index = 0U;
+    if (!mouse_initialized) {
+        ps2_mouse_init();
+        mouse_initialized = 1;
+    }
+    splx(saved_ipl);
+    return 0;
+}
+
+int
+mouseclose(dev_t dev, int flag)
+{
+    (void)dev;
+    (void)flag;
+    return 0;
+}
+
+int
+mouseread(dev_t dev)
+{
+    int saved_ipl;
+
+    (void)dev;
+    while (u.u_count >= (int)sizeof(struct reunix_mouse_event)) {
+        struct reunix_mouse_event event;
+
+        saved_ipl = spl5();
+        if (mouse_tail == mouse_head) {
+            splx(saved_ipl);
+            break;
+        }
+        event = mouse_queue[mouse_tail];
+        mouse_tail = (mouse_tail + 1U) % INPUT_QUEUE_CAPACITY;
+        splx(saved_ipl);
+
+        iomove((caddr_t)&event, (int)sizeof(event), B_READ);
+        if (u.u_error != 0) {
+            break;
+        }
+    }
+    return 0;
+}
+
+void
+mouseintr(int dev)
+{
+    (void)dev;
+
+    while ((inb(KBD_STAT_PORT) & KBD_STAT_OBF) != 0) {
+        int status = inb(KBD_STAT_PORT);
+        int data = inb(KBD_DATA_PORT);
+
+        if ((status & KBD_STAT_AUX) == 0) {
+            continue;
+        }
+
+        if (mouse_packet_index == 0U && (data & 0x08) == 0) {
+            continue;
+        }
+
+        mouse_packet[mouse_packet_index++] = (unsigned char)data;
+        if (mouse_packet_index == 3U) {
+            unsigned int flags = mouse_packet[0];
+            int dx = (int)mouse_packet[1];
+            int dy = (int)mouse_packet[2];
+
+            mouse_packet_index = 0U;
+            if ((flags & 0xc0U) != 0U) {
+                continue;
+            }
+            if ((flags & 0x10U) != 0U) {
+                dx -= 256;
+            }
+            if ((flags & 0x20U) != 0U) {
+                dy -= 256;
+            }
+            /* Invert Y so positive delta_y moves cursor downward on screen. */
+            mouse_queue_push(dx, -dy, flags & 0x07U);
+        }
+    }
+}
+
+int
+kbdopen(dev_t dev, int flag)
+{
+    int saved_ipl;
+
+    (void)flag;
+    if (minor(dev) != 0) {
+        u.u_error = ENXIO;
+        return 0;
+    }
+
+    saved_ipl = spl5();
+    kbd_head = 0U;
+    kbd_tail = 0U;
+    kbd_active = 1;
+    splx(saved_ipl);
+    return 0;
+}
+
+int
+kbdclose(dev_t dev, int flag)
+{
+    int saved_ipl;
+
+    (void)dev;
+    (void)flag;
+    saved_ipl = spl5();
+    kbd_active = 0;
+    kbd_head = 0U;
+    kbd_tail = 0U;
+    splx(saved_ipl);
+    return 0;
+}
+
+int
+kbdread(dev_t dev)
+{
+    int saved_ipl;
+
+    (void)dev;
+    while (u.u_count >= (int)sizeof(struct reunix_kbd_event)) {
+        struct reunix_kbd_event event;
+
+        saved_ipl = spl5();
+        if (kbd_tail == kbd_head) {
+            splx(saved_ipl);
+            break;
+        }
+        event = kbd_queue[kbd_tail];
+        kbd_tail = (kbd_tail + 1U) % INPUT_QUEUE_CAPACITY;
+        splx(saved_ipl);
+
+        iomove((caddr_t)&event, (int)sizeof(event), B_READ);
+        if (u.u_error != 0) {
+            break;
+        }
+    }
+    return 0;
+}
+
+int
+reunix_kbd_is_active(void)
+{
+    return kbd_active;
+}
+
+void
+reunix_kbd_push(int scancode, int ascii, int pressed, int modifiers)
+{
+    unsigned int next_head;
+
+    if (!kbd_active) {
+        return;
+    }
+    next_head = (kbd_head + 1U) % INPUT_QUEUE_CAPACITY;
+    if (next_head == kbd_tail) {
+        return;
+    }
+    kbd_queue[kbd_head].scancode = (reunix_u8)scancode;
+    kbd_queue[kbd_head].ascii = (reunix_u8)ascii;
+    kbd_queue[kbd_head].pressed = (reunix_u8)(pressed ? 1U : 0U);
+    kbd_queue[kbd_head].modifiers = (reunix_u8)modifiers;
+    kbd_head = next_head;
+}

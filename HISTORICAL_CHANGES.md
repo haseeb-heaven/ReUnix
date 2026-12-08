@@ -33,3 +33,14 @@ For every changed historical file, record:
 - Classification: mechanical C11 modernization plus minimal boot/diagnostic/page-table extensions; original V7 algorithms, syscalls, scheduler, buffer cache, and filesystem semantics preserved.
 - Why an adapter was insufficient: K&R C syntax and Nordier `as` assembly syntax cannot be compiled by Clang/LLVM C11 without a downstream modernized copy.
 - Tests and regression results: Built `build-x86/unix` via `tools/build-kernel.sh` + `elf2aout --magic 0410`; booted in `qemu-system-i386`, verified serial log (`Thompson-Ritchie Kernel -- ReUnix`, `mem = 14016512`) and interactive `#` shell (`ls`, `date`). `vendor-v7-sources` SHA-256 check remains 100% passing.
+
+## ReUnix Hardware Drivers (`os/kernel/reunix/`, `os/kernel/dev/sc.c`, `os/kernel/conf/`)
+
+- Upstream source: `kernel/dev/sc.c` and `kernel/conf/mch.s` (pristine `kernel/` remains untouched).
+- Changed functions & additions:
+  - Added `include/reunix/v7_devices.h`, `os/kernel/reunix/dev_fb.c` (char major 8 `/dev/fb0`, PCI BAR0 discovery + Bochs VBE `1024x768x32bpp` mapped at `0x80000000`), and `os/kernel/reunix/dev_input.c` (char major 9 `/dev/mouse` IRQ 12, char major 10 `/dev/kbd`).
+  - Wired `cdevsw` majors 8, 9, 10 in `os/kernel/conf/c.c`.
+  - Added `inw`, `outw`, `inl`, `outl`, `fbpt` PTE 921 (`0x7ff99000`), and IRQ 12 `mouseintr` in `os/kernel/conf/mch.S`.
+  - Added `reunix_kbd_is_active()` / `KBD_STAT_AUX` check in `os/kernel/dev/sc.c:scrint()` so `/dev/kbd` receives raw key events only when opened by UDE; normal V7 console behavior is 100% preserved when `/dev/kbd` is closed.
+- Classification: new drivers + isolated 12-line input hook in `os/kernel/dev/sc.c:scrint()`.
+- Tests and regression results: Built `build-x86/unix`, created `/dev/fb0`, `/dev/mouse`, `/dev/kbd` in `test-kernel-hd0.img`, booted in QEMU cleanly (`mem = 14016512`).
