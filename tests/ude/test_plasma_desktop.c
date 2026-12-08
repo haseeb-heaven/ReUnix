@@ -305,6 +305,13 @@ static void test_task_switcher_and_tray(void)
     plasma_click(&desktop, clipboard_x, bell_y);
     UDE_CHECK(!desktop.clipboard_open);
 
+    /* Escape closes the start menu. */
+    plasma_click(&desktop, 26, framebuffer.height - UDE_DESKTOP_TASKBAR_HEIGHT + 14);
+    UDE_CHECK(desktop.start_menu_open);
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ESCAPE, ' ', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    UDE_CHECK(!desktop.start_menu_open);
+
     ude_apps_reset();
     ude_editor_window_reset();
     ude_terminal_window_reset();
@@ -485,6 +492,62 @@ static void test_notification_and_clipboard_panels(void)
     ude_fb_destroy(&framebuffer);
 }
 
+static void test_popup_and_overview(void)
+{
+    ude_framebuffer framebuffer;
+    ude_desktop desktop;
+    ude_notification popup;
+    ude_window *first;
+    ude_window *second;
+    ude_rect popup_rect;
+    ude_rect panel;
+    uint32_t without_popup;
+    uint32_t with_popup;
+
+    UDE_CHECK(ude_fb_create(&framebuffer, 1024, 768, UDE_PIXEL_FORMAT_RGB888));
+    ude_desktop_init(&desktop, &framebuffer, ".");
+    ude_desktop_render(&desktop);
+    without_popup = ude_fb_checksum(&framebuffer);
+
+    (void)ude_notifications_push(&desktop.notifications, "Toast", "Body text", "test", 1,
+                                 ude_platform_ticks_milliseconds());
+    ude_desktop_render(&desktop);
+    with_popup = ude_fb_checksum(&framebuffer);
+    UDE_CHECK(without_popup != with_popup);
+    UDE_CHECK(ude_notifications_popup(&desktop.notifications,
+                                      ude_platform_ticks_milliseconds(), &popup));
+
+    /* Clicking the toast opens the notification centre and hides the toast. */
+    popup_rect = ude_rect_make(framebuffer.width - 320,
+                               framebuffer.height - UDE_DESKTOP_TASKBAR_HEIGHT - 86, 300, 68);
+    plasma_click(&desktop, popup_rect.x + 40, popup_rect.y + 20);
+    UDE_CHECK(desktop.notification_center_open);
+    UDE_CHECK(desktop.notifications.popup_identifier < 0);
+
+    /* Overview thumbnails focus the clicked window. */
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL));
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER));
+    first = ude_wm_window_by_title(&desktop.window_manager, "Unix - Terminal");
+    second = ude_wm_window_by_title(&desktop.window_manager, "Unix - Files");
+    UDE_CHECK(first != NULL && second != NULL);
+    ude_wm_focus_window(&desktop.window_manager, first);
+
+    UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_OPEN_OVERVIEW));
+    UDE_CHECK(desktop.overview_open);
+    panel = ude_rect_make(0, UDE_DESKTOP_TOP_PANEL_HEIGHT, framebuffer.width,
+                          framebuffer.height - UDE_DESKTOP_TOP_PANEL_HEIGHT -
+                              UDE_DESKTOP_TASKBAR_HEIGHT);
+    plasma_click(&desktop, panel.x + 16 + 160 + 75, panel.y + 50 + 50);
+    UDE_CHECK(!desktop.overview_open);
+    UDE_CHECK(ude_wm_active_window(&desktop.window_manager) == second);
+
+    ude_apps_reset();
+    ude_editor_window_reset();
+    ude_terminal_window_reset();
+    ude_fileman_window_reset();
+    ude_fb_destroy(&framebuffer);
+}
+
 void ude_test_plasma_desktop(void)
 {
     test_theme_registry();
@@ -495,4 +558,5 @@ void ude_test_plasma_desktop(void)
     test_lock_screen();
     test_quick_settings();
     test_notification_and_clipboard_panels();
+    test_popup_and_overview();
 }

@@ -41,9 +41,13 @@ platform       platform_v7.c (/dev/fb0, V7 syscalls) or platform_host.c
 - Desktop widgets (`widgets.c`): Clock, System Monitor, Search, and Notes.
   Widgets render on the wallpaper, can be dragged, and are configured from the
   Settings centre. The Notes widget is an editable sticky note.
-- Overlays: Activities overview, quick settings, notification centre, clipboard
-  history, search panel, task switcher (Alt+Tab), lock screen, and sign-in /
-  account setup.
+- Overlays: Activities overview (click a thumbnail to focus it), quick settings
+  (native toggles, theme cycling, night light), notification centre (mark read,
+  clear, do-not-disturb, dismiss), clipboard history (click to restore),
+  search panel, task switcher (Alt+Tab), lock screen, and sign-in / account
+  setup. Notification toasts appear above the dock and open the centre when
+  clicked. The lock screen requires the signed-in account's password and
+  swallows input while active.
 - Six workspaces, window snapping, show-desktop, maximize, minimize, and
   fullscreen through the window manager.
 

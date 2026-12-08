@@ -1977,6 +1977,41 @@ static void draw_search_panel(ude_desktop *desktop, ude_framebuffer *framebuffer
 static void draw_task_switcher(ude_desktop *desktop, ude_framebuffer *framebuffer,
                                const ude_theme *theme);
 
+static ude_rect notification_popup_rect(const ude_framebuffer *framebuffer)
+{
+    return ude_rect_make(framebuffer->width - 320,
+                         framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT - 86, 300, 68);
+}
+
+static void draw_notification_popup(ude_desktop *desktop, ude_framebuffer *framebuffer,
+                                    const ude_theme *theme)
+{
+    ude_notification popup;
+    uint64_t now = ude_platform_ticks_milliseconds();
+    ude_rect card = notification_popup_rect(framebuffer);
+    ude_color urgency;
+
+    if (!ude_notifications_popup(&desktop->notifications, now, &popup)) {
+        return;
+    }
+    urgency = popup.urgency >= 2 ? (ude_color){239, 68, 68}
+                : popup.urgency == 1 ? (ude_color){245, 158, 11}
+                                    : theme->accent;
+
+    ude_fb_blend_rect(framebuffer, ude_rect_make(card.x + 3, card.y + 3, card.width, card.height),
+                      (ude_color){0, 0, 0}, 110U);
+    ude_fb_fill_rect(framebuffer, card, theme->menu_background);
+    ude_fb_draw_outline(framebuffer, card, 1, urgency);
+    ude_fb_fill_rect(framebuffer, ude_rect_make(card.x, card.y, 4, card.height), urgency);
+    ude_fb_draw_text(framebuffer, card.x + 14, card.y + 10, popup.title, theme->text, 1, card);
+    ude_fb_draw_text(framebuffer, card.x + 14, card.y + 28, popup.body, theme->text_muted, 1,
+                     card);
+    ude_fb_draw_text(framebuffer, card.x + 14, card.y + 48, popup.source,
+                     theme->panel_text_muted, 1, card);
+    ude_fb_draw_text(framebuffer, card.x + card.width - 74, card.y + 48, "click to open",
+                     theme->panel_text_muted, 1, card);
+}
+
 static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
 {
     ude_desktop *desktop = (ude_desktop *)context;
@@ -2261,6 +2296,8 @@ static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
     if (desktop->switcher_open) {
         draw_task_switcher(desktop, framebuffer, theme);
     }
+
+    draw_notification_popup(desktop, framebuffer, theme);
 
     if (!desktop->skip_software_cursor) {
         draw_software_cursor(framebuffer, desktop->pointer_x, desktop->pointer_y);
@@ -2748,7 +2785,7 @@ static void draw_task_switcher(ude_desktop *desktop, ude_framebuffer *framebuffe
         ude_fb_draw_outline(framebuffer, item, 1,
                             selected ? theme->accent : theme->window_border_inactive);
         ude_fb_draw_text(framebuffer, item.x + 8, item.y + 7,
-                         window != NULL ? window->title : "Window", 
+                         window != NULL ? window->title : "Window",
                          selected ? theme->accent_text : theme->text, 1, item);
         snprintf(workspace_tag, sizeof(workspace_tag), "WS%d",
                  window != NULL ? window->workspace + 1 : 1);
@@ -4197,6 +4234,51 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             return true;
         }
 
+        {
+            ude_notification popup;
+            if (ude_notifications_popup(&desktop->notifications,
+                                        ude_platform_ticks_milliseconds(), &popup) &&
+                point_in_rect(x, y, notification_popup_rect(desktop->framebuffer))) {
+                desktop->notifications.popup_identifier = -1;
+                ude_notifications_mark_all_read(&desktop->notifications);
+                desktop->notification_center_open = true;
+                mark_scene_dirty(desktop);
+                return true;
+            }
+        }
+
+        if (desktop->overview_open) {
+            ude_rect panel = ude_rect_make(0, UDE_DESKTOP_TOP_PANEL_HEIGHT,
+                                          desktop->framebuffer->width,
+                                          desktop->framebuffer->height -
+                                              UDE_DESKTOP_TOP_PANEL_HEIGHT -
+                                              UDE_DESKTOP_TASKBAR_HEIGHT);
+            int thumb_index = 0;
+
+            for (int idx = 0; idx < UDE_MAX_WINDOWS; idx++) {
+                ude_window *win = &desktop->window_manager.windows[idx];
+                ude_rect thumb;
+
+                if (!win->in_use || win->state == UDE_WINDOW_STATE_MINIMIZED) {
+                    continue;
+                }
+                thumb = ude_rect_make(panel.x + 16 + thumb_index * 160, panel.y + 50, 150,
+                                      100);
+                thumb_index++;
+                if (point_in_rect(x, y, thumb)) {
+                    ude_wm_focus_window(&desktop->window_manager, win);
+                    desktop->overview_open = false;
+                    mark_scene_dirty(desktop);
+                    return true;
+                }
+            }
+            if (!point_in_rect(x, y, panel)) {
+                desktop->overview_open = false;
+                mark_scene_dirty(desktop);
+            }
+            return true;
+        }
+
         if (desktop->search_open) {
             ude_rect sp = search_panel_rect(desktop->framebuffer);
             ude_rect close_btn = ude_rect_make(sp.x + sp.width - 72, sp.y + 8, 56, 22);
@@ -4528,6 +4610,38 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             }
             return true;
         }
+        if (event->type == UDE_EVENT_KEY_DOWN &&
+            event->data.key.keycode == UDE_KEY_ESCAPE) {
+            if (desktop->overview_open) {
+                desktop->overview_open = false;
+                mark_scene_dirty(desktop);
+                return true;
+            }
+            if (desktop->quick_settings_open) {
+                desktop->quick_settings_open = false;
+                mark_scene_dirty(desktop);
+                return true;
+            }
+            if (desktop->notification_center_open) {
+                desktop->notification_center_open = false;
+                mark_scene_dirty(desktop);
+                return true;
+            }
+            if (desktop->clipboard_open) {
+                desktop->clipboard_open = false;
+                mark_scene_dirty(desktop);
+                return true;
+            }
+            if (desktop->start_menu_open || desktop->context_menu_open ||
+                desktop->open_menu_index >= 0 || desktop->taskbar_menu_open) {
+                desktop->start_menu_open = false;
+                desktop->context_menu_open = false;
+                desktop->open_menu_index = -1;
+                desktop->taskbar_menu_open = false;
+                mark_scene_dirty(desktop);
+                return true;
+            }
+        }
         if (desktop->switcher_open && event->type == UDE_EVENT_KEY_DOWN) {
             int keycode = event->data.key.keycode;
             uint32_t modifiers = event->data.key.modifiers;
@@ -4733,6 +4847,20 @@ void ude_desktop_tick(ude_desktop *desktop)
             } else {
                 mark_scene_dirty(desktop);
             }
+            if (ude_widgets_is_enabled(&desktop->widgets, UDE_WIDGET_CLOCK)) {
+                const ude_widget *clock_widget =
+                    ude_widgets_find(&desktop->widgets, UDE_WIDGET_CLOCK);
+                if (clock_widget != NULL) {
+                    mark_rect_dirty(desktop, clock_widget->bounds);
+                }
+            }
+        }
+    }
+    if (desktop->notifications.popup_identifier >= 0) {
+        int previous_popup = desktop->notifications.popup_identifier;
+        ude_notifications_tick(&desktop->notifications, now);
+        if (desktop->notifications.popup_identifier != previous_popup) {
+            mark_scene_dirty(desktop);
         }
     }
 }
