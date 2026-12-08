@@ -21,8 +21,10 @@
 static struct reunix_mouse_event mouse_queue[INPUT_QUEUE_CAPACITY];
 static unsigned int mouse_head = 0U;
 static unsigned int mouse_tail = 0U;
-static unsigned char mouse_packet[3];
+static unsigned char mouse_packet[4];
 static unsigned int mouse_packet_index = 0U;
+static unsigned int mouse_packet_size = 3U;
+static unsigned char mouse_device_id = 0U;
 static int mouse_initialized = 0;
 
 static struct reunix_kbd_event kbd_queue[INPUT_QUEUE_CAPACITY];
@@ -71,6 +73,17 @@ ps2_drain_output(void)
 }
 
 static void
+ps2_mouse_cmd_arg(int cmd, int arg)
+{
+    ps2_mouse_write(cmd);
+    ps2_wait_read();
+    (void)inb(KBD_DATA_PORT);
+    ps2_mouse_write(arg);
+    ps2_wait_read();
+    (void)inb(KBD_DATA_PORT);
+}
+
+static void
 ps2_mouse_init(void)
 {
     int status;
@@ -97,6 +110,18 @@ ps2_mouse_init(void)
     ps2_wait_read();
     (void)inb(KBD_DATA_PORT);
 
+    /* IntelliMouse knock sequence (200, 100, 80) to enable scroll wheel. */
+    ps2_mouse_cmd_arg(0xf3, 200);
+    ps2_mouse_cmd_arg(0xf3, 100);
+    ps2_mouse_cmd_arg(0xf3, 80);
+
+    ps2_mouse_write(0xf2); /* Get Device ID */
+    ps2_wait_read();
+    (void)inb(KBD_DATA_PORT); /* ACK */
+    ps2_wait_read();
+    mouse_device_id = (unsigned char)inb(KBD_DATA_PORT);
+    mouse_packet_size = (mouse_device_id == 3U || mouse_device_id == 4U) ? 4U : 3U;
+
     ps2_mouse_write(0xf4); /* Enable data reporting */
     ps2_wait_read();
     (void)inb(KBD_DATA_PORT);
@@ -116,8 +141,20 @@ clamp_mouse_delta(int value)
     return value;
 }
 
+static int
+clamp_mouse_wheel(int value)
+{
+    if (value < -120) {
+        return -120;
+    }
+    if (value > 120) {
+        return 120;
+    }
+    return value;
+}
+
 static void
-mouse_queue_push(int dx, int dy, unsigned int buttons)
+mouse_queue_push(int dx, int dy, int wheel, unsigned int buttons)
 {
     reunix_u8 masked_buttons = (reunix_u8)(buttons & 0x07U);
     unsigned int next_head;
@@ -129,6 +166,8 @@ mouse_queue_push(int dx, int dy, unsigned int buttons)
                 (reunix_i16)clamp_mouse_delta((int)mouse_queue[prev].delta_x + dx);
             mouse_queue[prev].delta_y =
                 (reunix_i16)clamp_mouse_delta((int)mouse_queue[prev].delta_y + dy);
+            mouse_queue[prev].wheel =
+                (reunix_i8)clamp_mouse_wheel((int)mouse_queue[prev].wheel + wheel);
             return;
         }
     }
@@ -140,7 +179,7 @@ mouse_queue_push(int dx, int dy, unsigned int buttons)
     mouse_queue[mouse_head].delta_x = (reunix_i16)clamp_mouse_delta(dx);
     mouse_queue[mouse_head].delta_y = (reunix_i16)clamp_mouse_delta(dy);
     mouse_queue[mouse_head].buttons = masked_buttons;
-    mouse_queue[mouse_head].reserved = 0U;
+    mouse_queue[mouse_head].wheel = (reunix_i8)clamp_mouse_wheel(wheel);
     mouse_head = next_head;
 }
 
@@ -220,10 +259,20 @@ mouseintr(int dev)
         }
 
         mouse_packet[mouse_packet_index++] = (unsigned char)data;
-        if (mouse_packet_index == 3U) {
+        if (mouse_packet_index == mouse_packet_size) {
             unsigned int flags = mouse_packet[0];
             int dx = (int)mouse_packet[1];
             int dy = (int)mouse_packet[2];
+            int wheel = 0;
+
+            if (mouse_packet_size == 4U) {
+                if (mouse_device_id == 4U) {
+                    int z = (int)(mouse_packet[3] & 0x0fU);
+                    wheel = (z & 0x08) != 0 ? (z - 16) : z;
+                } else {
+                    wheel = (int)(signed char)mouse_packet[3];
+                }
+            }
 
             mouse_packet_index = 0U;
             if ((flags & 0xc0U) != 0U) {
@@ -236,7 +285,7 @@ mouseintr(int dev)
                 dy -= 256;
             }
             /* Invert Y so positive delta_y moves cursor downward on screen. */
-            mouse_queue_push(dx, -dy, flags & 0x07U);
+            mouse_queue_push(dx, -dy, wheel, flags & 0x07U);
         }
     }
 }

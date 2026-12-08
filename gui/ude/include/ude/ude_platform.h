@@ -89,4 +89,7 @@ bool ude_platform_get_system_information(ude_system_information *information);
 void ude_clipboard_set(const char *text);
 const char *ude_clipboard_get(void);
 
+void ude_trash_set_directory(const char *path);
+const char *ude_trash_get_directory(void);
+
 #endif

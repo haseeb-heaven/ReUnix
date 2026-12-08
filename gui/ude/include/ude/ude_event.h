@@ -33,6 +33,7 @@ typedef enum ude_event_type {
     UDE_EVENT_MOUSE_MOVE,
     UDE_EVENT_MOUSE_DOWN,
     UDE_EVENT_MOUSE_UP,
+    UDE_EVENT_MOUSE_WHEEL,
     UDE_EVENT_WINDOW_CLOSE,
     UDE_EVENT_QUIT
 } ude_event_type;
@@ -46,6 +47,7 @@ typedef struct ude_key_event {
 typedef struct ude_mouse_event {
     int32_t x;
     int32_t y;
+    int32_t wheel;
     uint8_t button;
 } ude_mouse_event;
 
@@ -77,7 +79,20 @@ static inline ude_event ude_event_make_mouse(ude_event_type type, int32_t x, int
     event.type = type;
     event.data.mouse.x = x;
     event.data.mouse.y = y;
+    event.data.mouse.wheel = 0;
     event.data.mouse.button = button;
+    return event;
+}
+
+static inline ude_event ude_event_make_wheel(int32_t x, int32_t y, int32_t wheel)
+{
+    ude_event event;
+
+    event.type = UDE_EVENT_MOUSE_WHEEL;
+    event.data.mouse.x = x;
+    event.data.mouse.y = y;
+    event.data.mouse.wheel = wheel;
+    event.data.mouse.button = 0U;
     return event;
 }
 
@@ -88,6 +103,7 @@ static inline ude_event ude_event_make_simple(ude_event_type type)
     event.type = type;
     event.data.mouse.x = 0;
     event.data.mouse.y = 0;
+    event.data.mouse.wheel = 0;
     event.data.mouse.button = 0;
     return event;
 }

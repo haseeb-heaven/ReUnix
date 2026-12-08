@@ -278,6 +278,140 @@ bool ude_fileman_copy_selected(ude_file_manager *manager, const char *new_name)
     return true;
 }
 
+typedef struct ude_file_clipboard_state {
+    bool has_item;
+    char source_path[UDE_PATH_CAPACITY];
+    char name[UDE_PATH_CAPACITY];
+    bool is_directory;
+} ude_file_clipboard_state;
+
+static ude_file_clipboard_state file_clipboard;
+
+static bool copy_directory_recursive(const char *src_dir, const char *dst_dir, int depth,
+                                   char *error, size_t error_capacity)
+{
+    ude_directory_entry entries[UDE_DIRECTORY_ENTRY_CAPACITY];
+    int count;
+    size_t slen = strlen(src_dir);
+
+    if (depth > 8) {
+        snprintf(error, error_capacity, "Directory nesting too deep");
+        return false;
+    }
+    if (strncmp(dst_dir, src_dir, slen) == 0 &&
+        (dst_dir[slen] == '/' || dst_dir[slen] == '\0')) {
+        snprintf(error, error_capacity, "Cannot copy folder into itself");
+        return false;
+    }
+
+    (void)ude_platform_create_directory(dst_dir, error, error_capacity);
+    count = ude_platform_list_directory(src_dir, entries, UDE_DIRECTORY_ENTRY_CAPACITY,
+                                        error, error_capacity);
+    if (count < 0)
+        return false;
+
+    for (int i = 0; i < count; i++) {
+        char child_src[UDE_PATH_CAPACITY];
+        char child_dst[UDE_PATH_CAPACITY];
+
+        if (strcmp(entries[i].name, ".") == 0 || strcmp(entries[i].name, "..") == 0)
+            continue;
+        if (!ude_platform_join_path(child_src, sizeof(child_src), src_dir, entries[i].name) ||
+            !ude_platform_join_path(child_dst, sizeof(child_dst), dst_dir, entries[i].name)) {
+            snprintf(error, error_capacity, "Path is too long");
+            return false;
+        }
+        if (entries[i].is_directory) {
+            if (!copy_directory_recursive(child_src, child_dst, depth + 1, error, error_capacity))
+                return false;
+        } else {
+            if (!ude_platform_copy_file(child_src, child_dst, error, error_capacity))
+                return false;
+        }
+    }
+    return true;
+}
+
+bool ude_fileman_copy_to_clipboard(ude_file_manager *manager)
+{
+    const ude_directory_entry *entry;
+    char full_path[UDE_PATH_CAPACITY];
+    char status[UDE_FILE_MANAGER_STATUS_CAPACITY];
+
+    if (manager == NULL)
+        return false;
+
+    entry = ude_fileman_selected_entry(manager);
+    if (entry == NULL || strcmp(entry->name, ".") == 0 || strcmp(entry->name, "..") == 0) {
+        ude_fileman_set_status(manager, "Select a file or folder to copy");
+        return false;
+    }
+
+    if (!ude_platform_join_path(full_path, sizeof(full_path), manager->current_path, entry->name)) {
+        ude_fileman_set_status(manager, "Path is too long");
+        return false;
+    }
+
+    file_clipboard.has_item = true;
+    snprintf(file_clipboard.source_path, sizeof(file_clipboard.source_path), "%s", full_path);
+    snprintf(file_clipboard.name, sizeof(file_clipboard.name), "%s", entry->name);
+    file_clipboard.is_directory = entry->is_directory;
+    ude_clipboard_set(full_path);
+    snprintf(status, sizeof(status), "Copied %s: %s",
+             entry->is_directory ? "folder" : "file", entry->name);
+    ude_fileman_set_status(manager, status);
+    return true;
+}
+
+bool ude_fileman_paste_from_clipboard(ude_file_manager *manager)
+{
+    char target_name[UDE_PATH_CAPACITY];
+    char dst_path[UDE_PATH_CAPACITY];
+    char error[UDE_ERROR_CAPACITY] = {0};
+    char status[UDE_FILE_MANAGER_STATUS_CAPACITY];
+    bool ok;
+
+    if (manager == NULL)
+        return false;
+
+    if (!file_clipboard.has_item) {
+        ude_fileman_set_status(manager, "Clipboard has no file or folder");
+        return false;
+    }
+
+    snprintf(target_name, sizeof(target_name), "%s", file_clipboard.name);
+    if (!ude_platform_join_path(dst_path, sizeof(dst_path), manager->current_path, target_name)) {
+        ude_fileman_set_status(manager, "Path is too long");
+        return false;
+    }
+
+    if (strcmp(dst_path, file_clipboard.source_path) == 0) {
+        snprintf(target_name, sizeof(target_name), "%s.copy", file_clipboard.name);
+        if (!ude_platform_join_path(dst_path, sizeof(dst_path), manager->current_path, target_name)) {
+            ude_fileman_set_status(manager, "Path is too long");
+            return false;
+        }
+    }
+
+    if (file_clipboard.is_directory) {
+        ok = copy_directory_recursive(file_clipboard.source_path, dst_path, 0,
+                                      error, sizeof(error));
+    } else {
+        ok = ude_platform_copy_file(file_clipboard.source_path, dst_path, error, sizeof(error));
+    }
+
+    if (!ok) {
+        ude_fileman_set_status(manager, error[0] != '\0' ? error : "Paste failed");
+        return false;
+    }
+
+    ude_fileman_refresh(manager);
+    ude_fileman_select_name(manager, target_name);
+    snprintf(status, sizeof(status), "Pasted: %s", target_name);
+    ude_fileman_set_status(manager, status);
+    return true;
+}
+
 bool ude_fileman_rename_selected(ude_file_manager *manager, const char *new_name)
 {
     const ude_directory_entry *entry;
@@ -345,10 +479,27 @@ bool ude_fileman_delete_selected(ude_file_manager *manager)
         return false;
     }
 
-    if (entry->is_directory)
+    if (entry->is_directory) {
         removed = ude_platform_remove_directory(target_path, error, sizeof(error));
-    else
-        removed = ude_platform_remove_file(target_path, error, sizeof(error));
+    } else {
+        const char *trash_dir = ude_trash_get_directory();
+        bool in_trash = (strcmp(manager->current_path, trash_dir) == 0);
+        bool moved_to_trash = false;
+
+        if (!in_trash && trash_dir[0] != '\0') {
+            char trash_path[UDE_PATH_CAPACITY];
+            char mkerr[UDE_ERROR_CAPACITY] = {0};
+            (void)ude_platform_create_directory(trash_dir, mkerr, sizeof(mkerr));
+            if (ude_platform_join_path(trash_path, sizeof(trash_path), trash_dir, entry->name) &&
+                ude_platform_rename_path(target_path, trash_path, error, sizeof(error))) {
+                moved_to_trash = true;
+                removed = true;
+            }
+        }
+        if (!moved_to_trash) {
+            removed = ude_platform_remove_file(target_path, error, sizeof(error));
+        }
+    }
 
     if (!removed) {
         ude_fileman_set_status(manager, error);
@@ -356,7 +507,7 @@ bool ude_fileman_delete_selected(ude_file_manager *manager)
     }
 
     ude_fileman_refresh(manager);
-    ude_fileman_set_status(manager, "Entry deleted");
+    ude_fileman_set_status(manager, entry->is_directory ? "Directory deleted" : "Moved to Trash");
     return true;
 }
 

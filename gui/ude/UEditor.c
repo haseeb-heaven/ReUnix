@@ -27,6 +27,12 @@ static const char *editor_button_labels[EDITOR_BTN_COUNT] = {
     "New", "Open", "Save", "Copy", "Paste", "Clear"
 };
 
+#define EDITOR_CONTEXT_ITEMS 5
+
+static const char *editor_context_labels[EDITOR_CONTEXT_ITEMS] = {
+    "Copy Line", "Paste", "Open File...", "Save", "Clear"
+};
+
 typedef struct ude_editor_window {
     bool in_use;
     ude_window *window;
@@ -35,10 +41,70 @@ typedef struct ude_editor_window {
     size_t length;
     size_t cursor;
     int scroll_line;
+    bool cursor_moved;
     bool editing_path;
     bool modified;
+    bool context_menu_open;
+    int context_menu_x;
+    int context_menu_y;
+    bool open_dialog_open;
+    char dialog_dir[UDE_PATH_CAPACITY];
+    ude_directory_entry dialog_entries[UDE_DIRECTORY_ENTRY_CAPACITY];
+    int dialog_entry_count;
+    int dialog_scroll;
     char status[96];
 } ude_editor_window;
+
+static void
+editor_dialog_refresh(ude_editor_window *ed, const char *dir)
+{
+    char err[UDE_ERROR_CAPACITY] = {0};
+    int count;
+
+    if (dir != NULL && dir[0] != '\0') {
+        snprintf(ed->dialog_dir, sizeof(ed->dialog_dir), "%s", dir);
+    } else if (ed->dialog_dir[0] == '\0') {
+        snprintf(ed->dialog_dir, sizeof(ed->dialog_dir), "/");
+    }
+    count = ude_platform_list_directory(ed->dialog_dir, ed->dialog_entries,
+                                        UDE_DIRECTORY_ENTRY_CAPACITY, err, sizeof(err));
+    ed->dialog_entry_count = count > 0 ? count : 0;
+    ed->dialog_scroll = 0;
+}
+
+static void
+editor_open_file_dialog(ude_editor_window *ed)
+{
+    char start_dir[UDE_PATH_CAPACITY];
+    const char *slash = strrchr(ed->file_path, '/');
+
+    if (slash != NULL && slash != ed->file_path) {
+        size_t len = (size_t)(slash - ed->file_path);
+        if (len >= sizeof(start_dir)) {
+            len = sizeof(start_dir) - 1U;
+        }
+        memcpy(start_dir, ed->file_path, len);
+        start_dir[len] = '\0';
+    } else {
+        snprintf(start_dir, sizeof(start_dir), "/");
+    }
+    ed->open_dialog_open = true;
+    ed->context_menu_open = false;
+    ed->editing_path = false;
+    editor_dialog_refresh(ed, start_dir);
+}
+
+static int
+editor_total_lines(const ude_editor_window *ed)
+{
+    int lines = 1;
+    for (size_t i = 0; i < ed->length; i++) {
+        if (ed->buffer[i] == '\n') {
+            lines++;
+        }
+    }
+    return lines;
+}
 
 static ude_editor_window editor_windows[EDITOR_MAX_WINDOWS];
 
@@ -334,10 +400,15 @@ editor_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_a
         visible_lines = 1;
     }
     if (cur_line < ed->scroll_line) {
-        ed->scroll_line = cur_line;
+        if (ed->cursor_moved) {
+            ed->scroll_line = cur_line;
+        }
     } else if (cur_line >= ed->scroll_line + visible_lines) {
-        ed->scroll_line = cur_line - visible_lines + 1;
+        if (ed->cursor_moved) {
+            ed->scroll_line = cur_line - visible_lines + 1;
+        }
     }
+    ed->cursor_moved = false;
 
     while (pos <= ed->length) {
         size_t line_start = pos;
@@ -387,6 +458,71 @@ editor_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_a
              cur_line + 1, cur_col + 1, ed->modified ? "[Modified]" : "[Saved]", ed->status);
     ude_fb_draw_text(framebuffer, status_area.x + 6, status_area.y + 6, footer,
                      (ude_color){40, 48, 60}, 1, status_area);
+
+    if (ed->open_dialog_open) {
+        ude_rect dlg = ude_rect_make(content_area.x + 24, content_area.y + 24,
+                                     content_area.width - 48, content_area.height - 48);
+        ude_rect hdr = ude_rect_make(dlg.x + 1, dlg.y + 1, dlg.width - 2, 22);
+        ude_rect up_btn = ude_rect_make(dlg.x + dlg.width - 104, dlg.y + 3, 40, 18);
+        ude_rect cancel_btn = ude_rect_make(dlg.x + dlg.width - 58, dlg.y + 3, 52, 18);
+        ude_rect list = ude_rect_make(dlg.x + 6, dlg.y + 28, dlg.width - 12, dlg.height - 34);
+        int row_h = 18;
+        int max_rows = list.height / row_h;
+        char hdr_text[UDE_PATH_CAPACITY + 16];
+
+        ude_fb_fill_rect(framebuffer, dlg, (ude_color){242, 246, 252});
+        ude_fb_draw_outline(framebuffer, dlg, 2, (ude_color){42, 116, 176});
+        ude_fb_fill_rect(framebuffer, hdr, (ude_color){38, 58, 92});
+        snprintf(hdr_text, sizeof(hdr_text), "Open: %s", ed->dialog_dir);
+        ude_fb_draw_text(framebuffer, hdr.x + 6, hdr.y + 6, hdr_text, (ude_color){244, 248, 255},
+                         1, ude_rect_make(hdr.x, hdr.y, hdr.width - 110, hdr.height));
+
+        ude_fb_fill_rect(framebuffer, up_btn, (ude_color){214, 224, 236});
+        ude_fb_draw_text(framebuffer, up_btn.x + 12, up_btn.y + 5, "Up", (ude_color){24, 30, 40},
+                         1, up_btn);
+        ude_fb_fill_rect(framebuffer, cancel_btn, (ude_color){214, 224, 236});
+        ude_fb_draw_text(framebuffer, cancel_btn.x + 6, cancel_btn.y + 5, "Cancel",
+                         (ude_color){24, 30, 40}, 1, cancel_btn);
+
+        ude_fb_fill_rect(framebuffer, list, (ude_color){255, 255, 255});
+        ude_fb_draw_outline(framebuffer, list, 1, (ude_color){160, 172, 188});
+
+        for (int r = 0; r < max_rows; r++) {
+            int idx = ed->dialog_scroll + r;
+            ude_rect rbox;
+            if (idx >= ed->dialog_entry_count) {
+                break;
+            }
+            rbox = ude_rect_make(list.x + 2, list.y + r * row_h, list.width - 4, row_h);
+            if (ed->dialog_entries[idx].is_directory) {
+                char label[UDE_PATH_CAPACITY + 8];
+                snprintf(label, sizeof(label), "[DIR] %s", ed->dialog_entries[idx].name);
+                ude_fb_draw_text(framebuffer, rbox.x + 4, rbox.y + 4, label,
+                                 (ude_color){30, 90, 160}, 1, rbox);
+            } else {
+                ude_fb_draw_text(framebuffer, rbox.x + 4, rbox.y + 4,
+                                 ed->dialog_entries[idx].name, (ude_color){24, 30, 40}, 1, rbox);
+            }
+        }
+    }
+
+    if (ed->context_menu_open) {
+        ude_rect mbox = ude_rect_make(ed->context_menu_x, ed->context_menu_y, 126,
+                                      EDITOR_CONTEXT_ITEMS * 22 + 4);
+        if (mbox.x + mbox.width > content_area.x + content_area.width) {
+            mbox.x = content_area.x + content_area.width - mbox.width - 2;
+        }
+        if (mbox.y + mbox.height > content_area.y + content_area.height) {
+            mbox.y = content_area.y + content_area.height - mbox.height - 2;
+        }
+        ude_fb_fill_rect(framebuffer, mbox, (ude_color){246, 248, 252});
+        ude_fb_draw_outline(framebuffer, mbox, 1, (ude_color){60, 76, 98});
+        for (int idx = 0; idx < EDITOR_CONTEXT_ITEMS; idx++) {
+            ude_rect irec = ude_rect_make(mbox.x + 2, mbox.y + 2 + idx * 22, mbox.width - 4, 22);
+            ude_fb_draw_text(framebuffer, irec.x + 8, irec.y + 6, editor_context_labels[idx],
+                             (ude_color){24, 30, 42}, 1, irec);
+        }
+    }
 }
 
 static bool
@@ -400,10 +536,109 @@ editor_event(ude_window *window, const ude_event *event, void *context)
     }
     content_area = ude_wm_window_content_area(window);
 
+    if (event->type == UDE_EVENT_MOUSE_WHEEL) {
+        int delta = event->data.mouse.wheel * 3;
+        if (ed->open_dialog_open) {
+            ed->dialog_scroll += delta;
+            if (ed->dialog_scroll < 0) {
+                ed->dialog_scroll = 0;
+            }
+            if (ed->dialog_scroll >= ed->dialog_entry_count) {
+                ed->dialog_scroll = ed->dialog_entry_count > 0 ? ed->dialog_entry_count - 1 : 0;
+            }
+            return true;
+        }
+        int total_lines = editor_total_lines(ed);
+        ed->scroll_line += delta;
+        if (ed->scroll_line < 0) {
+            ed->scroll_line = 0;
+        }
+        if (ed->scroll_line >= total_lines) {
+            ed->scroll_line = total_lines > 0 ? total_lines - 1 : 0;
+        }
+        return true;
+    }
+
+    if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_RIGHT) {
+        ed->open_dialog_open = false;
+        ed->context_menu_open = true;
+        ed->context_menu_x = event->data.mouse.x;
+        ed->context_menu_y = event->data.mouse.y;
+        return true;
+    }
+
     if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
         int x = event->data.mouse.x;
         int y = event->data.mouse.y;
         ude_rect path_rect = editor_path_rect(content_area);
+
+        if (ed->context_menu_open) {
+            ude_rect mbox = ude_rect_make(ed->context_menu_x, ed->context_menu_y, 126,
+                                          EDITOR_CONTEXT_ITEMS * 22 + 4);
+            if (mbox.x + mbox.width > content_area.x + content_area.width) {
+                mbox.x = content_area.x + content_area.width - mbox.width - 2;
+            }
+            if (mbox.y + mbox.height > content_area.y + content_area.height) {
+                mbox.y = content_area.y + content_area.height - mbox.height - 2;
+            }
+            ed->context_menu_open = false;
+            if (ude_rect_contains(mbox, x, y)) {
+                int idx = (y - (mbox.y + 2)) / 22;
+                if (idx == 0) {
+                    editor_copy_line(ed);
+                } else if (idx == 1) {
+                    editor_paste(ed);
+                } else if (idx == 2) {
+                    editor_open_file_dialog(ed);
+                } else if (idx == 3) {
+                    editor_save_file(ed);
+                } else if (idx == 4) {
+                    ed->buffer[0] = '\0';
+                    ed->length = 0;
+                    ed->cursor = 0;
+                    ed->modified = true;
+                    snprintf(ed->status, sizeof(ed->status), "Cleared buffer");
+                }
+            }
+            return true;
+        }
+
+        if (ed->open_dialog_open) {
+            ude_rect dlg = ude_rect_make(content_area.x + 24, content_area.y + 24,
+                                         content_area.width - 48, content_area.height - 48);
+            ude_rect up_btn = ude_rect_make(dlg.x + dlg.width - 104, dlg.y + 3, 40, 18);
+            ude_rect cancel_btn = ude_rect_make(dlg.x + dlg.width - 58, dlg.y + 3, 52, 18);
+            ude_rect list = ude_rect_make(dlg.x + 6, dlg.y + 28, dlg.width - 12, dlg.height - 34);
+            if (ude_rect_contains(cancel_btn, x, y) || !ude_rect_contains(dlg, x, y)) {
+                ed->open_dialog_open = false;
+                return true;
+            }
+            if (ude_rect_contains(up_btn, x, y)) {
+                char parent[UDE_PATH_CAPACITY];
+                if (ude_platform_parent_path(ed->dialog_dir, parent, sizeof(parent))) {
+                    editor_dialog_refresh(ed, parent);
+                }
+                return true;
+            }
+            if (ude_rect_contains(list, x, y)) {
+                int row = (y - list.y) / 18;
+                int idx = ed->dialog_scroll + row;
+                if (idx >= 0 && idx < ed->dialog_entry_count) {
+                    char target[UDE_PATH_CAPACITY];
+                    if (ude_platform_join_path(target, sizeof(target), ed->dialog_dir,
+                                               ed->dialog_entries[idx].name)) {
+                        if (ed->dialog_entries[idx].is_directory) {
+                            editor_dialog_refresh(ed, target);
+                        } else {
+                            ed->open_dialog_open = false;
+                            editor_load_file(ed, target);
+                        }
+                    }
+                }
+                return true;
+            }
+            return true;
+        }
 
         if (ude_rect_contains(path_rect, x, y)) {
             ed->editing_path = true;
@@ -422,7 +657,7 @@ editor_event(ude_window *window, const ude_event *event, void *context)
                     snprintf(ed->file_path, sizeof(ed->file_path), "/tmp/notes.txt");
                     snprintf(ed->status, sizeof(ed->status), "New document");
                 } else if (i == EDITOR_BTN_OPEN) {
-                    editor_load_file(ed, ed->file_path);
+                    editor_open_file_dialog(ed);
                 } else if (i == EDITOR_BTN_SAVE) {
                     editor_save_file(ed);
                 } else if (i == EDITOR_BTN_COPY) {
@@ -439,12 +674,57 @@ editor_event(ude_window *window, const ude_event *event, void *context)
                 return true;
             }
         }
+
+        {
+            ude_rect text_area = ude_rect_make(content_area.x + 2,
+                                               content_area.y + EDITOR_TOOLBAR_HEIGHT,
+                                               content_area.width - 4,
+                                               content_area.height - EDITOR_TOOLBAR_HEIGHT -
+                                                   EDITOR_STATUS_HEIGHT);
+            if (ude_rect_contains(text_area, x, y)) {
+                int target_line = ed->scroll_line + (y - (text_area.y + 4)) / EDITOR_LINE_HEIGHT;
+                int target_col = (x - (text_area.x + 6) + ude_font_advance(1) / 2) /
+                                 ude_font_advance(1);
+                int line = 0;
+                size_t pos = 0;
+
+                if (target_line < 0) {
+                    target_line = 0;
+                }
+                if (target_col < 0) {
+                    target_col = 0;
+                }
+                while (pos < ed->length && line < target_line) {
+                    if (ed->buffer[pos] == '\n') {
+                        line++;
+                    }
+                    pos++;
+                }
+                int col = 0;
+                while (pos < ed->length && ed->buffer[pos] != '\n' && col < target_col) {
+                    pos++;
+                    col++;
+                }
+                ed->cursor = pos;
+                ed->cursor_moved = true;
+                return true;
+            }
+        }
         return true;
     }
 
     if (event->type != UDE_EVENT_KEY_DOWN) {
         return false;
     }
+
+    if (ed->open_dialog_open) {
+        if (event->data.key.keycode == UDE_KEY_ESCAPE) {
+            ed->open_dialog_open = false;
+        }
+        return true;
+    }
+
+    ed->cursor_moved = true;
 
     if (ed->editing_path) {
         size_t plen = strlen(ed->file_path);

@@ -10,6 +10,7 @@ typedef int reunix_i32;
 typedef unsigned short reunix_u16;
 typedef short reunix_i16;
 typedef unsigned char reunix_u8;
+typedef signed char reunix_i8;
 #else
 #include <stdint.h>
 typedef uint32_t reunix_u32;
@@ -17,6 +18,7 @@ typedef int32_t reunix_i32;
 typedef uint16_t reunix_u16;
 typedef int16_t reunix_i16;
 typedef uint8_t reunix_u8;
+typedef int8_t reunix_i8;
 #endif
 
 #define REUNIX_FB_IOCTL_GET_INFO 0x5201
@@ -46,7 +48,7 @@ struct reunix_mouse_event {
     reunix_i16 delta_x;
     reunix_i16 delta_y;
     reunix_u8 buttons;
-    reunix_u8 reserved;
+    reunix_i8 wheel;
 };
 
 struct reunix_kbd_event {

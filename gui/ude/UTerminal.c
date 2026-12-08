@@ -7,10 +7,20 @@
 #include "ude/ude_font.h"
 #include "ude/ude_terminal.h"
 
+#define TERM_CONTEXT_ITEMS 4
+
+static const char *term_context_labels[TERM_CONTEXT_ITEMS] = {
+    "Copy Input", "Paste", "Clear Screen", "Reset Scroll"
+};
+
 typedef struct ude_terminal_window {
     bool in_use;
     ude_terminal terminal;
     ude_window *window;
+    int scroll_back;
+    bool context_menu_open;
+    int context_menu_x;
+    int context_menu_y;
 } ude_terminal_window;
 
 static ude_terminal_window terminal_windows[UDE_TERMINAL_WINDOW_CAPACITY];
@@ -37,7 +47,12 @@ static void ude_terminal_window_draw(ude_window *window, ude_framebuffer *frameb
         visible_rows = UDE_TERMINAL_ROWS;
 
     int total_lines = terminal_window->terminal.line_count;
-    int start_line = total_lines > visible_rows ? total_lines - visible_rows : 0;
+    int max_scroll = total_lines > visible_rows ? total_lines - visible_rows : 0;
+    if (terminal_window->scroll_back < 0)
+        terminal_window->scroll_back = 0;
+    if (terminal_window->scroll_back > max_scroll)
+        terminal_window->scroll_back = max_scroll;
+    int start_line = max_scroll - terminal_window->scroll_back;
 
     for (int row = 0; row < visible_rows; row++) {
         int idx = start_line + row;
@@ -76,23 +91,85 @@ static void ude_terminal_window_draw(ude_window *window, ude_framebuffer *frameb
                          content_area.y + content_area.height - line_height - 2,
                          terminal_window->terminal.status, muted, 1, content_area);
     }
+
+    if (terminal_window->context_menu_open) {
+        ude_rect mbox = ude_rect_make(terminal_window->context_menu_x,
+                                      terminal_window->context_menu_y, 122,
+                                      TERM_CONTEXT_ITEMS * 22 + 4);
+        if (mbox.x + mbox.width > content_area.x + content_area.width)
+            mbox.x = content_area.x + content_area.width - mbox.width - 2;
+        if (mbox.y + mbox.height > content_area.y + content_area.height)
+            mbox.y = content_area.y + content_area.height - mbox.height - 2;
+        ude_fb_fill_rect(framebuffer, mbox, (ude_color){28, 36, 52});
+        ude_fb_draw_outline(framebuffer, mbox, 1, (ude_color){72, 110, 160});
+        for (int idx = 0; idx < TERM_CONTEXT_ITEMS; idx++) {
+            ude_rect irec = ude_rect_make(mbox.x + 2, mbox.y + 2 + idx * 22, mbox.width - 4, 22);
+            ude_fb_draw_text(framebuffer, irec.x + 8, irec.y + 6, term_context_labels[idx],
+                             foreground, 1, irec);
+        }
+    }
 }
 
 static bool ude_terminal_window_event(ude_window *window, const ude_event *event, void *context)
 {
     ude_terminal_window *terminal_window = (ude_terminal_window *)context;
 
-    (void)window;
     if (terminal_window == NULL || event == NULL)
         return false;
 
+    if (event->type == UDE_EVENT_MOUSE_WHEEL) {
+        terminal_window->scroll_back -= event->data.mouse.wheel * 3;
+        if (terminal_window->scroll_back < 0)
+            terminal_window->scroll_back = 0;
+        return true;
+    }
+
+    if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_RIGHT) {
+        terminal_window->context_menu_open = true;
+        terminal_window->context_menu_x = event->data.mouse.x;
+        terminal_window->context_menu_y = event->data.mouse.y;
+        return true;
+    }
+
+    if (event->type == UDE_EVENT_MOUSE_DOWN && event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
+        if (terminal_window->context_menu_open) {
+            ude_rect content_area = ude_wm_window_content_area(window);
+            ude_rect mbox = ude_rect_make(terminal_window->context_menu_x,
+                                          terminal_window->context_menu_y, 122,
+                                          TERM_CONTEXT_ITEMS * 22 + 4);
+            if (mbox.x + mbox.width > content_area.x + content_area.width)
+                mbox.x = content_area.x + content_area.width - mbox.width - 2;
+            if (mbox.y + mbox.height > content_area.y + content_area.height)
+                mbox.y = content_area.y + content_area.height - mbox.height - 2;
+            terminal_window->context_menu_open = false;
+            if (ude_rect_contains(mbox, event->data.mouse.x, event->data.mouse.y)) {
+                int idx = (event->data.mouse.y - (mbox.y + 2)) / 22;
+                if (idx == 0) {
+                    ude_clipboard_set(terminal_window->terminal.input_line);
+                } else if (idx == 1) {
+                    ude_terminal_handle_key_event(&terminal_window->terminal, 0, 'v',
+                                                  UDE_MODIFIER_CONTROL);
+                } else if (idx == 2) {
+                    ude_terminal_clear(&terminal_window->terminal);
+                    terminal_window->scroll_back = 0;
+                } else if (idx == 3) {
+                    terminal_window->scroll_back = 0;
+                }
+            }
+            return true;
+        }
+        return true;
+    }
+
     if (event->type == UDE_EVENT_KEY_DOWN) {
+        terminal_window->scroll_back = 0;
+        terminal_window->context_menu_open = false;
         ude_terminal_handle_key_event(&terminal_window->terminal, event->data.key.keycode,
                                       event->data.key.character, event->data.key.modifiers);
         return true;
     }
 
-    return event->type == UDE_EVENT_MOUSE_DOWN || event->type == UDE_EVENT_MOUSE_UP;
+    return event->type == UDE_EVENT_MOUSE_UP;
 }
 
 static void ude_terminal_window_close(ude_window *window, void *context)

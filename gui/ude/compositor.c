@@ -149,6 +149,15 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
                       : compositor->theme->title_background_inactive;
     title_text_color = compositor->theme->title_text;
 
+    ude_fb_fill_rect(framebuffer,
+                     ude_rect_make(window->frame.x + window->frame.width,
+                                   window->frame.y + 2, 2, window->frame.height),
+                     (ude_color){8, 12, 22});
+    ude_fb_fill_rect(framebuffer,
+                     ude_rect_make(window->frame.x + 2,
+                                   window->frame.y + window->frame.height,
+                                   window->frame.width, 2),
+                     (ude_color){8, 12, 22});
     ude_fb_fill_rect(framebuffer, window->frame, compositor->theme->window_border);
     title_area = ude_wm_window_title_area(window);
     ude_fb_fill_rect(framebuffer, title_area, title_color);
@@ -157,12 +166,15 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
     maximize_area = ude_wm_maximize_button_area(window);
     minimize_area = ude_wm_minimize_button_area(window);
 
+    ude_fb_fill_rect(framebuffer, close_area, (ude_color){239, 68, 68});
+    ude_fb_fill_rect(framebuffer, maximize_area, (ude_color){34, 197, 94});
+    ude_fb_fill_rect(framebuffer, minimize_area, (ude_color){245, 158, 11});
     ude_compositor_draw_title_button(framebuffer, close_area, UDE_WM_HIT_CLOSE_BUTTON,
-                                     title_text_color);
+                                     (ude_color){15, 23, 42});
     ude_compositor_draw_title_button(framebuffer, maximize_area, UDE_WM_HIT_MAXIMIZE_BUTTON,
-                                     title_text_color);
+                                     (ude_color){15, 23, 42});
     ude_compositor_draw_title_button(framebuffer, minimize_area, UDE_WM_HIT_MINIMIZE_BUTTON,
-                                     title_text_color);
+                                     (ude_color){15, 23, 42});
 
     content_area = ude_wm_window_content_area(window);
     ude_fb_fill_rect(framebuffer, content_area, compositor->theme->window_background);

@@ -18,8 +18,8 @@
 
 #define UDE_MENU_COUNT 5
 #define UDE_MENU_MAX_ITEMS 4
-#define UDE_START_MENU_COUNT 10
-#define UDE_CONTEXT_MENU_COUNT 8
+#define UDE_START_MENU_COUNT 12
+#define UDE_CONTEXT_MENU_COUNT 10
 #define UDE_DOUBLE_CLICK_MS 1500U
 
 typedef struct ude_menu_item {
@@ -87,6 +87,8 @@ static const ude_menu_item ude_start_menu_items[UDE_START_MENU_COUNT] = {
     {"Unix - Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
     {"Unix - Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
     {"Unix - Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+    {"Unix - Paint", UDE_DESKTOP_ACTION_OPEN_PAINT},
+    {"Unix - Trash", UDE_DESKTOP_ACTION_OPEN_TRASH},
     {"Unix - Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
     {"Unix - Calendar", UDE_DESKTOP_ACTION_OPEN_CLOCK},
     {"Unix - Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
@@ -100,6 +102,8 @@ static const ude_menu_item ude_context_menu_items[UDE_CONTEXT_MENU_COUNT] = {
     {"Unix - Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
     {"Unix - Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
     {"Unix - Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+    {"Unix - Paint", UDE_DESKTOP_ACTION_OPEN_PAINT},
+    {"Unix - Trash", UDE_DESKTOP_ACTION_OPEN_TRASH},
     {"Unix - Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
     {"Toggle Theme", UDE_DESKTOP_ACTION_TOGGLE_THEME},
     {"Unix - Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
@@ -253,6 +257,112 @@ taskbar_window_button_rect(const ude_desktop *desktop, int visible_slot)
     int start_x = 60 + 5 * 56 + 10;
     return ude_rect_make(start_x + visible_slot * 126, bar_y + 5, 120,
                          UDE_DESKTOP_TASKBAR_HEIGHT - 10);
+}
+
+static void desktop_save_user_prefs(const ude_desktop *desktop);
+
+static void
+desktop_close_all_windows(ude_desktop *desktop)
+{
+    if (desktop == NULL) {
+        return;
+    }
+    for (int i = 0; i < UDE_MAX_WINDOWS; i++) {
+        if (desktop->window_manager.windows[i].in_use) {
+            ude_wm_close_window(&desktop->window_manager, &desktop->window_manager.windows[i]);
+        }
+    }
+    ude_apps_reset();
+    ude_editor_window_reset();
+    ude_terminal_window_reset();
+    ude_fileman_window_reset();
+    ude_clipboard_set("");
+}
+
+static void
+desktop_save_user_prefs(const ude_desktop *desktop)
+{
+    char path[UDE_PATH_CAPACITY];
+    char buf[128];
+    char err[UDE_ERROR_CAPACITY] = {0};
+    int len;
+
+    if (desktop == NULL || desktop->active_username[0] == '\0') {
+        return;
+    }
+    snprintf(path, sizeof(path), "/etc/reunix_prefs_%s", desktop->active_username);
+    len = snprintf(buf, sizeof(buf), "theme=%s\nclock24=%d\nspeed=%d\nicons=%d\n",
+                   desktop->theme == ude_theme_light() ? "light" : "dark",
+                   desktop->clock_24h ? 1 : 0, desktop->pointer_speed,
+                   desktop->show_desktop_icons ? 1 : 0);
+    if (len > 0) {
+        (void)ude_platform_write_file(path, buf, (size_t)len, err, sizeof(err));
+    }
+}
+
+static void
+desktop_prepare_user_session(ude_desktop *desktop)
+{
+    char home[UDE_PATH_CAPACITY];
+    char prefs_path[UDE_PATH_CAPACITY];
+    char prefs_buf[128];
+    size_t prefs_len = 0;
+    char err[UDE_ERROR_CAPACITY] = {0};
+    const char *user = (desktop->active_username[0] != '\0') ? desktop->active_username : "root";
+
+    desktop_close_all_windows(desktop);
+
+    if (strcmp(user, "root") == 0) {
+        snprintf(home, sizeof(home), "/root");
+    } else {
+        (void)ude_platform_create_directory("/home", err, sizeof(err));
+        snprintf(home, sizeof(home), "/home/%s", user);
+    }
+    if (!ude_platform_create_directory(home, err, sizeof(err))) {
+        ude_path_information info;
+        if (!ude_platform_get_path_information(home, &info, err, sizeof(err)) ||
+            !info.is_directory) {
+            snprintf(home, sizeof(home), "/");
+        }
+    }
+    snprintf(desktop->working_directory, sizeof(desktop->working_directory), "%s", home);
+
+    snprintf(desktop->trash_directory, sizeof(desktop->trash_directory), "/tmp/trash_%s", user);
+    (void)ude_platform_create_directory(desktop->trash_directory, err, sizeof(err));
+    ude_trash_set_directory(desktop->trash_directory);
+
+    desktop->theme = ude_theme_dark();
+    desktop->window_manager.theme = desktop->theme;
+    desktop->compositor.theme = desktop->theme;
+    desktop->clock_24h = true;
+    desktop->pointer_speed = 1;
+    desktop->show_desktop_icons = true;
+
+    snprintf(prefs_path, sizeof(prefs_path), "/etc/reunix_prefs_%s", user);
+    if (ude_platform_read_file(prefs_path, prefs_buf, sizeof(prefs_buf) - 1U, &prefs_len,
+                               err, sizeof(err))) {
+        prefs_buf[prefs_len] = '\0';
+        if (strstr(prefs_buf, "theme=light") != NULL) {
+            desktop->theme = ude_theme_light();
+            desktop->window_manager.theme = desktop->theme;
+            desktop->compositor.theme = desktop->theme;
+        }
+        if (strstr(prefs_buf, "clock24=0") != NULL) {
+            desktop->clock_24h = false;
+        }
+        if (strstr(prefs_buf, "speed=2") != NULL) {
+            desktop->pointer_speed = 2;
+        }
+        if (strstr(prefs_buf, "icons=0") != NULL) {
+            desktop->show_desktop_icons = false;
+        }
+    }
+
+    desktop->open_menu_index = -1;
+    desktop->start_menu_open = false;
+    desktop->context_menu_open = false;
+    desktop->session_ready = false;
+    mark_scene_dirty(desktop);
 }
 
 static bool
@@ -561,24 +671,29 @@ handle_settings_event(ude_window *window, const ude_event *event, void *context)
 
     if (point_in_rect(event->data.mouse.x, event->data.mouse.y, dark_btn)) {
         ude_desktop_set_theme(desktop, ude_theme_dark());
+        desktop_save_user_prefs(desktop);
         return true;
     }
     if (point_in_rect(event->data.mouse.x, event->data.mouse.y, light_btn)) {
         ude_desktop_set_theme(desktop, ude_theme_light());
+        desktop_save_user_prefs(desktop);
         return true;
     }
     if (point_in_rect(event->data.mouse.x, event->data.mouse.y, icons_btn)) {
         ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_TOGGLE_ICONS);
+        desktop_save_user_prefs(desktop);
         return true;
     }
     if (point_in_rect(event->data.mouse.x, event->data.mouse.y, clock_btn)) {
         desktop->clock_24h = !desktop->clock_24h;
         format_display_clock(desktop, desktop->clock_text, sizeof(desktop->clock_text));
+        desktop_save_user_prefs(desktop);
         mark_scene_dirty(desktop);
         return true;
     }
     if (point_in_rect(event->data.mouse.x, event->data.mouse.y, speed_btn)) {
         desktop->pointer_speed = (desktop->pointer_speed > 1) ? 1 : 2;
+        desktop_save_user_prefs(desktop);
         mark_scene_dirty(desktop);
         return true;
     }
@@ -720,7 +835,7 @@ draw_desktop_background(void *context, ude_framebuffer *framebuffer, ude_rect ar
         int label_x = icon->bounds.x + (icon->bounds.width - label_width) / 2;
 
         if (icon->selected) {
-            ude_fb_blend_rect(framebuffer, icon->bounds, theme->accent, 80U);
+            ude_fb_fill_rect(framebuffer, icon->bounds, theme->menu_hover);
             ude_fb_draw_outline(framebuffer, icon->bounds, 1, theme->accent);
         }
         ude_fb_fill_rect(framebuffer, tile, theme->icon_tile);
@@ -1042,8 +1157,8 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
 
     if (desktop->context_menu_open) {
         ude_rect box = context_menu_rect(desktop);
-        ude_rect shadow = ude_rect_make(box.x + 3, box.y + 3, box.width, box.height);
-        ude_fb_blend_rect(framebuffer, shadow, (ude_color){0, 0, 0}, 90U);
+        ude_rect shadow = ude_rect_make(box.x + 2, box.y + 2, box.width, box.height);
+        ude_fb_fill_rect(framebuffer, shadow, (ude_color){8, 12, 22});
         ude_fb_fill_rect(framebuffer, box, theme->menu_background);
         ude_fb_draw_outline(framebuffer, box, 1, theme->window_border);
         for (int item = 0; item < UDE_CONTEXT_MENU_COUNT; item++) {
@@ -1141,8 +1256,14 @@ ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const char 
                      UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);
     add_desktop_icon(desktop, "UEditor", "Ed", (ude_color){0xf5, 0x9e, 0x0b},
                      UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR);
+    add_desktop_icon(desktop, "UPaint", "Pt", (ude_color){0xa8, 0x55, 0xf7},
+                     UDE_DESKTOP_ACTION_OPEN_PAINT);
+    add_desktop_icon(desktop, "UTrash", "Tr", (ude_color){0xef, 0x44, 0x44},
+                     UDE_DESKTOP_ACTION_OPEN_TRASH);
     add_desktop_icon(desktop, "USettings", "* ", (ude_color){0xf4, 0x3f, 0x5e},
                      UDE_DESKTOP_ACTION_OPEN_SETTINGS);
+    snprintf(desktop->trash_directory, sizeof(desktop->trash_directory), "/tmp/trash_root");
+    ude_trash_set_directory(desktop->trash_directory);
 }
 
 void
@@ -1231,7 +1352,7 @@ submit_login_form(ude_desktop *desktop)
         desktop->credentials_changed = true;
         desktop->login_active = false;
         desktop->login_error[0] = '\0';
-        mark_scene_dirty(desktop);
+        desktop_prepare_user_session(desktop);
         return true;
     }
 
@@ -1248,7 +1369,7 @@ submit_login_form(ude_desktop *desktop)
                      desktop->users[i].username);
             desktop->login_active = false;
             desktop->login_error[0] = '\0';
-            mark_scene_dirty(desktop);
+            desktop_prepare_user_session(desktop);
             return true;
         }
     }
@@ -1484,6 +1605,11 @@ ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
     case UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER:
     case 103:
         return ude_app_open_cmd_browser(&desktop->window_manager, app_launch_bridge, desktop);
+    case UDE_DESKTOP_ACTION_OPEN_TRASH:
+        return ude_app_open_trash(&desktop->window_manager, desktop->trash_directory,
+                                  desktop->working_directory);
+    case UDE_DESKTOP_ACTION_OPEN_PAINT:
+        return ude_app_open_paint(&desktop->window_manager, desktop->working_directory);
     case UDE_DESKTOP_ACTION_TOGGLE_THEME:
         if (desktop->theme == ude_theme_dark()) {
             ude_desktop_set_theme(desktop, ude_theme_light());
@@ -1496,6 +1622,9 @@ ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
         mark_scene_dirty(desktop);
         return true;
     case UDE_DESKTOP_ACTION_SIGN_OUT:
+        desktop_save_user_prefs(desktop);
+        desktop_close_all_windows(desktop);
+        desktop->session_ready = false;
         ude_desktop_begin_login(desktop, false);
         return true;
     case UDE_DESKTOP_ACTION_EXIT:
@@ -1691,11 +1820,44 @@ ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             mark_rect_dirty(desktop, context_menu_rect(desktop));
             return true;
         }
+        if (desktop->pointer_pressed && !desktop->login_active) {
+            ude_window *active = ude_wm_active_window(&desktop->window_manager);
+            if (active != NULL && active->state != UDE_WINDOW_STATE_MINIMIZED &&
+                active->handle_event != NULL &&
+                ude_rect_contains(ude_wm_window_content_area(active), desktop->pointer_x,
+                                  desktop->pointer_y)) {
+                ude_event drag_ev = ude_event_make_mouse(UDE_EVENT_MOUSE_MOVE, desktop->pointer_x,
+                                                         desktop->pointer_y, UDE_MOUSE_BUTTON_LEFT);
+                if (active->handle_event(active, &drag_ev, active->application_context)) {
+                    mark_rect_dirty(desktop, ude_wm_window_content_area(active));
+                }
+            }
+        }
         return true;
     }
 
     if (desktop->login_active) {
         return handle_login_event(desktop, event);
+    }
+
+    if (event->type == UDE_EVENT_MOUSE_WHEEL) {
+        ude_wm_hit hit = ude_wm_hit_test(&desktop->window_manager, event->data.mouse.x,
+                                         event->data.mouse.y);
+        ude_window *target = hit.window != NULL ? hit.window
+                                                : ude_wm_active_window(&desktop->window_manager);
+        if (target != NULL && target->state != UDE_WINDOW_STATE_MINIMIZED &&
+            target->handle_event != NULL &&
+            target->handle_event(target, event, target->application_context)) {
+            if (target == ude_wm_active_window(&desktop->window_manager) &&
+                !desktop->start_menu_open && !desktop->context_menu_open &&
+                desktop->open_menu_index < 0) {
+                mark_rect_dirty(desktop, ude_wm_window_content_area(target));
+            } else {
+                mark_scene_dirty(desktop);
+            }
+            return true;
+        }
+        return false;
     }
 
     if (event->type == UDE_EVENT_MOUSE_DOWN &&

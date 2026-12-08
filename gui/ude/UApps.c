@@ -29,11 +29,13 @@ typedef struct app_catalog_entry {
     int action_id;
 } app_catalog_entry;
 
-#define APP_CATALOG_COUNT 8
+#define APP_CATALOG_COUNT 10
 static const app_catalog_entry app_catalog[APP_CATALOG_COUNT] = {
     {"Unix - Terminal", "System", ">_", {0x22, 0xc5, 0x5e}, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
     {"Unix - Files", "System", "[]", {0x38, 0xbd, 0xf8}, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
     {"Unix - Editor", "Office", "Ed", {0xf5, 0x9e, 0x0b}, UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+    {"Unix - Paint", "Graphics", "Pt", {0xa8, 0x55, 0xf7}, UDE_DESKTOP_ACTION_OPEN_PAINT},
+    {"Unix - Trash", "System", "Tr", {0xef, 0x44, 0x44}, UDE_DESKTOP_ACTION_OPEN_TRASH},
     {"Unix - Calc", "Utilities", "+=", {0x06, 0xb6, 0xd4}, 101},
     {"Unix - Monitor", "System", "%%", {0x8b, 0x5c, 0xf6}, 102},
     {"Unix - Calendar", "Utilities", "31", {0xec, 0x48, 0x99}, UDE_DESKTOP_ACTION_OPEN_CLOCK},
@@ -778,6 +780,378 @@ ude_app_open_image_viewer(ude_window_manager *manager, const char *image_path)
     return true;
 }
 
+/* -------------------------------------------------------------------------
+ * 7. Recycle Bin / Trash Manager (Unix - Trash)
+ * ------------------------------------------------------------------------- */
+typedef struct trash_state {
+    char trash_dir[UDE_PATH_CAPACITY];
+    char restore_dir[UDE_PATH_CAPACITY];
+    ude_directory_entry entries[UDE_DIRECTORY_ENTRY_CAPACITY];
+    int entry_count;
+    int selected;
+    int scroll;
+    char status[96];
+} trash_state;
+
+static trash_state trash_ctx;
+
+static void
+trash_refresh(void)
+{
+    char err[UDE_ERROR_CAPACITY] = {0};
+    int count = ude_platform_list_directory(trash_ctx.trash_dir, trash_ctx.entries,
+                                            UDE_DIRECTORY_ENTRY_CAPACITY, err, sizeof(err));
+    trash_ctx.entry_count = count > 0 ? count : 0;
+    if (trash_ctx.selected >= trash_ctx.entry_count) {
+        trash_ctx.selected = trash_ctx.entry_count > 0 ? trash_ctx.entry_count - 1 : 0;
+    }
+    if (trash_ctx.scroll > trash_ctx.selected) {
+        trash_ctx.scroll = trash_ctx.selected;
+    }
+}
+
+static ude_rect
+trash_btn_rect(ude_rect area, int idx)
+{
+    static const int widths[4] = {66, 62, 86, 66};
+    int x = area.x + 8;
+    for (int i = 0; i < idx; i++) {
+        x += widths[i] + 6;
+    }
+    return ude_rect_make(x, area.y + 8, widths[idx], 22);
+}
+
+static void
+trash_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *ctx)
+{
+    static const char *const labels[4] = {"Restore", "Delete", "Empty Trash", "Refresh"};
+    ude_rect list = ude_rect_make(area.x + 8, area.y + 36, area.width - 16, area.height - 62);
+    ude_rect status_bar = ude_rect_make(area.x + 8, area.y + area.height - 20, area.width - 16, 16);
+    int rows = list.height / 18;
+
+    (void)window;
+    (void)ctx;
+    ude_fb_fill_rect(fb, area, (ude_color){24, 32, 46});
+
+    for (int i = 0; i < 4; i++) {
+        ude_rect b = trash_btn_rect(area, i);
+        ude_fb_fill_rect(fb, b, (ude_color){45, 58, 78});
+        ude_fb_draw_outline(fb, b, 1, (ude_color){72, 92, 120});
+        ude_fb_draw_text(fb, b.x + 6, b.y + 7, labels[i], (ude_color){232, 238, 246}, 1, b);
+    }
+
+    ude_fb_fill_rect(fb, list, (ude_color){15, 23, 36});
+    ude_fb_draw_outline(fb, list, 1, (ude_color){52, 68, 92});
+
+    if (trash_ctx.entry_count == 0) {
+        ude_fb_draw_text(fb, list.x + 12, list.y + 12, "Trash is empty.",
+                         (ude_color){148, 163, 184}, 1, list);
+    } else {
+        for (int r = 0; r < rows; r++) {
+            int idx = trash_ctx.scroll + r;
+            ude_rect row_rect;
+            if (idx >= trash_ctx.entry_count) {
+                break;
+            }
+            row_rect = ude_rect_make(list.x + 2, list.y + 2 + r * 18, list.width - 4, 18);
+            if (idx == trash_ctx.selected) {
+                ude_fb_fill_rect(fb, row_rect, (ude_color){42, 82, 136});
+            }
+            ude_fb_draw_text(fb, row_rect.x + 6, row_rect.y + 5, trash_ctx.entries[idx].name,
+                             (ude_color){226, 232, 240}, 1, row_rect);
+        }
+    }
+
+    ude_fb_draw_text(fb, status_bar.x, status_bar.y + 3, trash_ctx.status,
+                     (ude_color){148, 163, 184}, 1, status_bar);
+}
+
+static bool
+trash_event(ude_window *window, const ude_event *ev, void *ctx)
+{
+    ude_rect area = ude_wm_window_content_area(window);
+    ude_rect list = ude_rect_make(area.x + 8, area.y + 36, area.width - 16, area.height - 62);
+    char err[UDE_ERROR_CAPACITY] = {0};
+
+    (void)ctx;
+    if (ev->type == UDE_EVENT_MOUSE_WHEEL) {
+        trash_ctx.scroll += ev->data.mouse.wheel * 3;
+        if (trash_ctx.scroll < 0) {
+            trash_ctx.scroll = 0;
+        }
+        if (trash_ctx.scroll >= trash_ctx.entry_count) {
+            trash_ctx.scroll = trash_ctx.entry_count > 0 ? trash_ctx.entry_count - 1 : 0;
+        }
+        return true;
+    }
+
+    if (ev->type != UDE_EVENT_MOUSE_DOWN || ev->data.mouse.button != UDE_MOUSE_BUTTON_LEFT) {
+        return false;
+    }
+
+    for (int i = 0; i < 4; i++) {
+        if (ude_rect_contains(trash_btn_rect(area, i), ev->data.mouse.x, ev->data.mouse.y)) {
+            if (i == 0 && trash_ctx.selected >= 0 && trash_ctx.selected < trash_ctx.entry_count) {
+                char src[UDE_PATH_CAPACITY];
+                char dst[UDE_PATH_CAPACITY];
+                const char *name = trash_ctx.entries[trash_ctx.selected].name;
+                if (ude_platform_join_path(src, sizeof(src), trash_ctx.trash_dir, name) &&
+                    ude_platform_join_path(dst, sizeof(dst), trash_ctx.restore_dir, name) &&
+                    ude_platform_rename_path(src, dst, err, sizeof(err))) {
+                    snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Restored %s", name);
+                    trash_refresh();
+                } else {
+                    snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Restore failed");
+                }
+            } else if (i == 1 && trash_ctx.selected >= 0 &&
+                       trash_ctx.selected < trash_ctx.entry_count) {
+                char src[UDE_PATH_CAPACITY];
+                const char *name = trash_ctx.entries[trash_ctx.selected].name;
+                if (ude_platform_join_path(src, sizeof(src), trash_ctx.trash_dir, name) &&
+                    ude_platform_remove_file(src, err, sizeof(err))) {
+                    snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Deleted %s", name);
+                    trash_refresh();
+                }
+            } else if (i == 2) {
+                for (int k = 0; k < trash_ctx.entry_count; k++) {
+                    char src[UDE_PATH_CAPACITY];
+                    if (ude_platform_join_path(src, sizeof(src), trash_ctx.trash_dir,
+                                               trash_ctx.entries[k].name)) {
+                        (void)ude_platform_remove_file(src, err, sizeof(err));
+                    }
+                }
+                snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Trash emptied");
+                trash_refresh();
+            } else if (i == 3) {
+                trash_refresh();
+                snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Refreshed");
+            }
+            return true;
+        }
+    }
+
+    if (ude_rect_contains(list, ev->data.mouse.x, ev->data.mouse.y)) {
+        int idx = trash_ctx.scroll + (ev->data.mouse.y - list.y - 2) / 18;
+        if (idx >= 0 && idx < trash_ctx.entry_count) {
+            trash_ctx.selected = idx;
+        }
+        return true;
+    }
+    return true;
+}
+
+bool
+ude_app_open_trash(ude_window_manager *manager, const char *trash_dir, const char *restore_dir)
+{
+    char err[UDE_ERROR_CAPACITY] = {0};
+    ude_window *existing = ude_wm_window_by_title(manager, "Unix - Trash");
+
+    snprintf(trash_ctx.trash_dir, sizeof(trash_ctx.trash_dir), "%s",
+             (trash_dir != NULL && trash_dir[0] != '\0') ? trash_dir : "/tmp/trash_root");
+    snprintf(trash_ctx.restore_dir, sizeof(trash_ctx.restore_dir), "%s",
+             (restore_dir != NULL && restore_dir[0] != '\0') ? restore_dir : "/");
+    (void)ude_platform_create_directory(trash_ctx.trash_dir, err, sizeof(err));
+    trash_refresh();
+    snprintf(trash_ctx.status, sizeof(trash_ctx.status), "%d item(s) in Trash",
+             trash_ctx.entry_count);
+
+    if (existing != NULL) {
+        ude_wm_restore_window(manager, existing);
+        ude_wm_focus_window(manager, existing);
+        return true;
+    }
+    existing = ude_wm_create_window(manager, "Unix - Trash", ude_rect_make(240, 120, 420, 280),
+                                    UDE_WINDOW_KIND_FILE_MANAGER);
+    if (existing == NULL) {
+        return false;
+    }
+    existing->draw = trash_draw;
+    existing->handle_event = trash_event;
+    existing->application_context = &trash_ctx;
+    return true;
+}
+
+/* -------------------------------------------------------------------------
+ * 8. Unix - Paint (Interactive Pixel Canvas + PPM Export)
+ * ------------------------------------------------------------------------- */
+#define PAINT_W 320
+#define PAINT_H 180
+
+static const ude_color paint_palette[8] = {
+    {248, 250, 252},
+    {15, 23, 42},
+    {239, 68, 68},
+    {34, 197, 94},
+    {56, 189, 248},
+    {245, 158, 11},
+    {168, 85, 247},
+    {236, 72, 153},
+};
+
+typedef struct paint_state {
+    uint8_t pixels[PAINT_W * PAINT_H * 3];
+    int color_index;
+    char save_dir[UDE_PATH_CAPACITY];
+    char status[64];
+} paint_state;
+
+static paint_state paint_ctx;
+
+static void
+paint_clear_canvas(void)
+{
+    memset(paint_ctx.pixels, 255, sizeof(paint_ctx.pixels));
+}
+
+static void
+paint_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *ctx)
+{
+    ude_rect canvas = ude_rect_make(area.x + 8, area.y + 34, PAINT_W, PAINT_H);
+    ude_rect clear_btn = ude_rect_make(area.x + 216, area.y + 6, 52, 22);
+    ude_rect save_btn = ude_rect_make(area.x + 274, area.y + 6, 62, 22);
+
+    (void)window;
+    (void)ctx;
+    ude_fb_fill_rect(fb, area, (ude_color){24, 32, 46});
+
+    for (int i = 0; i < 8; i++) {
+        ude_rect sw = ude_rect_make(area.x + 8 + i * 25, area.y + 6, 20, 20);
+        ude_fb_fill_rect(fb, sw, paint_palette[i]);
+        ude_fb_draw_outline(fb, sw, i == paint_ctx.color_index ? 2 : 1,
+                            i == paint_ctx.color_index ? (ude_color){56, 189, 248}
+                                                       : (ude_color){72, 92, 120});
+    }
+
+    ude_fb_fill_rect(fb, clear_btn, (ude_color){45, 58, 78});
+    ude_fb_draw_text(fb, clear_btn.x + 8, clear_btn.y + 7, "Clear",
+                     (ude_color){232, 238, 246}, 1, clear_btn);
+    ude_fb_fill_rect(fb, save_btn, (ude_color){56, 189, 248});
+    ude_fb_draw_text(fb, save_btn.x + 6, save_btn.y + 7, "Save", (ude_color){12, 18, 30}, 1,
+                     save_btn);
+
+    ude_fb_draw_outline(fb, ude_rect_make(canvas.x - 1, canvas.y - 1, canvas.width + 2,
+                                          canvas.height + 2),
+                        1, (ude_color){72, 92, 120});
+    for (int py = 0; py < PAINT_H; py++) {
+        for (int px = 0; px < PAINT_W; px++) {
+            size_t off = ((size_t)py * PAINT_W + (size_t)px) * 3U;
+            ude_fb_put_pixel(fb, canvas.x + px, canvas.y + py,
+                             (ude_color){paint_ctx.pixels[off], paint_ctx.pixels[off + 1U],
+                                         paint_ctx.pixels[off + 2U]});
+        }
+    }
+
+    ude_fb_draw_text(fb, area.x + 8, canvas.y + canvas.height + 6, paint_ctx.status,
+                     (ude_color){148, 163, 184}, 1, area);
+}
+
+static void
+paint_dab(int cx, int cy)
+{
+    ude_color c = paint_palette[paint_ctx.color_index];
+    for (int dy = -2; dy <= 2; dy++) {
+        for (int dx = -2; dx <= 2; dx++) {
+            int px = cx + dx;
+            int py = cy + dy;
+            if (px >= 0 && py >= 0 && px < PAINT_W && py < PAINT_H) {
+                size_t off = ((size_t)py * PAINT_W + (size_t)px) * 3U;
+                paint_ctx.pixels[off] = c.red;
+                paint_ctx.pixels[off + 1U] = c.green;
+                paint_ctx.pixels[off + 2U] = c.blue;
+            }
+        }
+    }
+}
+
+static bool
+paint_event(ude_window *window, const ude_event *ev, void *ctx)
+{
+    ude_rect area = ude_wm_window_content_area(window);
+    ude_rect canvas = ude_rect_make(area.x + 8, area.y + 34, PAINT_W, PAINT_H);
+    ude_rect clear_btn = ude_rect_make(area.x + 216, area.y + 6, 52, 22);
+    ude_rect save_btn = ude_rect_make(area.x + 274, area.y + 6, 62, 22);
+
+    (void)ctx;
+    if (ev->type == UDE_EVENT_MOUSE_MOVE && (ev->data.mouse.button & UDE_MOUSE_BUTTON_LEFT) != 0) {
+        if (ude_rect_contains(canvas, ev->data.mouse.x, ev->data.mouse.y)) {
+            paint_dab(ev->data.mouse.x - canvas.x, ev->data.mouse.y - canvas.y);
+            return true;
+        }
+        return false;
+    }
+
+    if (ev->type != UDE_EVENT_MOUSE_DOWN || ev->data.mouse.button != UDE_MOUSE_BUTTON_LEFT) {
+        return false;
+    }
+
+    for (int i = 0; i < 8; i++) {
+        ude_rect sw = ude_rect_make(area.x + 8 + i * 25, area.y + 6, 20, 20);
+        if (ude_rect_contains(sw, ev->data.mouse.x, ev->data.mouse.y)) {
+            paint_ctx.color_index = i;
+            return true;
+        }
+    }
+
+    if (ude_rect_contains(clear_btn, ev->data.mouse.x, ev->data.mouse.y)) {
+        paint_clear_canvas();
+        snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Canvas cleared");
+        return true;
+    }
+
+    if (ude_rect_contains(save_btn, ev->data.mouse.x, ev->data.mouse.y)) {
+        char path[UDE_PATH_CAPACITY];
+        char err[UDE_ERROR_CAPACITY] = {0};
+        char header[32];
+        static char ppm_buf[32 + PAINT_W * PAINT_H * 3];
+        int hlen = snprintf(header, sizeof(header), "P6\n%d %d\n255\n", PAINT_W, PAINT_H);
+        if (hlen > 0 &&
+            ude_platform_join_path(path, sizeof(path), paint_ctx.save_dir, "drawing.ppm")) {
+            memcpy(ppm_buf, header, (size_t)hlen);
+            memcpy(ppm_buf + hlen, paint_ctx.pixels, sizeof(paint_ctx.pixels));
+            if (ude_platform_write_file(path, ppm_buf, (size_t)hlen + sizeof(paint_ctx.pixels),
+                                        err, sizeof(err))) {
+                snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Saved %s", path);
+            } else {
+                snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Save failed");
+            }
+        }
+        return true;
+    }
+
+    if (ude_rect_contains(canvas, ev->data.mouse.x, ev->data.mouse.y)) {
+        paint_dab(ev->data.mouse.x - canvas.x, ev->data.mouse.y - canvas.y);
+        return true;
+    }
+    return true;
+}
+
+bool
+ude_app_open_paint(ude_window_manager *manager, const char *save_dir)
+{
+    ude_window *existing = ude_wm_window_by_title(manager, "Unix - Paint");
+    snprintf(paint_ctx.save_dir, sizeof(paint_ctx.save_dir), "%s",
+             (save_dir != NULL && save_dir[0] != '\0') ? save_dir : "/tmp");
+    if (paint_ctx.status[0] == '\0') {
+        paint_clear_canvas();
+        paint_ctx.color_index = 4;
+        snprintf(paint_ctx.status, sizeof(paint_ctx.status), "Drag to draw; Save exports PPM");
+    }
+    if (existing != NULL) {
+        ude_wm_restore_window(manager, existing);
+        ude_wm_focus_window(manager, existing);
+        return true;
+    }
+    existing = ude_wm_create_window(manager, "Unix - Paint", ude_rect_make(220, 100, 344, 260),
+                                    UDE_WINDOW_KIND_EDITOR);
+    if (existing == NULL) {
+        return false;
+    }
+    existing->draw = paint_draw;
+    existing->handle_event = paint_event;
+    existing->application_context = &paint_ctx;
+    return true;
+}
+
 void
 ude_apps_reset(void)
 {
@@ -786,4 +1160,6 @@ ude_apps_reset(void)
     memset(&sysmon_ctx, 0, sizeof(sysmon_ctx));
     memset(&cmd_browser, 0, sizeof(cmd_browser));
     memset(&viewer_state, 0, sizeof(viewer_state));
+    memset(&trash_ctx, 0, sizeof(trash_ctx));
+    memset(&paint_ctx, 0, sizeof(paint_ctx));
 }

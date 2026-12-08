@@ -30,6 +30,8 @@ typedef enum ude_desktop_action {
     UDE_DESKTOP_ACTION_OPEN_CALCULATOR,
     UDE_DESKTOP_ACTION_OPEN_SYSMON,
     UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER,
+    UDE_DESKTOP_ACTION_OPEN_TRASH,
+    UDE_DESKTOP_ACTION_OPEN_PAINT,
     UDE_DESKTOP_ACTION_TOGGLE_THEME,
     UDE_DESKTOP_ACTION_TOGGLE_ICONS,
     UDE_DESKTOP_ACTION_SIGN_OUT,
@@ -76,6 +78,8 @@ typedef struct ude_desktop {
     bool dirty_full;
     bool has_dirty_rect;
     ude_rect dirty_rect;
+    bool session_ready;
+    char trash_directory[256];
     int pointer_x;
     int pointer_y;
     bool pointer_pressed;

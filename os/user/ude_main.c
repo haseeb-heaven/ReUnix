@@ -488,6 +488,7 @@ main(int argc, char **argv, char **envp)
     fprintf(stderr, "REUNIX_UDE_READY %ux%ux%u\n",
             fb_info.width, fb_info.height, fb_info.bpp);
 
+    (void)session_launched;
     while (!desktop.exit_requested) {
         bool had_event = false;
         struct reunix_mouse_event mouse_evt;
@@ -537,6 +538,11 @@ main(int argc, char **argv, char **envp)
                 ude_desktop_handle_event(&desktop, &ev);
                 had_event = true;
             }
+            if (mouse_evt.wheel != 0) {
+                ude_event ev = ude_event_make_wheel(pointer_x, pointer_y, (int32_t)mouse_evt.wheel);
+                ude_desktop_handle_event(&desktop, &ev);
+                had_event = true;
+            }
             prev_buttons = mouse_evt.buttons;
         }
 
@@ -567,10 +573,10 @@ main(int argc, char **argv, char **envp)
                 desktop.credentials_changed = false;
             }
             reunix_v7_set_active_user(desktop.active_username);
-            if (!session_launched) {
+            if (!desktop.session_ready) {
                 ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);
                 ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
-                session_launched = true;
+                desktop.session_ready = true;
                 desktop.scene_dirty = true;
                 desktop.dirty_full = true;
             }

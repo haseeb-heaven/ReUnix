@@ -7,6 +7,7 @@
 #include <string.h>
 
 static char ude_clipboard_buffer[4096];
+static char ude_trash_directory[UDE_PATH_CAPACITY] = "/tmp/trash_root";
 
 void ude_clipboard_set(const char *text)
 {
@@ -20,6 +21,20 @@ void ude_clipboard_set(const char *text)
 const char *ude_clipboard_get(void)
 {
     return ude_clipboard_buffer;
+}
+
+void ude_trash_set_directory(const char *path)
+{
+    if (path == NULL || path[0] == '\0') {
+        snprintf(ude_trash_directory, sizeof(ude_trash_directory), "/tmp/trash_root");
+        return;
+    }
+    snprintf(ude_trash_directory, sizeof(ude_trash_directory), "%s", path);
+}
+
+const char *ude_trash_get_directory(void)
+{
+    return ude_trash_directory;
 }
 
 void ude_input_init(ude_input_queue *queue)

@@ -18,6 +18,9 @@ bool ude_app_open_calendar(ude_window_manager *manager, bool *clock_24h_flag);
 bool ude_app_open_cmd_browser(ude_window_manager *manager, ude_app_launch_callback callback,
                               void *context);
 bool ude_app_open_image_viewer(ude_window_manager *manager, const char *image_path);
+bool ude_app_open_trash(ude_window_manager *manager, const char *trash_dir,
+                        const char *restore_dir);
+bool ude_app_open_paint(ude_window_manager *manager, const char *save_dir);
 void ude_apps_reset(void);
 
 #endif

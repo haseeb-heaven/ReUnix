@@ -41,6 +41,8 @@ const ude_directory_entry *ude_fileman_selected_entry(ude_file_manager *manager)
 bool ude_fileman_create_file(ude_file_manager *manager, const char *name);
 bool ude_fileman_create_directory(ude_file_manager *manager, const char *name);
 bool ude_fileman_copy_selected(ude_file_manager *manager, const char *new_name);
+bool ude_fileman_copy_to_clipboard(ude_file_manager *manager);
+bool ude_fileman_paste_from_clipboard(ude_file_manager *manager);
 bool ude_fileman_rename_selected(ude_file_manager *manager, const char *new_name);
 bool ude_fileman_delete_selected(ude_file_manager *manager);
 void ude_fileman_set_status(ude_file_manager *manager, const char *text);
