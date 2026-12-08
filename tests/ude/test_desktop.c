@@ -4,13 +4,13 @@
 #include <string.h>
 
 #include "test_harness.h"
-#include "ude/ude_apps.h"
+#include "ude/UApps.h"
 #include "ude/ude_desktop.h"
-#include "ude/ude_editor_window.h"
+#include "ude/UEditor.h"
 #include "ude/ude_fb.h"
-#include "ude/ude_fileman_window.h"
+#include "ude/UFiles.h"
 #include "ude/ude_platform.h"
-#include "ude/ude_terminal_window.h"
+#include "ude/UTerminal.h"
 
 #ifndef UDE_TEST_OUTPUT_DIR
 #define UDE_TEST_OUTPUT_DIR "."
@@ -49,7 +49,7 @@ ude_test_desktop(void)
 
     /* Verify left-clicking inside Unix Settings content toggles Light theme (regression check). */
     {
-        ude_window *settings = ude_wm_window_by_title(&desktop.window_manager, "Unix Settings");
+        ude_window *settings = ude_wm_window_by_title(&desktop.window_manager, "Unix - Settings");
         ude_rect content;
         UDE_CHECK(settings != NULL);
         content = ude_wm_window_content_area(settings);

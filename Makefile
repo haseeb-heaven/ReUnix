@@ -14,18 +14,18 @@ override CPPFLAGS += -DREUNIX_VERSION_FILE=\"$(CURDIR)/VERSION\"
 override CPPFLAGS += -DREUNIX_SOURCE_ROOT=\"$(CURDIR)\"
 
 UDE_CORE_SOURCES := \
-	gui/ude/apps.c \
+	gui/ude/UApps.c \
 	gui/ude/compositor.c \
 	gui/ude/desktop.c \
-	gui/ude/editor_window.c \
+	gui/ude/UEditor.c \
 	gui/ude/fb.c \
 	gui/ude/fileman.c \
-	gui/ude/fileman_window.c \
+	gui/ude/UFiles.c \
 	gui/ude/font.c \
 	gui/ude/input.c \
 	gui/ude/platform_host.c \
 	gui/ude/terminal.c \
-	gui/ude/terminal_window.c \
+	gui/ude/UTerminal.c \
 	gui/ude/theme.c \
 	gui/ude/wm.c
 

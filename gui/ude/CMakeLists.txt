@@ -14,14 +14,14 @@ target_include_directories(ude_core PUBLIC
 )
 
 add_library(ude_host STATIC
-    apps.c
+    UApps.c
     desktop.c
-    editor_window.c
+    UEditor.c
     fileman.c
-    fileman_window.c
+    UFiles.c
     platform_host.c
     terminal.c
-    terminal_window.c
+    UTerminal.c
 )
 
 target_link_libraries(ude_host PUBLIC ude_core)

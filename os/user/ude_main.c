@@ -8,15 +8,15 @@
 #include <v7_sys.h>
 
 #include "reunix/v7_devices.h"
-#include "ude/ude_apps.h"
+#include "ude/UApps.h"
 #include "ude/ude_desktop.h"
-#include "ude/ude_editor_window.h"
+#include "ude/UEditor.h"
 #include "ude/ude_event.h"
 #include "ude/ude_fb.h"
-#include "ude/ude_fileman_window.h"
+#include "ude/UFiles.h"
 #include "ude/ude_font.h"
 #include "ude/ude_platform.h"
-#include "ude/ude_terminal_window.h"
+#include "ude/UTerminal.h"
 
 #define BLIT_STRIP_ROWS 64
 #define CURSOR_PATCH_WIDTH 12

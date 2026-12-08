@@ -6,8 +6,8 @@
 #include <unistd.h>
 
 #include "ude/ude_compositor.h"
-#include "ude/ude_fileman_window.h"
-#include "ude/ude_terminal_window.h"
+#include "ude/UFiles.h"
+#include "ude/UTerminal.h"
 #include "ude/ude_theme.h"
 #include "ude/ude_wm.h"
 

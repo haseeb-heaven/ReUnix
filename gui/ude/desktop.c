@@ -9,12 +9,12 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "ude/ude_apps.h"
-#include "ude/ude_editor_window.h"
-#include "ude/ude_fileman_window.h"
+#include "ude/UApps.h"
+#include "ude/UEditor.h"
+#include "ude/UFiles.h"
 #include "ude/ude_font.h"
 #include "ude/ude_platform.h"
-#include "ude/ude_terminal_window.h"
+#include "ude/UTerminal.h"
 
 #define UDE_MENU_COUNT 5
 #define UDE_MENU_MAX_ITEMS 4
@@ -38,20 +38,20 @@ static const ude_menu_spec ude_top_menus[UDE_MENU_COUNT] = {
         "Applications",
         4,
         {
-            {"Unix Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
-            {"Unix Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
-            {"Unix Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
-            {"Unix Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+            {"Unix - Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
+            {"Unix - Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
+            {"Unix - Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
+            {"Unix - Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
         },
     },
     {
         "Utilities",
         4,
         {
-            {"Unix Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
-            {"Unix Calendar", UDE_DESKTOP_ACTION_OPEN_CLOCK},
-            {"Unix Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
-            {"Unix Utilities", UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER},
+            {"Unix - Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
+            {"Unix - Calendar", UDE_DESKTOP_ACTION_OPEN_CLOCK},
+            {"Unix - Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
+            {"Unix - Utilities", UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER},
         },
     },
     {
@@ -60,14 +60,14 @@ static const ude_menu_spec ude_top_menus[UDE_MENU_COUNT] = {
         {
             {"Toggle Dark / Light", UDE_DESKTOP_ACTION_TOGGLE_THEME},
             {"Toggle Desktop Icons", UDE_DESKTOP_ACTION_TOGGLE_ICONS},
-            {"Unix Info", UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO},
+            {"Unix - Info", UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO},
         },
     },
     {
         "Settings",
         3,
         {
-            {"Unix Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
+            {"Unix - Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
             {"Switch Theme", UDE_DESKTOP_ACTION_TOGGLE_THEME},
             {"Sign Out / Switch User", UDE_DESKTOP_ACTION_SIGN_OUT},
         },
@@ -83,26 +83,26 @@ static const ude_menu_spec ude_top_menus[UDE_MENU_COUNT] = {
 };
 
 static const ude_menu_item ude_start_menu_items[UDE_START_MENU_COUNT] = {
-    {"Unix Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
-    {"Unix Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
-    {"Unix Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
-    {"Unix Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-    {"Unix Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
-    {"Unix Calendar", UDE_DESKTOP_ACTION_OPEN_CLOCK},
-    {"Unix Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
-    {"Unix Utilities", UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER},
-    {"Unix Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
+    {"Unix - Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
+    {"Unix - Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
+    {"Unix - Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
+    {"Unix - Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+    {"Unix - Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
+    {"Unix - Calendar", UDE_DESKTOP_ACTION_OPEN_CLOCK},
+    {"Unix - Monitor", UDE_DESKTOP_ACTION_OPEN_SYSMON},
+    {"Unix - Utilities", UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER},
+    {"Unix - Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
     {"Sign Out / Lock", UDE_DESKTOP_ACTION_SIGN_OUT},
 };
 
 static const ude_menu_item ude_context_menu_items[UDE_CONTEXT_MENU_COUNT] = {
-    {"Unix Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
-    {"Unix Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
-    {"Unix Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
-    {"Unix Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
-    {"Unix Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
+    {"Unix - Apps", UDE_DESKTOP_ACTION_OPEN_APP_MANAGER},
+    {"Unix - Terminal", UDE_DESKTOP_ACTION_LAUNCH_TERMINAL},
+    {"Unix - Files", UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER},
+    {"Unix - Editor", UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR},
+    {"Unix - Calculator", UDE_DESKTOP_ACTION_OPEN_CALCULATOR},
     {"Toggle Theme", UDE_DESKTOP_ACTION_TOGGLE_THEME},
-    {"Unix Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
+    {"Unix - Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
     {"Sign Out", UDE_DESKTOP_ACTION_SIGN_OUT},
 };
 
@@ -1133,15 +1133,15 @@ ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const char 
     ude_editor_window_reset();
     ude_apps_reset();
 
-    add_desktop_icon(desktop, "Unix Apps", "::", (ude_color){0x06, 0xb6, 0xd4},
+    add_desktop_icon(desktop, "UApps", "::", (ude_color){0x06, 0xb6, 0xd4},
                      UDE_DESKTOP_ACTION_OPEN_APP_MANAGER);
-    add_desktop_icon(desktop, "Unix Term", ">_", (ude_color){0x22, 0xc5, 0x5e},
+    add_desktop_icon(desktop, "UTerminal", ">_", (ude_color){0x22, 0xc5, 0x5e},
                      UDE_DESKTOP_ACTION_LAUNCH_TERMINAL);
-    add_desktop_icon(desktop, "Unix Files", "[]", (ude_color){0x38, 0xbd, 0xf8},
+    add_desktop_icon(desktop, "UFiles", "[]", (ude_color){0x38, 0xbd, 0xf8},
                      UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);
-    add_desktop_icon(desktop, "Unix Editor", "Ed", (ude_color){0xf5, 0x9e, 0x0b},
+    add_desktop_icon(desktop, "UEditor", "Ed", (ude_color){0xf5, 0x9e, 0x0b},
                      UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR);
-    add_desktop_icon(desktop, "Unix Set", "* ", (ude_color){0xf4, 0x3f, 0x5e},
+    add_desktop_icon(desktop, "USettings", "* ", (ude_color){0xf4, 0x3f, 0x5e},
                      UDE_DESKTOP_ACTION_OPEN_SETTINGS);
 }
 
@@ -1435,13 +1435,13 @@ ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
     case UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR:
         return ude_editor_window_open(&desktop->window_manager, "/tmp/notes.txt");
     case UDE_DESKTOP_ACTION_OPEN_SETTINGS: {
-        ude_window *existing = ude_wm_window_by_title(&desktop->window_manager, "Unix Settings");
+        ude_window *existing = ude_wm_window_by_title(&desktop->window_manager, "Unix - Settings");
         if (existing != NULL) {
             ude_wm_restore_window(&desktop->window_manager, existing);
             ude_wm_focus_window(&desktop->window_manager, existing);
             return true;
         }
-        existing = ude_wm_create_window(&desktop->window_manager, "Unix Settings",
+        existing = ude_wm_create_window(&desktop->window_manager, "Unix - Settings",
                                         ude_rect_make(280, 140, 326, 224),
                                         UDE_WINDOW_KIND_SETTINGS);
         if (existing == NULL) {
@@ -1454,13 +1454,13 @@ ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
     }
     case UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO: {
         ude_window *existing =
-            ude_wm_window_by_title(&desktop->window_manager, "Unix Info");
+            ude_wm_window_by_title(&desktop->window_manager, "Unix - Info");
         if (existing != NULL) {
             ude_wm_restore_window(&desktop->window_manager, existing);
             ude_wm_focus_window(&desktop->window_manager, existing);
             return true;
         }
-        existing = ude_wm_create_window(&desktop->window_manager, "Unix Info",
+        existing = ude_wm_create_window(&desktop->window_manager, "Unix - Info",
                                         ude_rect_make(240, 140, 420, 200),
                                         UDE_WINDOW_KIND_SYSTEM_INFORMATION);
         if (existing == NULL) {

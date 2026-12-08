@@ -1,6 +1,6 @@
 /* ReUnix project code; not part of original Research Unix V7. */
 
-#include "ude/ude_editor_window.h"
+#include "ude/UEditor.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -583,7 +583,7 @@ ude_editor_window_open(ude_window_manager *manager, const char *file_path)
     }
 
     memset(slot, 0, sizeof(*slot));
-    window = ude_wm_create_window(manager, "Unix Editor",
+    window = ude_wm_create_window(manager, "Unix - Editor",
                                   ude_rect_make(220 + offset, 90 + offset, 540, 380),
                                   UDE_WINDOW_KIND_EDITOR);
     if (window == NULL) {

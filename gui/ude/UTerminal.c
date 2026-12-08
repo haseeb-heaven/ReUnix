@@ -1,6 +1,6 @@
 /* ReUnix project code; not part of original Research Unix V7. */
 
-#include "ude/ude_terminal_window.h"
+#include "ude/UTerminal.h"
 
 #include <string.h>
 
@@ -143,7 +143,7 @@ static ude_terminal_window *ude_terminal_window_allocate(ude_window_manager *man
         return NULL;
     }
 
-    window = ude_wm_create_window(manager, "Unix Terminal", ude_rect_make(80, 80, 560, 340),
+    window = ude_wm_create_window(manager, "Unix - Terminal", ude_rect_make(80, 80, 560, 340),
                                  UDE_WINDOW_KIND_TERMINAL);
     if (window == NULL) {
         ude_terminal_stop(&terminal_window->terminal);
