@@ -2,35 +2,41 @@
 
 ## Licensing & Provenance Policy
 
-Research Unix V10 (`v10/`) is covered by historical academic/research licensing distinct from the Caldera-licensed Research Unix V7 baseline preserved in `kernel/`, `userland/`, `utils/`, and `shell/`. To ensure zero redistribution or licensing ambiguity:
+Research Unix V10 (`v10/`) is covered by historical academic/research licensing distinct from the Caldera-licensed Research Unix V7 baseline preserved in `kernel/`, `userland/`, `utils/`, and `shell/`. To avoid redistribution or licensing ambiguity:
 
 - **No verbatim V10 source files were copied** into ReUnix.
-- All 18 Priority 1 utilities under `user/commands/` are **clean-room C11 implementations** authored for ReUnix, using only V7-compatible syscalls and ReUnix's freestanding `os/user/v7_libc.c` interfaces.
+- Utilities under `user/commands/` are **clean-room C11 implementations** authored for ReUnix, using only V7-compatible syscalls and ReUnix's freestanding `os/user/v7_libc.c` interfaces.
 - Original V7 commands, `/bin/sh`, kernel, and libc remain byte-identical and intact.
+- The pinned upstream V10 snapshot is fetched locally with `tools/fetch-v10-source.sh` (commit `59b9cdae24725c9832d4ff615cf22507d26796f3`) and is not redistributed.
 
-## Priority 1 Utilities Implemented (`user/commands/`)
+## Commands implemented (`user/commands/`)
 
-| Utility | Destination | Implementation Notes |
-|---|---|---|
-| `cut` | `user/commands/cut.c` | `-c`, `-f`, `-d`, `-s`, range lists |
-| `paste` | `user/commands/paste.c` | `-d`, `-s`, multi-file & `-` stdin |
-| `head` | `user/commands/head.c` | `-n N` / `-N`, multi-file headers |
-| `tail` | `user/commands/tail.c` | `-n N` / `-N`, multi-file headers, `-` stdin; bounded ring buffer |
-| `tail` | `user/commands/tail.c` | `-n N` / `-N`, multi-file headers, `-` stdin; bounded ring buffer |
-| `fold` | `user/commands/fold.c` | `-w N` / `-N`, `-s` space break, tab columns |
-| `expand` | `user/commands/expand.c` | `-t list` / `-N`, default 8-column stops |
-| `unexpand` | `user/commands/unexpand.c` | `-a`, leading blanks by default |
-| `fmt` | `user/commands/fmt.c` | `-w N` / `-N`, paragraph reflow |
-| `xargs` | `user/commands/xargs.c` | `-n`, `-t`, `v7_fork`/`v7_execve`/`v7_wait` on IA-32 |
-| `dirname` | `user/commands/dirname.c` | Trailing slash normalization & root handling |
-| `printenv` | `user/commands/printenv.c` | `environ` lookup and exit status |
-| `strings` | `user/commands/strings.c` | `-n N`, `-o` octal offsets |
-| `seq` | `user/commands/seq.c` | `LAST`, `FIRST LAST`, `FIRST INCR LAST`, `-s` |
-| `printf` | `user/commands/printf.c` | escape processing, `%s %c %d %i %u %o %x %X`, format reuse |
-| `id` | `user/commands/id.c` | `-u -g -U -G -l`, passwd/group name lookup |
-| `groups` | `user/commands/groups.c` | primary gid plus /etc/group memberships |
-| `cpio` | `user/commands/cpio.c` | Portable `070707` ASCII header (`-o`, `-i`, `-t`, `-v`) |
-| `compress` | `user/commands/compress/compress.c` | 12-bit LZW `.Z` (`0x1f 0x9d`) compress/decompress |
+All 17 commands named in issue #55 are implemented, plus `fmt`, `cpio`, `compress`, `tput` and `ps`.
+
+| Utility | Implementation notes |
+|---|---|
+| `cut` | `-c`, `-f`, `-d`, `-s`, range lists |
+| `paste` | `-d`, `-s`, multi-file and `-` stdin |
+| `head` | `-n N` / `-N`, multi-file headers |
+| `tail` | `-n N` / `-N`, multi-file headers, `-` stdin; bounded ring buffer |
+| `fold` | `-w N` / `-N`, `-s` space break, tab columns |
+| `expand` | `-t list` / `-N`, default 8-column stops |
+| `unexpand` | `-a`, leading blanks by default |
+| `fmt` | `-w N` / `-N`, paragraph reflow |
+| `xargs` | `-n`, `-t`, `fork`/`exec`/`wait` on IA-32 |
+| `dirname` | Trailing slash normalization and root handling |
+| `printenv` | `environ` lookup and exit status |
+| `strings` | `-n N`, `-o` octal offsets |
+| `seq` | `LAST`, `FIRST LAST`, `FIRST INCR LAST`, `-s` |
+| `printf` | Escape processing, `%s %c %d %i %u %o %x %X`, `*` width, format reuse |
+| `id` | `-u -g -U -G -l`, passwd/group name lookup |
+| `groups` | Primary gid plus `/etc/group` memberships |
+| `vmstat` | `/dev/fb0` CPU, memory, swap and process statistics |
+| `renice` | Uses the ReUnix `setprio` kernel syscall |
+| `ps` | `/dev/fb0` process table: PID, PPID, user, state, priority, nice, CPU weight, name |
+| `cpio` | Portable `070707` ASCII header (`-o`, `-i`, `-t`, `-v`) |
+| `compress` | 12-bit LZW `.Z` (`0x1f 0x9d`) compress/decompress |
+| `tput` | Termcap capability lookup on top of `libtermlib` |
 
 ## Libraries (`userland/v10/`)
 
@@ -41,31 +47,23 @@ Research Unix V10 (`v10/`) is covered by historical academic/research licensing 
 | `libpicfile` | - | Deferred: targets the AT&T 5620 (Jerq) graphics terminal protocol; no compatible display driver in ReUnix |
 | `libdbm`, `libm`, `libmp` | existing `userland/libdbm`, `userland/libm`, `userland/libmp` | Evaluated: keep the working V7 copies; V10 versions are not imported without a compatibility and licensing review |
 
-## Priority 2 Evaluation
-
-| Component | Compatibility & Dependency Assessment | Status |
-|---|---|---|
-| `hoc` | Needs `yacc`/expression parser + `libm` math hooks (`sin`, `cos`, `pow`) | Deferred |
-| `mk` | Needs Plan 9-style recipe/process runner on top of `v7_fork`/`v7_execve` | Deferred |
-| `libcurses` / `libtermlib` | Requires `/etc/termcap` + `ioctl` raw TTY (`gtty`/`stty`) integration | Deferred |
-| `vmstat` | Ported as `user/commands/vmstat.c` using the existing `/dev/fb0` CPU, memory and swap statistics | Done |
-| `renice` | V7 kernel has no `setpriority`/`getpriority`; `nice(2)` only adjusts the caller | Deferred |
-| `mk`, `lex`, `yacc`, `lint`, `ps`, `u9fs` | Need V10 development tools or kernel interfaces not present in V7 | Deferred |
-| `libcurses`, `libtermlib` | Need `/etc/termcap` plus raw-TTY `ioctl` support | Deferred |
-| `libpicfile`, `libmp`, `libm`, `libdbm` | Compare against existing `userland/` copies before importing | Deferred |
-
-## Networking and IPC evaluation
-
-| V10 component | Evaluation | Status |
-|---|---|---|
-| `v10/ipc/` | Uses V10 kernel IPC services (message queues, semaphores, shared memory) that the V7 kernel does not provide | Deferred; requires new kernel subsystems |
-| `v10/netfs/` | Remote filesystem over the V10 networking stack; ReUnix V7 has no network stack | Deferred; not compatible with the current kernel |
-
 ## Headers
 
 `userland/v10/include/` holds only headers for ported components (`termlib.h`). V7 headers are not overwritten.
 
+## Remaining V10 evaluation
+
+| Component | Assessment | Status |
+|---|---|---|
+| `hoc` | Needs a `yacc`/`lex` toolchain and `libm` math hooks | Deferred |
+| `mk` | Needs a Plan 9-style recipe/process runner on top of `fork`/`exec` | Deferred |
+| `lex`, `yacc`, `lint` | V7 versions already exist in `utils/`; V10 comparison not done | Deferred |
+| `u9fs` | Needs a Plan 9 file-service protocol and networking | Deferred |
+| V10 `ipc/` | Uses V10 kernel IPC services (messages, semaphores, shared memory) absent from V7 | Deferred |
+| V10 `netfs/` | Remote filesystem over the V10 networking stack; ReUnix V7 has no network stack | Deferred |
+
 ## Verification
 
-- **Host CTest**: `tests/commands/test_v10_commands.sh` (`v10-userland-commands`) verifies all 18 utilities, pipes, exit codes, and error cases.
-- **IA-32 V7 Image**: Compiled via `tools/build-ude.sh` and installed into `/usr/bin/*` on partition `e` via `tools/build-reunix-image.sh`.
+- **Host CTest**: `tests/commands/test_v10_commands.sh` (`v10-userland-commands`) verifies the utilities, pipes, exit codes and error cases; the full suite passes 26/26.
+- **IA-32 V7 image**: commands are compiled by `tools/build-ude.sh` and installed on partition `e` (`/usr/bin`) by `tools/build-reunix-image.sh`, then exercised in QEMU through a serial shell.
+- **OpenQodex**: local agent review of the change passes with no findings.

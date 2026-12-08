@@ -55,6 +55,9 @@ TC='test|test terminal:co#90:li#24:cl=\E[H\E[J:cm=\E[%d;%dH:'
 [ "$(TERMCAP="${TC}" "${BIN_DIR}/tput" -T test clear)" = "$(printf '\033[H\033[J')" ]
 [ "$(TERMCAP="${TC}" "${BIN_DIR}/tput" -T test cup 3 5)" = "$(printf '\033[3;5H')" ]
 
+# 3h. ps
+"${BIN_DIR}/ps" | grep -q 'PID'
+
 # 4. cut & paste
 printf "a:b:c\n1:2:3\n" | "${BIN_DIR}/cut" -d: -f1,3 > "${TMP_DIR}/cut.out"
 [ "$(cat "${TMP_DIR}/cut.out" | tr '\n' ';')" = "a:c;1:3;" ]
