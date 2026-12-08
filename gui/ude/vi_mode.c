@@ -286,7 +286,7 @@ static void delete_characters(vi_state *state, vi_buffer *buffer, int count)
     clamp_cursor(buffer);
 }
 
-static void paste_register(vi_state *state, vi_buffer *buffer, int count)
+static void paste_register(vi_state *state, vi_buffer *buffer, int count, bool before)
 {
     size_t cursor = doc_cursor(buffer);
 
@@ -295,21 +295,141 @@ static void paste_register(vi_state *state, vi_buffer *buffer, int count)
 
     for (int repeat = 0; repeat < count; repeat++) {
         if (state->yank_linewise) {
-            size_t end = line_end(buffer, cursor);
-            if (end < doc_length(buffer))
-                end++;
-            if (end > 0 && end <= doc_length(buffer) && buffer->data[end - 1] != '\n')
-                doc_insert(buffer, end, "\n", 1);
-            doc_insert(buffer, end, state->yank, state->yank_length);
-            cursor = end;
+            size_t pos;
+            if (before) {
+                pos = line_start(buffer, cursor);
+                doc_insert(buffer, pos, state->yank, state->yank_length);
+                if (state->yank[state->yank_length - 1] != '\n')
+                    doc_insert(buffer, pos + state->yank_length, "\n", 1);
+            } else {
+                pos = line_end(buffer, cursor);
+                if (pos < doc_length(buffer))
+                    pos++;
+                if (pos > 0 && pos <= doc_length(buffer) && buffer->data[pos - 1] != '\n')
+                    doc_insert(buffer, pos, "\n", 1);
+                doc_insert(buffer, pos, state->yank, state->yank_length);
+            }
+            cursor = pos;
         } else {
-            size_t insert_at = cursor < doc_length(buffer) ? cursor + 1 : cursor;
+            size_t insert_at = (!before && cursor < doc_length(buffer)) ? cursor + 1 : cursor;
             doc_insert(buffer, insert_at, state->yank, state->yank_length);
             cursor = insert_at + state->yank_length - 1;
         }
     }
     doc_set_cursor(buffer, cursor);
     clamp_cursor(buffer);
+}
+
+static size_t first_non_blank(const vi_buffer *buffer, size_t position)
+{
+    size_t start = line_start(buffer, position);
+    size_t end = line_end(buffer, start);
+    while (start < end && (buffer->data[start] == ' ' || buffer->data[start] == '\t'))
+        start++;
+    return start;
+}
+
+static size_t word_end_forward(const vi_buffer *buffer, size_t cursor)
+{
+    size_t len = doc_length(buffer);
+    if (cursor + 1 < len)
+        cursor++;
+    while (cursor < len && (buffer->data[cursor] == ' ' || buffer->data[cursor] == '\n' ||
+                            buffer->data[cursor] == '\t'))
+        cursor++;
+    while (cursor + 1 < len && buffer->data[cursor + 1] != ' ' &&
+           buffer->data[cursor + 1] != '\n' && buffer->data[cursor + 1] != '\t')
+        cursor++;
+    return cursor;
+}
+
+static void jump_to_line(vi_buffer *buffer, int one_based_line)
+{
+    size_t pos = 0;
+    size_t len = doc_length(buffer);
+    if (one_based_line <= 0) {
+        pos = len > 0 ? line_start(buffer, len - 1) : 0;
+    } else {
+        for (int line = 1; line < one_based_line && pos < len; line++) {
+            size_t end = line_end(buffer, pos);
+            if (end >= len)
+                break;
+            pos = end + 1;
+        }
+    }
+    doc_set_cursor(buffer, pos);
+    clamp_cursor(buffer);
+}
+
+static void indent_lines(vi_buffer *buffer, int count, bool indent)
+{
+    size_t pos = line_start(buffer, doc_cursor(buffer));
+    for (int i = 0; i < count && pos <= doc_length(buffer); i++) {
+        size_t ls = line_start(buffer, pos);
+        if (indent) {
+            doc_insert(buffer, ls, "    ", 4);
+        } else {
+            size_t remove = 0;
+            while (remove < 4 && ls + remove < doc_length(buffer) &&
+                   buffer->data[ls + remove] == ' ')
+                remove++;
+            if (remove > 0)
+                doc_delete(buffer, ls, ls + remove);
+        }
+        size_t le = line_end(buffer, ls);
+        if (le >= doc_length(buffer))
+            break;
+        pos = le + 1;
+    }
+    clamp_cursor(buffer);
+}
+
+static void jump_matching_bracket(vi_buffer *buffer)
+{
+    size_t cursor = doc_cursor(buffer);
+    size_t len = doc_length(buffer);
+    char ch;
+    char open_ch = 0;
+    char close_ch = 0;
+    int dir = 0;
+    int depth = 0;
+
+    if (cursor >= len)
+        return;
+    ch = buffer->data[cursor];
+    if (ch == '(' || ch == '[' || ch == '{') {
+        open_ch = ch;
+        close_ch = (ch == '(') ? ')' : (ch == '[' ? ']' : '}');
+        dir = 1;
+    } else if (ch == ')' || ch == ']' || ch == '}') {
+        close_ch = ch;
+        open_ch = (ch == ')') ? '(' : (ch == ']' ? '[' : '{');
+        dir = -1;
+    } else {
+        return;
+    }
+    for (size_t pos = cursor;;) {
+        char cur = buffer->data[pos];
+        if (dir > 0) {
+            if (cur == open_ch) depth++;
+            else if (cur == close_ch) depth--;
+            if (depth == 0) {
+                doc_set_cursor(buffer, pos);
+                return;
+            }
+            if (pos + 1 >= len) break;
+            pos++;
+        } else {
+            if (cur == close_ch) depth++;
+            else if (cur == open_ch) depth--;
+            if (depth == 0) {
+                doc_set_cursor(buffer, pos);
+                return;
+            }
+            if (pos == 0) break;
+            pos--;
+        }
+    }
 }
 
 static bool search_from(vi_state *state, vi_buffer *buffer, const char *query, bool forward)
@@ -696,24 +816,98 @@ static bool handle_normal_key(vi_state *state, vi_buffer *buffer, const ude_even
         doc_set_cursor(buffer, line_start(buffer, cursor));
         return true;
     }
-    if (state->pending_length > 0 && (character == 'd' || character == 'y')) {
-        char operator = state->pending[0];
-        state->pending_length = 0;
-        ensure_initial_snapshot(state, buffer);
-        if (operator == 'd' && character == 'd') {
-            delete_lines(state, buffer, count);
-            snapshot_save(state, buffer);
-            set_message(state, "Deleted line(s)");
-        } else if (operator == 'y' && character == 'y') {
-            yank_lines(state, buffer, count);
-        } else {
-            set_message(state, "Operator cancelled");
-        }
-        state->count = 0;
-        return true;
-    }
     if (state->pending_length > 0) {
+        char op = state->pending[0];
         state->pending_length = 0;
+        if (op == 'r' && character >= 32 && character < 127) {
+            ensure_initial_snapshot(state, buffer);
+            if (cursor < doc_length(buffer) && buffer->data[cursor] != '\n') {
+                buffer->data[cursor] = character;
+                if (buffer->modified != NULL)
+                    *buffer->modified = true;
+                snapshot_save(state, buffer);
+                set_message(state, "Replaced");
+            }
+            state->count = 0;
+            return true;
+        }
+        if (op == 'g' && character == 'g') {
+            jump_to_line(buffer, state->count > 0 ? state->count : 1);
+            set_message(state, "Top");
+            state->count = 0;
+            return true;
+        }
+        if (op == '>' && character == '>') {
+            ensure_initial_snapshot(state, buffer);
+            indent_lines(buffer, count, true);
+            snapshot_save(state, buffer);
+            set_message(state, "Indented");
+            state->count = 0;
+            return true;
+        }
+        if (op == '<' && character == '<') {
+            ensure_initial_snapshot(state, buffer);
+            indent_lines(buffer, count, false);
+            snapshot_save(state, buffer);
+            set_message(state, "Dedented");
+            state->count = 0;
+            return true;
+        }
+        if ((op == 'd' || op == 'y' || op == 'c') &&
+            (character == op || character == 'w' || character == '$' || character == '0')) {
+            size_t end_pos = cursor;
+            ensure_initial_snapshot(state, buffer);
+            if (character == op) {
+                if (op == 'd') {
+                    delete_lines(state, buffer, count);
+                    snapshot_save(state, buffer);
+                    set_message(state, "Deleted line(s)");
+                } else if (op == 'y') {
+                    yank_lines(state, buffer, count);
+                } else {
+                    size_t ls = line_start(buffer, cursor);
+                    size_t le = line_end(buffer, cursor);
+                    if (le > ls)
+                        doc_delete(buffer, ls, le);
+                    begin_insert(state, buffer, ls);
+                    set_message(state, "-- INSERT --");
+                }
+            } else {
+                if (character == 'w') {
+                    doc_set_cursor(buffer, cursor);
+                    move_word(buffer, 1);
+                    end_pos = doc_cursor(buffer);
+                    doc_set_cursor(buffer, cursor);
+                } else if (character == '$') {
+                    end_pos = line_end(buffer, cursor);
+                } else {
+                    size_t ls = line_start(buffer, cursor);
+                    end_pos = cursor;
+                    cursor = ls;
+                }
+                if (end_pos > cursor) {
+                    size_t span = end_pos - cursor;
+                    state->yank_length = span < VI_REGISTER_CAPACITY ? span : VI_REGISTER_CAPACITY;
+                    memcpy(state->yank, buffer->data + cursor, state->yank_length);
+                    state->yank_linewise = false;
+                    if (op == 'd' || op == 'c') {
+                        doc_delete(buffer, cursor, end_pos);
+                        clamp_cursor(buffer);
+                    }
+                    if (op == 'c') {
+                        begin_insert(state, buffer, doc_cursor(buffer));
+                        set_message(state, "-- INSERT --");
+                    } else if (op == 'd') {
+                        snapshot_save(state, buffer);
+                        set_message(state, "Deleted");
+                    } else {
+                        set_message(state, "Yanked");
+                    }
+                }
+            }
+            state->count = 0;
+            return true;
+        }
         state->count = 0;
         set_message(state, "Operator cancelled");
         return true;
@@ -740,6 +934,20 @@ static bool handle_normal_key(vi_state *state, vi_buffer *buffer, const ude_even
         break;
     }
 
+    if (key == 18 || character == 0x12 ||
+        ((event->data.key.modifiers & UDE_MODIFIER_CONTROL) != 0U &&
+         (character == 'r' || character == 'R' || key == 'r' || key == 'R'))) {
+        if (state->undo_index + 1 < state->undo_count) {
+            state->undo_index++;
+            snapshot_restore(state, buffer, state->undo_index);
+            set_message(state, "Redo");
+        } else {
+            set_message(state, "Already at newest change");
+        }
+        state->count = 0;
+        return true;
+    }
+
     if (character == 'h') {
         doc_set_cursor(buffer, cursor > (size_t)count ? cursor - (size_t)count : 0);
     } else if (character == 'l') {
@@ -759,6 +967,17 @@ static bool handle_normal_key(vi_state *state, vi_buffer *buffer, const ude_even
     } else if (character == 'b') {
         for (int step = 0; step < count; step++)
             move_word(buffer, -1);
+    } else if (character == 'e') {
+        for (int step = 0; step < count; step++)
+            doc_set_cursor(buffer, word_end_forward(buffer, doc_cursor(buffer)));
+        clamp_cursor(buffer);
+    } else if (character == '^') {
+        doc_set_cursor(buffer, first_non_blank(buffer, cursor));
+    } else if (character == 'G') {
+        jump_to_line(buffer, state->count > 0 ? state->count : 0);
+        set_message(state, "Moved to line");
+    } else if (character == '%') {
+        jump_matching_bracket(buffer);
     } else if (character == '$') {
         doc_set_cursor(buffer, line_end(buffer, cursor));
         clamp_cursor(buffer);
@@ -766,11 +985,19 @@ static bool handle_normal_key(vi_state *state, vi_buffer *buffer, const ude_even
         begin_insert(state, buffer, cursor);
         set_message(state, "-- INSERT --");
         return true;
+    } else if (character == 'I') {
+        begin_insert(state, buffer, first_non_blank(buffer, cursor));
+        set_message(state, "-- INSERT --");
+        return true;
     } else if (character == 'a') {
         size_t position = cursor;
         if (position < doc_length(buffer) && buffer->data[position] != '\n')
             position++;
         begin_insert(state, buffer, position);
+        set_message(state, "-- INSERT --");
+        return true;
+    } else if (character == 'A') {
+        begin_insert(state, buffer, line_end(buffer, cursor));
         set_message(state, "-- INSERT --");
         return true;
     } else if (character == 'o') {
@@ -781,10 +1008,23 @@ static bool handle_normal_key(vi_state *state, vi_buffer *buffer, const ude_even
         state->insert_changed = false;
         set_message(state, "-- INSERT --");
         return true;
+    } else if (character == 'O') {
+        size_t ls = line_start(buffer, cursor);
+        ensure_initial_snapshot(state, buffer);
+        doc_insert(buffer, ls, "\n", 1);
+        begin_insert(state, buffer, ls);
+        state->insert_changed = false;
+        set_message(state, "-- INSERT --");
+        return true;
     } else if (character == 'v') {
         state->mode = VI_MODE_VISUAL;
         state->visual_anchor = cursor;
         set_message(state, "-- VISUAL --");
+    } else if (character == 'V') {
+        state->mode = VI_MODE_VISUAL;
+        state->visual_anchor = line_start(buffer, cursor);
+        doc_set_cursor(buffer, line_end(buffer, cursor));
+        set_message(state, "-- VISUAL LINE --");
     } else if (character == ':') {
         state->mode = VI_MODE_COMMAND;
         state->search_prompt = false;
@@ -793,20 +1033,113 @@ static bool handle_normal_key(vi_state *state, vi_buffer *buffer, const ude_even
         set_message(state, ":");
     } else if (character == '/') {
         start_search(state);
+    } else if (character == '*') {
+        size_t ws = cursor;
+        size_t we = cursor;
+        size_t len = doc_length(buffer);
+        while (ws > 0 && buffer->data[ws - 1] != ' ' && buffer->data[ws - 1] != '\n' &&
+               buffer->data[ws - 1] != '\t')
+            ws--;
+        while (we < len && buffer->data[we] != ' ' && buffer->data[we] != '\n' &&
+               buffer->data[we] != '\t')
+            we++;
+        if (we > ws) {
+            size_t qlen = (we - ws < VI_SEARCH_CAPACITY - 1) ? (we - ws) : (VI_SEARCH_CAPACITY - 1);
+            memcpy(state->last_search, buffer->data + ws, qlen);
+            state->last_search[qlen] = '\0';
+            if (!search_from(state, buffer, state->last_search, true))
+                set_message(state, "Pattern not found");
+            else
+                set_message(state, "Next match");
+        }
     } else if (character == 'x') {
         ensure_initial_snapshot(state, buffer);
         delete_characters(state, buffer, count);
         snapshot_save(state, buffer);
         set_message(state, "Deleted character(s)");
-    } else if (character == 'd') {
-        state->pending[0] = 'd';
-        state->pending_length = 1;
-    } else if (character == 'y') {
-        state->pending[0] = 'y';
-        state->pending_length = 1;
-    } else if (character == 'p') {
+    } else if (character == 'X') {
         ensure_initial_snapshot(state, buffer);
-        paste_register(state, buffer, count);
+        if (cursor > line_start(buffer, cursor)) {
+            doc_delete(buffer, cursor - 1, cursor);
+            doc_set_cursor(buffer, cursor - 1);
+            snapshot_save(state, buffer);
+            set_message(state, "Deleted char before");
+        }
+    } else if (character == 'D' || character == 'C') {
+        size_t le = line_end(buffer, cursor);
+        ensure_initial_snapshot(state, buffer);
+        if (le > cursor) {
+            size_t span = le - cursor;
+            state->yank_length = span < VI_REGISTER_CAPACITY ? span : VI_REGISTER_CAPACITY;
+            memcpy(state->yank, buffer->data + cursor, state->yank_length);
+            state->yank_linewise = false;
+            doc_delete(buffer, cursor, le);
+            clamp_cursor(buffer);
+        }
+        if (character == 'C') {
+            begin_insert(state, buffer, doc_cursor(buffer));
+            set_message(state, "-- INSERT --");
+            state->count = 0;
+            return true;
+        }
+        snapshot_save(state, buffer);
+        set_message(state, "Deleted to EOL");
+    } else if (character == 's') {
+        ensure_initial_snapshot(state, buffer);
+        delete_characters(state, buffer, 1);
+        begin_insert(state, buffer, doc_cursor(buffer));
+        set_message(state, "-- INSERT --");
+        state->count = 0;
+        return true;
+    } else if (character == 'S') {
+        size_t ls = line_start(buffer, cursor);
+        size_t le = line_end(buffer, cursor);
+        ensure_initial_snapshot(state, buffer);
+        if (le > ls)
+            doc_delete(buffer, ls, le);
+        begin_insert(state, buffer, ls);
+        set_message(state, "-- INSERT --");
+        state->count = 0;
+        return true;
+    } else if (character == '~') {
+        ensure_initial_snapshot(state, buffer);
+        for (int step = 0; step < count && doc_cursor(buffer) < doc_length(buffer); step++) {
+            size_t c = doc_cursor(buffer);
+            char ch = buffer->data[c];
+            if (ch == '\n')
+                break;
+            if (ch >= 'a' && ch <= 'z')
+                buffer->data[c] = (char)(ch - ('a' - 'A'));
+            else if (ch >= 'A' && ch <= 'Z')
+                buffer->data[c] = (char)(ch + ('a' - 'A'));
+            doc_set_cursor(buffer, c + 1);
+        }
+        clamp_cursor(buffer);
+        if (buffer->modified != NULL)
+            *buffer->modified = true;
+        snapshot_save(state, buffer);
+    } else if (character == 'J') {
+        size_t le = line_end(buffer, cursor);
+        if (le < doc_length(buffer)) {
+            size_t next_start = le + 1;
+            size_t ws_end = next_start;
+            ensure_initial_snapshot(state, buffer);
+            while (ws_end < doc_length(buffer) &&
+                   (buffer->data[ws_end] == ' ' || buffer->data[ws_end] == '\t'))
+                ws_end++;
+            doc_delete(buffer, le, ws_end);
+            doc_insert(buffer, le, " ", 1);
+            doc_set_cursor(buffer, le);
+            snapshot_save(state, buffer);
+            set_message(state, "Joined lines");
+        }
+    } else if (character == 'd' || character == 'y' || character == 'c' ||
+               character == 'g' || character == 'r' || character == '>' || character == '<') {
+        state->pending[0] = character;
+        state->pending_length = 1;
+    } else if (character == 'p' || character == 'P') {
+        ensure_initial_snapshot(state, buffer);
+        paste_register(state, buffer, count, character == 'P');
         snapshot_save(state, buffer);
         set_message(state, "Pasted");
     } else if (character == 'u') {
@@ -816,14 +1149,6 @@ static bool handle_normal_key(vi_state *state, vi_buffer *buffer, const ude_even
             set_message(state, "Undo");
         } else {
             set_message(state, "Already at oldest change");
-        }
-    } else if (key == 18 || character == 0x12) {
-        if (state->undo_index + 1 < state->undo_count) {
-            state->undo_index++;
-            snapshot_restore(state, buffer, state->undo_index);
-            set_message(state, "Redo");
-        } else {
-            set_message(state, "Already at newest change");
         }
     } else if (character == 'n') {
         if (state->last_search[0] == '\0' || !search_from(state, buffer, state->last_search, true))
@@ -914,7 +1239,7 @@ void vi_render_status(const vi_state *state, char *buffer, size_t capacity)
     else if (state->mode == VI_MODE_COMMAND)
         snprintf(buffer, capacity, ":%s", state->command);
     else
-        snprintf(buffer, capacity, "-- %s --%s%s", vi_mode_name(state->mode),
+        snprintf(buffer, capacity, "-- VIM %s --%s%s", vi_mode_name(state->mode),
                  state->message[0] != '\0' ? "  " : "", state->message);
 }
 

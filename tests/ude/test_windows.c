@@ -10,6 +10,7 @@
 #include "ude/UTerminal.h"
 #include "ude/ude_theme.h"
 #include "ude/ude_wm.h"
+#include "ude/vi_mode.h"
 
 #include "test_harness.h"
 
@@ -202,6 +203,72 @@ static void test_file_manager_window_create_directory(void)
     remove_test_directory(base_path);
 }
 
+static void test_vim_keybindings(void)
+{
+    static char data[256];
+    size_t len = 0;
+    size_t cursor = 0;
+    bool modified = false;
+    vi_buffer buf = {data, sizeof(data), &len, &cursor, &modified};
+    vi_state st;
+    char status[128];
+
+    snprintf(data, sizeof(data), "  hello world\nfoo (bar)\nbaz");
+    len = strlen(data);
+    vi_init(&st, true);
+
+    vi_render_status(&st, status, sizeof(status));
+    UDE_CHECK(strstr(status, "VIM NORMAL") != NULL);
+
+    /* ^ jumps to first non-blank ('h' at index 2), e jumps to 'o' (index 6) */
+    UDE_CHECK(vi_test_handle_text(&st, &buf, "^", NULL, NULL));
+    UDE_CHECK_EQUAL_INT(2, (long)cursor);
+    UDE_CHECK(vi_test_handle_text(&st, &buf, "e", NULL, NULL));
+    UDE_CHECK_EQUAL_INT(6, (long)cursor);
+
+    /* G jumps to last line, gg jumps back to line 1 */
+    UDE_CHECK(vi_test_handle_text(&st, &buf, "G", NULL, NULL));
+    UDE_CHECK(cursor >= 24);
+    UDE_CHECK(vi_test_handle_text(&st, &buf, "gg", NULL, NULL));
+    UDE_CHECK_EQUAL_INT(0, (long)cursor);
+
+    /* >> indents line 1 by 4 spaces, << dedents it back */
+    UDE_CHECK(vi_test_handle_text(&st, &buf, ">>", NULL, NULL));
+    UDE_CHECK(strncmp(data, "      hello", 11) == 0);
+    UDE_CHECK(vi_test_handle_text(&st, &buf, "<<", NULL, NULL));
+    UDE_CHECK(strncmp(data, "  hello", 7) == 0);
+
+    /* ~ toggles case, r replaces char */
+    UDE_CHECK(vi_test_handle_text(&st, &buf, "^~", NULL, NULL));
+    UDE_CHECK(data[2] == 'H');
+    cursor = 2;
+    UDE_CHECK(vi_test_handle_text(&st, &buf, "rh", NULL, NULL));
+    UDE_CHECK(data[2] == 'h');
+
+    /* % jumps to matching parenthesis on line 2 */
+    UDE_CHECK(vi_test_handle_text(&st, &buf, ":2\n", NULL, NULL));
+    cursor = (size_t)(strchr(data, '(') - data);
+    UDE_CHECK(vi_test_handle_text(&st, &buf, "%", NULL, NULL));
+    UDE_CHECK(data[cursor] == ')');
+
+    /* dw deletes word, u undoes, Ctrl+r redoes */
+    cursor = 2;
+    UDE_CHECK(vi_test_handle_text(&st, &buf, "dw", NULL, NULL));
+    UDE_CHECK(strncmp(data + 2, "world", 5) == 0);
+    UDE_CHECK(vi_test_handle_text(&st, &buf, "u", NULL, NULL));
+    UDE_CHECK(strncmp(data + 2, "hello", 5) == 0);
+    {
+        ude_event redo_ev = ude_event_make_key(UDE_EVENT_KEY_DOWN, 'r', 'r',
+                                               UDE_MODIFIER_CONTROL);
+        UDE_CHECK(vi_handle_key(&st, &buf, &redo_ev, NULL, NULL));
+        UDE_CHECK(strncmp(data + 2, "world", 5) == 0);
+    }
+
+    /* J joins line 1 and line 2 */
+    UDE_CHECK(vi_test_handle_text(&st, &buf, "ggJ", NULL, NULL));
+    UDE_CHECK(strstr(data, "world foo") != NULL);
+}
+
 void ude_test_windows(void)
 {
     test_terminal_window_lifecycle();
@@ -209,4 +276,5 @@ void ude_test_windows(void)
     test_terminal_window_draws();
     test_file_manager_window_navigation();
     test_file_manager_window_create_directory();
+    test_vim_keybindings();
 }

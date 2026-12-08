@@ -26,7 +26,7 @@ typedef enum editor_button_id {
 } editor_button_id;
 
 static const char *editor_button_labels[EDITOR_BTN_COUNT] = {
-    "New", "Open", "Save", "Copy", "Paste", "Clear", "Vi"
+    "New", "Open", "Save", "Copy", "Paste", "Clear", "Vim"
 };
 
 #define EDITOR_CONTEXT_ITEMS 5
@@ -162,7 +162,7 @@ editor_button_rect(ude_rect content_area, int button_index, const char *label)
     int cursor_x = content_area.x + 4;
     for (int i = 0; i < button_index; i++) {
         const char *prev_label =
-            (i == EDITOR_BTN_VI) ? "Vi On" : editor_button_labels[i];
+            (i == EDITOR_BTN_VI) ? "Vim On" : editor_button_labels[i];
         cursor_x += ude_font_text_width(prev_label, 1) + 14 + 4;
     }
     return ude_rect_make(cursor_x, content_area.y + 24,
@@ -464,7 +464,7 @@ static void editor_draw(ude_window *window, ude_framebuffer *framebuffer, ude_re
     for (int i = 0; i < EDITOR_BTN_COUNT; i++) {
         const char *label = editor_button_labels[i];
         if (i == EDITOR_BTN_VI)
-            label = ed->vi.enabled ? "Vi On" : "Vi Off";
+            label = ed->vi.enabled ? "Vim On" : "Vim Off";
         ude_rect btn = editor_button_rect(content_area, i, label);
         ude_fb_fill_rect(framebuffer, btn,
                          i == EDITOR_BTN_VI && ed->vi.enabled ? (ude_color){42, 116, 176}
@@ -770,7 +770,7 @@ static bool editor_event(ude_window *window, const ude_event *event, void *conte
                 } else if (i == EDITOR_BTN_VI) {
                     vi_set_enabled(&ed->vi, !ed->vi.enabled);
                     snprintf(ed->status, sizeof(ed->status), "%s mode",
-                             ed->vi.enabled ? "Vi" : "Conventional");
+                             ed->vi.enabled ? "Vim" : "Conventional");
                 }
                 return true;
             }
@@ -832,7 +832,7 @@ static bool editor_event(ude_window *window, const ude_event *event, void *conte
         (event->data.key.character == 'v' || event->data.key.character == 'V')) {
         vi_set_enabled(&ed->vi, !ed->vi.enabled);
         snprintf(ed->status, sizeof(ed->status), "%s mode",
-                 ed->vi.enabled ? "Vi" : "Conventional");
+                 ed->vi.enabled ? "Vim" : "Conventional");
         return true;
     }
 
