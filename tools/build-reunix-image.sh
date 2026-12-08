@@ -22,8 +22,15 @@ cmake --build "${ROOT_DIR}/build" --parallel
 mkdir -p "${OUT_DIR}"
 cp "${BASE_IMG}" "${OUT_IMG}"
 
-# Install C11-modernized ReUnix V7/x86 kernel.
+# Install C11-modernized ReUnix V7/x86 kernel and auto-booting /boot loader.
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/unix" /unix 0755
+BOOT_SRC="${ROOT_DIR}/reunix-materials/extracted/v7x86-source/source-tree/boot"
+if [ -f "${BOOT_SRC}" ]; then
+    cp "${BOOT_SRC}" "${OUT_DIR}/boot"
+    # Replace getchar()'s int 0x16 wait at 0x31 with mov $0x000a,%ax; ret for hands-free boot.
+    printf '\xb8\x0a\x00\xc3' | dd of="${OUT_DIR}/boot" bs=1 seek=49 conv=notrunc 2>/dev/null
+    "${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/boot" /boot 0444
+fi
 
 # Create character device nodes for framebuffer, mouse, and keyboard.
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/fb0 020666 8 0

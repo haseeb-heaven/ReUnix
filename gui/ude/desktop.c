@@ -76,7 +76,7 @@ static const ude_menu_spec ude_top_menus[UDE_MENU_COUNT] = {
         "Help",
         2,
         {
-            {"About ReUnix V7", UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO},
+            {"About ReUnix", UDE_DESKTOP_ACTION_OPEN_SYSTEM_INFO},
             {"Exit to V7 Shell", UDE_DESKTOP_ACTION_EXIT},
         },
     },
@@ -761,7 +761,7 @@ draw_login_overlay(const ude_desktop *desktop, ude_framebuffer *framebuffer, con
         ude_fb_draw_outline(framebuffer, card, 2, theme->accent);
         ude_fb_fill_rect(framebuffer, title_bar, theme->title_background);
         ude_fb_draw_text(framebuffer, title_bar.x + 12, title_bar.y + 9,
-                         "Sign In to ReUnix V7/x86 (default: root/root)",
+                         "Sign In to ReUnix",
                          theme->title_text, 1, title_bar);
 
         ude_fb_draw_text(framebuffer, user_box.x, user_box.y - 16, "Username:",
@@ -836,7 +836,7 @@ draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
     {
         char status_text[80];
         int status_w;
-        snprintf(status_text, sizeof(status_text), "%s  V7/x86  %s",
+        snprintf(status_text, sizeof(status_text), "%s  ReUnix  %s",
                  desktop->active_username[0] != '\0' ? desktop->active_username : "root",
                  desktop->clock_text);
         status_w = ude_font_text_width(status_text, 1);

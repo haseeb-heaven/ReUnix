@@ -294,8 +294,8 @@ run_boot_splash(int fb_fd, int kbd_fd, ude_framebuffer *framebuffer)
         ude_fb_fill_rect(framebuffer, ude_rect_make(cx - 12, cy + 6, 24, 6),
                          (ude_color){0x22, 0xc5, 0x5e});
 
-        ude_fb_draw_text(framebuffer, cx - 104, cy + 32,
-                         "ReUnix - Research Unix V7 / IA-32",
+        ude_fb_draw_text(framebuffer, cx - 20, cy + 32,
+                         "ReUnix",
                          (ude_color){236, 242, 250}, 1,
                          ude_rect_make(0, 0, framebuffer->width, framebuffer->height));
 
@@ -308,8 +308,8 @@ run_boot_splash(int fb_fd, int kbd_fd, ude_framebuffer *framebuffer)
                              (ude_color){56, 189, 248});
         }
 
-        ude_fb_draw_text(framebuffer, cx - 160, bar_y + 34,
-                         "Press any key for Research Unix V7 recovery shell...",
+        ude_fb_draw_text(framebuffer, cx - 108, bar_y + 34,
+                         "Press any key for recovery shell...",
                          (ude_color){148, 163, 184}, 1,
                          ude_rect_make(0, 0, framebuffer->width, framebuffer->height));
 

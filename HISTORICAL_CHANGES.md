@@ -44,3 +44,9 @@ For every changed historical file, record:
   - Added `reunix_kbd_is_active()` / `KBD_STAT_AUX` check in `os/kernel/dev/sc.c:scrint()` so `/dev/kbd` receives raw key events only when opened by UDE; normal V7 console behavior is 100% preserved when `/dev/kbd` is closed.
 - Classification: new drivers + isolated 12-line input hook in `os/kernel/dev/sc.c:scrint()` + IRQ 12 IPL mask bits in `os/kernel/conf/mch.S`.
 - Tests and regression results: Built `build-x86/unix`, created `/dev/fb0`, `/dev/mouse`, `/dev/kbd` in `build-x86/reunix-0.0.2-x86.img`, booted in QEMU cleanly (`mem = 14016512`, `REUNIX_FB_OK 1280x720x32`), and verified 1:1 PS/2 mouse movement and UDE login/shell end-to-end.
+
+## Hands-free `/boot` auto-boot (`tools/build-reunix-image.sh`)
+
+- Upstream source: `reunix-materials/extracted/v7x86-source/source-tree/boot` (kept untouched).
+- Downstream image artifact: `build-x86/boot` installed as `/boot` in `build-x86/reunix-0.0.2-x86.img`.
+- Change: Replaced `getchar()`'s blocking `int $0x16` wait (`30 e4 cd 16`) at offset `0x31` with `mov $0x000a, %ax; ret` (`b8 0a 00 c3`) so `/boot` automatically loads default `hd(0,0)unix` without pausing for Enter.
