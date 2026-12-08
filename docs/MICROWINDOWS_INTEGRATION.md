@@ -3,7 +3,7 @@
 - Upstream: https://github.com/ghaerr/microwindows
 - Pinned revision: `77c9a3559098ab9516b1dd84b3307147e94e0486`
 - Local audit copy: `reunix-materials/third_party/microwindows` (materials kit, not shipped)
-- Licence: see upstream `LICENSE` (MPL-2.0 at this revision)
+- Licence: MPL 1.1 (upstream `LICENSE`), with GPL 2.0 as the stated alternative
 - Language: C
 
 ## Inspected layout
