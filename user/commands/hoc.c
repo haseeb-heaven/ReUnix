@@ -10,6 +10,7 @@
 static const char *hoc_input;
 static size_t hoc_position;
 static int hoc_error;
+static int hoc_execute = 1;
 static double hoc_variables[26];
 
 static void hoc_skip_space(void)
@@ -35,6 +36,7 @@ static int hoc_take(int expected)
 }
 
 static double hoc_expression(void);
+static void hoc_statement(void);
 
 static double hoc_number(void)
 {
@@ -121,8 +123,13 @@ static double hoc_primary(void)
         name[length] = '\0';
         if (length == 1) {
             int index = name[0] - 'a';
-            if (hoc_take('=')) {
-                hoc_variables[index] = hoc_expression();
+            if (hoc_input[hoc_position] == '=' && hoc_input[hoc_position + 1] != '=') {
+                double value;
+                hoc_position++;
+                value = hoc_expression();
+                if (hoc_execute) {
+                    hoc_variables[index] = value;
+                }
             }
             return hoc_variables[index];
         }
@@ -187,7 +194,7 @@ static double hoc_term(void)
     }
 }
 
-static double hoc_expression(void)
+static double hoc_sum(void)
 {
     double value = hoc_term();
     for (;;) {
@@ -199,6 +206,73 @@ static double hoc_expression(void)
             return value;
         }
     }
+}
+
+static double hoc_compare(void)
+{
+    double value = hoc_sum();
+    for (;;) {
+        int ch = hoc_peek();
+        if (ch == '=') {
+            hoc_position++;
+            if (hoc_take('=')) {
+                value = (value == hoc_sum()) ? 1.0 : 0.0;
+            } else {
+                hoc_error = 1;
+                return value;
+            }
+        } else if (ch == '!') {
+            hoc_position++;
+            if (hoc_take('=')) {
+                value = (value != hoc_sum()) ? 1.0 : 0.0;
+            } else {
+                hoc_error = 1;
+                return value;
+            }
+        } else if (ch == '<') {
+            hoc_position++;
+            value = hoc_take('=') ? ((value <= hoc_sum()) ? 1.0 : 0.0)
+                                  : ((value < hoc_sum()) ? 1.0 : 0.0);
+        } else if (ch == '>') {
+            hoc_position++;
+            value = hoc_take('=') ? ((value >= hoc_sum()) ? 1.0 : 0.0)
+                                  : ((value > hoc_sum()) ? 1.0 : 0.0);
+        } else {
+            return value;
+        }
+    }
+}
+
+static double hoc_and(void)
+{
+    double value = hoc_compare();
+    while (hoc_peek() == '&') {
+        double rhs;
+        hoc_position++;
+        if (!hoc_take('&')) {
+            hoc_error = 1;
+            break;
+        }
+        rhs = hoc_compare();
+        value = (value != 0.0 && rhs != 0.0) ? 1.0 : 0.0;
+    }
+    return value;
+}
+
+static double hoc_expression(void)
+{
+    double value = hoc_and();
+    while (hoc_peek() == '|') {
+        double rhs;
+        hoc_position++;
+        if (!hoc_take('|')) {
+            hoc_error = 1;
+            break;
+        }
+        rhs = hoc_and();
+        value = (value != 0.0 || rhs != 0.0) ? 1.0 : 0.0;
+    }
+    return value;
 }
 
 static void hoc_print(double value)
@@ -248,6 +322,44 @@ static int hoc_is_assignment(void)
     return hoc_input[position] == '=';
 }
 
+static int hoc_word(const char *word)
+{
+    size_t length = strlen(word);
+    char next;
+
+    if (strncmp(hoc_input + hoc_position, word, length) != 0) {
+        return 0;
+    }
+    next = hoc_input[hoc_position + length];
+    if (next >= 'a' && next <= 'z') {
+        return 0;
+    }
+    hoc_position += length;
+    return 1;
+}
+
+static double hoc_condition(void)
+{
+    double value;
+
+    if (!hoc_take('(')) {
+        hoc_error = 1;
+    }
+    value = hoc_expression();
+    if (!hoc_take(')')) {
+        hoc_error = 1;
+    }
+    return value;
+}
+
+static void hoc_block(void)
+{
+    while (!hoc_error && hoc_peek() != '}' && hoc_peek() != '\0') {
+        hoc_statement();
+    }
+    (void)hoc_take('}');
+}
+
 static void hoc_statement(void)
 {
     hoc_skip_space();
@@ -257,14 +369,60 @@ static void hoc_statement(void)
         }
         return;
     }
-    if (strncmp(hoc_input + hoc_position, "print", 5) == 0) {
-        hoc_position += 5;
-        hoc_print(hoc_expression());
+    if (hoc_take('{')) {
+        hoc_block();
+        return;
+    }
+    if (hoc_word("if")) {
+        int condition = hoc_condition() != 0.0;
+        int saved = hoc_execute;
+
+        if (!condition) {
+            hoc_execute = 0;
+        }
+        hoc_statement();
+        hoc_execute = saved;
+        hoc_skip_space();
+        if (hoc_word("else")) {
+            if (condition) {
+                hoc_execute = 0;
+            }
+            hoc_statement();
+            hoc_execute = saved;
+        }
+        return;
+    }
+    if (hoc_word("while")) {
+        size_t start = hoc_position;
+
+        for (;;) {
+            double condition;
+            hoc_position = start;
+            condition = hoc_condition();
+            if (hoc_error) {
+                break;
+            }
+            if (!hoc_execute || condition == 0.0) {
+                int saved = hoc_execute;
+                hoc_execute = 0;
+                hoc_statement();
+                hoc_execute = saved;
+                break;
+            }
+            hoc_statement();
+        }
+        return;
+    }
+    if (hoc_word("print")) {
+        double value = hoc_expression();
+        if (hoc_execute) {
+            hoc_print(value);
+        }
     } else {
         int assignment = hoc_is_assignment();
         double value = hoc_expression();
 
-        if (!assignment) {
+        if (!assignment && hoc_execute) {
             hoc_print(value);
         }
     }

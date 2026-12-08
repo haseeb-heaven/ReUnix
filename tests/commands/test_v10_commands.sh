@@ -92,6 +92,11 @@ mkdir -p "${TMP_DIR}/mkfull"
 [ "$(printf '10/4\n' | "${BIN_DIR}/hoc")" = "2.5" ]
 [ "$(printf 'sqrt(16)\n' | "${BIN_DIR}/hoc")" = "4" ]
 [ "$(printf 'print 1+2\n' | "${BIN_DIR}/hoc")" = "3" ]
+[ "$(printf 'if (1) 2+2\n' | "${BIN_DIR}/hoc")" = "4" ]
+[ "$(printf 'if (0) 2+2 else 3+3\n' | "${BIN_DIR}/hoc")" = "6" ]
+[ "$(printf 'i=0; while (i<3) { i=i+1; print i }\n' | "${BIN_DIR}/hoc" | tr '\n' ',')" = "1,2,3," ]
+[ "$(printf '1<2\n2==3\n' | "${BIN_DIR}/hoc" | tr '\n' ',')" = "1,0," ]
+[ "$(printf 'if (0) print 9; print 8\n' | "${BIN_DIR}/hoc")" = "8" ]
 
 # 4. cut & paste
 printf "a:b:c\n1:2:3\n" | "${BIN_DIR}/cut" -d: -f1,3 > "${TMP_DIR}/cut.out"

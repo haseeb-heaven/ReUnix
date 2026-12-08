@@ -32,12 +32,12 @@ All 17 commands named in issue #55 are implemented, plus `fmt`, `cpio`, `compres
 | `id` | `-u -g -U -G -l`, passwd/group name lookup |
 | `groups` | Primary gid plus `/etc/group` memberships |
 | `vmstat` | `/dev/fb0` CPU, memory, swap and process statistics |
-| `renice` | Uses the ReUnix `setprio` kernel syscall |
+| `renice` | Uses the ReUnix `setprio` kernel syscall; the guest test reads the changed nice value back from the kernel process table |
 | `ps` | `/dev/fb0` process table: PID, PPID, user, state, priority, nice, CPU weight, name |
 | `cpio` | Portable `070707` ASCII header (`-o`, `-i`, `-t`, `-v`) |
 | `compress` | 12-bit LZW `.Z` (`0x1f 0x9d`) compress/decompress |
 | `tput` | Termcap capability lookup on top of `libtermlib` |
-| `hoc` | Calculator subset: arithmetic, `^`, variables and assignment, `sqrt`/`abs`/`int`/`floor`, `print`; control flow deferred |
+| `hoc` | Calculator: arithmetic, `^`, variables and assignment, `sqrt`/`abs`/`int`/`floor`, `print`, comparisons and `&&`/`||`, `if`/`else`, `while` and `{ }` blocks |
 | `mk` | Build tool: mkfile targets, prerequisites, tab recipes, `$VAR`/`${VAR}` macros, mtime rebuild checks, `-n` and `-f` |
 
 ## Libraries (`userland/v10/`)
@@ -74,13 +74,13 @@ tests for the ported commands, and QEMU runs inside ReUnix.
 
 | Component | Assessment | Status |
 |---|---|---|
-| `lex`, `yacc`, `lint` | V7 versions already exist in `utils/`; V10 comparison not done | Deferred |
+| `lex`, `yacc`, `lint` | V7 versions already exist in `utils/`; V10 comparison is documented above, V10 code not integrated | Deferred |
 | `u9fs` | Needs a Plan 9 file-service protocol and networking | Deferred |
 | V10 `ipc/` | Uses V10 kernel IPC services (messages, semaphores, shared memory) absent from V7 | Deferred |
 | V10 `netfs/` | Remote filesystem over the V10 networking stack; ReUnix V7 has no network stack | Deferred |
 
 ## Verification
 
-- **Host CTest**: `tests/commands/test_v10_commands.sh` (`v10-userland-commands`) verifies the utilities, pipes, exit codes and error cases; the full suite passes 26/26.
+- **Host CTest**: `tests/commands/test_v10_commands.sh` (`v10-userland-commands`) verifies the utilities, pipes, exit codes and error cases; the full suite passes 29/29.
 - **IA-32 V7 image**: commands are compiled by `tools/build-ude.sh` and installed on partition `e` (`/usr/bin`) by `tools/build-reunix-image.sh`, then exercised in QEMU through a serial shell.
 - **OpenQodex**: local agent review of the change passes with no findings.
