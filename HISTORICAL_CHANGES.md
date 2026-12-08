@@ -97,3 +97,9 @@ For every changed historical file, record:
 - Upstream: V7 `link()`.
 - Change: a non-root caller may only create a hard link to a file it owns. Root and the owner keep the historical behavior; directory links still require superuser.
 - Tests: QEMU guest binary: uid 5 linking `/bin/sh` returns `EPERM`, uid 5 linking its own file succeeds, root linking `/bin/sh` succeeds.
+
+## Sticky-directory semantics in `unlink` (`os/kernel/sys/sys4.c`) — issue #54 phase 2/3
+
+- Upstream: V7 `unlink()` treated the `ISVTX` bit as a text-segment hint only.
+- Change: in a directory with the sticky bit set, an entry may be removed only by root, the file owner or the directory owner. Non-sticky directories keep the historical behavior.
+- Tests: QEMU guest binary with `setuid` children: uid 6 gets `EPERM` in a 1777 directory, the file owner succeeds, and uid 6 still removes the file from a non-sticky 777 directory.

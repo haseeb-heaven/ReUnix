@@ -396,6 +396,13 @@ void unlink(void)
 		u.u_error = EPERM;
 		goto out;
 	}
+	/* ReUnix: sticky directories (e.g. /tmp) let only the file owner, the
+	 * directory owner or root remove an entry (#54). */
+	if ((pp->i_mode&ISVTX) && u.u_uid != 0 &&
+	    u.u_uid != ip->i_uid && u.u_uid != pp->i_uid) {
+		u.u_error = EPERM;
+		goto out;
+	}
 	if (reunix_protected_entry(pp, ip) || reunix_inode_protected(ip) ||
 	    reunix_parent_is(pp, RP_BIN) || reunix_parent_is(pp, RP_DEV) ||
 	    reunix_parent_is(pp, RP_BOOT) ||
