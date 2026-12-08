@@ -107,7 +107,7 @@ cmake -S . -B build
 cmake --build build --parallel
 make run-x86
 # Or run QEMU directly:
-qemu-system-i386 -M pc -m 32M -drive file=build-x86/reunix-0.0.2-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -full-screen -serial stdio
+qemu-system-i386 -M pc -m 32M -drive file=build-x86/reunix-0.0.3-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -full-screen -serial stdio
 ```
 
 ## End-to-end roadmap

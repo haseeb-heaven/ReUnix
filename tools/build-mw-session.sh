@@ -52,12 +52,16 @@ EOF
 fi
 
 MW_CFLAGS="-I$ROOT/os/user/include -I$ROOT/gui/mw/v7compat -I$ROOT/gui/mw/include \
--I$ROOT/include -include $ROOT/gui/mw/v7compat/v7compat_prelude.h"
+-I$ROOT/include -DHAVE_MMAP=0 -DHAVE_SELECT=0 -DHAVE_SIGNAL=0 \
+-include $ROOT/gui/mw/v7compat/v7compat_prelude.h"
 
-# Rebuild the Microwindows libraries for the V7 target.  A clean build is
-# required because the object tree is shared between configurations.
-make -C "$MWDIR/src" CONFIG="$CONFIG" EXTRAFLAGS="$MW_CFLAGS" clean >/dev/null
-make -C "$MWDIR/src" CONFIG="$CONFIG" EXTRAFLAGS="$MW_CFLAGS" -j4
+# Rebuild the Microwindows libraries for the V7 target.  The object tree is
+# shared between configurations and Microwindows' own clean keeps stale host
+# objects, so remove the build products outright.
+if [ "${MW_SKIP_LIBS:-0}" != 1 ]; then
+    rm -rf "$MWDIR/src/obj" "$MWDIR/src/lib" "$MWDIR/src/bin"
+    make -C "$MWDIR/src" CONFIG="$CONFIG" EXTRAFLAGS="$MW_CFLAGS" -j4
+fi
 
 CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding \
 -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc \
@@ -81,7 +85,6 @@ os/user/v7_libc.c
 gui/mw/v7compat.c
 gui/mw/mw_v7host.c
 gui/mw/mw_session.c
-reunix-materials/third_party/microwindows/src/demos/mwin/mwtest.c
 "
 
 for src in ${AS_SRCS}; do
@@ -96,7 +99,6 @@ done
 
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/mwsession.elf" \
     "$OBJ"/*.o \
-    --start-group "$MWDIR/src/lib/libmwin.a" "$MWDIR/src/lib/libnano-X.a" \
-    "$MWDIR/src/lib/libmwimages.a" --end-group
+    --start-group "$MWDIR/src/lib/libnano-X.a" --end-group
 "$ELF2AOUT" --magic 0407 "$OUT/mwsession.elf" "$OUT/mwsession"
 ls -la "$OUT/mwsession"

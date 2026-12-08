@@ -39,7 +39,7 @@ X11LIBLOCATION           = /usr/X11/lib
 X11HDRLOCATION           = /usr/X11/include
 EXTENGINELIBS            +=
 
-WINEXTRA                 = Y
+WINEXTRA                 = N
 WINEXTRA_INCLUDE         = $(MW_DIR_SRC)/contrib/winextra
 
 ####################################################################
@@ -47,7 +47,7 @@ WINEXTRA_INCLUDE         = $(MW_DIR_SRC)/contrib/winextra
 # Libraries to build: microwin, nano-X, nxlib, engine
 #
 ####################################################################
-MICROWIN                 = Y
+MICROWIN                 = N
 NANOX                    = Y
 NUKLEARUI                     = N
 NX11                     = N

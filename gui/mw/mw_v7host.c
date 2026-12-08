@@ -1,10 +1,10 @@
 /* ReUnix project code; not part of original Research Unix V7. */
 
-#include <windows.h>
-#include <wintern.h>
+#include <nano-X.h>
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <v7_sys.h>
 
@@ -15,8 +15,13 @@ typedef void (*v7fb_update_fn)(void *context, unsigned int *pixels, int stride_p
                                int y, int width, int height);
 
 void v7fb_screen_set_update_callback(v7fb_update_fn callback, void *context);
+void mw_debug_log(const char *text);
 
-#define MW_HOST_TIMER_MS 34U
+/* Non-blocking input is injected straight into the Nano-X server that is
+ * linked into this process (LINK_APP_INTO_SERVER=Y). */
+extern void GsHandleMouseStatus(GR_COORD newx, GR_COORD newy, int newbuttons);
+extern void GsDeliverKeyboardEvent(GR_WINDOW_ID wid, GR_EVENT_TYPE type, GR_KEY keyvalue,
+                                  GR_KEYMOD modifiers, GR_SCANCODE scancode);
 
 static int fb_fd = -1;
 static int mouse_fd = -1;
@@ -43,11 +48,20 @@ static int clamp_int(int value, int low, int high)
 static void present_rectangle(void *context, unsigned int *pixels, int stride_pixels, int x,
                               int y, int width, int height)
 {
+    static int presented;
     struct reunix_fb_blit blit;
 
     (void)context;
     if (fb_fd < 0 || pixels == NULL || width <= 0 || height <= 0)
         return;
+    if (presented < 3) {
+        char text[64];
+        int len = snprintf(text, sizeof(text), "host: present %d %d %d %d\n", x, y, width,
+                           height);
+        if (len > 0)
+            mw_debug_log(text);
+        presented++;
+    }
     if (x < 0) {
         width += x;
         x = 0;
@@ -72,7 +86,7 @@ static void present_rectangle(void *context, unsigned int *pixels, int stride_pi
     (void)v7_ioctl(fb_fd, REUNIX_FB_IOCTL_BLIT_RECT, &blit);
 }
 
-static MWKEY translate_scancode(const struct reunix_kbd_event *event)
+static GR_KEY translate_scancode(const struct reunix_kbd_event *event)
 {
     switch (event->scancode) {
     case 0x48:
@@ -98,13 +112,13 @@ static MWKEY translate_scancode(const struct reunix_kbd_event *event)
     case 0x0f:
         return MWKEY_TAB;
     default:
-        return (MWKEY)(unsigned char)event->ascii;
+        return (GR_KEY)(unsigned char)event->ascii;
     }
 }
 
-static MWKEYMOD translate_modifiers(unsigned char modifiers)
+static GR_KEYMOD translate_modifiers(unsigned char modifiers)
 {
-    MWKEYMOD result = 0;
+    GR_KEYMOD result = 0;
 
     if ((modifiers & REUNIX_KBD_MOD_SHIFT) != 0U)
         result |= MWKMOD_LSHIFT;
@@ -120,57 +134,32 @@ void mw_v7host_poll_input(void)
 
     while (mouse_fd >= 0 &&
            v7_read(mouse_fd, &mouse_event, sizeof(mouse_event)) == (int)sizeof(mouse_event)) {
-        int buttons = (int)(mouse_event.buttons & 0x07U);
-        int changed = buttons ^ pointer_buttons;
-        int mw_buttons = 0;
-        int mw_changed = 0;
+        int buttons = 0;
 
         pointer_x = clamp_int(pointer_x + mouse_event.delta_x, 0, surface_width - 1);
         pointer_y = clamp_int(pointer_y + mouse_event.delta_y, 0, surface_height - 1);
-        cursorx = (MWCOORD)pointer_x;
-        cursory = (MWCOORD)pointer_y;
-        MwCheckMouseWindow();
-
-        if ((buttons & 0x01) != 0)
-            mw_buttons |= MWBUTTON_L;
-        if ((buttons & 0x02) != 0)
-            mw_buttons |= MWBUTTON_R;
-        if ((buttons & 0x04) != 0)
-            mw_buttons |= MWBUTTON_M;
-        if ((changed & 0x01) != 0)
-            mw_changed |= MWBUTTON_L;
-        if ((changed & 0x02) != 0)
-            mw_changed |= MWBUTTON_R;
-        if ((changed & 0x04) != 0)
-            mw_changed |= MWBUTTON_M;
+        if ((mouse_event.buttons & 0x01U) != 0U)
+            buttons |= MWBUTTON_L;
+        if ((mouse_event.buttons & 0x02U) != 0U)
+            buttons |= MWBUTTON_R;
+        if ((mouse_event.buttons & 0x04U) != 0U)
+            buttons |= MWBUTTON_M;
         pointer_buttons = buttons;
-        MwDeliverMouseEvent(mw_buttons, mw_changed, 0);
-
-        if (mouse_event.wheel > 0) {
-            MwDeliverMouseEvent(MWBUTTON_SCROLLUP, MWBUTTON_SCROLLUP, 0);
-        } else if (mouse_event.wheel < 0) {
-            MwDeliverMouseEvent(MWBUTTON_SCROLLDN, MWBUTTON_SCROLLDN, 0);
-        }
+        GsHandleMouseStatus((GR_COORD)pointer_x, (GR_COORD)pointer_y, buttons);
     }
 
     while (kbd_fd >= 0 &&
            v7_read(kbd_fd, &kbd_event, sizeof(kbd_event)) == (int)sizeof(kbd_event)) {
-        MWKEY key = translate_scancode(&kbd_event);
-        MWKEYMOD modifiers = translate_modifiers(kbd_event.modifiers);
+        GR_KEY key = translate_scancode(&kbd_event);
+        GR_KEYMOD modifiers = translate_modifiers(kbd_event.modifiers);
 
         if (key == 0 && kbd_event.ascii == 0)
             continue;
-        MwDeliverKeyboardEvent(key, modifiers, 0, kbd_event.pressed ? TRUE : FALSE);
+        GsDeliverKeyboardEvent(0,
+                               kbd_event.pressed ? GR_EVENT_TYPE_KEY_DOWN
+                                                 : GR_EVENT_TYPE_KEY_UP,
+                               key, modifiers, (GR_SCANCODE)kbd_event.scancode);
     }
-}
-
-static void host_timer(HWND window, UINT message, UINT id, DWORD time)
-{
-    (void)window;
-    (void)message;
-    (void)id;
-    (void)time;
-    mw_v7host_poll_input();
 }
 
 bool mw_v7host_start(void)
@@ -179,15 +168,19 @@ bool mw_v7host_start(void)
         return true;
 
     fb_fd = v7_open("/dev/fb0", V7_O_RDWR);
-    if (fb_fd < 0)
+    if (fb_fd < 0) {
+        mw_debug_log("host: fb open failed\n");
         return false;
+    }
     memset(&fb_info, 0, sizeof(fb_info));
     if (v7_ioctl(fb_fd, REUNIX_FB_IOCTL_GET_INFO, &fb_info) < 0 || fb_info.width == 0U ||
         fb_info.height == 0U) {
+        mw_debug_log("host: fb ioctl failed\n");
         v7_close(fb_fd);
         fb_fd = -1;
         return false;
     }
+    mw_debug_log("host: fb ready\n");
 
     surface_width = SCREEN_WIDTH < (int)fb_info.width ? SCREEN_WIDTH : (int)fb_info.width;
     surface_height = SCREEN_HEIGHT < (int)fb_info.height ? SCREEN_HEIGHT : (int)fb_info.height;
@@ -196,14 +189,11 @@ bool mw_v7host_start(void)
     pointer_x = surface_width / 2;
     pointer_y = surface_height / 2;
     pointer_buttons = 0;
-    cursorx = (MWCOORD)pointer_x;
-    cursory = (MWCOORD)pointer_y;
 
     mouse_fd = v7_open("/dev/mouse", V7_O_RDONLY);
     kbd_fd = v7_open("/dev/kbd", V7_O_RDONLY);
 
     v7fb_screen_set_update_callback(present_rectangle, NULL);
-    (void)SetTimer(NULL, 0, MW_HOST_TIMER_MS, host_timer);
     host_started = true;
     return true;
 }
