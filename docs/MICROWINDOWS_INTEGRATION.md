@@ -54,7 +54,7 @@ window manager, compositor, session, input routing and framebuffer.
 - Booted in QEMU (32 MB, IA-32): the guest runs `/usr/bin/mwtest` and writes
   `PASS microwindows` / `MWTEST EXIT 0`, and the rendered 800x600 PPM was
   extracted from the disk image.
-- V7 compatibility layer (`gui/ude/v7compat`, `gui/ude/v7compat.c`) supplies
+- V7 compatibility layer (`gui/mw/v7compat`, `gui/mw/v7compat.c`) supplies
   the POSIX-shaped headers and libc pieces Microwindows needs; `usleep` and
   `signal` are explicitly ENOSYS, not silent successes.
 

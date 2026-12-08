@@ -24,7 +24,7 @@ fi
 
 CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding \
 -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc \
--I$ROOT/os/user/include -I$ROOT/gui/ude/v7compat -I$ROOT/gui/ude/include \
+-I$ROOT/os/user/include -I$ROOT/gui/mw/v7compat -I$ROOT/gui/ude/include \
 -I$ROOT/include -I$MWDIR/src/include \
 -DUNIX=1 -DREUNIX=1 -DMWPIXEL_FORMAT=MWPF_TRUECOLORARGB \
 -DSCREEN_WIDTH=1280 -DSCREEN_HEIGHT=720 -DLINK_APP_INTO_SERVER=1 \
@@ -32,7 +32,7 @@ CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestandi
 
 mkdir -p "$OBJ"
 for src in tests/ude/test_microwindows.c tests/ude/test_harness.c gui/ude/mw_ude.c \
-           gui/ude/v7compat.c gui/ude/fb.c gui/ude/font.c os/user/v7_libc.c; do
+           gui/mw/v7compat.c gui/ude/fb.c gui/ude/font.c os/user/v7_libc.c; do
     obj="$OBJ/$(echo "$src" | tr '/' '_').o"
     # shellcheck disable=SC2086
     $CC $CFLAGS -c "$ROOT/$src" -o "$obj"
