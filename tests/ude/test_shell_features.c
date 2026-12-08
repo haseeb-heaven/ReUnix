@@ -191,6 +191,36 @@ void ude_test_shell_features(void)
         }
     }
 
+    /* Titlebar right-click menu + live edge-snap drag preview */
+    {
+        ude_window *gwin = ude_wm_active_window(&desktop.window_manager);
+        ude_event ev_r;
+        ude_event ev_d;
+        ude_event ev_m;
+        ude_event ev_u;
+
+        UDE_CHECK(gwin != NULL);
+        ev_r = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, gwin->frame.x + 20, gwin->frame.y + 8,
+                                    UDE_MOUSE_BUTTON_RIGHT);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &ev_r));
+        UDE_CHECK(desktop.taskbar_menu_open);
+        desktop.taskbar_menu_open = false;
+
+        ev_d = ude_event_make_mouse(UDE_EVENT_MOUSE_DOWN, gwin->frame.x + 30, gwin->frame.y + 8,
+                                    UDE_MOUSE_BUTTON_LEFT);
+        ev_m = ude_event_make_mouse(UDE_EVENT_MOUSE_MOVE, 6, gwin->frame.y + 8,
+                                    UDE_MOUSE_BUTTON_LEFT);
+        ev_u = ude_event_make_mouse(UDE_EVENT_MOUSE_UP, 6, gwin->frame.y + 8,
+                                    UDE_MOUSE_BUTTON_LEFT);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &ev_d));
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &ev_m));
+        UDE_CHECK_EQUAL_INT(1, desktop.drag_snap_preview);
+        ude_desktop_render(&desktop);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &ev_u));
+        UDE_CHECK_EQUAL_INT(0, desktop.drag_snap_preview);
+        UDE_CHECK(gwin->frame.x == desktop.window_manager.work_area.x);
+    }
+
     /* Direct Nuklear overlay controller smoke test */
     {
         ude_nuklear nk;

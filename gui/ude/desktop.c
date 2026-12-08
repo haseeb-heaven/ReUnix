@@ -250,7 +250,16 @@ taskbar_menu_rect(const ude_desktop *desktop)
     int width = 156;
     int height = UDE_TASKBAR_MENU_COUNT * 24 + 8;
     int x = desktop->taskbar_menu_x;
-    int y = desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT - height - 4;
+    int y;
+
+    if (desktop->taskbar_menu_y < desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT) {
+        y = desktop->taskbar_menu_y;
+        if (y + height > desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT - 4) {
+            y = desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT - height - 4;
+        }
+    } else {
+        y = desktop->framebuffer->height - UDE_DESKTOP_TASKBAR_HEIGHT - height - 4;
+    }
 
     if (x + width > desktop->framebuffer->width - 4) {
         x = desktop->framebuffer->width - width - 4;
@@ -1250,6 +1259,21 @@ static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
             }
             ude_fb_draw_text(framebuffer, irect.x + 8, irect.y + 6, label, theme->text, 1, irect);
         }
+    }
+
+    if (desktop->drag_snap_preview != 0) {
+        ude_rect wa = desktop->window_manager.work_area;
+        ude_rect preview = wa;
+        if (desktop->drag_snap_preview == 1) {
+            preview = ude_rect_make(wa.x + 4, wa.y + 4, wa.width / 2 - 6, wa.height - 8);
+        } else if (desktop->drag_snap_preview == 2) {
+            preview = ude_rect_make(wa.x + wa.width / 2 + 2, wa.y + 4,
+                                    wa.width - wa.width / 2 - 6, wa.height - 8);
+        } else {
+            preview = ude_rect_make(wa.x + 4, wa.y + 4, wa.width - 8, wa.height - 8);
+        }
+        ude_fb_blend_rect(framebuffer, preview, theme->accent, 56U);
+        ude_fb_draw_outline(framebuffer, preview, 2, theme->accent);
     }
 
     if (desktop->context_menu_open) {
@@ -2682,8 +2706,38 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             return true;
         }
         if (desktop->window_manager.drag_mode != UDE_WM_DRAG_NONE) {
+            ude_window *drag_win = ude_wm_active_window(&desktop->window_manager);
+            ude_rect old_f = drag_win != NULL ? drag_win->frame : ude_rect_make(0, 0, 0, 0);
+            int prev_snap = desktop->drag_snap_preview;
             ude_wm_pointer_move(&desktop->window_manager, desktop->pointer_x, desktop->pointer_y);
-            mark_scene_dirty(desktop);
+            if (desktop->window_manager.drag_mode == UDE_WM_DRAG_MOVE) {
+                if (desktop->pointer_x <= 12) {
+                    desktop->drag_snap_preview = 1;
+                } else if (desktop->pointer_x >= desktop->framebuffer->width - 12) {
+                    desktop->drag_snap_preview = 2;
+                } else if (desktop->pointer_y <= UDE_DESKTOP_TOP_PANEL_HEIGHT + 6) {
+                    desktop->drag_snap_preview = 3;
+                } else {
+                    desktop->drag_snap_preview = 0;
+                }
+            } else {
+                desktop->drag_snap_preview = 0;
+            }
+            if (desktop->drag_snap_preview != prev_snap || desktop->drag_snap_preview != 0 ||
+                drag_win == NULL) {
+                mark_scene_dirty(desktop);
+            } else {
+                ude_rect new_f = drag_win->frame;
+                int x0 = (old_f.x < new_f.x ? old_f.x : new_f.x) - 4;
+                int y0 = (old_f.y < new_f.y ? old_f.y : new_f.y) - 4;
+                int x1 = ((old_f.x + old_f.width) > (new_f.x + new_f.width)
+                              ? (old_f.x + old_f.width)
+                              : (new_f.x + new_f.width)) + 4;
+                int y1 = ((old_f.y + old_f.height) > (new_f.y + new_f.height)
+                              ? (old_f.y + old_f.height)
+                              : (new_f.y + new_f.height)) + 4;
+                mark_rect_dirty(desktop, ude_rect_make(x0, y0, x1 - x0, y1 - y0));
+            }
             return true;
         }
         if (desktop->open_menu_index == 0 && catalog != NULL) {
@@ -2694,7 +2748,7 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             mark_rect_dirty(desktop, start_menu_rect(desktop));
             return true;
         }
-        if (desktop->context_menu_open) {
+    if (desktop->context_menu_open) {
             mark_rect_dirty(desktop, context_menu_rect(desktop));
             return true;
         }
@@ -2785,10 +2839,20 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             return true;
         }
 
-        if (hit.window != NULL && hit.region == UDE_WM_HIT_CONTENT) {
+        if (hit.window != NULL) {
             ude_wm_focus_window(&desktop->window_manager, hit.window);
-            if (hit.window->handle_event != NULL &&
-                hit.window->handle_event(hit.window, event, hit.window->application_context)) {
+            if (hit.region == UDE_WM_HIT_CONTENT) {
+                if (hit.window->handle_event != NULL &&
+                    hit.window->handle_event(hit.window, event, hit.window->application_context)) {
+                    desktop->context_menu_open = false;
+                    mark_scene_dirty(desktop);
+                    return true;
+                }
+            } else {
+                desktop->taskbar_menu_open = true;
+                desktop->taskbar_menu_window_id = hit.window->identifier;
+                desktop->taskbar_menu_x = x;
+                desktop->taskbar_menu_y = y;
                 desktop->context_menu_open = false;
                 mark_scene_dirty(desktop);
                 return true;
@@ -2881,9 +2945,25 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
     if (event->type == UDE_EVENT_MOUSE_UP) {
         bool was_dragging = desktop->dragging_icon_index >= 0 ||
                             desktop->window_manager.drag_mode != UDE_WM_DRAG_NONE;
+        int snap_mode = desktop->drag_snap_preview;
+        bool was_move = desktop->window_manager.drag_mode == UDE_WM_DRAG_MOVE;
         desktop->pointer_pressed = false;
         desktop->dragging_icon_index = -1;
+        desktop->drag_snap_preview = 0;
         ude_wm_pointer_release(&desktop->window_manager);
+        if (was_move && snap_mode != 0) {
+            ude_window *active = ude_wm_active_window(&desktop->window_manager);
+            if (active != NULL) {
+                if (snap_mode == 1) {
+                    ude_wm_snap_window(&desktop->window_manager, active, UDE_WM_SNAP_LEFT);
+                } else if (snap_mode == 2) {
+                    ude_wm_snap_window(&desktop->window_manager, active, UDE_WM_SNAP_RIGHT);
+                } else if (snap_mode == 3) {
+                    ude_wm_maximize_window(&desktop->window_manager, active);
+                }
+            }
+            mark_scene_dirty(desktop);
+        }
         if (desktop->search_open || desktop->quick_settings_open || desktop->lock_active) {
 #if defined(UDE_NUKLEAR_AVAILABLE)
             ude_nuklear_push_event(&desktop->nk, event);

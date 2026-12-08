@@ -67,6 +67,7 @@ typedef struct ude_desktop {
     int taskbar_menu_x;
     int taskbar_menu_y;
     int taskbar_menu_window_id;
+    int drag_snap_preview;
     bool show_desktop_icons;
     bool clock_24h;
     int pointer_speed;
