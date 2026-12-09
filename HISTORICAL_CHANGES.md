@@ -151,3 +151,9 @@ For every changed historical file, record:
 - Upstream: V7 userland had no dynamic shared-library loader.
 - Change: Added `v7_dlopen()`, `v7_dlsym()`, and `v7_dlclose()` in `os/user/v7_dl.c` backed by kernel `mmap()`/`munmap()`, supporting `PT_LOAD`, `PT_DYNAMIC`, SysV `DT_HASH`, and `R_386_RELATIVE`/`R_386_32`/`R_386_PC32`/`R_386_GLOB_DAT`/`R_386_JMP_SLOT` relocations.
 - Tests: QEMU i386 guest test (`tests/kernel/run-qemu-dlopen-test.sh`) loads `/usr/lib/libutest.so` (`ET_DYN`), resolves exported functions and relocated `.data`/function pointers, and verifies execution (`REUNIX_ELF_DLOPEN_OK`).
+
+## `MAP_SHARED`, `sys_futex()`, and Thread Synchronization (`os/kernel/sys/sys_mmap.c`, `os/user/v7_pthread.c`)
+
+- Upstream: V7/x86 slot 63 was `nosys` (`used internally`) and `mmap()` had no shared-page refcounting or futex wait/wake.
+- Change: Added `MAP_SHARED` physical-page refcounting (`shm_regions[]`) across `fork()`/`munmap()`/`exit()`, `sys_futex()` (syscall 63) keyed by `physaddr(uaddr)` with `spl6()`/`spl0()` guard, and userland `v7_mutex_*`, `v7_cond_*`, and `v7_tls_*` (`os/user/v7_pthread.c`).
+- Tests: QEMU i386 guest test (`tests/kernel/run-qemu-thread-test.sh`) verifies concurrent `MAP_SHARED` increment (400/400), mutex/condvar wait+wake, and TLS isolation (`REUNIX_THREAD_TEST_OK`).

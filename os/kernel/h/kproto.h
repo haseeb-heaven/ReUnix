@@ -267,6 +267,7 @@ void sys_munmap(void);
 void sys_mprotect(void);
 void mmap_free_all(void);
 void mmap_fork_dup(void);
+void sys_futex(void);
 
 /* ReUnix AF_UNIX socket IPC syscalls (os/kernel/sys/sys_socket.c) */
 void sys_socketcall(void);

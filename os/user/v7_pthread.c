@@ -1,0 +1,67 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+
+#include "v7_pthread.h"
+#include "v7_sys.h"
+
+#define V7_MAX_TLS_KEYS 16
+
+static void *tls_slots[V7_MAX_TLS_KEYS];
+
+void v7_mutex_init(v7_mutex_t *m)
+{
+	__atomic_store_n(&m->state, 0U, __ATOMIC_SEQ_CST);
+}
+
+void v7_mutex_lock(v7_mutex_t *m)
+{
+	while (__sync_val_compare_and_swap(&m->state, 0U, 1U) != 0U) {
+		v7_futex(&m->state, V7_FUTEX_WAIT, 1U);
+	}
+}
+
+void v7_mutex_unlock(v7_mutex_t *m)
+{
+	__atomic_store_n(&m->state, 0U, __ATOMIC_SEQ_CST);
+	v7_futex(&m->state, V7_FUTEX_WAKE, 1U);
+}
+
+void v7_cond_init(v7_cond_t *c)
+{
+	__atomic_store_n(&c->seq, 0U, __ATOMIC_SEQ_CST);
+}
+
+void v7_cond_wait(v7_cond_t *c, v7_mutex_t *m)
+{
+	uint32_t seq = __atomic_load_n(&c->seq, __ATOMIC_SEQ_CST);
+
+	v7_mutex_unlock(m);
+	v7_futex(&c->seq, V7_FUTEX_WAIT, seq);
+	v7_mutex_lock(m);
+}
+
+void v7_cond_signal(v7_cond_t *c)
+{
+	__sync_fetch_and_add(&c->seq, 1U);
+	v7_futex(&c->seq, V7_FUTEX_WAKE, 1U);
+}
+
+void v7_cond_broadcast(v7_cond_t *c)
+{
+	__sync_fetch_and_add(&c->seq, 1U);
+	v7_futex(&c->seq, V7_FUTEX_WAKE, 1U);
+}
+
+int v7_tls_set(uint32_t key, void *val)
+{
+	if (key >= V7_MAX_TLS_KEYS)
+		return -1;
+	tls_slots[key] = val;
+	return 0;
+}
+
+void *v7_tls_get(uint32_t key)
+{
+	if (key >= V7_MAX_TLS_KEYS)
+		return 0;
+	return tls_slots[key];
+}

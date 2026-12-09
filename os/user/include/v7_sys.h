@@ -159,4 +159,9 @@ struct v7_winsize {
     uint16_t ws_ypixel;
 };
 
+#define V7_FUTEX_WAIT 0
+#define V7_FUTEX_WAKE 1
+
+int v7_futex(uint32_t *uaddr, int32_t op, uint32_t val);
+
 #endif

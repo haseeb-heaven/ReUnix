@@ -24,9 +24,77 @@
 #define V7_MAP_ANON    0x20
 
 #define MMAP_BASE_PAGE 512U
+#define K_MAX_SHM      16
+#define K_FUTEX_WAIT   0
+#define K_FUTEX_WAKE   1
 
 extern int uplo;
 extern int uphi;
+extern unsigned physaddr(unsigned addr);
+
+struct k_shm_region {
+	unsigned int paddr;
+	unsigned short npages;
+	unsigned short refcnt;
+};
+
+static struct k_shm_region shm_regions[K_MAX_SHM];
+
+static int shm_alloc(unsigned int paddr, unsigned short npages)
+{
+	int i;
+
+	for (i = 0; i < K_MAX_SHM; i++) {
+		if (shm_regions[i].refcnt == 0) {
+			shm_regions[i].paddr = paddr;
+			shm_regions[i].npages = npages;
+			shm_regions[i].refcnt = 1;
+			return i;
+		}
+	}
+	return -1;
+}
+
+static void shm_incref(unsigned int paddr)
+{
+	int i;
+
+	for (i = 0; i < K_MAX_SHM; i++) {
+		if (shm_regions[i].refcnt > 0 && shm_regions[i].paddr == paddr) {
+			shm_regions[i].refcnt++;
+			return;
+		}
+	}
+}
+
+static void free_mmap_slot(int slot)
+{
+	unsigned int paddr = u.u_mmaps[slot].paddr;
+	unsigned short npages = u.u_mmaps[slot].npages;
+	int do_free = 1;
+
+	if (u.u_mmaps[slot].flags & V7_MAP_SHARED) {
+		int i;
+		for (i = 0; i < K_MAX_SHM; i++) {
+			if (shm_regions[i].refcnt > 0 &&
+			    shm_regions[i].paddr == paddr) {
+				shm_regions[i].refcnt--;
+				if (shm_regions[i].refcnt > 0)
+					do_free = 0;
+				else
+					shm_regions[i].paddr = 0;
+				break;
+			}
+		}
+	}
+	if (do_free && npages > 0 && paddr > 0)
+		mfree(coremap, (int)npages, (int)paddr);
+	u.u_mmaps[slot].vpage = 0;
+	u.u_mmaps[slot].npages = 0;
+	u.u_mmaps[slot].prot = 0;
+	u.u_mmaps[slot].flags = 0;
+	u.u_mmaps[slot].paddr = 0;
+}
 
 struct v7_mmap_req {
 	unsigned int addr;
@@ -154,6 +222,13 @@ void sys_mmap(void)
 	for (j = 0; j < npages; j++)
 		clearseg((int)(paddr + j));
 
+	if ((req.flags & V7_MAP_SHARED) &&
+	    shm_alloc(paddr, (unsigned short)npages) < 0) {
+		mfree(coremap, (int)npages, (int)paddr);
+		u.u_error = ENOMEM;
+		return;
+	}
+
 	u.u_mmaps[slot].vpage = (unsigned short)vpage;
 	u.u_mmaps[slot].npages = (unsigned short)npages;
 	u.u_mmaps[slot].prot = (unsigned short)(req.prot | V7_PROT_WRITE);
@@ -170,9 +245,8 @@ void sys_mmap(void)
 		readi(fp->f_inode);
 		prele(fp->f_inode);
 		if (u.u_error) {
-			mfree(coremap, (int)npages, (int)paddr);
-			u.u_mmaps[slot].npages = 0;
-			u.u_mmaps[slot].paddr = 0;
+			u.u_mmaps[slot].flags = (unsigned short)req.flags;
+			free_mmap_slot(slot);
 			sureg();
 			return;
 		}
@@ -200,13 +274,7 @@ void sys_munmap(void)
 	vpage = uap->addr / PGSZ;
 	for (i = 0; i < U_MAX_MMAPS; i++) {
 		if (u.u_mmaps[i].npages != 0 && u.u_mmaps[i].vpage == vpage) {
-			mfree(coremap, (int)u.u_mmaps[i].npages,
-			    (int)u.u_mmaps[i].paddr);
-			u.u_mmaps[i].vpage = 0;
-			u.u_mmaps[i].npages = 0;
-			u.u_mmaps[i].prot = 0;
-			u.u_mmaps[i].flags = 0;
-			u.u_mmaps[i].paddr = 0;
+			free_mmap_slot(i);
 			sureg();
 			u.u_r.r_val1 = 0;
 			return;
@@ -248,15 +316,8 @@ void mmap_free_all(void)
 	int i;
 
 	for (i = 0; i < U_MAX_MMAPS; i++) {
-		if (u.u_mmaps[i].npages != 0) {
-			mfree(coremap, (int)u.u_mmaps[i].npages,
-			    (int)u.u_mmaps[i].paddr);
-			u.u_mmaps[i].vpage = 0;
-			u.u_mmaps[i].npages = 0;
-			u.u_mmaps[i].prot = 0;
-			u.u_mmaps[i].flags = 0;
-			u.u_mmaps[i].paddr = 0;
-		}
+		if (u.u_mmaps[i].npages != 0)
+			free_mmap_slot(i);
 	}
 }
 
@@ -272,6 +333,10 @@ void mmap_fork_dup(void)
 
 		if (npages == 0)
 			continue;
+		if (u.u_mmaps[i].flags & V7_MAP_SHARED) {
+			shm_incref(old_paddr);
+			continue;
+		}
 		new_paddr = (unsigned int)malloc(coremap, (int)npages);
 		if (new_paddr == 0) {
 			u.u_mmaps[i].npages = 0;
@@ -283,4 +348,41 @@ void mmap_fork_dup(void)
 		u.u_mmaps[i].paddr = new_paddr;
 	}
 	sureg();
+}
+
+void sys_futex(void)
+{
+	struct a {
+		unsigned int *uaddr;
+		int op;
+		unsigned int val;
+	} *uap;
+	unsigned int phys;
+
+	uap = (struct a *)u.u_ap;
+	if (uap->uaddr == NULL || ((unsigned int)uap->uaddr & 3U) != 0) {
+		u.u_error = EINVAL;
+		return;
+	}
+	phys = physaddr((unsigned int)uap->uaddr);
+	if (phys == 0) {
+		u.u_error = EFAULT;
+		return;
+	}
+	if (uap->op == K_FUTEX_WAIT) {
+		unsigned int cur;
+		spl6();
+		cur = (unsigned int)fuword((caddr_t)uap->uaddr);
+		if (cur == uap->val)
+			sleep((caddr_t)phys, PPIPE);
+		spl0();
+		u.u_r.r_val1 = 0;
+		return;
+	}
+	if (uap->op == K_FUTEX_WAKE) {
+		wakeup((caddr_t)phys);
+		u.u_r.r_val1 = 1;
+		return;
+	}
+	u.u_error = EINVAL;
 }

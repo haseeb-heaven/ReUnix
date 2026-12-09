@@ -66,4 +66,8 @@ ${CC} -target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding
 ${LD} -m elf_i386 -shared --hash-style=sysv -o "$OUT/libutest.so" "$OBJ/libutest.o"
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_dltest.c" -o "$OBJ/cmd_dltest.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/dltest" ${RUNTIME_OBJS} "$OBJ/v7_dl.o" "$OBJ/cmd_dltest.o"
-ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest"
+
+${CC} ${CFLAGS} -c "$ROOT/os/user/v7_pthread.c" -o "$OBJ/v7_pthread.o"
+${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_threadtest.c" -o "$OBJ/cmd_threadtest.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/threadtest" ${RUNTIME_OBJS} "$OBJ/v7_pthread.o" "$OBJ/cmd_threadtest.o"
+ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest" "$OUT/threadtest"

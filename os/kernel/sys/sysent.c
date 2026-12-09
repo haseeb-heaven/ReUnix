@@ -55,6 +55,7 @@ void	sys_mmap(void);
 void	sys_munmap(void);
 void	sys_mprotect(void);
 void	sys_socketcall(void);
+void	sys_futex(void);
 void	stat(void);
 void	stime(void);
 void	stty(void);
@@ -136,5 +137,5 @@ struct sysent sysent[64] =
 	{ 1, 0, umask },			/* 60 = umask */
 	{ 1, 0, chroot },			/* 61 = chroot */
 	{ 2, 0, setprio },			/* 62 = setprio (ReUnix extension) */
-	{ 0, 0, nosys }				/* 63 = used internally */
+	{ 3, 0, sys_futex }			/* 63 = futex (ReUnix sync) */
 };
