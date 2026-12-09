@@ -133,3 +133,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 reserved syscall 58 (`nosys`) and had no domain socket IPC.
 - Change: Added `FSOCK` descriptor support in `rdwr()`/`closef()` and `sys_socketcall` (syscall 58) implementing `socket`, `bind`, `listen`, `accept`, `connect`, `socketpair`, and `shutdown` for `AF_UNIX` `SOCK_STREAM`.
 - Tests: QEMU i386 guest test (`tests/kernel/run-qemu-socket-test.sh`) verifies cross-process `fork()` IPC over both `socketpair` and `bind`/`listen`/`accept`/`connect`.
+
+## `poll()` I/O Multiplexing (`os/kernel/sys/sys_poll.c`)
+
+- Upstream: V7/x86 slot 45 was `nosys` (`unused`).
+- Change: Implemented `sys_poll()` (syscall 45) with `POLLIN`/`POLLOUT`/`POLLHUP`/`POLLNVAL` readiness checks for `AF_UNIX` sockets (`sock_poll_ready()`), pipes, and regular/device descriptors, plus tick-based timeout sleeping.
+- Tests: QEMU i386 guest test (`tests/kernel/run-qemu-poll-test.sh`) verifies 0-timeout, 100ms timeout expiry, `POLLNVAL` on invalid fd, and cross-process `fork()` socket `POLLIN` wakeup.

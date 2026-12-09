@@ -273,5 +273,9 @@ void sys_socketcall(void);
 void sock_read(struct file *fp);
 void sock_write(struct file *fp);
 void sock_close(int sidx);
+int sock_poll_ready(struct file *fp, short events);
+
+/* ReUnix poll() I/O multiplexing syscall (os/kernel/sys/sys_poll.c) */
+void sys_poll(void);
 
 #endif

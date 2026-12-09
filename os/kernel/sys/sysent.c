@@ -40,6 +40,7 @@ void	open(void);
 void	pause(void);
 void	pipe(void);
 void	profil(void);
+void	sys_poll(void);
 void	ptrace(void);
 void	read(void);
 void	rexit(void);
@@ -117,7 +118,7 @@ struct sysent sysent[64] =
 	{ 0, 0, pipe },				/* 42 = pipe */
 	{ 1, 0, times },			/* 43 = times */
 	{ 4, 0, profil },			/* 44 = prof */
-	{ 0, 0, nosys },			/* 45 = unused */
+	{ 3, 0, sys_poll },			/* 45 = poll */
 	{ 1, 1, setgid },			/* 46 = setgid */
 	{ 0, 0, getgid },			/* 47 = getgid */
 	{ 2, 0, ssig },				/* 48 = sig */

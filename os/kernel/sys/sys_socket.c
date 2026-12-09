@@ -738,3 +738,43 @@ void sock_close(int sidx)
 	s->pending_count = 0;
 	s->path[0] = '\0';
 }
+
+int sock_poll_ready(struct file *fp, short events)
+{
+	int sidx;
+	struct k_sock *s;
+	int revents = 0;
+
+	if (fp == NULL || (fp->f_flag & FSOCK) == 0)
+		return 0;
+	sidx = (int)fp->f_un.f_offset;
+	if (sidx < 0 || sidx >= K_MAX_SOCKS)
+		return 0x0020; /* POLLNVAL */
+	s = &socks[sidx];
+	if (s->state == ST_FREE)
+		return 0x0020;
+
+	if (events & 0x0001) { /* POLLIN */
+		if (s->type == K_SOCK_DGRAM) {
+			if (s->dgram_count > 0 || s->shut_rd)
+				revents |= 0x0001;
+		} else if (s->state == ST_LISTENING) {
+			if (s->pending_count > 0)
+				revents |= 0x0001;
+		} else {
+			if (s->rx_len > 0 || s->shut_rd || s->state == ST_PEER_CLOSED)
+				revents |= 0x0001;
+		}
+	}
+	if (events & 0x0004) { /* POLLOUT */
+		if (s->type == K_SOCK_DGRAM) {
+			revents |= 0x0004;
+		} else if (s->state == ST_CONNECTED && s->peer >= 0 && !s->shut_wr) {
+			if (socks[s->peer].rx_len < K_SOCK_BUFSZ)
+				revents |= 0x0004;
+		}
+	}
+	if (s->state == ST_PEER_CLOSED)
+		revents |= 0x0010; /* POLLHUP */
+	return revents;
+}

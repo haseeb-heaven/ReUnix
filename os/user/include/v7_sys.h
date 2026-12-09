@@ -135,4 +135,18 @@ struct v7_sock_req {
 
 int v7_socketcall(const struct v7_sock_req *req);
 
+#define V7_POLLIN   0x0001
+#define V7_POLLOUT  0x0004
+#define V7_POLLERR  0x0008
+#define V7_POLLHUP  0x0010
+#define V7_POLLNVAL 0x0020
+
+struct v7_pollfd {
+    int32_t fd;
+    int16_t events;
+    int16_t revents;
+};
+
+int v7_poll(struct v7_pollfd *fds, uint32_t nfds, int32_t timeout_ms);
+
 #endif
