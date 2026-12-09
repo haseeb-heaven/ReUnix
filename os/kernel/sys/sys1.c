@@ -14,7 +14,42 @@
 #include "../h/seg.h"
 #include "../h/acct.h"
 
+#define K_ELF_MAGIC  0x464c457fU
+#define K_ET_EXEC    2U
+#define K_EM_386     3U
+#define K_PT_LOAD    1U
+#define K_MAX_PHDRS  16U
+
+struct k_elf32_ehdr {
+	unsigned char	e_ident[16];
+	unsigned short	e_type;
+	unsigned short	e_machine;
+	unsigned int	e_version;
+	unsigned int	e_entry;
+	unsigned int	e_phoff;
+	unsigned int	e_shoff;
+	unsigned int	e_flags;
+	unsigned short	e_ehsize;
+	unsigned short	e_phentsize;
+	unsigned short	e_phnum;
+	unsigned short	e_shentsize;
+	unsigned short	e_shnum;
+	unsigned short	e_shstrndx;
+};
+
+struct k_elf32_phdr {
+	unsigned int	p_type;
+	unsigned int	p_offset;
+	unsigned int	p_vaddr;
+	unsigned int	p_paddr;
+	unsigned int	p_filesz;
+	unsigned int	p_memsz;
+	unsigned int	p_flags;
+	unsigned int	p_align;
+};
+
 static int getxfile(struct inode *ip, int nargc);
+static int load_elf32(struct inode *ip, int nargc);
 static void setregs(void);
 
 /*
@@ -176,6 +211,8 @@ static int getxfile(register struct inode *ip, int nargc)
 		u.u_error = ENOEXEC;
 		goto bad;
 	}
+	if ((unsigned int)u.u_exdata.ux_mag == K_ELF_MAGIC)
+		return load_elf32(ip, nargc);
 	if(u.u_exdata.ux_mag == 0407) {
 		lsize = (long)u.u_exdata.ux_dsize + u.u_exdata.ux_tsize;
 		u.u_exdata.ux_dsize = lsize;
@@ -250,6 +287,130 @@ static int getxfile(register struct inode *ip, int nargc)
 	u.u_ssize = ss;
 	estabur(ts, ds, ss, 0, RO);
 bad:
+	return(0);
+}
+
+/*
+ * Native IA-32 ELF32 ET_EXEC loader.
+ */
+static int load_elf32(struct inode *ip, int nargc)
+{
+	struct k_elf32_ehdr ehdr;
+	struct k_elf32_phdr phdrs[K_MAX_PHDRS];
+	unsigned int max_end;
+	unsigned int ds;
+	unsigned int ss;
+	unsigned int k;
+	int loaded_count;
+	int entry_ok;
+	int i;
+
+	u.u_base = (caddr_t)&ehdr;
+	u.u_count = sizeof(ehdr);
+	u.u_offset = 0;
+	u.u_segflg = 1;
+	readi(ip);
+	u.u_segflg = 0;
+	if (u.u_error || u.u_count != 0) {
+		if (u.u_error == 0)
+			u.u_error = ENOEXEC;
+		return(0);
+	}
+	if (ehdr.e_ident[0] != 0x7f || ehdr.e_ident[1] != 'E' ||
+	    ehdr.e_ident[2] != 'L' || ehdr.e_ident[3] != 'F' ||
+	    ehdr.e_ident[4] != 1 || ehdr.e_ident[5] != 1 ||
+	    ehdr.e_ident[6] != 1 || ehdr.e_type != K_ET_EXEC ||
+	    ehdr.e_machine != K_EM_386 || ehdr.e_phoff < sizeof(ehdr) ||
+	    ehdr.e_phentsize != sizeof(struct k_elf32_phdr) ||
+	    ehdr.e_phnum == 0 || ehdr.e_phnum > K_MAX_PHDRS) {
+		u.u_error = ENOEXEC;
+		return(0);
+	}
+
+	u.u_base = (caddr_t)phdrs;
+	u.u_count = (unsigned int)ehdr.e_phnum * sizeof(struct k_elf32_phdr);
+	u.u_offset = ehdr.e_phoff;
+	u.u_segflg = 1;
+	readi(ip);
+	u.u_segflg = 0;
+	if (u.u_error || u.u_count != 0) {
+		if (u.u_error == 0)
+			u.u_error = ENOEXEC;
+		return(0);
+	}
+
+	max_end = 0;
+	loaded_count = 0;
+	entry_ok = 0;
+	for (k = 0; k < ehdr.e_phnum; k++) {
+		unsigned int end_addr;
+
+		if (phdrs[k].p_type != K_PT_LOAD)
+			continue;
+		if (phdrs[k].p_memsz == 0)
+			continue;
+		if (phdrs[k].p_filesz > phdrs[k].p_memsz) {
+			u.u_error = ENOEXEC;
+			return(0);
+		}
+		end_addr = phdrs[k].p_vaddr + phdrs[k].p_memsz;
+		if (end_addr < phdrs[k].p_vaddr) {
+			u.u_error = ENOEXEC;
+			return(0);
+		}
+		if (end_addr > max_end)
+			max_end = end_addr;
+		if (ehdr.e_entry >= phdrs[k].p_vaddr && ehdr.e_entry < end_addr)
+			entry_ok = 1;
+		loaded_count++;
+	}
+	if (loaded_count == 0 || !entry_ok || max_end == 0) {
+		u.u_error = ENOEXEC;
+		return(0);
+	}
+
+	ds = btoc(max_end);
+	ss = SSIZE + btoc(nargc);
+	if (estabur(0, ds, ss, 0, RO))
+		return(0);
+
+	u.u_prof.pr_scale = 0;
+	xfree();
+	i = USIZE + ds + ss;
+	expand(i);
+	while (--i >= USIZE)
+		clearseg(u.u_procp->p_addr + i);
+
+	estabur((unsigned)0, ds, (unsigned)0, 0, RO);
+	for (k = 0; k < ehdr.e_phnum; k++) {
+		if (phdrs[k].p_type != K_PT_LOAD || phdrs[k].p_filesz == 0)
+			continue;
+		u.u_base = (caddr_t)phdrs[k].p_vaddr;
+		u.u_offset = phdrs[k].p_offset;
+		u.u_count = phdrs[k].p_filesz;
+		u.u_segflg = 0;
+		readi(ip);
+		if (u.u_error)
+			break;
+	}
+
+	if ((u.u_procp->p_flag & STRC) == 0) {
+		if (ip->i_mode & ISUID)
+			if (u.u_uid != 0) {
+				u.u_uid = ip->i_uid;
+				u.u_procp->p_uid = ip->i_uid;
+			}
+		if (ip->i_mode & ISGID)
+			u.u_gid = ip->i_gid;
+	} else {
+		psignal(u.u_procp, SIGTRC);
+	}
+
+	u.u_exdata.ux_entloc = ehdr.e_entry;
+	u.u_tsize = 0;
+	u.u_dsize = ds;
+	u.u_ssize = ss;
+	estabur(0, ds, ss, 0, RO);
 	return(0);
 }
 

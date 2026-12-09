@@ -43,6 +43,7 @@ fi
 # Install userland utilities on partition e (/usr/bin/*).
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/clear" /bin/clear 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/uname" /bin/uname 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/elfhello" /bin/elfhello 0755
 for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice tput ps mk useradd userdel hoc cpio compress; do
     "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/${cmd}" "/bin/${cmd}" 0755
 done

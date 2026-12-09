@@ -45,4 +45,7 @@ ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/tput.elf" ${RUNTIME_OBJS
 ${CC} ${CFLAGS} -c "$ROOT/user/commands/compress/compress.c" -o "$OBJ/cmd_compress.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/compress.elf" ${RUNTIME_OBJS} "$OBJ/cmd_compress.o"
 "$ELF2AOUT" --magic 0407 "$OUT/compress.elf" "$OUT/compress"
-ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress"
+
+${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_elfhello.c" -o "$OBJ/cmd_elfhello.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/elfhello" ${RUNTIME_OBJS} "$OBJ/cmd_elfhello.o"
+ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello"

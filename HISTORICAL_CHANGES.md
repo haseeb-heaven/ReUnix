@@ -115,3 +115,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 `MAXMEM` was `(64*32)` (8 MiB per process).
 - Change: raised `MAXMEM` to `(64*48)` (12 MiB per process, `ctod = 24576 < nswap = 32000`) so the Microwindows desktop session can allocate a full `1280x720x32` screen surface (~3.52 MiB) alongside all in-process GUI applications.
 - Tests: QEMU i386 boot with `1280x720x32` Microwindows session (`mwsession`).
+
+## Native ELF32 `ET_EXEC` loader (`os/kernel/sys/sys1.c`)
+
+- Upstream: V7 `getxfile()` only executed `0407` and `0410` `a.out` binaries.
+- Change: Added `load_elf32()` in `os/kernel/sys/sys1.c` so `exec()`/`exece()` natively loads and executes IA-32 ELF32 `ET_EXEC` binaries (`PT_LOAD` segments) directly without `elf2aout` conversion, while preserving `0407`/`0410` `a.out` support.
+- Tests: QEMU i386 guest test (`tests/kernel/run-qemu-elf32-test.sh`) executes native ELF32 `/usr/bin/elfhello` and verifies `REUNIX_ELF32_EXEC_OK`.
