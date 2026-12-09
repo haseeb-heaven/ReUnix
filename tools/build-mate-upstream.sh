@@ -12,10 +12,24 @@ PREFIX="${REUNIX_MATE_PREFIX:-/usr}"
 DESTDIR="${REUNIX_MATE_DESTDIR:-${SYSROOT}}"
 JOBS="${REUNIX_BUILD_JOBS:-4}"
 
-if [ "${1:-}" = "--sysroot" ] && [ -n "${2:-}" ]; then
-    SYSROOT="$2"
-    DESTDIR="${REUNIX_MATE_DESTDIR:-${SYSROOT}}"
-fi
+TARGET_MODULE=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --sysroot)
+            SYSROOT="$2"
+            DESTDIR="${REUNIX_MATE_DESTDIR:-${SYSROOT}}"
+            shift 2
+            ;;
+        --module)
+            TARGET_MODULE="$2"
+            shift 2
+            ;;
+        *)
+            echo "error: unknown option: $1" >&2
+            exit 1
+            ;;
+    esac
+done
 
 if [ ! -d "${MATE_SRC_DIR}/mate-desktop" ] || [ ! -d "${MATE_SRC_DIR}/mate-panel" ]; then
     echo "error: upstream MATE repositories not found under ${MATE_SRC_DIR}" >&2
@@ -70,7 +84,7 @@ mate-utils
 mozo
 "
 
-for mod in ${BUILD_ORDER}; do
+for mod in ${TARGET_MODULE:-${BUILD_ORDER}}; do
     src="${MATE_SRC_DIR}/${mod}"
     if [ ! -d "${src}" ]; then
         echo "error: missing upstream MATE module directory: ${src}" >&2
@@ -79,7 +93,11 @@ for mod in ${BUILD_ORDER}; do
     echo "==> Building upstream MATE module: ${mod}"
     if [ -f "${src}/meson.build" ] && command -v meson >/dev/null 2>&1; then
         bdir="${ROOT_DIR}/build-mate/${mod}"
-        meson setup "${bdir}" "${src}" --prefix="${PREFIX}" --sysconfdir=/etc
+        if [ -d "${bdir}" ]; then
+            meson setup --wipe "${bdir}" "${src}" --cross-file "${SYSROOT}/trueunix-i386-cross.ini" --prefix="${PREFIX}" --sysconfdir=/etc
+        else
+            meson setup "${bdir}" "${src}" --cross-file "${SYSROOT}/trueunix-i386-cross.ini" --prefix="${PREFIX}" --sysconfdir=/etc
+        fi
         ninja -C "${bdir}" -j "${JOBS}"
         DESTDIR="${DESTDIR}" ninja -C "${bdir}" install
     elif [ -f "${src}/autogen.sh" ]; then

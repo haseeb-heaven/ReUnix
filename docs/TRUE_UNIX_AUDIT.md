@@ -71,7 +71,7 @@ into a single misleading number.
 | True Unix `glib-2.0`, `gio-unix-2.0` & `cairo` Xlib | Implemented | `PASS kernel-glib-cairo` in QEMU (`REUNIX_GLIB_CAIRO_OK` on `/usr/bin/Xorg`) |
 | True Unix `pango`, `pangocairo`, `gdk-3.0` & `gtk+-3.0` | Implemented | `PASS kernel-gtk3` in QEMU (`REUNIX_GTK3_OK` on `/usr/bin/Xorg`) |
 | `HarfBuzz` / `FreeType` / `Fontconfig` / `GdkPixbuf` / `dconf` (upstream full builds) | Missing | Autotools/Meson cross-build for full upstream tarballs pending |
-| Real Upstream MATE (`marco`, `mate-panel`, `caja`, ...) | Source pinned only | 18/18 repos verified; not yet compiled or booted |
+| Real Upstream MATE (`mate-common` built; `marco`, `mate-panel`, `caja`, ...) | Partial (`mate-common 1.28.0` cross-installed) | `mate-common` built via Meson `trueunix-i386-cross.ini`; 17 remaining MATE modules not yet built |
 
 ## 7. Imported vs Missing Source Report
 

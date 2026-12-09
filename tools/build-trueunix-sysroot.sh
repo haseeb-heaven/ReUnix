@@ -218,6 +218,9 @@ EXTRA_CFLAGS=""
 
 while [ \$# -gt 0 ]; do
     case "\$1" in
+        --version|-v|-dumpversion|-E|-print-*)
+            exec \${CC_BIN} -target i386-unknown-none-elf -march=i386 -m32 "\$@"
+            ;;
         -c)
             COMPILE_ONLY=1
             shift
@@ -284,5 +287,23 @@ export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig"
 exec pkg-config "\$@"
 EOF
 chmod +x "$SYSROOT/bin/i386-trueunix-pkg-config"
+
+cat > "$SYSROOT/trueunix-i386-cross.ini" <<EOF
+[binaries]
+c = '$SYSROOT/bin/i386-trueunix-cc'
+ar = '$AR_BIN'
+pkgconfig = '$SYSROOT/bin/i386-trueunix-pkg-config'
+pkg-config = '$SYSROOT/bin/i386-trueunix-pkg-config'
+
+[host_machine]
+system = 'unix'
+cpu_family = 'x86'
+cpu = 'i386'
+endian = 'little'
+
+[built-in options]
+c_args = []
+c_link_args = []
+EOF
 
 echo "Built True Unix IA-32 sysroot: $SYSROOT"
