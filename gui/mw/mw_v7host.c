@@ -15,7 +15,14 @@ typedef void (*v7fb_update_fn)(void *context, unsigned int *pixels, int stride_p
                                int y, int width, int height);
 
 void v7fb_screen_set_update_callback(v7fb_update_fn callback, void *context);
+void v7fb_screen_present_area(int x, int y, int width, int height);
 void mw_debug_log(const char *text);
+
+/* The Nano-X cursor paints through DrawPixel without reporting an update,
+ * so the host redraws and flushes the pointer rectangle itself. */
+#define CURSOR_PRESENT_SIZE 24
+
+#include "device.h" /* SCREENDEVICE, PSD, GdHideCursor, GdShowCursor */
 
 /* Non-blocking input is injected straight into the Nano-X server that is
  * linked into this process (LINK_APP_INTO_SERVER=Y). */
@@ -167,6 +174,17 @@ void mw_v7host_poll_input(void)
                                                  : GR_EVENT_TYPE_KEY_UP,
                                key, modifiers, (GR_SCANCODE)kbd_event.scancode);
     }
+}
+
+void mw_v7host_present_cursor(void)
+{
+    if (!host_started)
+        return;
+    GdHideCursor(&scrdev);
+    GdShowCursor(&scrdev);
+    v7fb_screen_present_area(pointer_x - CURSOR_PRESENT_SIZE / 2,
+                             pointer_y - CURSOR_PRESENT_SIZE / 2, CURSOR_PRESENT_SIZE,
+                             CURSOR_PRESENT_SIZE);
 }
 
 bool mw_v7host_start(void)

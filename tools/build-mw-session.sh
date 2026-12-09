@@ -84,6 +84,15 @@ C_SRCS="
 os/user/v7_libc.c
 gui/mw/v7compat.c
 gui/mw/mw_v7host.c
+gui/mw/mw_shellutil.c
+gui/mw/mw_fs.c
+gui/mw/mw_ui.c
+gui/mw/mw_desktop.c
+gui/mw/mw_terminal.c
+gui/mw/mw_files.c
+gui/mw/mw_editor.c
+gui/mw/mw_clock.c
+gui/mw/mw_about.c
 gui/mw/mw_session.c
 "
 

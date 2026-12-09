@@ -15,4 +15,7 @@ bool mw_v7host_start(void);
  * normal message loop. */
 void mw_v7host_poll_input(void);
 
+/* Flush the software cursor rectangle after the server has moved it. */
+void mw_v7host_present_cursor(void);
+
 #endif

@@ -81,6 +81,7 @@ add_subdirectory(user/commands)
 enable_testing()
 add_subdirectory(tests/vendor)
 add_subdirectory(tests/tools)
+add_subdirectory(tests/mw)
 
 add_test(NAME reunix-info-smoke COMMAND reunix-info)
 add_test(NAME v10-userland-commands

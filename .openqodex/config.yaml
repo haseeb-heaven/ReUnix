@@ -45,3 +45,7 @@ version: 1
 #   max_cache_mb: 512
 #   # Heap bound for the code graph, in MB. Past it, every stage stops and returns a partial graph.
 #   max_heap_mb: 1536
+
+review:
+  reviewers:
+    - tool: claude

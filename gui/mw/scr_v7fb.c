@@ -29,10 +29,20 @@ static v7fb_update_fn v7fb_update_cb;
 static void *v7fb_update_ctx;
 static MWCOORD update_min_x, update_min_y, update_max_x, update_max_y;
 
+static void v7fb_commit(PSD psd, MWCOORD x, MWCOORD y, MWCOORD width, MWCOORD height);
+
 void v7fb_screen_set_update_callback(v7fb_update_fn callback, void *context)
 {
     v7fb_update_cb = callback;
     v7fb_update_ctx = context;
+}
+
+/* Present a rectangle that was drawn without an Update() call, such as the
+ * software mouse cursor. */
+void v7fb_screen_present_area(int x, int y, int width, int height)
+{
+    if (v7fb_psd != NULL)
+        v7fb_commit(v7fb_psd, x, y, width, height);
 }
 
 static void v7fb_commit(PSD psd, MWCOORD x, MWCOORD y, MWCOORD width, MWCOORD height)
