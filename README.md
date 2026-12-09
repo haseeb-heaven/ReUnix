@@ -49,11 +49,10 @@ The current V7 bring-up remains a 32-bit x86 target. This is the active foundati
 
 ### Track B — AT&T System V and SVR4 (future x86-64 preservation track)
 
-Upstream AT&T / Bell Labs Unix source references:
-- Research Unix V10: `https://github.com/Alhadis/Research-Unix-v10`
-- AT&T UNIX System V Release 4 (SVR4): `https://github.com/calmsacibis995/svr4-src`
-- AT&T UNIX System V Release 4 (SVR4 v4): `https://github.com/calmsacibis995/svr4-v4`
-- USL UNIX System V Release 4.2 (SVR4.2): `https://github.com/calmsacibis995/usl-svr42`
+Upstream AT&T / Bell Labs Unix source references (full index in [docs/UNIX_SOURCES.md](docs/UNIX_SOURCES.md)):
+- Research Unix V7 / V8 / V10: `https://github.com/DoctorWkt/v7`, `https://github.com/Alhadis/Research-Unix-v8`, `https://github.com/Alhadis/Research-Unix-v10`
+- AT&T Unix History & SVR2: `https://github.com/dspinellis/unix-history-repo`, `https://github.com/calmsacibis995/svr2-src`, `https://github.com/ryanwoodsmall/oldsysv`
+- AT&T UNIX System V Release 4 / 4.2: `https://github.com/calmsacibis995/svr4-src`, `https://github.com/calmsacibis995/svr4-v4`, `https://github.com/calmsacibis995/svr4-src-3b2`, `https://github.com/calmsacibis995/usl-svr42`
 
 The future System V track will study and preserve original AT&amp;T UNIX System V source, with UNIX System V Release 4.2 (SVR4.2) as the leading candidate for a full x86-64 workstation port.
 
