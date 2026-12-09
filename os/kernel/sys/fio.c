@@ -58,6 +58,13 @@ void closef(register struct file *fp)
 		fp->f_count--;
 		return;
 	}
+	if (fp->f_flag & FSOCK) {
+		int sidx = (int)fp->f_un.f_offset;
+		fp->f_count = 0;
+		fp->f_flag = 0;
+		sock_close(sidx);
+		return;
+	}
 	ip = fp->f_inode;
 	flag = fp->f_flag;
 	cp = fp->f_un.f_chan;

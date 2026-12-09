@@ -268,4 +268,10 @@ void sys_mprotect(void);
 void mmap_free_all(void);
 void mmap_fork_dup(void);
 
+/* ReUnix AF_UNIX socket IPC syscalls (os/kernel/sys/sys_socket.c) */
+void sys_socketcall(void);
+void sock_read(struct file *fp);
+void sock_write(struct file *fp);
+void sock_close(int sidx);
+
 #endif

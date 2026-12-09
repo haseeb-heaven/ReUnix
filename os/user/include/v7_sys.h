@@ -97,4 +97,42 @@ uint32_t v7_mmap_raw(const struct v7_mmap_req *req);
 int v7_munmap(uint32_t addr, uint32_t len);
 int v7_mprotect(uint32_t addr, uint32_t len, int32_t prot);
 
+#define V7_AF_UNIX           1
+#define V7_SOCK_STREAM       1
+#define V7_SOCK_DGRAM        2
+#define V7_SOCKOP_SOCKET      1
+#define V7_SOCKOP_BIND        2
+#define V7_SOCKOP_LISTEN      3
+#define V7_SOCKOP_ACCEPT      4
+#define V7_SOCKOP_CONNECT     5
+#define V7_SOCKOP_SOCKETPAIR  6
+#define V7_SOCKOP_SHUTDOWN    7
+#define V7_SOCKOP_SEND        8
+#define V7_SOCKOP_RECV        9
+#define V7_SOCKOP_SENDTO      10
+#define V7_SOCKOP_RECVFROM    11
+#define V7_SOCKOP_GETPEERCRED 12
+
+#define V7_SHUT_RD   0
+#define V7_SHUT_WR   1
+#define V7_SHUT_RDWR 2
+
+struct v7_ucred {
+    int32_t pid;
+    int32_t uid;
+    int32_t gid;
+};
+
+struct v7_sock_req {
+    int32_t op;
+    int32_t a0;
+    int32_t a1;
+    int32_t a2;
+    int32_t *out_fds;
+    void *buf;
+    char path[64];
+};
+
+int v7_socketcall(const struct v7_sock_req *req);
+
 #endif

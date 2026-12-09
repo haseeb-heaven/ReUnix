@@ -53,6 +53,7 @@ void	ssig(void);
 void	sys_mmap(void);
 void	sys_munmap(void);
 void	sys_mprotect(void);
+void	sys_socketcall(void);
 void	stat(void);
 void	stime(void);
 void	stty(void);
@@ -129,7 +130,7 @@ struct sysent sysent[64] =
 	{ 0, 0, nosys },			/* 55 = readwrite (in abeyance) */
 	{ 4, 0, mpxchan },			/* 56 = creat mpx comm channel */
 	{ 3, 0, sys_mprotect },			/* 57 = mprotect */
-	{ 0, 0, nosys },			/* 58 = reserved for USG */
+	{ 1, 0, sys_socketcall },		/* 58 = socketcall (AF_UNIX) */
 	{ 3, 0, exece },			/* 59 = exece */
 	{ 1, 0, umask },			/* 60 = umask */
 	{ 1, 0, chroot },			/* 61 = chroot */

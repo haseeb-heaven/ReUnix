@@ -28,3 +28,4 @@ extern struct file file[];	/* The file table itself */
 #define	FMPY	020
 #define	FMP	030
 #define	FKERNEL	040
+#define	FSOCK	0100

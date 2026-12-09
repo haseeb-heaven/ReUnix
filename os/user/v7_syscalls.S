@@ -49,6 +49,7 @@ V7_SYSCALL v7_setprio, 62
 V7_SYSCALL v7_mmap_raw, 49
 V7_SYSCALL v7_munmap, 50
 V7_SYSCALL v7_mprotect, 57
+V7_SYSCALL v7_socketcall, 58
 
 /*
  * V7 fork() returns to int+2 in the child process and int+4 in the parent.

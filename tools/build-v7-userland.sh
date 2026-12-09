@@ -51,4 +51,7 @@ ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/elfhello" ${RUNTIME_OBJS
 
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_mmaptest.c" -o "$OBJ/cmd_mmaptest.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/mmaptest" ${RUNTIME_OBJS} "$OBJ/cmd_mmaptest.o"
-ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest"
+
+${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_socktest.c" -o "$OBJ/cmd_socktest.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/socktest" ${RUNTIME_OBJS} "$OBJ/cmd_socktest.o"
+ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest"

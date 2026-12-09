@@ -51,7 +51,12 @@ void rdwr(register int mode)
 	u.u_base = (caddr_t)uap->cbuf;
 	u.u_count = uap->count;
 	u.u_segflg = 0;
-	if((fp->f_flag&FPIPE) != 0) {
+	if ((fp->f_flag & FSOCK) != 0) {
+		if (mode == FREAD)
+			sock_read(fp);
+		else
+			sock_write(fp);
+	} else if((fp->f_flag&FPIPE) != 0) {
 		if(mode == FREAD)
 			readp(fp);
 		else

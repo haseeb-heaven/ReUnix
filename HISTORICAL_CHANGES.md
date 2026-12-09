@@ -127,3 +127,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 reserved syscalls 49, 50, 57 (`nosys`).
 - Change: Implemented `sys_mmap` (49), `sys_munmap` (50), and `sys_mprotect` (57) backed by per-process `u_mmaps` entries replayed into the IA-32 user page table (`upt[]`) in `sureg()`, with `fork()` page duplication and `exec()`/`exit()` cleanup.
 - Tests: QEMU i386 guest test (`tests/kernel/run-qemu-mmap-test.sh`) verifies anonymous `mmap`, file-backed `mmap` (`/etc/motd`), `mprotect`, `fork()` `MAP_PRIVATE` isolation, and `munmap`.
+
+## Kernel `AF_UNIX` `SOCK_STREAM` IPC (`os/kernel/sys/sys_socket.c`)
+
+- Upstream: V7/x86 reserved syscall 58 (`nosys`) and had no domain socket IPC.
+- Change: Added `FSOCK` descriptor support in `rdwr()`/`closef()` and `sys_socketcall` (syscall 58) implementing `socket`, `bind`, `listen`, `accept`, `connect`, `socketpair`, and `shutdown` for `AF_UNIX` `SOCK_STREAM`.
+- Tests: QEMU i386 guest test (`tests/kernel/run-qemu-socket-test.sh`) verifies cross-process `fork()` IPC over both `socketpair` and `bind`/`listen`/`accept`/`connect`.
