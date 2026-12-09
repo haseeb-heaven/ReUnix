@@ -30,7 +30,9 @@ ReUnix is the project. The historical lineage spans original Bell Labs Research 
 - `userland/` — Original V7 Unix Code: V7 public headers, C library, support libraries, startup code, and system-call stubs.
 - `utils/` — Original V7 Unix Code: V7 commands, tools, and games (`usr/src/cmd/` minus `sh/` and `usr/src/games/`).
 - `shell/` — Original V7 Unix Code: the V7 Bourne shell (`usr/src/cmd/sh/`).
-- `gui/ude/` — ReUnix UDE desktop implementation.
+- `docs/MATE_DESKTOP_PLAN.md` — AT&T Unix SVR4 + real upstream MATE Desktop bring-up roadmap.
+- `docs/UNIX_SOURCES.md` — catalog of the 10 upstream AT&T / Bell Labs True Unix repositories.
+- `os/user/compat/` — freestanding C compatibility headers for IA-32 Unix userland utilities.
 - `include/reunix/` — public ReUnix C interfaces.
 - `src/` — host-side ReUnix C tools.
 - `tests/` — ReUnix C tests.

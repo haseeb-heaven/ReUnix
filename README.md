@@ -43,7 +43,8 @@ The active IA-32 foundation preserves the Bell Labs Research Unix lineage (Resea
 
 - Preserve original Bell Labs Research Unix (V1–V10) and AT&T System III / System V kernel, shell, utilities, and interfaces.
 - Continue the 32-bit IA-32 bring-up and validation work strictly on AT&T / Bell Labs Unix (never Linux).
-- Run one unified MATE-inspired Hybrid Desktop over Microwindows/Nano-X with native C11 GUI apps (`UFiles`, `UEditor`, `UTerminal`, `UMonitor`, `UTaskManager`, `UDiskUsage`, `UDocumentViewer`, `UViewer`, `UPaint`, `UArchive`, `UCalculator`, `UCalendar`, `UClock`, `UScreenshot`, `USettings`, `USysInfo`, `UAbout`) alongside `42` AT&T Unix CLI utilities (`sh`, `ed`, `ls`, `grep`, `ps`, `tar`, `df`, `du`, `mk`, `hoc`, etc.).
+- Run one unified **MATE Desktop** (`https://github.com/mate-desktop`) over AT&T Unix (the previous Microwindows Desktop is archived at release [`v0.0.3-mwm-alpha`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.0.3-mwm-alpha) / `reunix-0.0.3-mwm-alpha.iso` and has been removed from this branch).
+- Real upstream MATE Desktop bring-up follows the AT&T SVR4 -> ELF/`mmap`/`pthreads`/`AF_UNIX` -> X.Org -> D-Bus -> GLib/GTK 3 -> MATE roadmap in [docs/MATE_DESKTOP_PLAN.md](docs/MATE_DESKTOP_PLAN.md).
 
 The current V7 bring-up remains a 32-bit x86 target. This is the active foundation track; it is not being silently converted into SVR4.
 
@@ -140,27 +141,9 @@ make x86-iso
 qemu-system-i386 -M pc -m 128M -rtc base=utc -drive file=build-x86/reunix-0.0.4-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -serial stdio
 ```
 
-## Screenshots
+## Target Desktop — Real MATE Desktop (AT&T Unix Only)
 
-Verified `1280x720x32` QEMU captures of ReUnix `0.0.4` running the unprivileged (`reunix`, `uid=1000`) unified hybrid Microwindows / Nano-X UDE desktop, MATE-inspired launcher (`14` native C11 GUI apps + `42` V7/V10 Unix CLI utilities across `6` categories), 2-pane `UFiles`, scientific `UCalculator`, 7-tab `UMonitor`, and 12-theme `USettings` (`23/23` CTest passing, `PASS qemu-mouse-cursor`, `PASS kernel-security-guard`):
-
-### UDE Desktop (`Breeze Dark`, `uid=1000`)
-
-![ReUnix UDE Desktop](docs/screenshots/ude-mw-desktop.png)
-
-### Unified MATE-Style Launcher (GUI Apps & Unix CLI Tools)
-
-![ReUnix Unified Launcher](docs/screenshots/ude-mw-launcher-search.png)
-
-### 2-Pane UFiles & Scientific UCalculator
-
-![ReUnix UFiles](docs/screenshots/ude-mw-files.png)
-![ReUnix UCalculator](docs/screenshots/ude-mw-calc.png)
-
-### 7-Tab UMonitor (Real Kernel Telemetry) & 12-Theme USettings
-
-![ReUnix UMonitor Overview](docs/screenshots/ude-mw-sysmon-overview.png)
-![ReUnix USettings 12 Themes](docs/screenshots/ude-mw-settings-themes.png)
+Custom Microwindows/UDE has been removed from this branch and archived in release [`v0.0.3-mwm-alpha`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.0.3-mwm-alpha) (`reunix-0.0.3-mwm-alpha.iso`). `feat/mate-att-unix` targets **real upstream MATE Desktop** (`https://github.com/mate-desktop`) over **strictly AT&T / Bell Labs True Unix** (`V1–V10`, `System III`, `System V` / `SVR4`) using the source repositories in [docs/UNIX_SOURCES.md](docs/UNIX_SOURCES.md). See [docs/MATE_DESKTOP_PLAN.md](docs/MATE_DESKTOP_PLAN.md) for the component map and AT&T SVR4 POSIX/X11/GTK3 bring-up roadmap.
 
 See [docs/ACQUISITION_PLAN.md](docs/ACQUISITION_PLAN.md) for the current source acquisition and bring-up plan.
 See [docs/BOOTABLE_IMAGE.md](docs/BOOTABLE_IMAGE.md) for the current image and QEMU validation workflow.

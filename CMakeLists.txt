@@ -59,16 +59,8 @@ add_executable(v7fs_tool
     src/tools/v7fs_tool.c
 )
 
-# The IA-32 session and userland are assembled by the V7 cross build
-# scripts; CMake exposes them as targets so the image build is not an
-# ad-hoc link.
-add_custom_target(microwindows-session
-    COMMAND ${CMAKE_SOURCE_DIR}/tools/build-mw-session.sh
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    COMMENT "Building the IA-32 Microwindows session"
-    VERBATIM)
-add_dependencies(microwindows-session elf2aout)
-
+# The IA-32 userland is assembled by the V7 cross build scripts; CMake exposes
+# it as a target so the image build is not an ad-hoc link.
 add_custom_target(v7-userland
     COMMAND ${CMAKE_SOURCE_DIR}/tools/build-v7-userland.sh
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
@@ -81,7 +73,6 @@ add_subdirectory(user/commands)
 enable_testing()
 add_subdirectory(tests/vendor)
 add_subdirectory(tests/tools)
-add_subdirectory(tests/mw)
 add_subdirectory(system-monitor)
 add_subdirectory(tests/v10)
 
