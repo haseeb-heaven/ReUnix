@@ -28,12 +28,15 @@ int main(void)
         else
             gui_count++;
     }
-    assert(gui_count == 14);
+    assert(gui_count == 17);
     assert(cli_count >= 25);
 
-    /* Unified lookup across both native GUI apps and V7/V10 CLI tools. */
+    /* Unified lookup across both native GUI apps and AT&T Unix CLI tools. */
     assert(mw_catalog_find("files") != NULL);
     assert(!mw_catalog_find("files")->is_cli);
+    assert(mw_catalog_find("diskusage") != NULL);
+    assert(mw_catalog_find("taskmgr") != NULL);
+    assert(mw_catalog_find("docview") != NULL);
     assert(mw_catalog_find("cli-grep") != NULL);
     assert(mw_catalog_find("cli-grep")->is_cli);
 

@@ -228,16 +228,45 @@ bool mw_v7host_get_mem_info(struct reunix_mem_info *out)
     return v7_ioctl(fb_fd, REUNIX_FB_IOCTL_GET_MEM_INFO, out) >= 0;
 }
 
-static unsigned int host_ticks_ms;
+static int32_t base_rtc_sec;
+static int32_t last_rtc_sec;
+static unsigned int sub_ms;
 
 unsigned int mw_v7host_ticks_ms(void)
 {
-    return host_ticks_ms;
+    int32_t now_sec = v7_time(NULL);
+
+    if (base_rtc_sec == 0) {
+        base_rtc_sec = now_sec;
+        last_rtc_sec = now_sec;
+        sub_ms = 0U;
+    } else if (now_sec != last_rtc_sec) {
+        last_rtc_sec = now_sec;
+        sub_ms = 0U;
+    }
+    if (now_sec < base_rtc_sec)
+        return sub_ms;
+    return (unsigned int)(now_sec - base_rtc_sec) * 1000U + sub_ms;
 }
 
 void mw_v7host_advance_ticks(unsigned int delta_ms)
 {
-    host_ticks_ms += delta_ms;
+    int32_t now_sec = v7_time(NULL);
+
+    (void)delta_ms;
+    if (base_rtc_sec == 0) {
+        base_rtc_sec = now_sec;
+        last_rtc_sec = now_sec;
+        sub_ms = 0U;
+        return;
+    }
+    if (now_sec != last_rtc_sec) {
+        last_rtc_sec = now_sec;
+        sub_ms = 0U;
+        return;
+    }
+    if (sub_ms < 950U)
+        sub_ms++;
 }
 
 bool mw_v7host_start(void)

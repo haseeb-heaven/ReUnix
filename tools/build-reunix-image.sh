@@ -55,9 +55,9 @@ PROFILE_TMP="${OUT_DIR}/profile.tmp"
 RC_TMP="${OUT_DIR}/rc.tmp"
 
 cat > "${MOTD_TMP}" << EOF
-ReUnix ${VERSION_NUM} (Research Unix / IA-32)
-Historical AT&T Bell Labs Unix foundation by Dennis M. Ritchie and Ken Thompson.
-Microwindows Desktop Environment & IA-32 drivers by the ReUnix project.
+ReUnix ${VERSION_NUM} (AT&T / Bell Labs Unix Lineage — IA-32)
+Strictly AT&T / Bell Labs Unix (Research Unix V1-V10, System III, System V) — not Linux.
+MATE-inspired Hybrid Desktop over AT&T Unix userland by the ReUnix project.
 EOF
 
 cat > "${PROFILE_TMP}" << 'EOF'

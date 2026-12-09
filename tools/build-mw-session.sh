@@ -125,6 +125,8 @@ gui/mw/mw_viewer.c
 gui/mw/mw_paint.c
 gui/mw/mw_screenshot.c
 gui/mw/mw_sysinfo.c
+gui/mw/mw_diskusage.c
+gui/mw/mw_docview.c
 gui/mw/mw_about.c
 gui/mw/mw_session.c
 "

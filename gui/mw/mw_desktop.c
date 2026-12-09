@@ -621,6 +621,8 @@ static void menu_launch_entry(const mw_catalog_entry *entry)
     menu_show(false);
     if (entry->is_cli)
         mw_terminal_run_command(entry->launch_cmd);
+    else if (strcmp(entry->launch_cmd, "taskmgr") == 0)
+        mw_sysmon_open_processes();
     else
         mw_app_launch(entry->launch_cmd);
 }
@@ -1352,6 +1354,11 @@ void mw_desktop_event(GR_EVENT *event)
                 ctx_show(0, 0, false);
                 GrSetFocus(desktop_window);
                 if (icon >= 0) {
+                    bool was_selected = (selected_icon == icon);
+                    bool same_second_dbl = (was_selected && desktop_clicks.has_last &&
+                                            desktop_clicks.last_id == icon &&
+                                            now_ms >= desktop_clicks.last_time_ms &&
+                                            (now_ms - desktop_clicks.last_time_ms) <= 1100U);
                     int i;
                     if ((event->button.modifiers & MWKMOD_LCTRL) != 0) {
                         icon_selected[icon] = !icon_selected[icon];
@@ -1363,7 +1370,9 @@ void mw_desktop_event(GR_EVENT *event)
                     selected_icon = icon;
                     draw_desktop();
                     if (mw_click_is_double(&desktop_clicks, icon, event->button.x,
-                                           event->button.y, now_ms)) {
+                                           event->button.y, now_ms) ||
+                        same_second_dbl) {
+                        mw_click_reset(&desktop_clicks);
                         mw_app_launch(desktop_icons[icon].app_id);
                     }
                 } else {
@@ -1445,10 +1454,7 @@ void mw_desktop_event(GR_EVENT *event)
                     menu_show(false);
                     selected_quick_item = quick;
                     draw_panel();
-                    if (mw_click_is_double(&quick_clicks, quick, event->button.x,
-                                           event->button.y, now_ms)) {
-                        mw_app_launch(quick_ids[quick]);
-                    }
+                    mw_app_launch(quick_ids[quick]);
                 } else {
                     bool hit_prev = false;
                     bool hit_next = false;
@@ -1515,9 +1521,7 @@ void mw_desktop_event(GR_EVENT *event)
                 const mw_catalog_entry *entry = menu_entry_at(mx, my, &item_idx);
                 if (entry != NULL) {
                     selected_menu_item = item_idx;
-                    draw_menu();
-                    if (mw_click_is_double(&menu_clicks, item_idx, mx, my, now_ms))
-                        menu_launch_entry(entry);
+                    menu_launch_entry(entry);
                 }
             }
         } else {

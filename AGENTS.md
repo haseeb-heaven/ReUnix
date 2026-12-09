@@ -2,16 +2,16 @@
 
 ## Project identity
 
-ReUnix is a pure-C project focused on preserving Research Unix V7 while adding UDE (Unix Desktop Environment), a modern IA-32 graphical desktop. The historical foundation is associated with Dennis M. Ritchie and Ken Thompson. Do not imply that they authored UDE, new drivers, modernization work, or other new components.
+ReUnix is a pure-C **strictly AT&amp;T / Bell Labs Unix** project (**not Linux, not BSD, not illumos**) preserving the original Bell Labs Research Unix (**V1–V10**) and AT&amp;T UNIX (**System III / System V**) lineage while adding a unified, MATE-inspired Hybrid Desktop over AT&amp;T Unix userland. The historical foundation is associated with Dennis M. Ritchie and Ken Thompson. Do not imply that they authored new GUI components, drivers, or modernization work.
 
 ## Naming
 
-ReUnix is the project. Unix V7 (Research Unix V7) is the historical lineage it preserves.
+ReUnix is the project. The historical lineage spans original Bell Labs Research Unix (**V1–V10**) and AT&amp;T UNIX (**System III, System V / SVR4**).
 
 - Write "ReUnix" for this project, never "ReUnix V7".
-- Write "Unix V7" or "Research Unix V7" for the historical system.
+- Identify the specific historical Unix release (`Research Unix V7`, `Research Unix V10`, `UNIX System III`, `UNIX System V`) accurately.
 - Keep upstream artifact names such as `reunix-v7x86-0.8a.iso` unchanged; they are real filenames, not project names.
-- Do not describe the V7 kernel, V7 userland, or the V7/x86 port as "ReUnix".
+- Never describe ReUnix as Linux or use a Linux kernel/userspace.
 
 ## Required constraints
 

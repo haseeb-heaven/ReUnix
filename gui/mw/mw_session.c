@@ -120,6 +120,8 @@ int main(int argc, char **argv)
     mw_paint_register();
     mw_screenshot_register();
     mw_sysinfo_register();
+    mw_diskusage_register();
+    mw_docview_register();
     mw_about_register();
     mw_desktop_set_wallpaper_path(cfg.wallpaper_path);
     mw_desktop_init();

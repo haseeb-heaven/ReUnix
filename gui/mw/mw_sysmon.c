@@ -683,3 +683,12 @@ void mw_sysmon_register(void)
     sysmon_app.close = sysmon_close;
     mw_app_register(&sysmon_app);
 }
+
+void mw_sysmon_open_processes(void)
+{
+    mw_app_launch("sysmon");
+    if (sysmon_ctx_ptr != NULL) {
+        sysmon_ctx.active_tab = UMON_TAB_PROCESSES;
+        sysmon_draw(&sysmon_app);
+    }
+}

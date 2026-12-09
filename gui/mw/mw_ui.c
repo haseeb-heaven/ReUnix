@@ -305,6 +305,19 @@ void mw_draw_icon_glyph(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int size,
         mw_fill_rect(wid, gc, x, y, size, size, GR_RGB(28, 52, 84));
         mw_frame_rect(wid, gc, x, y, size, size, GR_RGB(61, 174, 233));
         mw_draw_text(wid, gc, x + pad, y + size / 4, "CPU", GR_RGB(220, 244, 255));
+    } else if (strcmp(id, "diskusage") == 0) {
+        mw_fill_rect(wid, gc, x, y, size, size, GR_RGB(34, 56, 78));
+        mw_frame_rect(wid, gc, x, y, size, size, GR_RGB(98, 198, 244));
+        mw_fill_rect(wid, gc, x + 4, y + size - 10, (size - 8) * 2 / 3, 5, GR_RGB(61, 174, 233));
+    } else if (strcmp(id, "docview") == 0) {
+        mw_fill_rect(wid, gc, x + 2, y, size - 4, size, GR_RGB(232, 238, 246));
+        mw_frame_rect(wid, gc, x + 2, y, size - 4, size, GR_RGB(90, 140, 210));
+        mw_fill_rect(wid, gc, x + 5, y + 6, size - 10, 2, GR_RGB(70, 90, 120));
+        mw_fill_rect(wid, gc, x + 5, y + 11, size - 12, 2, GR_RGB(110, 130, 160));
+    } else if (strcmp(id, "taskmgr") == 0) {
+        mw_fill_rect(wid, gc, x, y, size, size, GR_RGB(32, 48, 58));
+        mw_frame_rect(wid, gc, x, y, size, size, GR_RGB(72, 200, 140));
+        mw_draw_text(wid, gc, x + pad, y + size / 4, "PS", GR_RGB(180, 250, 200));
     } else {
         mw_fill_rect(wid, gc, x, y, size, size, badge);
         mw_frame_rect(wid, gc, x, y, size, size, border);

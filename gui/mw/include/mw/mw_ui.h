@@ -146,11 +146,14 @@ void mw_viewer_register(void);
 void mw_paint_register(void);
 void mw_screenshot_register(void);
 void mw_sysinfo_register(void);
+void mw_diskusage_register(void);
+void mw_docview_register(void);
 
 /* Entry points used by the file manager and screenshot/paint apps. */
 void mw_editor_open_path(const char *path);
 void mw_archive_open_path(const char *path);
 void mw_viewer_open_path(const char *path);
 void mw_terminal_run_command(const char *cmd);
+void mw_sysmon_open_processes(void);
 
 #endif

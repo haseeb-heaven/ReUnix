@@ -22,7 +22,7 @@
   <img src="https://shieldcn.dev/badge/language-C11-00599C.svg?variant=secondary" alt="C11">
 </p>
 
-ReUnix is a long-term operating-system preservation and modernization project rooted in the original Unix work created at Bell Labs and developed further at AT&amp;T. It aims to preserve historically significant Unix systems and their source heritage while making them practical to study, boot, use, and extend on modern x86 hardware.
+ReUnix is a pure-C **strictly AT&T / Bell Labs Unix** operating-system preservation and modernization project (**not Linux, not BSD, not illumos**). It spans the original **Bell Labs Research Unix lineage (V1–V10)** and **AT&T UNIX System III / System V (SVR4)**, paired with one unified, **MATE-inspired hybrid graphical desktop** built over AT&T Unix userland (`17` native GUI applications + `42` AT&T Unix CLI tools in one coherent launcher, with no separate modes).
 
 The project has **two distinct historical preservation tracks**. They share the ReUnix project identity and desktop ambitions, but they are not one blended kernel or a claim that Research Unix V7 and System V are the same codebase.
 
@@ -37,19 +37,23 @@ The long-term vision is a usable Unix desktop that respects the original systems
 
 ## Preservation tracks
 
-### Track A — Research Unix V7 (current foundation)
+### Track A — Research Unix (V1–V10) & System III / System V Bring-Up
 
-The current development foundation is Research Unix Version 7, associated with Dennis M. Ritchie and Ken Thompson.
+The active IA-32 foundation preserves the Bell Labs Research Unix lineage (Research Unix V7 kernel/userland plus Research Unix V10 utilities) associated with Dennis M. Ritchie and Ken Thompson, alongside AT&T System III / System V compatibility:
 
-- Preserve the V7 kernel, shell, utilities, interfaces, and historical behavior.
-- Continue the existing 32-bit x86 bring-up and validation work.
-- Modernize build and C-language compatibility where required, without silently changing historical semantics.
-- Develop ReUnix UDE as a separate graphical layer above the Unix system.
-- Keep imported source, clean-room implementations, modernization patches, and new components clearly identified.
+- Preserve original Bell Labs Research Unix (V1–V10) and AT&T System III / System V kernel, shell, utilities, and interfaces.
+- Continue the 32-bit IA-32 bring-up and validation work strictly on AT&T / Bell Labs Unix (never Linux).
+- Run one unified MATE-inspired Hybrid Desktop over Microwindows/Nano-X with native C11 GUI apps (`UFiles`, `UEditor`, `UTerminal`, `UMonitor`, `UTaskManager`, `UDiskUsage`, `UDocumentViewer`, `UViewer`, `UPaint`, `UArchive`, `UCalculator`, `UCalendar`, `UClock`, `UScreenshot`, `USettings`, `USysInfo`, `UAbout`) alongside `42` AT&T Unix CLI utilities (`sh`, `ed`, `ls`, `grep`, `ps`, `tar`, `df`, `du`, `mk`, `hoc`, etc.).
 
 The current V7 bring-up remains a 32-bit x86 target. This is the active foundation track; it is not being silently converted into SVR4.
 
 ### Track B — AT&T System V and SVR4 (future x86-64 preservation track)
+
+Upstream AT&T / Bell Labs Unix source references:
+- Research Unix V10: `https://github.com/Alhadis/Research-Unix-v10`
+- AT&T UNIX System V Release 4 (SVR4): `https://github.com/calmsacibis995/svr4-src`
+- AT&T UNIX System V Release 4 (SVR4 v4): `https://github.com/calmsacibis995/svr4-v4`
+- USL UNIX System V Release 4.2 (SVR4.2): `https://github.com/calmsacibis995/usl-svr42`
 
 The future System V track will study and preserve original AT&amp;T UNIX System V source, with UNIX System V Release 4.2 (SVR4.2) as the leading candidate for a full x86-64 workstation port.
 

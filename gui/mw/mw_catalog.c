@@ -31,7 +31,11 @@ static const mw_catalog_entry catalog_entries[] = {
       "/usr/bin/mwsession", "settings", "settings", MW_CAT_SYSTEM, false, true },
     { "sysinfo", "USysInfo", "OS, kernel, CPU & RAM info",
       "/usr/bin/mwsession", "sysinfo", "sysinfo", MW_CAT_SYSTEM, false, true },
-    { "about", "UAbout", "ReUnix UDE system info",
+    { "diskusage", "UDiskUsage", "Storage & directory analyzer",
+      "/usr/bin/mwsession", "diskusage", "diskusage", MW_CAT_SYSTEM, false, true },
+    { "taskmgr", "UTaskManager", "AT&T Unix process manager",
+      "/usr/bin/mwsession", "taskmgr", "taskmgr", MW_CAT_SYSTEM, false, true },
+    { "about", "UAbout", "ReUnix MATE-style system info",
       "/usr/bin/mwsession", "about", "about", MW_CAT_SYSTEM, false, true },
 
     /* Accessories (Native GUI) */
@@ -55,6 +59,8 @@ static const mw_catalog_entry catalog_entries[] = {
     /* Office (Native GUI) */
     { "calendar", "UCalendar", "Calendar & date planner",
       "/usr/bin/mwsession", "calendar", "calendar", MW_CAT_OFFICE, false, true },
+    { "docview", "UDocumentViewer", "Read Unix docs & logs",
+      "/usr/bin/mwsession", "docview", "docview", MW_CAT_OFFICE, false, true },
 
     /* Utilities (Installed V7/V10 Unix CLI tools) */
     { "cli-sh", "sh", "V7 Bourne shell",
