@@ -109,3 +109,9 @@ For every changed historical file, record:
 - Upstream: V7 `smount()` and `sumount()` relied on block-device permissions instead of checking the caller.
 - Change: both return `EPERM` unless `suser()`. Added `v7_mount`/`v7_umount` wrappers to the V7 user runtime.
 - Tests: QEMU guest binary: uid 5 gets `EPERM` from both calls.
+
+## Per-process memory limit `MAXMEM` (`os/kernel/h/param.h`)
+
+- Upstream: V7/x86 `MAXMEM` was `(64*32)` (8 MiB per process).
+- Change: raised `MAXMEM` to `(64*48)` (12 MiB per process, `ctod = 24576 < nswap = 32000`) so the Microwindows desktop session can allocate a full `1280x720x32` screen surface (~3.52 MiB) alongside all in-process GUI applications.
+- Tests: QEMU i386 boot with `1280x720x32` Microwindows session (`mwsession`).

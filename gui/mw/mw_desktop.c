@@ -88,8 +88,8 @@ static void draw_wallpaper(void)
 
     mw_fill_rect(desktop_window, mw_gc, 0, 0, MW_SCREEN_WIDTH, MW_SCREEN_HEIGHT,
                  MW_COLOR_DESKTOP);
-    for (band = 0; band < 12; band++) {
-        GR_COLOR color = blend_color(MW_COLOR_DESKTOP_DEEP, MW_COLOR_DESKTOP, band, 12);
+    for (band = 0; band < 18; band++) {
+        GR_COLOR color = blend_color(MW_COLOR_DESKTOP_DEEP, MW_COLOR_DESKTOP, band, 18);
         mw_fill_rect(desktop_window, mw_gc, 0, band * 40, MW_SCREEN_WIDTH, 40, color);
     }
 

@@ -9,7 +9,7 @@
 #define	NINODE	200		/* number of in core inodes */
 #define	NFILE	175		/* number of in core file structures */
 #define	NMOUNT	8		/* number of mountable file systems */
-#define	MAXMEM	(64*32)		/* max core per process - first # is Kw */
+#define	MAXMEM	(64*48)		/* max core per process - first # is Kw (12 MiB, < nswap 32000 blocks) */
 #define	MAXUPRC	25		/* max processes per user */
 #define	SSIZE	1		/* initial stack size (*4096 bytes) */
 #define	SINCR	1		/* increment of stack (*4096 bytes) */

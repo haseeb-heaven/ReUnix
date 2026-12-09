@@ -7,10 +7,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define MW_SCREEN_WIDTH 640
-#define MW_SCREEN_HEIGHT 480
+#define MW_SCREEN_WIDTH 1280
+#define MW_SCREEN_HEIGHT 720
 #define MW_PANEL_HEIGHT 30
-#define MW_MAX_APPS 8
+#define MW_MAX_APPS 16
 
 #define MW_COLOR_DESKTOP GR_RGB(26, 36, 54)
 #define MW_COLOR_DESKTOP_DEEP GR_RGB(18, 26, 40)

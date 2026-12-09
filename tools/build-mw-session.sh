@@ -68,7 +68,7 @@ CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestandi
 -I$ROOT/os/user/include -I$ROOT/gui/mw/v7compat -I$ROOT/gui/mw/include \
 -I$ROOT/include -I$MWDIR/src/include \
 -DUNIX=1 -DREUNIX=1 -DMWPIXEL_FORMAT=MWPF_TRUECOLORARGB \
--DSCREEN_WIDTH=640 -DSCREEN_HEIGHT=480 -DLINK_APP_INTO_SERVER=1 \
+-DSCREEN_WIDTH=1280 -DSCREEN_HEIGHT=720 -DLINK_APP_INTO_SERVER=1 \
 -DNONETWORK=1 -DNANOWM=1 -DTHREADSAFE=0 \
 -include $ROOT/gui/mw/v7compat/v7compat_prelude.h"
 

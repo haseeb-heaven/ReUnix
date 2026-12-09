@@ -5,6 +5,8 @@
 
 #include <stdbool.h>
 
+#include "reunix/v7_devices.h"
+
 /* Wire Microwindows to the V7 framebuffer and input devices.  Call before
  * creating any Microwindows window.  Returns false when /dev/fb0 is not
  * usable. */
@@ -17,5 +19,11 @@ void mw_v7host_poll_input(void);
 
 /* Flush the software cursor rectangle after the server has moved it. */
 void mw_v7host_present_cursor(void);
+
+/* Flush the entire session surface to /dev/fb0. */
+void mw_v7host_present_all(void);
+
+/* Query live kernel memory statistics from /dev/fb0. */
+bool mw_v7host_get_mem_info(struct reunix_mem_info *out);
 
 #endif

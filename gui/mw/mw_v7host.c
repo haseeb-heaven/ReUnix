@@ -40,6 +40,8 @@ static int surface_offset_x;
 static int surface_offset_y;
 static int pointer_x;
 static int pointer_y;
+static int prev_pointer_x = -1;
+static int prev_pointer_y = -1;
 static bool host_started;
 
 static int clamp_int(int value, int low, int high)
@@ -178,13 +180,38 @@ void mw_v7host_poll_input(void)
 
 void mw_v7host_present_cursor(void)
 {
+    int old_x = prev_pointer_x;
+    int old_y = prev_pointer_y;
+
     if (!host_started)
         return;
     GdHideCursor(&scrdev);
     GdShowCursor(&scrdev);
+    if (old_x >= 0 && old_y >= 0 && (old_x != pointer_x || old_y != pointer_y)) {
+        v7fb_screen_present_area(old_x - CURSOR_PRESENT_SIZE / 2,
+                                 old_y - CURSOR_PRESENT_SIZE / 2, CURSOR_PRESENT_SIZE,
+                                 CURSOR_PRESENT_SIZE);
+    }
     v7fb_screen_present_area(pointer_x - CURSOR_PRESENT_SIZE / 2,
                              pointer_y - CURSOR_PRESENT_SIZE / 2, CURSOR_PRESENT_SIZE,
                              CURSOR_PRESENT_SIZE);
+    prev_pointer_x = pointer_x;
+    prev_pointer_y = pointer_y;
+}
+
+void mw_v7host_present_all(void)
+{
+    if (!host_started)
+        return;
+    v7fb_screen_present_area(0, 0, surface_width, surface_height);
+}
+
+bool mw_v7host_get_mem_info(struct reunix_mem_info *out)
+{
+    if (!host_started || fb_fd < 0 || out == NULL)
+        return false;
+    memset(out, 0, sizeof(*out));
+    return v7_ioctl(fb_fd, REUNIX_FB_IOCTL_GET_MEM_INFO, out) >= 0;
 }
 
 bool mw_v7host_start(void)
