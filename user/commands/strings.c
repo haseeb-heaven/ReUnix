@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void scan_strings(FILE *fp, int min_len, bool show_offset)
+static void scan_strings(FILE *fp, int min_len, bool show_offset, int radix)
 {
     char buf[4096];
     int blen = 0;
@@ -27,7 +27,13 @@ static void scan_strings(FILE *fp, int min_len, bool show_offset)
             if (blen >= min_len) {
                 buf[blen] = '\0';
                 if (show_offset) {
-                    printf("%7lo %s\n", start_off, buf);
+                    if (radix == 10) {
+                        printf("%7lu %s\n", start_off, buf);
+                    } else if (radix == 16) {
+                        printf("%7lx %s\n", start_off, buf);
+                    } else {
+                        printf("%7lo %s\n", start_off, buf);
+                    }
                 } else {
                     puts(buf);
                 }
@@ -39,7 +45,13 @@ static void scan_strings(FILE *fp, int min_len, bool show_offset)
     if (blen >= min_len) {
         buf[blen] = '\0';
         if (show_offset) {
-            printf("%7lo %s\n", start_off, buf);
+            if (radix == 10) {
+                printf("%7lu %s\n", start_off, buf);
+            } else if (radix == 16) {
+                printf("%7lx %s\n", start_off, buf);
+            } else {
+                printf("%7lo %s\n", start_off, buf);
+            }
         } else {
             puts(buf);
         }
@@ -50,6 +62,7 @@ int main(int argc, char **argv)
 {
     int min_len = 4;
     bool show_offset = false;
+    int radix = 8;
     int argi = 1;
     int status = 0;
 
@@ -60,6 +73,25 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[argi], "-o") == 0) {
             show_offset = true;
+            radix = 8;
+            argi++;
+        } else if (strcmp(argv[argi], "-t") == 0) {
+            if (argi + 1 >= argc) {
+                fprintf(stderr, "strings: missing radix\n");
+                return 1;
+            }
+            argi++;
+            show_offset = true;
+            if (argv[argi][0] == 'd') {
+                radix = 10;
+            } else if (argv[argi][0] == 'x') {
+                radix = 16;
+            } else if (argv[argi][0] == 'o') {
+                radix = 8;
+            } else {
+                fprintf(stderr, "strings: invalid radix %s\n", argv[argi]);
+                return 1;
+            }
             argi++;
         } else if (strcmp(argv[argi], "-n") == 0) {
             if (argi + 1 >= argc) {
@@ -86,7 +118,7 @@ int main(int argc, char **argv)
     }
 
     if (argi >= argc) {
-        scan_strings(stdin, min_len, show_offset);
+        scan_strings(stdin, min_len, show_offset, radix);
         return 0;
     }
 
@@ -97,7 +129,7 @@ int main(int argc, char **argv)
             status = 1;
             continue;
         }
-        scan_strings(fp, min_len, show_offset);
+        scan_strings(fp, min_len, show_offset, radix);
         if (fp != stdin) {
             fclose(fp);
         }

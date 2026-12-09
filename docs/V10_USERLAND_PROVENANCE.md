@@ -26,8 +26,8 @@ All 17 commands named in issue #55 are implemented, plus `fmt`, `cpio`, `compres
 | `xargs` | `-n`, `-t`, `fork`/`exec`/`wait` on IA-32 |
 | `dirname` | Trailing slash normalization and root handling |
 | `printenv` | `environ` lookup and exit status |
-| `strings` | `-n N`, `-o` octal offsets |
-| `seq` | `LAST`, `FIRST LAST`, `FIRST INCR LAST`, `-s` |
+| `strings` | `-n N`, `-t d\|o\|x` offsets, `-o` octal |
+| `seq` | `LAST`, `FIRST LAST`, `FIRST INCR LAST`, `-s`, `-w` equal width |
 | `printf` | Escape processing, `%s %c %d %i %u %o %x %X`, `*` width, format reuse |
 | `id` | `-u -g -U -G -l`, passwd/group name lookup |
 | `groups` | Primary gid plus `/etc/group` memberships |

@@ -22,6 +22,8 @@ fi
 # 3. seq & head
 [ "$("${BIN_DIR}/seq" 1 5 | "${BIN_DIR}/head" -n 3 | tr '\n' ',')" = "1,2,3," ]
 [ "$("${BIN_DIR}/seq" -s ":" 3 2 7)" = "3:5:7" ]
+[ "$("${BIN_DIR}/seq" -w 8 10 | tr '\n' ',')" = "08,09,10," ]
+[ "$("${BIN_DIR}/seq" -w 98 100 | tr '\n' ',')" = "098,099,100," ]
 
 # 3b. tail
 [ "$("${BIN_DIR}/seq" 1 20 | "${BIN_DIR}/tail" -n 3 | tr '\n' ',')" = "18,19,20," ]
@@ -125,6 +127,9 @@ long_line="$(printf '%600s' ' ' | tr ' ' 'x')"
 
 # 6. strings
 printf '\0\1hello\0\2world!\0' | "${BIN_DIR}/strings" -n 5 > "${TMP_DIR}/str.out"
+printf '\001\001hello' | "${BIN_DIR}/strings" -t d | grep -q ' 2 hello'
+printf '\001\001hello' | "${BIN_DIR}/strings" -t x | grep -q ' 2 hello'
+printf '\001\001hello' | "${BIN_DIR}/strings" -o | grep -q ' 2 hello'
 [ "$(cat "${TMP_DIR}/str.out" | tr '\n' ',')" = "hello,world!," ]
 
 # 7. xargs
