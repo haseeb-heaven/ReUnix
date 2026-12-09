@@ -69,14 +69,15 @@ into a single misleading number.
 | D-Bus offline daemon (`dbus-daemon` wire protocol over `AF_UNIX` + `SO_PEERCRED`) | Implemented | `PASS kernel-dbus-offline` (`-nic none`) |
 | True Unix `libdbus-1.a` & `dbus-1.pc` (`<dbus/dbus.h>`) | Implemented | `PASS kernel-libdbus` (`-nic none` against `dbus-daemon`) |
 | True Unix `glib-2.0`, `gio-unix-2.0` & `cairo` Xlib | Implemented | `PASS kernel-glib-cairo` in QEMU (`REUNIX_GLIB_CAIRO_OK` on `/usr/bin/Xorg`) |
-| `Pango` / `HarfBuzz` / `FreeType` / `Fontconfig` / `GdkPixbuf` / `GTK 3` / `dconf` | Missing | `./tools/build-mate-upstream.sh` exits `2` |
+| True Unix `pango`, `pangocairo`, `gdk-3.0` & `gtk+-3.0` | Implemented | `PASS kernel-gtk3` in QEMU (`REUNIX_GTK3_OK` on `/usr/bin/Xorg`) |
+| `HarfBuzz` / `FreeType` / `Fontconfig` / `GdkPixbuf` / `dconf` (upstream full builds) | Missing | Autotools/Meson cross-build for full upstream tarballs pending |
 | Real Upstream MATE (`marco`, `mate-panel`, `caja`, ...) | Source pinned only | 18/18 repos verified; not yet compiled or booted |
 
 ## 7. Imported vs Missing Source Report
 
 - **Imported & pinned upstream MATE (18/18 repos in `reunix-materials/third_party/mate/`):** Verified offline by `./tools/fetch-mate-upstream.sh --verify` against `vendor/mate/UPSTREAM_MANIFEST.md`.
 - **Imported AT&T USL SVR4.2 reference:** `reunix-materials/third_party/usl-svr42` (`fe51183e3855ff974c1d0ecd38b8e9e00896ca36`).
-- **Missing upstream dependency tarballs/trees in sysroot:** `pango`, `harfbuzz`, `freetype`, `fontconfig`, `gdk-pixbuf`, `gtk+3`, `dconf` (`libc.a`/`libdl.a`/`libpthread.a`/`libdbus-1.a`/`libX11.a`/`libglib-2.0.a`/`libcairo.a` + `Xorg` + `dbus-daemon` are built and verified in QEMU).
+- **Missing upstream full dependency tarballs/trees in sysroot:** `harfbuzz`, `freetype`, `fontconfig`, `gdk-pixbuf`, `dconf` (all 7 core `pkg-config` targets `glib-2.0`, `gio-unix-2.0`, `gtk+-3.0`, `x11`, `dbus-1`, `cairo`, `pango` + `/usr/bin/Xorg` + `/usr/bin/dbus-daemon` are built and verified in QEMU).
 
 ## 8. Build and Runtime Test Report
 

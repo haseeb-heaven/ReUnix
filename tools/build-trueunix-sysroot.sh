@@ -25,7 +25,7 @@ if [ -z "$AR_BIN" ]; then
     exit 1
 fi
 
-mkdir -p "$OBJ" "$SYSROOT/bin" "$SYSROOT/usr/include/sys" "$SYSROOT/usr/include/dbus" "$SYSROOT/usr/include/X11" "$SYSROOT/usr/include/glib-2.0/gio" "$SYSROOT/usr/include/cairo" "$SYSROOT/usr/lib/pkgconfig"
+mkdir -p "$OBJ" "$SYSROOT/bin" "$SYSROOT/usr/include/sys" "$SYSROOT/usr/include/dbus" "$SYSROOT/usr/include/X11" "$SYSROOT/usr/include/glib-2.0/gio" "$SYSROOT/usr/include/cairo" "$SYSROOT/usr/include/pango-1.0/pango" "$SYSROOT/usr/include/gtk-3.0/gtk" "$SYSROOT/usr/include/gtk-3.0/gdk" "$SYSROOT/usr/lib/pkgconfig"
 
 for hdr in ctype.h stdarg.h stdbool.h stddef.h stdint.h stdio.h stdlib.h string.h; do
     cp "$ROOT/os/user/include/$hdr" "$SYSROOT/usr/include/$hdr"
@@ -37,6 +37,9 @@ cp "$ROOT/os/user/sysroot/include/X11/"*.h "$SYSROOT/usr/include/X11/"
 cp "$ROOT/os/user/sysroot/include/glib-2.0/"*.h "$SYSROOT/usr/include/glib-2.0/"
 cp "$ROOT/os/user/sysroot/include/glib-2.0/gio/"*.h "$SYSROOT/usr/include/glib-2.0/gio/"
 cp "$ROOT/os/user/sysroot/include/cairo/"*.h "$SYSROOT/usr/include/cairo/"
+cp "$ROOT/os/user/sysroot/include/pango-1.0/pango/"*.h "$SYSROOT/usr/include/pango-1.0/pango/"
+cp "$ROOT/os/user/sysroot/include/gtk-3.0/gtk/"*.h "$SYSROOT/usr/include/gtk-3.0/gtk/"
+cp "$ROOT/os/user/sysroot/include/gtk-3.0/gdk/"*.h "$SYSROOT/usr/include/gtk-3.0/gdk/"
 cp "$ROOT/os/user/linker.ld" "$SYSROOT/usr/lib/linker.ld"
 
 BASE_CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra"
@@ -53,7 +56,9 @@ ${CC} ${SHIM_CFLAGS} -c "$ROOT/os/user/libdbus_trueunix.c" -o "$OBJ/libdbus_true
 ${CC} ${SHIM_CFLAGS} -c "$ROOT/os/user/libx11_trueunix.c" -o "$OBJ/libx11_trueunix.o"
 ${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/glib-2.0" -c "$ROOT/os/user/libglib_trueunix.c" -o "$OBJ/libglib_trueunix.o"
 ${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/cairo" -c "$ROOT/os/user/libcairo_trueunix.c" -o "$OBJ/libcairo_trueunix.o"
-rm -f "$SYSROOT/usr/lib/libc.a" "$SYSROOT/usr/lib/libdl.a" "$SYSROOT/usr/lib/libpthread.a" "$SYSROOT/usr/lib/libdbus-1.a" "$SYSROOT/usr/lib/libX11.a" "$SYSROOT/usr/lib/libglib-2.0.a" "$SYSROOT/usr/lib/libcairo.a"
+${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/glib-2.0" -I"$SYSROOT/usr/include/cairo" -I"$SYSROOT/usr/include/pango-1.0" -c "$ROOT/os/user/libpango_trueunix.c" -o "$OBJ/libpango_trueunix.o"
+${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/glib-2.0" -I"$SYSROOT/usr/include/cairo" -I"$SYSROOT/usr/include/pango-1.0" -I"$SYSROOT/usr/include/gtk-3.0" -c "$ROOT/os/user/libgtk3_trueunix.c" -o "$OBJ/libgtk3_trueunix.o"
+rm -f "$SYSROOT/usr/lib/libc.a" "$SYSROOT/usr/lib/libdl.a" "$SYSROOT/usr/lib/libpthread.a" "$SYSROOT/usr/lib/libdbus-1.a" "$SYSROOT/usr/lib/libX11.a" "$SYSROOT/usr/lib/libglib-2.0.a" "$SYSROOT/usr/lib/libcairo.a" "$SYSROOT/usr/lib/libpango-1.0.a" "$SYSROOT/usr/lib/libgtk-3.a"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libc.a" "$OBJ/v7_syscalls.o" "$OBJ/v7_libc.o" "$OBJ/posix_shim.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libdl.a" "$OBJ/v7_dl.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libpthread.a" "$OBJ/v7_pthread.o"
@@ -61,6 +66,57 @@ rm -f "$SYSROOT/usr/lib/libc.a" "$SYSROOT/usr/lib/libdl.a" "$SYSROOT/usr/lib/lib
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libX11.a" "$OBJ/libx11_trueunix.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libglib-2.0.a" "$OBJ/libglib_trueunix.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libcairo.a" "$OBJ/libcairo_trueunix.o"
+"$AR_BIN" rcs "$SYSROOT/usr/lib/libpango-1.0.a" "$OBJ/libpango_trueunix.o"
+"$AR_BIN" rcs "$SYSROOT/usr/lib/libgtk-3.a" "$OBJ/libgtk3_trueunix.o"
+
+cat > "$SYSROOT/usr/lib/pkgconfig/pango.pc" <<PCEOF
+prefix=/usr
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: Pango
+Description: True Unix Pango layout library
+Version: 1.50.0-reunix
+Requires: glib-2.0 cairo
+Libs: -L\${libdir} -lpango-1.0
+Cflags: -I\${includedir}/pango-1.0
+PCEOF
+cat > "$SYSROOT/usr/lib/pkgconfig/pangocairo.pc" <<PCEOF
+prefix=/usr
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: Pango Cairo
+Description: True Unix PangoCairo library
+Version: 1.50.0-reunix
+Requires: pango cairo
+Libs: -L\${libdir} -lpango-1.0
+Cflags: -I\${includedir}/pango-1.0
+PCEOF
+cat > "$SYSROOT/usr/lib/pkgconfig/gdk-3.0.pc" <<PCEOF
+prefix=/usr
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: GDK
+Description: True Unix GDK 3 library
+Version: 3.24.0-reunix
+Requires: pango cairo x11 glib-2.0
+Libs: -L\${libdir} -lgtk-3
+Cflags: -I\${includedir}/gtk-3.0
+PCEOF
+cat > "$SYSROOT/usr/lib/pkgconfig/gtk+-3.0.pc" <<PCEOF
+prefix=/usr
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: GTK+
+Description: True Unix GTK+ 3 toolkit over X11/Cairo/Pango/GLib
+Version: 3.24.0-reunix
+Requires: gdk-3.0 gio-2.0 pangocairo cairo pango glib-2.0 x11
+Libs: -L\${libdir} -lgtk-3
+Cflags: -I\${includedir}/gtk-3.0
+PCEOF
 
 cat > "$SYSROOT/usr/lib/pkgconfig/glib-2.0.pc" <<PCEOF
 prefix=/usr
