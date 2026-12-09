@@ -39,6 +39,14 @@ fi
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/fb0 020666 8 0
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/mouse 020444 9 0
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/kbd 020444 10 0
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptym0 020666 11 0
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptym1 020666 11 1
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptym2 020666 11 2
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptym3 020666 11 3
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptys0 020666 11 4
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptys1 020666 11 5
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptys2 020666 11 6
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptys3 020666 11 7
 
 # Install userland utilities on partition e (/usr/bin/*).
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/clear" /bin/clear 0755
@@ -47,6 +55,7 @@ fi
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/mmaptest" /bin/mmaptest 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/socktest" /bin/socktest 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/polltest" /bin/polltest 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/ptytest" /bin/ptytest 0755
 for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice tput ps mk useradd userdel hoc cpio compress; do
     "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/${cmd}" "/bin/${cmd}" 0755
 done

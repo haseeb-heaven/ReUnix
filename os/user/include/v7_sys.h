@@ -149,4 +149,14 @@ struct v7_pollfd {
 
 int v7_poll(struct v7_pollfd *fds, uint32_t nfds, int32_t timeout_ms);
 
+#define V7_TIOCGWINSZ 0x5413
+#define V7_TIOCSWINSZ 0x5414
+
+struct v7_winsize {
+    uint16_t ws_row;
+    uint16_t ws_col;
+    uint16_t ws_xpixel;
+    uint16_t ws_ypixel;
+};
+
 #endif

@@ -57,4 +57,7 @@ ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/socktest" ${RUNTIME_OBJS
 
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_polltest.c" -o "$OBJ/cmd_polltest.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/polltest" ${RUNTIME_OBJS} "$OBJ/cmd_polltest.o"
-ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest"
+
+${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_ptytest.c" -o "$OBJ/cmd_ptytest.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/ptytest" ${RUNTIME_OBJS} "$OBJ/cmd_ptytest.o"
+ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest"

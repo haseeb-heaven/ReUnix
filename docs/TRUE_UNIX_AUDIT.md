@@ -1,5 +1,6 @@
 # True Unix Audit — Kernel, Userland, Compatibility, and MATE Prerequisites
 
+True Unix is a modernized operating system built from preserved and evolved AT&T/Bell Labs UNIX source lineages.
 This document records the verified state of `ReUnix` on branch `feat/mate-att-unix`
 against the True Unix OS + Official Upstream MATE Desktop architecture requirements.
 All completion percentages are reported separately per dimension rather than combined
@@ -17,6 +18,7 @@ into a single misleading number.
 | Page-Table `mmap`/`munmap`/`mprotect` | ReUnix Project (clean-room) | `os/kernel/sys/utab.c`, `os/kernel/h/user.h` | `os/kernel/sys/sys_mmap.c` |
 | `AF_UNIX` `SOCK_STREAM`/`SOCK_DGRAM` + `SO_PEERCRED` | ReUnix Project (clean-room) | `os/kernel/sys/sys2.c`, `os/kernel/sys/fio.c`, `os/kernel/h/file.h` | `os/kernel/sys/sys_socket.c` |
 | `poll()` I/O Multiplexing | ReUnix Project (clean-room) | `os/kernel/sys/sysent.c` | `os/kernel/sys/sys_poll.c` |
+| Pseudo-Terminals (`/dev/ptym*`, `/dev/ptys*`) | ReUnix Project (clean-room) | `os/kernel/conf/c.c` | `os/kernel/reunix/pty.c` |
 
 ## 2. Historical Userland Source Inventory
 
@@ -57,6 +59,7 @@ into a single misleading number.
 | IA-32 `mmap` / `munmap` / `mprotect` + `fork` isolation | Implemented | `PASS kernel-mmap` in QEMU |
 | `AF_UNIX` `SOCK_STREAM` & `SOCK_DGRAM` + `SO_PEERCRED` | Implemented | `PASS kernel-af-unix` in QEMU |
 | `poll()` multiplexing on sockets/pipes/fds | Implemented | `PASS kernel-poll` in QEMU |
+| Pseudo-terminals (`/dev/ptym0..3`, `/dev/ptys0..3`, `TIOCSWINSZ`/`TIOCGWINSZ`) | Implemented | `PASS kernel-pty` (`/bin/sh` over PTY) |
 | POSIX Threads (`pthread_create`, mutex, TLS) | Missing | Not yet implemented |
 | `AF_INET` / TCP/IP / Ethernet (Issue #53) | Missing | Kernel has no NIC or TCP/IP stack yet |
 | X.Org X11 Server & `libX11` | Missing | `./tools/build-mate-upstream.sh` exits `2` |
@@ -79,6 +82,7 @@ into a single misleading number.
   - `./tests/kernel/run-qemu-mmap-test.sh`: `PASS kernel-mmap`
   - `./tests/kernel/run-qemu-socket-test.sh`: `PASS kernel-af-unix`
   - `./tests/kernel/run-qemu-poll-test.sh`: `PASS kernel-poll`
+  - `./tests/kernel/run-qemu-pty-test.sh`: `PASS kernel-pty`
   - `./tests/kernel/run-qemu-security-tests.sh`: `PASS kernel-security-guard`
 - **Known ISO limitation:** Booting `-cdrom build-x86/reunix-0.0.4-x86.iso -boot d` without `-drive media=disk` panics at `iinit` (`err on dev 0/2`) because `rootdev` defaults to primary IDE ATA disk `hd0c`; booting with `make run-x86` succeeds.
 
@@ -99,7 +103,7 @@ into a single misleading number.
 | 3. Bourne Shell & Boot Environment | 100% | 100% | 100% | 95% | 85% |
 | 4. ELF32 Static Loader (`ET_EXEC`) | N/A (ReUnix) | 100% | 100% | 100% | 80% |
 | 5. VM Mapping (`mmap`/`munmap`/`mprotect`) | N/A (ReUnix) | 100% | 100% | 90% | 85% |
-| 6. Local IPC (`AF_UNIX` + `poll()`) | N/A (ReUnix) | 100% | 100% | 90% | 85% |
+| 6. Local IPC & PTY (`AF_UNIX` + `poll()` + `/dev/pty*`) | N/A (ReUnix) | 100% | 100% | 90% | 85% |
 | 7. ELF32 Dynamic Linker (`PT_INTERP` / `ld.so.1`) | 0% | 10% (host model) | 10% | 0% | 0% |
 | 8. POSIX Threads & TLS (`libpthread`) | 0% | 0% | 0% | 0% | 0% |
 | 9. TCP/IP Networking (`AF_INET` / Issue #53) | 5% (reference) | 0% | 0% | 0% | 0% |

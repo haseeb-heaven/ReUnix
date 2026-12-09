@@ -60,6 +60,11 @@ static int scan_pollfds(struct k_pollfd *fds, unsigned int nfds)
 			if ((fds[i].events & K_POLLOUT) && ip != NULL &&
 			    ip->i_size < K_PIPSIZ)
 				rev |= K_POLLOUT;
+		} else if (fp->f_inode != NULL &&
+		    (fp->f_inode->i_mode & IFMT) == IFCHR &&
+		    major(fp->f_inode->i_un.i_rdev) == 11) {
+			rev = (short)pty_poll_ready(fp->f_inode->i_un.i_rdev,
+			    fds[i].events);
 		} else {
 			if (fds[i].events & K_POLLIN)
 				rev |= K_POLLIN;
@@ -108,8 +113,10 @@ void sys_poll(void)
 		while (ready == 0) {
 			if (!infinite && lbolt >= deadline)
 				break;
-			timeout(poll_wakeup, (caddr_t)&poll_chan, 1);
+			spl6();
+			timeout(poll_wakeup, (caddr_t)&poll_chan, 2);
 			sleep((caddr_t)&poll_chan, PPIPE);
+			spl0();
 			ready = scan_pollfds(kfdrs, uap->nfds);
 		}
 	}

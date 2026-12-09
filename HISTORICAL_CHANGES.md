@@ -139,3 +139,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 slot 45 was `nosys` (`unused`).
 - Change: Implemented `sys_poll()` (syscall 45) with `POLLIN`/`POLLOUT`/`POLLHUP`/`POLLNVAL` readiness checks for `AF_UNIX` sockets (`sock_poll_ready()`), pipes, and regular/device descriptors, plus tick-based timeout sleeping.
 - Tests: QEMU i386 guest test (`tests/kernel/run-qemu-poll-test.sh`) verifies 0-timeout, 100ms timeout expiry, `POLLNVAL` on invalid fd, and cross-process `fork()` socket `POLLIN` wakeup.
+
+## Pseudo-Terminal Driver (`os/kernel/reunix/pty.c`)
+
+- Upstream: V7/x86 had no pseudo-terminal (`/dev/ptym*` / `/dev/ptys*`) driver.
+- Change: Added `cdevsw[11]` PTY driver (`os/kernel/reunix/pty.c`) supporting `/dev/ptym0..3` and `/dev/ptys0..3`, `TIOCGWINSZ`/`TIOCSWINSZ`, and `poll()` readiness (`pty_poll_ready()`).
+- Tests: QEMU i386 guest test (`tests/kernel/run-qemu-pty-test.sh`) sets `TIOCSWINSZ`/`TIOCGWINSZ` and runs `/bin/sh` interactively over `/dev/ptym0`/`/dev/ptys0`.

@@ -278,4 +278,12 @@ int sock_poll_ready(struct file *fp, short events);
 /* ReUnix poll() I/O multiplexing syscall (os/kernel/sys/sys_poll.c) */
 void sys_poll(void);
 
+/* ReUnix PTY driver (os/kernel/reunix/pty.c) */
+int ptyopen(dev_t dev, int flag);
+int ptyclose(dev_t dev, int flag);
+int ptyread(dev_t dev);
+int ptywrite(dev_t dev);
+int ptyioctl(dev_t dev, int cmd, caddr_t addr, int flag);
+int pty_poll_ready(dev_t dev, short events);
+
 #endif
