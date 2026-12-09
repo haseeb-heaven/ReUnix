@@ -121,3 +121,9 @@ For every changed historical file, record:
 - Upstream: V7 `getxfile()` only executed `0407` and `0410` `a.out` binaries.
 - Change: Added `load_elf32()` in `os/kernel/sys/sys1.c` so `exec()`/`exece()` natively loads and executes IA-32 ELF32 `ET_EXEC` binaries (`PT_LOAD` segments) directly without `elf2aout` conversion, while preserving `0407`/`0410` `a.out` support.
 - Tests: QEMU i386 guest test (`tests/kernel/run-qemu-elf32-test.sh`) executes native ELF32 `/usr/bin/elfhello` and verifies `REUNIX_ELF32_EXEC_OK`.
+
+## IA-32 page-table-backed `mmap`/`munmap`/`mprotect` (`os/kernel/sys/sys_mmap.c`)
+
+- Upstream: V7/x86 reserved syscalls 49, 50, 57 (`nosys`).
+- Change: Implemented `sys_mmap` (49), `sys_munmap` (50), and `sys_mprotect` (57) backed by per-process `u_mmaps` entries replayed into the IA-32 user page table (`upt[]`) in `sureg()`, with `fork()` page duplication and `exec()`/`exit()` cleanup.
+- Tests: QEMU i386 guest test (`tests/kernel/run-qemu-mmap-test.sh`) verifies anonymous `mmap`, file-backed `mmap` (`/etc/motd`), `mprotect`, `fork()` `MAP_PRIVATE` isolation, and `munmap`.

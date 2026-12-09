@@ -92,6 +92,14 @@ struct	user
 	char	u_acflag;
 	short	u_fpflag;		/* unused now, will be later */
 	short	u_cmask;		/* mask for file creation */
+#define	U_MAX_MMAPS 8
+	struct u_mmap_entry {
+		unsigned short vpage;
+		unsigned short npages;
+		unsigned short prot;
+		unsigned short flags;
+		unsigned int   paddr;
+	} u_mmaps[U_MAX_MMAPS];
 	int	u_stack[1];
 					/* kernel stack per user
 					 * extends from u + USIZE*64

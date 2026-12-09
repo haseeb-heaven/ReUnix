@@ -253,6 +253,7 @@ static int getxfile(register struct inode *ip, int nargc)
 	 */
 	
 	u.u_prof.pr_scale = 0;
+	mmap_free_all();
 	xfree();
 	i = USIZE+ds+ss;
 	expand(i);
@@ -375,6 +376,7 @@ static int load_elf32(struct inode *ip, int nargc)
 		return(0);
 
 	u.u_prof.pr_scale = 0;
+	mmap_free_all();
 	xfree();
 	i = USIZE + ds + ss;
 	expand(i);
@@ -487,6 +489,7 @@ void exit(int rv)
 		plock(u.u_rdir);
 		iput(u.u_rdir);
 	}
+	mmap_free_all();
 	xfree();
 	acct();
 	mfree(coremap, p->p_size, p->p_addr);
@@ -605,6 +608,7 @@ void fork(void)
 		u.u_cutime = 0;
 		u.u_utime = 0;
 		u.u_acflag = AFORK;
+		mmap_fork_dup();
 		return;
 	}
 	u.u_r.r_val1 = p2->p_pid;

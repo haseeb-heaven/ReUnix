@@ -48,4 +48,7 @@ ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/compress.elf" ${RUNTIME_
 
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_elfhello.c" -o "$OBJ/cmd_elfhello.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/elfhello" ${RUNTIME_OBJS} "$OBJ/cmd_elfhello.o"
-ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello"
+
+${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_mmaptest.c" -o "$OBJ/cmd_mmaptest.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/mmaptest" ${RUNTIME_OBJS} "$OBJ/cmd_mmaptest.o"
+ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest"

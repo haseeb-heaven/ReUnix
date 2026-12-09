@@ -32,6 +32,8 @@ void sureg(void)
 		upt[--i] = 0;
 	for (i = uphi, uphi = 1023 - u.u_utab[NS]; i < uphi;)
 		upt[++i] = 0;
+	for (i = uplo; i <= uphi; i++)
+		upt[i] = 0;
 	taddr = daddr = u.u_procp->p_addr;
 	if ((tp = u.u_procp->p_textp) != NULL)
 		taddr = tp->x_caddr;
@@ -47,6 +49,25 @@ void sureg(void)
 	i = uphi;
 	for (n = u.u_utab[NS]; n--; a += PGSZ)
 		upt[++i] = a | 7;
+	for (i = 0; i < U_MAX_MMAPS; i++) {
+		unsigned int pte_flags = 0;
+		unsigned short j;
+
+		if (u.u_mmaps[i].npages == 0)
+			continue;
+		if (u.u_mmaps[i].prot & 2)
+			pte_flags = 7;
+		else if (u.u_mmaps[i].prot & 5)
+			pte_flags = 5;
+		for (j = 0; j < u.u_mmaps[i].npages; j++) {
+			unsigned int vp = u.u_mmaps[i].vpage + j;
+			if (vp >= (unsigned int)uplo && vp <= (unsigned int)uphi) {
+				upt[vp] = pte_flags
+				    ? ((u.u_mmaps[i].paddr + j) * PGSZ) | pte_flags
+				    : 0;
+			}
+		}
+	}
 	invd();
 }
 

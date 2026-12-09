@@ -261,4 +261,11 @@ int kbdread(dev_t dev);
 int reunix_kbd_is_active(void);
 void reunix_kbd_push(int scancode, int ascii, int pressed, int modifiers);
 
+/* ReUnix SVR4 virtual memory syscalls (os/kernel/sys/sys_mmap.c) */
+void sys_mmap(void);
+void sys_munmap(void);
+void sys_mprotect(void);
+void mmap_free_all(void);
+void mmap_fork_dup(void);
+
 #endif

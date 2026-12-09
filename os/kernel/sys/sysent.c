@@ -50,6 +50,9 @@ void	setgid(void);
 void	setuid(void);
 void	smount(void);
 void	ssig(void);
+void	sys_mmap(void);
+void	sys_munmap(void);
+void	sys_mprotect(void);
 void	stat(void);
 void	stime(void);
 void	stty(void);
@@ -117,15 +120,15 @@ struct sysent sysent[64] =
 	{ 1, 1, setgid },			/* 46 = setgid */
 	{ 0, 0, getgid },			/* 47 = getgid */
 	{ 2, 0, ssig },				/* 48 = sig */
-	{ 0, 0, nosys },			/* 49 = reserved for USG */
-	{ 0, 0, nosys },			/* 50 = reserved for USG */
+	{ 1, 0, sys_mmap },			/* 49 = mmap */
+	{ 2, 0, sys_munmap },			/* 50 = munmap */
 	{ 1, 0, sysacct },			/* 51 = turn acct off/on */
 	{ 3, 0, sysphys },			/* 52 = set user physical addresses */
 	{ 1, 0, syslock },			/* 53 = lock user in core */
 	{ 3, 0, ioctl },			/* 54 = ioctl */
 	{ 0, 0, nosys },			/* 55 = readwrite (in abeyance) */
 	{ 4, 0, mpxchan },			/* 56 = creat mpx comm channel */
-	{ 0, 0, nosys },			/* 57 = reserved for USG */
+	{ 3, 0, sys_mprotect },			/* 57 = mprotect */
 	{ 0, 0, nosys },			/* 58 = reserved for USG */
 	{ 3, 0, exece },			/* 59 = exece */
 	{ 1, 0, umask },			/* 60 = umask */

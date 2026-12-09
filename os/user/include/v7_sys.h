@@ -74,4 +74,27 @@ int v7_ioctl(int fd, int request, void *arg);
 int v7_execve(const char *path, char *const argv[], char *const envp[]);
 int v7_setprio(int pid, int nice_value);
 
+#define V7_PROT_NONE   0
+#define V7_PROT_READ   1
+#define V7_PROT_WRITE  2
+#define V7_PROT_EXEC   4
+
+#define V7_MAP_SHARED  0x01
+#define V7_MAP_PRIVATE 0x02
+#define V7_MAP_FIXED   0x10
+#define V7_MAP_ANON    0x20
+
+struct v7_mmap_req {
+    uint32_t addr;
+    uint32_t len;
+    int32_t  prot;
+    int32_t  flags;
+    int32_t  fd;
+    int32_t  offset;
+};
+
+uint32_t v7_mmap_raw(const struct v7_mmap_req *req);
+int v7_munmap(uint32_t addr, uint32_t len);
+int v7_mprotect(uint32_t addr, uint32_t len, int32_t prot);
+
 #endif
