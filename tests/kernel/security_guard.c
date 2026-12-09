@@ -100,6 +100,27 @@ int main(void)
         fail("chdir /tmp/t1", -1, v7_errno);
     }
 
+    /* An ordinary user must not be able to write the account database. */
+    child = v7_fork();
+    if (child == 0) {
+        int fd;
+        (void)v7_setuid(5);
+        fd = v7_open("/etc/passwd", V7_O_WRONLY);
+        if (fd < 0 && v7_errno == 13) {
+            printf("PASS unprivileged write /etc/passwd\n");
+            v7_exit(0);
+        }
+        printf("FAIL unprivileged write /etc/passwd fd=%d errno=%d\n", fd, v7_errno);
+        v7_exit(1);
+    }
+    {
+        int child_status = 0;
+        (void)v7_wait(&child_status);
+        if (((child_status >> 8) & 0xff) != 0) {
+            failures++;
+        }
+    }
+
     /* Signals. */
     rc = v7_kill(1, 15);
     expect_denied("kill init", rc, 1);
