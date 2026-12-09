@@ -1,7 +1,7 @@
 /* ReUnix project code; not part of original Research Unix V7.
  *
- * Shared desktop UI helpers: graphics context, text metrics, drawing and
- * the fixed application registry.
+ * Shared desktop UI helpers: graphics context, text metrics, drawing,
+ * KDE Breeze-style controls, vector icons, and the fixed app registry.
  */
 
 #include <nano-X.h>
@@ -80,6 +80,8 @@ void mw_ui_init(void)
 
 int mw_text_width(const char *text)
 {
+    if (text == NULL)
+        return 0;
     return (int)strlen(text) * mw_char_width;
 }
 
@@ -132,6 +134,130 @@ void mw_draw_text_right(GR_WINDOW_ID wid, GR_GC_ID gc, int right_x, int y, const
     mw_draw_text(wid, gc, right_x - mw_text_width(text), y, text, color);
 }
 
+void mw_draw_gradient_v(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int width, int height,
+                        GR_COLOR top, GR_COLOR bottom, int bands)
+{
+    int tr = top & 0xff;
+    int tg = (top >> 8) & 0xff;
+    int tb = (top >> 16) & 0xff;
+    int br = bottom & 0xff;
+    int bg = (bottom >> 8) & 0xff;
+    int bb = (bottom >> 16) & 0xff;
+    int band;
+
+    if (width <= 0 || height <= 0)
+        return;
+    if (bands <= 1) {
+        mw_fill_rect(wid, gc, x, y, width, height, top);
+        return;
+    }
+    for (band = 0; band < bands; band++) {
+        int y0 = y + (band * height) / bands;
+        int y1 = y + ((band + 1) * height) / bands;
+        GR_COLOR color = GR_RGB((tr * (bands - 1 - band) + br * band) / (bands - 1),
+                                (tg * (bands - 1 - band) + bg * band) / (bands - 1),
+                                (tb * (bands - 1 - band) + bb * band) / (bands - 1));
+        mw_fill_rect(wid, gc, x, y0, width, y1 - y0, color);
+    }
+}
+
+void mw_draw_button(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int width, int height,
+                    const char *label, bool active, bool accent)
+{
+    GR_COLOR fill = accent ? MW_COLOR_SELECT
+                           : (active ? MW_COLOR_BUTTON_HI : MW_COLOR_BUTTON);
+    GR_COLOR border = (accent || active) ? MW_COLOR_ACCENT : MW_COLOR_CARD_BORDER;
+    int text_x;
+    int text_y;
+
+    mw_fill_rect(wid, gc, x, y, width, height, fill);
+    mw_frame_rect(wid, gc, x, y, width, height, border);
+    if (label != NULL && *label != '\0') {
+        text_x = x + (width - mw_text_width(label)) / 2;
+        if (text_x < x + 4)
+            text_x = x + 4;
+        text_y = y + (height - mw_char_height) / 2;
+        mw_draw_text_limited(wid, gc, text_x, text_y, label, (width - 8) / mw_char_width,
+                             MW_COLOR_PANEL_TEXT);
+    }
+}
+
+void mw_draw_icon_glyph(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int size,
+                        const char *id)
+{
+    GR_COLOR badge = MW_COLOR_ICON;
+    GR_COLOR border = MW_COLOR_ACCENT;
+    int pad = size / 6;
+
+    if (id == NULL)
+        id = "";
+    if (strcmp(id, "terminal") == 0) {
+        badge = GR_RGB(24, 34, 46);
+        border = GR_RGB(72, 206, 146);
+        mw_fill_rect(wid, gc, x, y, size, size, badge);
+        mw_frame_rect(wid, gc, x, y, size, size, border);
+        mw_fill_rect(wid, gc, x + 2, y + 2, size - 4, 4, GR_RGB(48, 64, 84));
+        mw_draw_text(wid, gc, x + pad, y + size / 3, ">_", border);
+    } else if (strcmp(id, "files") == 0) {
+        badge = GR_RGB(42, 118, 198);
+        border = GR_RGB(122, 198, 250);
+        mw_fill_rect(wid, gc, x + 2, y + 2, size / 2 - 2, 5, border);
+        mw_fill_rect(wid, gc, x, y + 5, size, size - 6, badge);
+        mw_frame_rect(wid, gc, x, y + 5, size, size - 6, border);
+        mw_fill_rect(wid, gc, x + 3, y + 9, size - 6, 3, GR_RGB(190, 226, 255));
+    } else if (strcmp(id, "editor") == 0) {
+        badge = GR_RGB(224, 232, 244);
+        border = GR_RGB(76, 146, 224);
+        mw_fill_rect(wid, gc, x + 2, y, size - 4, size, badge);
+        mw_frame_rect(wid, gc, x + 2, y, size - 4, size, border);
+        mw_fill_rect(wid, gc, x + 6, y + 6, size - 12, 2, GR_RGB(60, 110, 180));
+        mw_fill_rect(wid, gc, x + 6, y + 11, size - 14, 2, GR_RGB(100, 120, 150));
+        mw_fill_rect(wid, gc, x + 6, y + 16, size - 12, 2, GR_RGB(100, 120, 150));
+    } else if (strcmp(id, "archive") == 0) {
+        badge = GR_RGB(168, 112, 46);
+        border = GR_RGB(240, 188, 98);
+        mw_fill_rect(wid, gc, x, y + 2, size, size - 2, badge);
+        mw_frame_rect(wid, gc, x, y + 2, size, size - 2, border);
+        mw_fill_rect(wid, gc, x + size / 2 - 2, y + 3, 4, size - 5, border);
+        mw_fill_rect(wid, gc, x + 4, y + size / 2 - 1, size - 8, 3, GR_RGB(252, 224, 160));
+    } else if (strcmp(id, "calendar") == 0) {
+        badge = GR_RGB(232, 238, 246);
+        border = GR_RGB(214, 76, 76);
+        mw_fill_rect(wid, gc, x, y + 2, size, size - 2, badge);
+        mw_fill_rect(wid, gc, x, y + 2, size, 7, border);
+        mw_frame_rect(wid, gc, x, y + 2, size, size - 2, GR_RGB(120, 136, 160));
+        mw_draw_text(wid, gc, x + size / 4, y + 10, "31", GR_RGB(30, 38, 52));
+    } else if (strcmp(id, "calc") == 0) {
+        badge = GR_RGB(48, 58, 74);
+        border = GR_RGB(92, 188, 236);
+        mw_fill_rect(wid, gc, x + 2, y, size - 4, size, badge);
+        mw_frame_rect(wid, gc, x + 2, y, size - 4, size, border);
+        mw_fill_rect(wid, gc, x + 5, y + 4, size - 10, 6, GR_RGB(140, 226, 178));
+        mw_fill_rect(wid, gc, x + 5, y + 13, 5, 4, GR_RGB(190, 206, 224));
+        mw_fill_rect(wid, gc, x + 12, y + 13, 5, 4, GR_RGB(190, 206, 224));
+    } else if (strcmp(id, "sysmon") == 0) {
+        badge = GR_RGB(22, 34, 48);
+        border = GR_RGB(61, 174, 233);
+        mw_fill_rect(wid, gc, x, y + 2, size, size - 4, badge);
+        mw_frame_rect(wid, gc, x, y + 2, size, size - 4, border);
+        mw_fill_rect(wid, gc, x + 4, y + size - 10, 4, 6, GR_RGB(46, 198, 126));
+        mw_fill_rect(wid, gc, x + 10, y + size - 15, 4, 11, border);
+        mw_fill_rect(wid, gc, x + 16, y + size - 12, 4, 8, GR_RGB(238, 180, 64));
+    } else if (strcmp(id, "clock") == 0) {
+        badge = GR_RGB(34, 44, 62);
+        border = GR_RGB(130, 198, 246);
+        mw_fill_rect(wid, gc, x, y, size, size, badge);
+        mw_frame_rect(wid, gc, x, y, size, size, border);
+        mw_fill_rect(wid, gc, x + size / 2 - 1, y + 5, 2, size / 2 - 4,
+                     GR_RGB(240, 246, 255));
+        mw_fill_rect(wid, gc, x + size / 2 - 1, y + size / 2 - 1, size / 3, 2, border);
+    } else {
+        mw_fill_rect(wid, gc, x, y, size, size, badge);
+        mw_frame_rect(wid, gc, x, y, size, size, border);
+        mw_draw_text(wid, gc, x + size / 3, y + size / 4, "i", GR_RGB(244, 248, 255));
+    }
+}
+
 void mw_app_register(mw_app *app)
 {
     if (app == NULL || app_total >= MW_MAX_APPS)
@@ -155,6 +281,8 @@ mw_app *mw_app_find(const char *id)
 {
     int index;
 
+    if (id == NULL)
+        return NULL;
     for (index = 0; index < app_total; index++) {
         if (strcmp(app_table[index]->id, id) == 0)
             return app_table[index];

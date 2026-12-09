@@ -9,27 +9,36 @@
 
 #define MW_SCREEN_WIDTH 1280
 #define MW_SCREEN_HEIGHT 720
-#define MW_PANEL_HEIGHT 30
+#define MW_PANEL_HEIGHT 38
 #define MW_MAX_APPS 16
 
-#define MW_COLOR_DESKTOP GR_RGB(26, 36, 54)
-#define MW_COLOR_DESKTOP_DEEP GR_RGB(18, 26, 40)
-#define MW_COLOR_DESKTOP_HI GR_RGB(56, 78, 112)
-#define MW_COLOR_PANEL GR_RGB(18, 24, 36)
-#define MW_COLOR_PANEL_HI GR_RGB(38, 50, 70)
-#define MW_COLOR_PANEL_TEXT GR_RGB(226, 232, 242)
-#define MW_COLOR_MENU GR_RGB(232, 235, 241)
-#define MW_COLOR_MENU_TEXT GR_RGB(22, 28, 38)
-#define MW_COLOR_WINDOW GR_RGB(236, 238, 242)
-#define MW_COLOR_TEXT GR_RGB(24, 30, 40)
-#define MW_COLOR_MUTED GR_RGB(110, 120, 135)
-#define MW_COLOR_SELECT GR_RGB(48, 104, 200)
-#define MW_COLOR_ACCENT GR_RGB(64, 156, 184)
-#define MW_COLOR_TERM_BG GR_RGB(6, 12, 10)
-#define MW_COLOR_TERM_FG GR_RGB(112, 232, 148)
-#define MW_COLOR_TERM_DIM GR_RGB(64, 148, 92)
-#define MW_COLOR_BORDER GR_RGB(140, 150, 165)
-#define MW_COLOR_ICON GR_RGB(58, 118, 196)
+/* KDE Breeze-Dark inspired palette. */
+#define MW_COLOR_DESKTOP GR_RGB(22, 34, 52)
+#define MW_COLOR_DESKTOP_DEEP GR_RGB(14, 21, 34)
+#define MW_COLOR_DESKTOP_HI GR_RGB(42, 68, 102)
+#define MW_COLOR_PANEL GR_RGB(28, 32, 40)
+#define MW_COLOR_PANEL_HI GR_RGB(44, 50, 62)
+#define MW_COLOR_PANEL_TEXT GR_RGB(232, 236, 244)
+#define MW_COLOR_CARD GR_RGB(30, 36, 46)
+#define MW_COLOR_CARD_BORDER GR_RGB(62, 74, 94)
+#define MW_COLOR_BUTTON GR_RGB(48, 55, 68)
+#define MW_COLOR_BUTTON_HI GR_RGB(64, 74, 92)
+#define MW_COLOR_MENU GR_RGB(36, 41, 51)
+#define MW_COLOR_MENU_TEXT GR_RGB(234, 238, 246)
+#define MW_COLOR_WINDOW GR_RGB(240, 243, 247)
+#define MW_COLOR_TOOLBAR GR_RGB(224, 229, 236)
+#define MW_COLOR_TEXT GR_RGB(28, 34, 44)
+#define MW_COLOR_MUTED GR_RGB(122, 134, 152)
+#define MW_COLOR_SELECT GR_RGB(42, 122, 198)
+#define MW_COLOR_ACCENT GR_RGB(61, 174, 233)
+#define MW_COLOR_TERM_BG GR_RGB(12, 16, 22)
+#define MW_COLOR_TERM_FG GR_RGB(130, 238, 172)
+#define MW_COLOR_TERM_DIM GR_RGB(90, 168, 130)
+#define MW_COLOR_BORDER GR_RGB(168, 178, 192)
+#define MW_COLOR_ICON GR_RGB(52, 128, 206)
+#define MW_COLOR_SUCCESS GR_RGB(46, 178, 106)
+#define MW_COLOR_WARNING GR_RGB(232, 174, 58)
+#define MW_COLOR_DANGER GR_RGB(214, 76, 76)
 
 struct mw_app;
 
@@ -37,6 +46,7 @@ struct mw_app;
 typedef struct mw_app {
     const char *id;
     const char *title;
+    const char *subtitle;
     GR_WINDOW_ID wid;
     bool open;
     bool hidden_from_menu;
@@ -79,6 +89,12 @@ void mw_draw_text_limited(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, const cha
                          int max_chars, GR_COLOR color);
 void mw_draw_text_right(GR_WINDOW_ID wid, GR_GC_ID gc, int right_x, int y, const char *text,
                         GR_COLOR color);
+void mw_draw_gradient_v(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int width, int height,
+                        GR_COLOR top, GR_COLOR bottom, int bands);
+void mw_draw_button(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int width, int height,
+                    const char *label, bool active, bool accent);
+void mw_draw_icon_glyph(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int size,
+                        const char *id);
 
 /* App registry. */
 void mw_app_register(mw_app *app);
@@ -93,7 +109,7 @@ void mw_app_close(mw_app *app);
 /* Create a managed application window (decorated by NanoWM). */
 bool mw_app_window(mw_app *app, GR_WM_PROPS props, int width, int height, GR_COLOR background);
 
-/* Desktop shell (panel, menu, icons, taskbar). */
+/* Desktop shell (panel, menu, icons, taskbar, widgets). */
 void mw_desktop_init(void);
 void mw_desktop_event(GR_EVENT *event);
 void mw_desktop_tick(void);
