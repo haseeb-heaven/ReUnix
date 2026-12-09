@@ -1,7 +1,8 @@
 /* ReUnix project code; not part of original Research Unix V7.
  *
- * Graphical terminal.  The interpreter is built in: commands run through the
- * V7 system calls in this process, so no userland binary is exec'd.
+ * KDE Konsole-inspired graphical terminal.  The interpreter is built in:
+ * commands run through the V7 system calls and pure-C helpers in this
+ * process, so no userland binary is exec'd.
  */
 
 #include <nano-X.h>
@@ -10,17 +11,22 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <v7_sys.h>
 
+#include "mw/mw_calutil.h"
 #include "mw/mw_fs.h"
 #include "mw/mw_shellutil.h"
 #include "mw/mw_ui.h"
+#include "mw/mw_v7host.h"
 
-#define TERM_COLS 62
-#define TERM_ROWS 13
-#define TERM_WIDTH 460
-#define TERM_HEIGHT 264
-#define TERM_LINE_HEIGHT 16
+#define TERM_COLS 74
+#define TERM_ROWS 19
+#define TERM_WIDTH 620
+#define TERM_HEIGHT 380
+#define TERM_HEADER_H 26
+#define TERM_LINE_HEIGHT 17
+#define TERM_HISTORY_MAX 16
 
 typedef struct terminal_state {
     mw_app *app;
@@ -28,12 +34,13 @@ typedef struct terminal_state {
     int line_count;
     char input[TERM_COLS + 1];
     int input_length;
+    char history[TERM_HISTORY_MAX][TERM_COLS + 1];
+    int history_count;
+    int history_pos;
 } terminal_state;
 
 static mw_app terminal_app;
 static terminal_state terminal;
-
-static void terminal_draw(terminal_state *state);
 
 static void terminal_push_line(terminal_state *state, const char *text)
 {
@@ -73,42 +80,40 @@ static void terminal_print(terminal_state *state, const char *text)
     }
 }
 
-static void terminal_fill(terminal_state *state, GR_COLOR color)
-{
-    mw_fill_rect(state->app->wid, mw_gc, 0, 0, TERM_WIDTH, TERM_HEIGHT, color);
-}
-
 static void terminal_draw(terminal_state *state)
 {
+    GR_WINDOW_ID wid = state->app->wid;
     char prompt[TERM_COLS + 1];
     int index;
-    int top;
+    int px;
+    int py;
 
-    terminal_fill(state, MW_COLOR_TERM_BG);
-    mw_draw_text(state->app->wid, mw_gc, 8, 4, "ReUnix shell  (V7 built-ins, type help)",
-                 MW_COLOR_TERM_DIM);
+    mw_fill_rect(wid, mw_gc, 0, 0, TERM_WIDTH, TERM_HEIGHT, MW_COLOR_TERM_BG);
+    mw_fill_rect(wid, mw_gc, 0, 0, TERM_WIDTH, TERM_HEADER_H, MW_COLOR_PANEL);
+    mw_fill_rect(wid, mw_gc, 0, TERM_HEADER_H - 1, TERM_WIDTH, 1, MW_COLOR_ACCENT);
+    mw_draw_text(wid, mw_gc, 10, 5, "Konsole  (in-process V7 built-ins, type 'help')",
+                 MW_COLOR_PANEL_TEXT);
 
-    top = state->line_count > TERM_ROWS ? state->line_count - TERM_ROWS : 0;
-    for (index = top; index < state->line_count; index++) {
-        mw_draw_text_limited(state->app->wid, mw_gc, 8,
-                             TERM_LINE_HEIGHT + (index - top) * TERM_LINE_HEIGHT,
+    for (index = 0; index < state->line_count; index++) {
+        mw_draw_text_limited(wid, mw_gc, 10,
+                             TERM_HEADER_H + 6 + index * TERM_LINE_HEIGHT,
                              state->lines[index], TERM_COLS, MW_COLOR_TERM_FG);
     }
 
-    (void)snprintf(prompt, sizeof(prompt), "%s$", mw_fs_cwd());
-    mw_draw_text_limited(state->app->wid, mw_gc, 8,
-                         TERM_LINE_HEIGHT + TERM_ROWS * TERM_LINE_HEIGHT, prompt, TERM_COLS,
-                         MW_COLOR_TERM_DIM);
-    mw_draw_text_limited(state->app->wid, mw_gc,
-                         8 + (int)strlen(prompt) * mw_char_width + 6,
-                         TERM_LINE_HEIGHT + TERM_ROWS * TERM_LINE_HEIGHT, state->input,
-                         TERM_COLS, MW_COLOR_TERM_FG);
+    (void)snprintf(prompt, sizeof(prompt), "%s$ ", mw_fs_cwd());
+    py = TERM_HEADER_H + 6 + TERM_ROWS * TERM_LINE_HEIGHT;
+    mw_draw_text_limited(wid, mw_gc, 10, py, prompt, TERM_COLS, MW_COLOR_ACCENT);
+    px = 10 + mw_text_width(prompt);
+    mw_draw_text_limited(wid, mw_gc, px, py, state->input, TERM_COLS, MW_COLOR_TERM_FG);
+    mw_fill_rect(wid, mw_gc, px + mw_text_width(state->input) + 1, py + 2, 7, 13,
+                 MW_COLOR_ACCENT);
     GrFlush();
 }
 
 static void command_help(terminal_state *state)
 {
-    terminal_print(state, "ls cd pwd cat echo date rm touch help clear\n");
+    terminal_print(state, "Built-ins: ls cd pwd cat head wc grep echo date cal\n");
+    terminal_print(state, "           rm touch mkdir uname id free clear help\n");
 }
 
 static void command_ls(terminal_state *state, int argc, char **argv)
@@ -118,116 +123,193 @@ static void command_ls(terminal_state *state, int argc, char **argv)
     const char *path = argc > 1 ? argv[1] : ".";
     int used = 0;
     int count;
-    int index;
+    int i;
 
     count = mw_fs_listdir(path, entries, MW_FS_MAX_ENTRIES);
     if (count < 0) {
         terminal_print(state, "ls: cannot open directory\n");
         return;
     }
-    if (count == 0) {
-        terminal_print(state, "(empty)\n");
-        return;
-    }
     line[0] = '\0';
-    for (index = 0; index < count; index++) {
-        int needed = (int)strlen(entries[index].name) + (entries[index].is_dir ? 1 : 0);
+    for (i = 0; i < count; i++) {
+        char item[MW_FS_MAX_NAME + 4];
+        int len;
 
-        if (used + needed + 1 >= TERM_COLS && used > 0) {
-            line[used] = '\0';
-            terminal_print(state, line);
-            terminal_print(state, "\n");
+        (void)snprintf(item, sizeof(item), "%s%s  ", entries[i].name,
+                       entries[i].is_dir ? "/" : "");
+        len = (int)strlen(item);
+        if (used + len > TERM_COLS) {
+            terminal_push_line(state, line);
             used = 0;
+            line[0] = '\0';
         }
-        if (used > 0)
-            line[used++] = ' ';
-        memcpy(line + used, entries[index].name, strlen(entries[index].name));
-        used += (int)strlen(entries[index].name);
-        if (entries[index].is_dir)
-            line[used++] = '/';
+        memcpy(line + used, item, (size_t)len);
+        used += len;
         line[used] = '\0';
     }
-    if (used > 0) {
-        terminal_print(state, line);
-        terminal_print(state, "\n");
-    }
+    if (used > 0)
+        terminal_push_line(state, line);
 }
 
-static void command_cat(terminal_state *state, int argc, char **argv)
+static void command_cat_or_head(terminal_state *state, int argc, char **argv, int max_lines)
 {
-    static char content[MW_FS_MAX_FILE];
+    char resolved[MW_PATH_MAX];
+    char content[MW_FS_MAX_FILE + 1];
+    int len;
+    int i = 0;
+    int lines = 0;
 
     if (argc < 2) {
-        terminal_print(state, "cat: missing file\n");
+        terminal_print(state, "missing file argument\n");
         return;
     }
-    if (mw_fs_readfile(argv[1], content, (int)sizeof(content)) < 0) {
-        terminal_print(state, "cat: cannot read file\n");
+    mw_fs_resolve(resolved, (int)sizeof(resolved), argv[1]);
+    len = mw_fs_readfile(resolved, content, sizeof(content));
+    if (len < 0) {
+        terminal_print(state, "cannot read file\n");
         return;
+    }
+    if (max_lines > 0) {
+        while (i < len && lines < max_lines) {
+            if (content[i] == '\n')
+                lines++;
+            i++;
+        }
+        content[i] = '\0';
     }
     terminal_print(state, content);
-    if (content[0] != '\0' && content[strlen(content) - 1] != '\n')
+    if (len > 0 && content[strlen(content) - 1] != '\n')
         terminal_print(state, "\n");
 }
 
-static void command_echo(terminal_state *state, int argc, char **argv)
+static void command_wc(terminal_state *state, int argc, char **argv)
 {
-    char line[TERM_COLS + 1];
-    int used = 0;
-    int index;
+    char resolved[MW_PATH_MAX];
+    char content[MW_FS_MAX_FILE + 1];
+    char out[64];
+    int len;
+    int lines = 0;
+    int words = 0;
+    bool in_word = false;
+    int i;
 
-    for (index = 1; index < argc; index++) {
-        int length = (int)strlen(argv[index]);
-
-        if (used + length + 2 > TERM_COLS)
-            break;
-        if (used > 0)
-            line[used++] = ' ';
-        memcpy(line + used, argv[index], (size_t)length);
-        used += length;
+    if (argc < 2) {
+        terminal_print(state, "wc: missing file\n");
+        return;
     }
-    line[used] = '\0';
+    mw_fs_resolve(resolved, (int)sizeof(resolved), argv[1]);
+    len = mw_fs_readfile(resolved, content, sizeof(content));
+    if (len < 0) {
+        terminal_print(state, "wc: cannot read file\n");
+        return;
+    }
+    for (i = 0; i < len; i++) {
+        if (content[i] == '\n')
+            lines++;
+        if (content[i] == ' ' || content[i] == '\t' || content[i] == '\n' ||
+            content[i] == '\r') {
+            in_word = false;
+        } else if (!in_word) {
+            in_word = true;
+            words++;
+        }
+    }
+    (void)snprintf(out, sizeof(out), " %d lines  %d words  %d bytes  %s\n",
+                   lines, words, len, argv[1]);
+    terminal_print(state, out);
+}
+
+static void command_grep(terminal_state *state, int argc, char **argv)
+{
+    char resolved[MW_PATH_MAX];
+    char content[MW_FS_MAX_FILE + 1];
+    int len;
+    int i = 0;
+
+    if (argc < 3) {
+        terminal_print(state, "usage: grep <pattern> <file>\n");
+        return;
+    }
+    mw_fs_resolve(resolved, (int)sizeof(resolved), argv[2]);
+    len = mw_fs_readfile(resolved, content, sizeof(content));
+    if (len < 0) {
+        terminal_print(state, "grep: cannot read file\n");
+        return;
+    }
+    while (i < len) {
+        int start = i;
+        while (i < len && content[i] != '\n')
+            i++;
+        content[i] = '\0';
+        if (strstr(content + start, argv[1]) != NULL) {
+            terminal_print(state, content + start);
+            terminal_print(state, "\n");
+        }
+        i++;
+    }
+}
+
+static void command_free(terminal_state *state)
+{
+    struct reunix_mem_info minfo;
+    char buf[72];
+
+    if (!mw_v7host_get_mem_info(&minfo)) {
+        terminal_print(state, "free: memory info unavailable\n");
+        return;
+    }
+    (void)snprintf(buf, sizeof(buf), "total: %u KiB   used: %u KiB   free: %u KiB\n",
+                   minfo.usable_pages * (minfo.page_size / 1024U),
+                   minfo.used_pages * (minfo.page_size / 1024U),
+                   minfo.free_pages * (minfo.page_size / 1024U));
+    terminal_print(state, buf);
+}
+
+static void command_cal(terminal_state *state)
+{
+    time_t now = (time_t)mw_local_time(NULL);
+    struct tm *parts = localtime(&now);
+    int year = parts ? parts->tm_year + 1900 : 2026;
+    int month = parts ? parts->tm_mon + 1 : 12;
+    int wd = mw_cal_weekday(year, month, 1);
+    int days = mw_cal_days_in_month(year, month);
+    char line[48];
+    int used = 0;
+    int d;
+
+    (void)snprintf(line, sizeof(line), "   %s %d\n", mw_cal_month_name(month), year);
     terminal_print(state, line);
-    terminal_print(state, "\n");
+    terminal_print(state, "Su Mo Tu We Th Fr Sa\n");
+    used = 0;
+    for (d = 0; d < wd; d++) {
+        memcpy(line + used, "   ", 3);
+        used += 3;
+    }
+    for (d = 1; d <= days; d++) {
+        (void)snprintf(line + used, sizeof(line) - (size_t)used, "%2d ", d);
+        used += 3;
+        if ((wd + d) % 7 == 0 || d == days) {
+            line[used] = '\0';
+            terminal_push_line(state, line);
+            used = 0;
+        }
+    }
 }
 
 static void command_date(terminal_state *state)
 {
-    static const char *const weekdays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
-    static const char *const months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-    int32_t now = mw_local_time(NULL);
-    int days = (int)(now / 86400L);
-    int seconds = (int)(now % 86400L);
-    int weekday = (days + 4) % 7;
-    int year = 1970;
-    int month = 0;
-    int month_days[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-    int day_of_year = days;
-    int day;
-    char line[TERM_COLS + 1];
+    time_t now = (time_t)mw_local_time(NULL);
+    struct tm *parts = localtime(&now);
+    char buf[48];
 
-    if (weekday < 0)
-        weekday += 7;
-    for (;;) {
-        int year_days = (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) ? 366 : 365;
-
-        if (day_of_year < year_days)
-            break;
-        day_of_year -= year_days;
-        year++;
+    if (parts == NULL) {
+        terminal_print(state, "date: unavailable\n");
+        return;
     }
-    if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0))
-        month_days[1] = 29;
-    while (month < 11 && day_of_year >= month_days[month]) {
-        day_of_year -= month_days[month];
-        month++;
-    }
-    day = day_of_year + 1;
-    (void)snprintf(line, sizeof(line), "%s %s %2d %02d:%02d:%02d %d\n", weekdays[weekday],
-                   months[month], day, seconds / 3600, (seconds % 3600) / 60, seconds % 60,
-                   year);
-    terminal_print(state, line);
+    (void)snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d\n",
+                   parts->tm_year + 1900, parts->tm_mon + 1, parts->tm_mday,
+                   parts->tm_hour, parts->tm_min, parts->tm_sec);
+    terminal_print(state, buf);
 }
 
 static void terminal_execute(terminal_state *state, char *line)
@@ -242,48 +324,77 @@ static void terminal_execute(terminal_state *state, char *line)
     if (argc <= 0)
         return;
 
-    if (strcmp(argv[0], "help") == 0)
+    if (strcmp(argv[0], "help") == 0) {
         command_help(state);
-    else if (strcmp(argv[0], "ls") == 0)
+    } else if (strcmp(argv[0], "ls") == 0) {
         command_ls(state, argc, argv);
-    else if (strcmp(argv[0], "cd") == 0) {
+    } else if (strcmp(argv[0], "cd") == 0) {
         const char *target = argc > 1 ? argv[1] : "/";
-
         if (mw_fs_chdir(target) < 0)
             terminal_print(state, "cd: no such directory\n");
     } else if (strcmp(argv[0], "pwd") == 0) {
         terminal_print(state, mw_fs_cwd());
         terminal_print(state, "\n");
-    } else if (strcmp(argv[0], "cat") == 0)
-        command_cat(state, argc, argv);
-    else if (strcmp(argv[0], "echo") == 0)
-        command_echo(state, argc, argv);
-    else if (strcmp(argv[0], "date") == 0)
+    } else if (strcmp(argv[0], "cat") == 0) {
+        command_cat_or_head(state, argc, argv, 0);
+    } else if (strcmp(argv[0], "head") == 0) {
+        command_cat_or_head(state, argc, argv, 10);
+    } else if (strcmp(argv[0], "wc") == 0) {
+        command_wc(state, argc, argv);
+    } else if (strcmp(argv[0], "grep") == 0) {
+        command_grep(state, argc, argv);
+    } else if (strcmp(argv[0], "echo") == 0) {
+        int i;
+        for (i = 1; i < argc; i++) {
+            if (i > 1)
+                terminal_print(state, " ");
+            terminal_print(state, argv[i]);
+        }
+        terminal_print(state, "\n");
+    } else if (strcmp(argv[0], "date") == 0) {
         command_date(state);
-    else if (strcmp(argv[0], "rm") == 0) {
+    } else if (strcmp(argv[0], "cal") == 0) {
+        command_cal(state);
+    } else if (strcmp(argv[0], "free") == 0) {
+        command_free(state);
+    } else if (strcmp(argv[0], "uname") == 0) {
+        terminal_print(state, "ReUnix 0.0.4 Research-Unix-V7 i386 IA-32\n");
+    } else if (strcmp(argv[0], "id") == 0) {
+        char idbuf[48];
+        (void)snprintf(idbuf, sizeof(idbuf), "uid=%d gid=%d pid=%d\n",
+                       v7_getuid(), v7_getgid(), v7_getpid());
+        terminal_print(state, idbuf);
+    } else if (strcmp(argv[0], "mkdir") == 0) {
         char resolved[MW_PATH_MAX];
-
-        if (argc < 2) {
+        if (argc < 2)
+            terminal_print(state, "mkdir: missing dir\n");
+        else {
+            mw_fs_resolve(resolved, (int)sizeof(resolved), argv[1]);
+            if (mw_fs_mkdir(resolved) < 0)
+                terminal_print(state, "mkdir: failed\n");
+        }
+    } else if (strcmp(argv[0], "rm") == 0) {
+        char resolved[MW_PATH_MAX];
+        if (argc < 2)
             terminal_print(state, "rm: missing file\n");
-        } else {
+        else {
             mw_fs_resolve(resolved, (int)sizeof(resolved), argv[1]);
             if (v7_unlink(resolved) < 0)
                 terminal_print(state, "rm: cannot remove\n");
         }
     } else if (strcmp(argv[0], "touch") == 0) {
         char resolved[MW_PATH_MAX];
-        int descriptor;
-
-        if (argc < 2) {
+        int fd;
+        if (argc < 2)
             terminal_print(state, "touch: missing file\n");
-            return;
+        else {
+            mw_fs_resolve(resolved, (int)sizeof(resolved), argv[1]);
+            fd = v7_creat(resolved, 0644);
+            if (fd < 0)
+                terminal_print(state, "touch: cannot create\n");
+            else
+                (void)v7_close(fd);
         }
-        mw_fs_resolve(resolved, (int)sizeof(resolved), argv[1]);
-        descriptor = v7_creat(resolved, 0644);
-        if (descriptor < 0)
-            terminal_print(state, "touch: cannot create\n");
-        else
-            (void)v7_close(descriptor);
     } else if (strcmp(argv[0], "clear") == 0) {
         state->line_count = 0;
     } else {
@@ -307,6 +418,18 @@ static void terminal_event(mw_app *app, GR_EVENT *event)
 
             strncpy(command, terminal.input, sizeof(command) - 1);
             command[sizeof(command) - 1] = '\0';
+            if (command[0] != '\0') {
+                if (terminal.history_count < TERM_HISTORY_MAX) {
+                    (void)snprintf(terminal.history[terminal.history_count++],
+                                   TERM_COLS + 1, "%s", command);
+                } else {
+                    memmove(terminal.history[0], terminal.history[1],
+                            (size_t)(TERM_HISTORY_MAX - 1) * sizeof(terminal.history[0]));
+                    (void)snprintf(terminal.history[TERM_HISTORY_MAX - 1],
+                                   TERM_COLS + 1, "%s", command);
+                }
+            }
+            terminal.history_pos = terminal.history_count;
             terminal_print(&terminal, mw_fs_cwd());
             terminal_print(&terminal, "$ ");
             terminal_print(&terminal, command);
@@ -314,10 +437,28 @@ static void terminal_event(mw_app *app, GR_EVENT *event)
             terminal.input[0] = '\0';
             terminal.input_length = 0;
             terminal_execute(&terminal, command);
+        } else if (key == MWKEY_UP) {
+            if (terminal.history_pos > 0) {
+                terminal.history_pos--;
+                (void)snprintf(terminal.input, sizeof(terminal.input), "%s",
+                               terminal.history[terminal.history_pos]);
+                terminal.input_length = (int)strlen(terminal.input);
+            }
+        } else if (key == MWKEY_DOWN) {
+            if (terminal.history_pos + 1 < terminal.history_count) {
+                terminal.history_pos++;
+                (void)snprintf(terminal.input, sizeof(terminal.input), "%s",
+                               terminal.history[terminal.history_pos]);
+                terminal.input_length = (int)strlen(terminal.input);
+            } else {
+                terminal.history_pos = terminal.history_count;
+                terminal.input[0] = '\0';
+                terminal.input_length = 0;
+            }
         } else if (key == MWKEY_BACKSPACE) {
             if (terminal.input_length > 0)
                 terminal.input[--terminal.input_length] = '\0';
-        } else if (key == 12) { /* Ctrl-L */
+        } else if (key == 12) {
             terminal.line_count = 0;
         } else if (key >= 32 && key < 127) {
             if (terminal.input_length < TERM_COLS) {
@@ -331,7 +472,7 @@ static void terminal_event(mw_app *app, GR_EVENT *event)
 
 static void terminal_open(mw_app *app)
 {
-    app->x = 48;
+    app->x = 188;
     app->y = 48;
     if (!mw_app_window(app, GR_WM_PROPS_APPFRAME | GR_WM_PROPS_CAPTION |
                                 GR_WM_PROPS_CLOSEBOX | GR_WM_PROPS_NOAUTOMOVE,
@@ -339,8 +480,8 @@ static void terminal_open(mw_app *app)
         return;
     terminal.app = app;
     if (terminal.line_count == 0) {
-        terminal_push_line(&terminal, "ReUnix desktop shell.");
-        terminal_push_line(&terminal, "Commands: help ls cd pwd cat echo date rm touch clear");
+        terminal_push_line(&terminal, "ReUnix Konsole  (Research Unix V7 IA-32)");
+        terminal_push_line(&terminal, "Type 'help' for built-in V7/V10 shell commands.");
     }
     GrSetFocus(app->wid);
     terminal_draw(&terminal);
@@ -352,20 +493,16 @@ static void terminal_close(mw_app *app)
     terminal.app = NULL;
 }
 
-static void terminal_register_app(void)
+void mw_terminal_register(void)
 {
     memset(&terminal_app, 0, sizeof(terminal_app));
     memset(&terminal, 0, sizeof(terminal));
     terminal_app.id = "terminal";
     terminal_app.title = "Terminal";
+    terminal_app.subtitle = "In-process V7 shell";
     terminal_app.data = &terminal;
     terminal_app.open_window = terminal_open;
     terminal_app.event = terminal_event;
     terminal_app.close = terminal_close;
     mw_app_register(&terminal_app);
-}
-
-void mw_terminal_register(void)
-{
-    terminal_register_app();
 }

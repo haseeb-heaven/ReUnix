@@ -71,6 +71,10 @@ int main(int argc, char **argv)
     mw_terminal_register();
     mw_fileman_register();
     mw_editor_register();
+    mw_archive_register();
+    mw_calendar_register();
+    mw_calc_register();
+    mw_sysmon_register();
     mw_clock_register();
     mw_about_register();
     mw_desktop_init();

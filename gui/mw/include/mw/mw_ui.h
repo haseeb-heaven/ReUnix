@@ -120,10 +120,15 @@ void mw_desktop_panel_changed(void);
 void mw_terminal_register(void);
 void mw_fileman_register(void);
 void mw_editor_register(void);
+void mw_archive_register(void);
+void mw_calendar_register(void);
+void mw_calc_register(void);
+void mw_sysmon_register(void);
 void mw_clock_register(void);
 void mw_about_register(void);
 
-/* Editor entry used by the file manager. */
+/* Entry points used by the file manager. */
 void mw_editor_open_path(const char *path);
+void mw_archive_open_path(const char *path);
 
 #endif

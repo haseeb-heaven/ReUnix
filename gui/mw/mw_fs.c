@@ -5,6 +5,7 @@
  */
 
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <v7_sys.h>
 
@@ -185,4 +186,42 @@ int mw_fs_writefile(const char *path, const char *buffer, int length)
     }
     (void)v7_close(descriptor);
     return written == length ? written : -1;
+}
+
+int mw_fs_mkdir(const char *path)
+{
+    char resolved[MW_PATH_MAX];
+    char dot[MW_PATH_MAX + 4];
+    char dotdot[MW_PATH_MAX + 4];
+    char parent[MW_PATH_MAX];
+    char *slash;
+
+    if (path == NULL || *path == '\0')
+        return -1;
+    mw_fs_resolve(resolved, (int)sizeof(resolved), path);
+    if (v7_mknod(resolved, V7_S_IFDIR | 0755, 0) < 0)
+        return -1;
+    snprintf(dot, sizeof(dot), "%s/.", resolved);
+    if (v7_link(resolved, dot) < 0) {
+        (void)v7_unlink(resolved);
+        return -1;
+    }
+    strncpy(parent, resolved, sizeof(parent) - 1);
+    parent[sizeof(parent) - 1] = '\0';
+    slash = strrchr(parent, '/');
+    if (slash != NULL) {
+        if (slash == parent)
+            slash[1] = '\0';
+        else
+            *slash = '\0';
+    } else {
+        strcpy(parent, "/");
+    }
+    snprintf(dotdot, sizeof(dotdot), "%s/..", resolved);
+    if (v7_link(parent, dotdot) < 0) {
+        (void)v7_unlink(dot);
+        (void)v7_unlink(resolved);
+        return -1;
+    }
+    return 0;
 }

@@ -42,4 +42,7 @@ int mw_fs_exists(const char *path);
 /* Non-zero when the path is a directory. */
 int mw_fs_isdir(const char *path);
 
+/* Create a directory with V7 mknod/link semantics.  Returns 0 on success. */
+int mw_fs_mkdir(const char *path);
+
 #endif
