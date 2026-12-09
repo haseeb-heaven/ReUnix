@@ -1,6 +1,6 @@
 #!/bin/sh
-# ReUnix project code; not part of original Research Unix V7.
-# Assemble the complete bootable IA-32 ReUnix V7/x86 disk image -> build-x86/reunix-<version>-x86.img.
+# ReUnix project code; not part of original AT&T / Bell Labs Unix.
+# Assemble the bootable IA-32 ReUnix AT&T True Unix disk image -> build-x86/reunix-<version>-x86.img.
 
 set -eu
 
@@ -23,7 +23,7 @@ cmake --build "${ROOT_DIR}/build" --parallel
 mkdir -p "${OUT_DIR}"
 cp "${BASE_IMG}" "${OUT_IMG}"
 
-# Install C11-modernized ReUnix V7/x86 kernel and auto-booting /boot loader.
+# Install C11-modernized ReUnix AT&T True Unix kernel and auto-booting /boot loader.
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/unix" /unix 0755
 BOOT_SRC="${ROOT_DIR}/reunix-materials/extracted/v7x86-source/source-tree/boot"
 if [ -f "${BOOT_SRC}" ]; then

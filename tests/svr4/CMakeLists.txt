@@ -1,0 +1,13 @@
+add_executable(svr4-elf-test
+    test_svr4_elf.c
+    ${CMAKE_SOURCE_DIR}/src/svr4/svr4_elf.c
+)
+target_include_directories(svr4-elf-test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+add_test(NAME svr4-elf COMMAND svr4-elf-test)
+
+add_executable(svr4-vm-test
+    test_svr4_vm.c
+    ${CMAKE_SOURCE_DIR}/src/svr4/svr4_vm.c
+)
+target_include_directories(svr4-vm-test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+add_test(NAME svr4-vm COMMAND svr4-vm-test)

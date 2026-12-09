@@ -59,12 +59,11 @@ add_executable(v7fs_tool
     src/tools/v7fs_tool.c
 )
 
-# The IA-32 userland is assembled by the V7 cross build scripts; CMake exposes
-# it as a target so the image build is not an ad-hoc link.
+# The IA-32 userland is assembled by the AT&T True Unix cross build script.
 add_custom_target(v7-userland
     COMMAND ${CMAKE_SOURCE_DIR}/tools/build-v7-userland.sh
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    COMMENT "Building the IA-32 V7 userland utilities"
+    COMMENT "Building the IA-32 AT&T True Unix userland utilities"
     VERBATIM)
 add_dependencies(v7-userland elf2aout)
 
@@ -75,6 +74,7 @@ add_subdirectory(tests/vendor)
 add_subdirectory(tests/tools)
 add_subdirectory(system-monitor)
 add_subdirectory(tests/v10)
+add_subdirectory(tests/svr4)
 
 add_test(NAME reunix-info-smoke COMMAND reunix-info)
 add_test(NAME reunix-accounts

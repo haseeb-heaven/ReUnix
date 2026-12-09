@@ -46,7 +46,7 @@ The active IA-32 foundation preserves the Bell Labs Research Unix lineage (Resea
 - Run one unified **MATE Desktop** (`https://github.com/mate-desktop`) over AT&T Unix (the previous Microwindows Desktop is archived at release [`v0.0.3-mwm-alpha`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.0.3-mwm-alpha) / `reunix-0.0.3-mwm-alpha.iso` and has been removed from this branch).
 - Real upstream MATE Desktop bring-up follows the AT&T SVR4 -> ELF/`mmap`/`pthreads`/`AF_UNIX` -> X.Org -> D-Bus -> GLib/GTK 3 -> MATE roadmap in [docs/MATE_DESKTOP_PLAN.md](docs/MATE_DESKTOP_PLAN.md).
 
-The current V7 bring-up remains a 32-bit x86 target. This is the active foundation track; it is not being silently converted into SVR4.
+The active IA-32 foundation preserves Bell Labs Research Unix (V1–V10) alongside AT&T System III / System V compatibility. This is the active AT&T True Unix bring-up track.
 
 ### Track B — AT&T System V and SVR4 (future x86-64 preservation track)
 
@@ -116,9 +116,9 @@ ReUnix/
 
 This is a target organizational model, not a statement that these directories or both port implementations already exist.
 
-## Current V7 development
+## Active AT&T / Bell Labs True Unix development
 
-The active implementation and boot materials remain focused on the existing 32-bit x86 V7 foundation. Do not introduce unreviewed x86-64 or System V code into that bring-up path.
+The active implementation and boot materials target **AT&T / Bell Labs True Unix (Research Unix V1–V10, System III, System V / SVR4)** on 32-bit IA-32.
 
 Build the current C foundation:
 
@@ -129,7 +129,7 @@ ctest --test-dir build --output-on-failure
 ./build/reunix-info
 ```
 
-Build and boot the ReUnix `0.0.4` UDE desktop disk image or ISO in QEMU (press `Ctrl-D` at the single-user `#` prompt if prompted):
+Build and boot the ReUnix `0.0.4` AT&T True Unix IA-32 disk image or ISO in QEMU (press `Ctrl-D` at the single-user `#` prompt if prompted):
 
 ```sh
 cmake -S . -B build
