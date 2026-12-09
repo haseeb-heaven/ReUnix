@@ -55,7 +55,8 @@ into a single misleading number.
 | Capability | Status | Verification Evidence |
 | --- | --- | --- |
 | ELF32 `ET_EXEC` static loading | Implemented | `PASS kernel-elf32-exec` in QEMU |
-| ELF32 `PT_INTERP` dynamic linker (`ld.so.1`) | Missing | Not yet implemented |
+| ELF32 `ET_DYN` shared-object loader (`dlopen`/`dlsym`/`dlclose`) | Implemented | `PASS kernel-elf-dlopen` (`/usr/lib/libutest.so`) |
+| ELF32 `PT_INTERP` automatic runtime (`ld.so.1`) | Missing | Not yet wired into kernel `exec` |
 | IA-32 `mmap` / `munmap` / `mprotect` + `fork` isolation | Implemented | `PASS kernel-mmap` in QEMU |
 | `AF_UNIX` `SOCK_STREAM` & `SOCK_DGRAM` + `SO_PEERCRED` | Implemented | `PASS kernel-af-unix` in QEMU |
 | `poll()` multiplexing on sockets/pipes/fds | Implemented | `PASS kernel-poll` in QEMU |
@@ -83,6 +84,7 @@ into a single misleading number.
   - `./tests/kernel/run-qemu-socket-test.sh`: `PASS kernel-af-unix`
   - `./tests/kernel/run-qemu-poll-test.sh`: `PASS kernel-poll`
   - `./tests/kernel/run-qemu-pty-test.sh`: `PASS kernel-pty`
+  - `./tests/kernel/run-qemu-dlopen-test.sh`: `PASS kernel-elf-dlopen`
   - `./tests/kernel/run-qemu-security-tests.sh`: `PASS kernel-security-guard`
 - **Known ISO limitation:** Booting `-cdrom build-x86/reunix-0.0.4-x86.iso -boot d` without `-drive media=disk` panics at `iinit` (`err on dev 0/2`) because `rootdev` defaults to primary IDE ATA disk `hd0c`; booting with `make run-x86` succeeds.
 
@@ -104,7 +106,7 @@ into a single misleading number.
 | 4. ELF32 Static Loader (`ET_EXEC`) | N/A (ReUnix) | 100% | 100% | 100% | 80% |
 | 5. VM Mapping (`mmap`/`munmap`/`mprotect`) | N/A (ReUnix) | 100% | 100% | 90% | 85% |
 | 6. Local IPC & PTY (`AF_UNIX` + `poll()` + `/dev/pty*`) | N/A (ReUnix) | 100% | 100% | 90% | 85% |
-| 7. ELF32 Dynamic Linker (`PT_INTERP` / `ld.so.1`) | 0% | 10% (host model) | 10% | 0% | 0% |
+| 7. ELF32 Dynamic Loader (`ET_DYN` `dlopen` / `ld.so.1`) | N/A (ReUnix) | 60% (`dlopen`/`dlsym`) | 60% | 60% | 50% |
 | 8. POSIX Threads & TLS (`libpthread`) | 0% | 0% | 0% | 0% | 0% |
 | 9. TCP/IP Networking (`AF_INET` / Issue #53) | 5% (reference) | 0% | 0% | 0% | 0% |
 | 10. X11 Server, D-Bus, GLib, GTK 3 | 0% | 0% | 0% | 0% | 0% |

@@ -60,4 +60,10 @@ ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/polltest" ${RUNTIME_OBJS
 
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_ptytest.c" -o "$OBJ/cmd_ptytest.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/ptytest" ${RUNTIME_OBJS} "$OBJ/cmd_ptytest.o"
-ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest"
+
+${CC} ${CFLAGS} -c "$ROOT/os/user/v7_dl.c" -o "$OBJ/v7_dl.o"
+${CC} -target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fPIC -nostdinc -Wall -Wextra -I"$ROOT/os/user/include" -c "$ROOT/os/user/libutest.c" -o "$OBJ/libutest.o"
+${LD} -m elf_i386 -shared --hash-style=sysv -o "$OUT/libutest.so" "$OBJ/libutest.o"
+${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_dltest.c" -o "$OBJ/cmd_dltest.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/dltest" ${RUNTIME_OBJS} "$OBJ/v7_dl.o" "$OBJ/cmd_dltest.o"
+ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest"

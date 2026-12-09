@@ -145,3 +145,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 had no pseudo-terminal (`/dev/ptym*` / `/dev/ptys*`) driver.
 - Change: Added `cdevsw[11]` PTY driver (`os/kernel/reunix/pty.c`) supporting `/dev/ptym0..3` and `/dev/ptys0..3`, `TIOCGWINSZ`/`TIOCSWINSZ`, and `poll()` readiness (`pty_poll_ready()`).
 - Tests: QEMU i386 guest test (`tests/kernel/run-qemu-pty-test.sh`) sets `TIOCSWINSZ`/`TIOCGWINSZ` and runs `/bin/sh` interactively over `/dev/ptym0`/`/dev/ptys0`.
+
+## Native IA-32 ELF32 `ET_DYN` Shared-Library Loader (`os/user/v7_dl.c`)
+
+- Upstream: V7 userland had no dynamic shared-library loader.
+- Change: Added `v7_dlopen()`, `v7_dlsym()`, and `v7_dlclose()` in `os/user/v7_dl.c` backed by kernel `mmap()`/`munmap()`, supporting `PT_LOAD`, `PT_DYNAMIC`, SysV `DT_HASH`, and `R_386_RELATIVE`/`R_386_32`/`R_386_PC32`/`R_386_GLOB_DAT`/`R_386_JMP_SLOT` relocations.
+- Tests: QEMU i386 guest test (`tests/kernel/run-qemu-dlopen-test.sh`) loads `/usr/lib/libutest.so` (`ET_DYN`), resolves exported functions and relocated `.data`/function pointers, and verifies execution (`REUNIX_ELF_DLOPEN_OK`).
