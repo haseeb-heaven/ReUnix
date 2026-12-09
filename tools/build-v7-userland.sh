@@ -63,7 +63,7 @@ ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/ptytest" ${RUNTIME_OBJS}
 
 ${CC} ${CFLAGS} -c "$ROOT/os/user/v7_dl.c" -o "$OBJ/v7_dl.o"
 ${CC} -target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fPIC -nostdinc -Wall -Wextra -I"$ROOT/os/user/include" -c "$ROOT/os/user/libutest.c" -o "$OBJ/libutest.o"
-${LD} -m elf_i386 -shared --hash-style=sysv -o "$OUT/libutest.so" "$OBJ/libutest.o"
+${LD} -m elf_i386 -shared -soname libutest.so --hash-style=sysv -o "$OUT/libutest.so" "$OBJ/libutest.o"
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_dltest.c" -o "$OBJ/cmd_dltest.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/dltest" ${RUNTIME_OBJS} "$OBJ/v7_dl.o" "$OBJ/cmd_dltest.o"
 
@@ -82,4 +82,11 @@ ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/upkg" ${RUNTIME_OBJS} "$
 
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_usvc.c" -o "$OBJ/cmd_usvc.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/usvc" ${RUNTIME_OBJS} "$OBJ/cmd_usvc.o"
-ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest" "$OUT/threadtest" "$OUT/dbus-daemon" "$OUT/dbustest" "$OUT/upkg" "$OUT/usvc"
+
+${CC} -target i386-unknown-none-elf -m32 -c "$ROOT/os/user/ldso_crt0.S" -o "$OBJ/ldso_crt0.o"
+${CC} ${CFLAGS} -c "$ROOT/os/user/ldso.c" -o "$OBJ/ldso.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/ldso.ld" -o "$OUT/ld.so.1" "$OBJ/ldso_crt0.o" "$OBJ/ldso.o" "$OBJ/v7_dl.o" "$OBJ/v7_syscalls.o" "$OBJ/v7_libc.o"
+
+${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_dyntest.c" -o "$OBJ/cmd_dyntest.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" --dynamic-linker=/usr/lib/ld.so.1 -o "$OUT/dyntest" ${RUNTIME_OBJS} "$OBJ/cmd_dyntest.o" "$OUT/libutest.so"
+ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest" "$OUT/threadtest" "$OUT/dbus-daemon" "$OUT/dbustest" "$OUT/upkg" "$OUT/usvc" "$OUT/ld.so.1" "$OUT/dyntest"

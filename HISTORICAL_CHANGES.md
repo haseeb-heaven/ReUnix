@@ -163,3 +163,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 `sureg()` only populated a single 1024-entry user page table (`upt[1024]`, 4 MiB VA limit).
 - Change: Extended `sureg()` in `os/kernel/sys/utab.c` and `vpage_overlaps()` in `os/kernel/sys/sys_mmap.c` to allocate and map `pdir[1..15]` page tables on demand, expanding per-process user virtual address space to 64 MiB (`0x00000000..0x03ffffff`).
 - Tests: QEMU i386 guest test (`tests/kernel/run-qemu-mmap-test.sh`) maps and exercises `0x01000000` (16 MiB) via `MAP_FIXED`.
+
+## Native IA-32 ELF32 `PT_INTERP` and Dynamic Linker (`/usr/lib/ld.so.1`)
+
+- Upstream: V7/x86 `exec()`/`load_elf32()` had no `PT_INTERP` interpreter dispatch, and `ckr:` in `os/kernel/conf/mch.S` capped `copyin`/`copyout`/`subyte`/`fubyte` user-pointer bounds at `0x400000` (4 MiB).
+- Change: Added `PT_INTERP` / `PT_PHDR` / `K_RTLD_INFO` support in `os/kernel/sys/sys1.c` (mapping the runtime linker at `0x00401000` with `k_rtld_info` and copied `phdrs` at `0x00400000`), expanded `ckr:` in `os/kernel/conf/mch.S` to `0x4000000` (64 MiB), and added native IA-32 dynamic linker `/usr/lib/ld.so.1` (`os/user/ldso_crt0.S`, `os/user/ldso.c`, `os/user/ldso.ld`) plus dynamically linked test binary `/usr/bin/dyntest` (`os/user/cmd_dyntest.c`) linked with `-soname libutest.so`.
+- Tests: QEMU i386 guest test (`tests/kernel/run-qemu-ptinterp-test.sh`) boots `/usr/bin/dyntest`, dispatches through `/usr/lib/ld.so.1` to resolve `/usr/lib/libutest.so` PLT/GOT symbols, and verifies `REUNIX_PT_INTERP_OK` (`PASS kernel-pt-interp`).

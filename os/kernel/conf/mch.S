@@ -806,7 +806,7 @@ ckw:
 	ret
 
 ckr:
-	mov	$0x400000,%eax
+	mov	$0x4000000,%eax
 	sub	%edx,%eax
 	jb	2f
 	cmp	%ecx,%eax

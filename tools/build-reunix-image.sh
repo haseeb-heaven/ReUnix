@@ -62,6 +62,8 @@ fi
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/dbustest" /bin/dbustest 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/upkg" /bin/upkg 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/usvc" /bin/usvc 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/dyntest" /bin/dyntest 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/ld.so.1" /lib/ld.so.1 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/libutest.so" /lib/libutest.so 0755
 for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice tput ps mk useradd userdel hoc cpio compress; do
     "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/${cmd}" "/bin/${cmd}" 0755

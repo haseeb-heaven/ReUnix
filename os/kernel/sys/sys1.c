@@ -18,7 +18,19 @@
 #define K_ET_EXEC    2U
 #define K_EM_386     3U
 #define K_PT_LOAD    1U
+#define K_PT_INTERP  3U
+#define K_PT_PHDR    6U
 #define K_MAX_PHDRS  16U
+#define K_RTLD_PAGE  1024U
+#define K_RTLD_ADDR  0x00400000U
+#define K_RTLD_MAGIC 0x52544c44U
+
+struct k_rtld_info {
+	unsigned int magic;
+	unsigned int entry;
+	unsigned int phdr;
+	unsigned int phnum;
+};
 
 struct k_elf32_ehdr {
 	unsigned char	e_ident[16];
@@ -302,6 +314,18 @@ static int load_elf32(struct inode *ip, int nargc)
 	unsigned int ds;
 	unsigned int ss;
 	unsigned int k;
+	unsigned int phdr_vaddr = 0;
+	unsigned int min_load_vaddr = 0xffffffffU;
+	int has_interp = 0;
+	char interp_path[64];
+	char saved_dbuf[DIRSIZ];
+	struct inode *ip_interp = NULL;
+	struct k_elf32_ehdr interp_ehdr;
+	struct k_elf32_phdr interp_phdrs[K_MAX_PHDRS];
+	unsigned int interp_min = 0xffffffffU;
+	unsigned int interp_max = 0;
+	unsigned int interp_npages = 0;
+	unsigned int rtld_paddr = 0;
 	int loaded_count;
 	int entry_ok;
 	int i;
@@ -346,10 +370,32 @@ static int load_elf32(struct inode *ip, int nargc)
 	for (k = 0; k < ehdr.e_phnum; k++) {
 		unsigned int end_addr;
 
+		if (phdrs[k].p_type == K_PT_INTERP &&
+		    phdrs[k].p_filesz > 1 && phdrs[k].p_filesz < sizeof(interp_path)) {
+			u.u_base = (caddr_t)interp_path;
+			u.u_count = phdrs[k].p_filesz;
+			u.u_offset = phdrs[k].p_offset;
+			u.u_segflg = 1;
+			readi(ip);
+			u.u_segflg = 0;
+			if (u.u_error || u.u_count != 0) {
+				u.u_error = ENOEXEC;
+				return(0);
+			}
+			interp_path[phdrs[k].p_filesz] = '\0';
+			has_interp = 1;
+			continue;
+		}
+		if (phdrs[k].p_type == K_PT_PHDR) {
+			phdr_vaddr = phdrs[k].p_vaddr;
+			continue;
+		}
 		if (phdrs[k].p_type != K_PT_LOAD)
 			continue;
 		if (phdrs[k].p_memsz == 0)
 			continue;
+		if (phdrs[k].p_vaddr < min_load_vaddr)
+			min_load_vaddr = phdrs[k].p_vaddr;
 		if (phdrs[k].p_filesz > phdrs[k].p_memsz) {
 			u.u_error = ENOEXEC;
 			return(0);
@@ -370,10 +416,66 @@ static int load_elf32(struct inode *ip, int nargc)
 		return(0);
 	}
 
+	if (has_interp) {
+		bcopy((caddr_t)u.u_dbuf, (caddr_t)saved_dbuf, DIRSIZ);
+		u.u_dirp = interp_path;
+		ip_interp = namei(schar, 0);
+		bcopy((caddr_t)saved_dbuf, (caddr_t)u.u_dbuf, DIRSIZ);
+		if (ip_interp == NULL) {
+			if (u.u_error == 0)
+				u.u_error = ENOEXEC;
+			return(0);
+		}
+		u.u_base = (caddr_t)&interp_ehdr;
+		u.u_count = sizeof(interp_ehdr);
+		u.u_offset = 0;
+		u.u_segflg = 1;
+		readi(ip_interp);
+		u.u_segflg = 0;
+		if (u.u_error || u.u_count != 0 ||
+		    interp_ehdr.e_ident[0] != 0x7f || interp_ehdr.e_ident[1] != 'E' ||
+		    interp_ehdr.e_ident[2] != 'L' || interp_ehdr.e_ident[3] != 'F' ||
+		    interp_ehdr.e_type != K_ET_EXEC || interp_ehdr.e_machine != K_EM_386 ||
+		    interp_ehdr.e_phnum == 0 || interp_ehdr.e_phnum > K_MAX_PHDRS ||
+		    interp_ehdr.e_phentsize != sizeof(struct k_elf32_phdr)) {
+			iput(ip_interp);
+			u.u_error = ENOEXEC;
+			return(0);
+		}
+		u.u_base = (caddr_t)interp_phdrs;
+		u.u_count = (unsigned int)interp_ehdr.e_phnum * sizeof(struct k_elf32_phdr);
+		u.u_offset = interp_ehdr.e_phoff;
+		u.u_segflg = 1;
+		readi(ip_interp);
+		u.u_segflg = 0;
+		if (u.u_error || u.u_count != 0) {
+			iput(ip_interp);
+			u.u_error = ENOEXEC;
+			return(0);
+		}
+		for (k = 0; k < interp_ehdr.e_phnum; k++) {
+			if (interp_phdrs[k].p_type == K_PT_LOAD && interp_phdrs[k].p_memsz > 0) {
+				if (interp_phdrs[k].p_vaddr < interp_min)
+					interp_min = interp_phdrs[k].p_vaddr;
+				if (interp_phdrs[k].p_vaddr + interp_phdrs[k].p_memsz > interp_max)
+					interp_max = interp_phdrs[k].p_vaddr + interp_phdrs[k].p_memsz;
+			}
+		}
+		if (interp_min < K_RTLD_ADDR + PGSZ || interp_max <= interp_min) {
+			iput(ip_interp);
+			u.u_error = ENOEXEC;
+			return(0);
+		}
+		interp_npages = (interp_max - (K_RTLD_ADDR + PGSZ) + PGSZ - 1U) / PGSZ;
+	}
+
 	ds = btoc(max_end);
 	ss = SSIZE + btoc(nargc);
-	if (estabur(0, ds, ss, 0, RO))
+	if (estabur(0, ds, ss, 0, RO)) {
+		if (ip_interp != NULL)
+			iput(ip_interp);
 		return(0);
+	}
 
 	u.u_prof.pr_scale = 0;
 	mmap_free_all();
@@ -409,6 +511,46 @@ static int load_elf32(struct inode *ip, int nargc)
 	}
 
 	u.u_exdata.ux_entloc = ehdr.e_entry;
+	if (has_interp && ip_interp != NULL) {
+		unsigned int total_pages = 1U + interp_npages;
+		struct k_rtld_info rinfo;
+		unsigned int j;
+
+		rtld_paddr = (unsigned int)malloc(coremap, (int)total_pages);
+		if (rtld_paddr != 0) {
+			for (j = 0; j < total_pages; j++)
+				clearseg((int)(rtld_paddr + j));
+			u.u_mmaps[0].vpage = (unsigned short)K_RTLD_PAGE;
+			u.u_mmaps[0].npages = (unsigned short)total_pages;
+			u.u_mmaps[0].prot = 7;
+			u.u_mmaps[0].flags = 0x22;
+			u.u_mmaps[0].paddr = rtld_paddr;
+			sureg();
+			rinfo.magic = K_RTLD_MAGIC;
+			rinfo.entry = ehdr.e_entry;
+			rinfo.phdr = (phdr_vaddr != 0) ? phdr_vaddr :
+			    (K_RTLD_ADDR + (unsigned int)sizeof(rinfo));
+			rinfo.phnum = ehdr.e_phnum;
+			copyout((caddr_t)&rinfo, (caddr_t)K_RTLD_ADDR, sizeof(rinfo));
+			if (phdr_vaddr == 0) {
+				copyout((caddr_t)phdrs,
+				    (caddr_t)(K_RTLD_ADDR + (unsigned int)sizeof(rinfo)),
+				    (unsigned int)ehdr.e_phnum * sizeof(struct k_elf32_phdr));
+			}
+			for (k = 0; k < interp_ehdr.e_phnum; k++) {
+				if (interp_phdrs[k].p_type != K_PT_LOAD ||
+				    interp_phdrs[k].p_filesz == 0)
+					continue;
+				u.u_base = (caddr_t)interp_phdrs[k].p_vaddr;
+				u.u_offset = interp_phdrs[k].p_offset;
+				u.u_count = interp_phdrs[k].p_filesz;
+				u.u_segflg = 0;
+				readi(ip_interp);
+			}
+			u.u_exdata.ux_entloc = interp_ehdr.e_entry;
+		}
+		iput(ip_interp);
+	}
 	u.u_tsize = 0;
 	u.u_dsize = ds;
 	u.u_ssize = ss;

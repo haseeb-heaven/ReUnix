@@ -36,7 +36,7 @@ into a single misleading number.
 
 - **Available in guest/target:** `os/user/v7_libc.c` (minimal freestanding syscall + runtime libc), `userland/v10/libtermlib`, `userland/v10/libcurses`.
 - **Host-side SVR4 scaffolding (not yet in guest sysroot):** `src/svr4/svr4_elf.c`, `src/svr4/svr4_vm.c`, `src/svr4/svr4_ipc.c`.
-- **Missing in IA-32 guest sysroot (required for upstream MATE):** dynamic linker `ld.so.1` (`PT_INTERP`), full SVR4/POSIX `libc.so`, `libpthread` + TLS, `libdl`, `X.Org / libX11`, `D-Bus`, `GLib >= 2.58`, `Cairo`, `Pango`, `HarfBuzz`, `FreeType`, `Fontconfig`, `GdkPixbuf`, `GTK 3 >= 3.24`, `dconf`.
+- **Missing in IA-32 guest sysroot (required for upstream MATE):** full SVR4/POSIX `libc.so`, `libpthread` + TLS, `libdl`, `X.Org / libX11`, `D-Bus`, `GLib >= 2.58`, `Cairo`, `Pango`, `HarfBuzz`, `FreeType`, `Fontconfig`, `GdkPixbuf`, `GTK 3 >= 3.24`, `dconf`.
 
 ## 5. System-Call Compatibility Matrix (`os/kernel/sys/sysent.c`)
 
@@ -57,7 +57,7 @@ into a single misleading number.
 | --- | --- | --- |
 | ELF32 `ET_EXEC` static loading | Implemented | `PASS kernel-elf32-exec` in QEMU |
 | ELF32 `ET_DYN` shared-object loader (`dlopen`/`dlsym`/`dlclose`) | Implemented | `PASS kernel-elf-dlopen` (`/usr/lib/libutest.so`) |
-| ELF32 `PT_INTERP` automatic runtime (`ld.so.1`) | Missing | Not yet wired into kernel `exec` |
+| ELF32 `PT_INTERP` automatic runtime (`ld.so.1`) | Implemented | `PASS kernel-pt-interp` in QEMU (`/usr/bin/dyntest` -> `/usr/lib/ld.so.1` -> `/usr/lib/libutest.so`) |
 | IA-32 `mmap` / `munmap` / `mprotect` + `fork` isolation | Implemented | `PASS kernel-mmap` in QEMU |
 | `AF_UNIX` `SOCK_STREAM` & `SOCK_DGRAM` + `SO_PEERCRED` | Implemented | `PASS kernel-af-unix` in QEMU |
 | `poll()` multiplexing on sockets/pipes/fds | Implemented | `PASS kernel-poll` in QEMU |
@@ -109,7 +109,7 @@ into a single misleading number.
 | 4. ELF32 Static Loader (`ET_EXEC`) | N/A (ReUnix) | 100% | 100% | 100% | 80% |
 | 5. VM Mapping (`mmap`/`munmap`/`mprotect`) | N/A (ReUnix) | 100% | 100% | 90% | 85% |
 | 6. Local IPC & PTY (`AF_UNIX` + `poll()` + `/dev/pty*`) | N/A (ReUnix) | 100% | 100% | 90% | 85% |
-| 7. ELF32 Dynamic Loader (`ET_DYN` `dlopen` / `ld.so.1`) | N/A (ReUnix) | 60% (`dlopen`/`dlsym`) | 60% | 60% | 50% |
+| 7. ELF32 Dynamic Loader (`ET_DYN` `dlopen` / `ld.so.1`) | N/A (ReUnix) | 85% (`dlopen` + `PT_INTERP`) | 85% | 85% | 75% |
 | 8. Synchronization & TLS (`MAP_SHARED` + `futex` + mutex/cond) | N/A (ReUnix) | 75% | 75% | 75% | 75% |
 | 9. TCP/IP Networking (`AF_INET` / Issue #53) | 5% (reference) | 0% | 0% | 0% | 0% |
 | 10. Offline Local D-Bus Daemon (`dbus-daemon` over `AF_UNIX`) | N/A (ReUnix) | 70% | 70% | 70% | 70% |
