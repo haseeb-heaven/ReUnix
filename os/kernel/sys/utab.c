@@ -9,6 +9,7 @@
 #include "../h/proc.h"
 #include "../h/text.h"
 #include "../h/seg.h"
+#include "../h/map.h"
 
 extern int pdir[], upt[];
 
@@ -16,9 +17,11 @@ extern int pdir[], upt[];
 #define ND  1
 #define NS  2
 #define XX  3
+#define EXTRA_PD_MAX 16
 
 int uplo;
 int uphi;
+static int extra_pt_pa[EXTRA_PD_MAX];
 
 /* sutab and estabut */
 
@@ -34,6 +37,12 @@ void sureg(void)
 		upt[++i] = 0;
 	for (i = uplo; i <= uphi; i++)
 		upt[i] = 0;
+	for (i = 1; i < EXTRA_PD_MAX; i++) {
+		if (extra_pt_pa[i] > 0) {
+			bzero((caddr_t)(PHY + ctob(extra_pt_pa[i])), PGSZ);
+			pdir[i] = 0;
+		}
+	}
 	taddr = daddr = u.u_procp->p_addr;
 	if ((tp = u.u_procp->p_textp) != NULL)
 		taddr = tp->x_caddr;
@@ -61,10 +70,27 @@ void sureg(void)
 			pte_flags = 5;
 		for (j = 0; j < u.u_mmaps[i].npages; j++) {
 			unsigned int vp = u.u_mmaps[i].vpage + j;
-			if (vp >= (unsigned int)uplo && vp <= (unsigned int)uphi) {
-				upt[vp] = pte_flags
-				    ? ((u.u_mmaps[i].paddr + j) * PGSZ) | pte_flags
-				    : 0;
+			unsigned int pd = vp >> 10;
+			unsigned int pt_idx = vp & 1023U;
+			unsigned int val = pte_flags
+			    ? ((u.u_mmaps[i].paddr + j) * PGSZ) | pte_flags
+			    : 0;
+
+			if (pd == 0) {
+				if (vp >= (unsigned int)uplo && vp <= (unsigned int)uphi)
+					upt[vp] = val;
+			} else if (pd < EXTRA_PD_MAX && val != 0) {
+				unsigned int *pt;
+				if (extra_pt_pa[pd] == 0) {
+					extra_pt_pa[pd] = malloc(coremap, 1);
+					if (extra_pt_pa[pd] > 0)
+						clearseg(extra_pt_pa[pd]);
+				}
+				if (extra_pt_pa[pd] > 0) {
+					pdir[pd] = ctob(extra_pt_pa[pd]) | 7;
+					pt = (unsigned int *)(PHY + ctob(extra_pt_pa[pd]));
+					pt[pt_idx] = val;
+				}
 			}
 		}
 	}

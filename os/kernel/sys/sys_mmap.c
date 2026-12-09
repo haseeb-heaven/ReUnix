@@ -112,8 +112,15 @@ static int vpage_overlaps(unsigned int vp, unsigned int npages)
 	unsigned int lo = (unsigned int)uplo;
 	unsigned int hi = (unsigned int)uphi + 1U;
 
-	if (end < vp || vp < lo || end > hi)
+	if (end < vp)
 		return 1;
+	if (vp < 1024U) {
+		if (vp < lo || end > hi)
+			return 1;
+	} else {
+		if (end > 16U * 1024U)
+			return 1;
+	}
 	for (i = 0; i < U_MAX_MMAPS; i++) {
 		unsigned int mlo;
 		unsigned int mhi;

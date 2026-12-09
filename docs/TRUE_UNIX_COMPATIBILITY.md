@@ -9,4 +9,4 @@
 
 ## Critical Remaining Architectural Gap for X.Org + GLib + GTK 3 + MATE
 
-- **4 MiB User Address-Space Ceiling (`os/kernel/sys/utab.c`):** The current V7/x86 MMU uses a single 1024-entry user page table (`upt[1024]`, 4 MiB total virtual space). Linking and running `X.Org`, `GLib`, `GTK 3`, `Caja`, `Marco`, and `MATE Panel` concurrently requires expanding `utab.c` to multi-page-table 2-level IA-32 page directories (up to 3 GiB user VA), `PT_INTERP` (`ld.so.1`), full POSIX `libc.so` + `libpthread.so`, and TCP/IP networking (`Issue #53`).
+- **4 MiB -> 64 MiB User Address-Space Expansion (`os/kernel/sys/utab.c`):** Expanded `sureg()` from a single 4 MiB user page table (`upt[1024]`) to multi-page-table `pdir[0..15]` (64 MiB user VA, QEMU verified at `0x01000000`). Running full `X.Org`, `GLib`, `GTK 3`, `Caja`, `Marco`, and `MATE Panel` concurrently still requires `PT_INTERP` (`ld.so.1`), full POSIX `libc.so` + `libpthread.so`, TCP/IP networking (`Issue #53`), and cross-compiling the X11/GTK3/MATE sysroot stack.

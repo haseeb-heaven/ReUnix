@@ -157,3 +157,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 slot 63 was `nosys` (`used internally`) and `mmap()` had no shared-page refcounting or futex wait/wake.
 - Change: Added `MAP_SHARED` physical-page refcounting (`shm_regions[]`) across `fork()`/`munmap()`/`exit()`, `sys_futex()` (syscall 63) keyed by `physaddr(uaddr)` with `spl6()`/`spl0()` guard, and userland `v7_mutex_*`, `v7_cond_*`, and `v7_tls_*` (`os/user/v7_pthread.c`).
 - Tests: QEMU i386 guest test (`tests/kernel/run-qemu-thread-test.sh`) verifies concurrent `MAP_SHARED` increment (400/400), mutex/condvar wait+wake, and TLS isolation (`REUNIX_THREAD_TEST_OK`).
+
+## 64 MiB Multi-Page-Table User Virtual Address Space (`os/kernel/sys/utab.c`)
+
+- Upstream: V7/x86 `sureg()` only populated a single 1024-entry user page table (`upt[1024]`, 4 MiB VA limit).
+- Change: Extended `sureg()` in `os/kernel/sys/utab.c` and `vpage_overlaps()` in `os/kernel/sys/sys_mmap.c` to allocate and map `pdir[1..15]` page tables on demand, expanding per-process user virtual address space to 64 MiB (`0x00000000..0x03ffffff`).
+- Tests: QEMU i386 guest test (`tests/kernel/run-qemu-mmap-test.sh`) maps and exercises `0x01000000` (16 MiB) via `MAP_FIXED`.

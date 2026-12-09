@@ -96,7 +96,22 @@ int main(void)
 	if (p[100] != 0x33)
 		fail("FAIL parent corrupted by child");
 
-	/* 5. munmap */
+	/* 5. High-VA (>4 MiB) MAP_FIXED at 16 MiB (0x01000000) */
+	req.addr = 0x01000000U;
+	req.len = 4096;
+	req.prot = V7_PROT_READ | V7_PROT_WRITE;
+	req.flags = V7_MAP_PRIVATE | V7_MAP_ANON | V7_MAP_FIXED;
+	req.fd = -1;
+	req.offset = 0;
+	if (v7_mmap_raw(&req) != 0x01000000U)
+		fail("FAIL high VA mmap 16MiB");
+	((volatile unsigned int *)0x01000000U)[0] = 0xCAFEBABEU;
+	if (((volatile unsigned int *)0x01000000U)[0] != 0xCAFEBABEU)
+		fail("FAIL high VA rw");
+	if (v7_munmap(0x01000000U, 4096) < 0)
+		fail("FAIL munmap high VA");
+
+	/* 6. munmap low mappings */
 	if (v7_munmap(anon_addr, 8192) < 0)
 		fail("FAIL munmap anon");
 	if (v7_munmap(file_addr, (unsigned int)n) < 0)
