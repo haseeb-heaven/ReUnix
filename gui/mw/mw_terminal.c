@@ -23,7 +23,7 @@
 
 #define TERM_COLS 74
 #define TERM_ROWS 19
-#define TERM_SCROLLBACK_MAX 96
+#define TERM_SCROLLBACK_MAX 48
 #define TERM_WIDTH 620
 #define TERM_HEIGHT 380
 #define TERM_HEADER_H 26
@@ -544,6 +544,26 @@ static void terminal_close(mw_app *app)
 static void terminal_draw_cb(mw_app *app)
 {
     terminal_draw((terminal_state *)app->data);
+}
+
+void mw_terminal_run_command(const char *cmd)
+{
+    char echo_line[TERM_COLS + 48];
+    char cmd_buf[TERM_COLS + 1];
+
+    mw_app_launch("terminal");
+    if (cmd == NULL || cmd[0] == '\0' || !terminal_app.open)
+        return;
+    (void)snprintf(cmd_buf, sizeof(cmd_buf), "%s", cmd);
+    if (terminal.history_count < TERM_HISTORY_MAX) {
+        (void)snprintf(terminal.history[terminal.history_count++],
+                       TERM_COLS + 1, "%s", cmd_buf);
+    }
+    terminal.history_pos = terminal.history_count;
+    (void)snprintf(echo_line, sizeof(echo_line), "%s$ %s\n", mw_fs_cwd(), cmd_buf);
+    terminal_print(&terminal, echo_line);
+    terminal_execute(&terminal, cmd_buf);
+    terminal_draw(&terminal);
 }
 
 void mw_terminal_register(void)

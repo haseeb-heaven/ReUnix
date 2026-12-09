@@ -331,7 +331,9 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
     }
 
     if (cmd == REUNIX_FB_IOCTL_GET_CPU_STAT) {
+        static reunix_u32 fb_boot_epoch = 0U;
         struct reunix_cpu_stat cstat;
+        reunix_u32 now_sec = (reunix_u32)time;
         reunix_u32 user_t = 0U;
         reunix_u32 nice_t = 0U;
         reunix_u32 sys_t = 0U;
@@ -370,10 +372,13 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
             cstat.disk_transfers[i] = (reunix_u32)dk_numb[i];
             cstat.disk_words[i] = (reunix_u32)dk_wds[i];
         }
-        cstat.uptime_seconds = (reunix_u32)(lbolt / HZ);
-        cstat.boot_time = ((reunix_u32)time >= cstat.uptime_seconds)
-                              ? (reunix_u32)time - cstat.uptime_seconds
-                              : 0U;
+        if (fb_boot_epoch == 0U && now_sec > 0U) {
+            fb_boot_epoch = now_sec;
+        }
+        cstat.uptime_seconds = (fb_boot_epoch > 0U && now_sec >= fb_boot_epoch)
+                                   ? (now_sec - fb_boot_epoch)
+                                   : 0U;
+        cstat.boot_time = fb_boot_epoch;
         cstat.hz = (reunix_u32)HZ;
         cstat.swap_total_blocks = (reunix_u32)nswap;
         cstat.swap_free_blocks = swap_free;

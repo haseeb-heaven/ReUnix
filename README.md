@@ -139,28 +139,25 @@ qemu-system-i386 -M pc -m 128M -rtc base=utc -drive file=build-x86/reunix-0.0.4-
 
 ## Screenshots
 
-Verified `1280x720x32` QEMU captures of ReUnix `0.0.4` running the unprivileged (`reunix`, `uid=1000`) Microwindows / Nano-X UDE desktop, Kickoff-style ReUnix launcher, 7-tab `UMonitor`, multi-theme `USettings`, and `/home/reunix/.ude.conf` reboot persistence:
+Verified `1280x720x32` QEMU captures of ReUnix `0.0.4` running the unprivileged (`reunix`, `uid=1000`) unified hybrid Microwindows / Nano-X UDE desktop, MATE-inspired launcher (`14` native C11 GUI apps + `42` V7/V10 Unix CLI utilities across `6` categories), 2-pane `UFiles`, scientific `UCalculator`, 7-tab `UMonitor`, and 12-theme `USettings` (`23/23` CTest passing, `PASS qemu-mouse-cursor`, `PASS kernel-security-guard`):
 
 ### UDE Desktop (`Breeze Dark`, `uid=1000`)
 
 ![ReUnix UDE Desktop](docs/screenshots/ude-mw-desktop.png)
 
-### Kickoff-style ReUnix Launcher (Categories & Live Search)
+### Unified MATE-Style Launcher (GUI Apps & Unix CLI Tools)
 
-![ReUnix Launcher](docs/screenshots/ude-mw-launcher.png)
+![ReUnix Unified Launcher](docs/screenshots/ude-mw-launcher-search.png)
 
-### 7-Tab UMonitor (Overview, Kernel Processes, Storage & Disk I/O)
+### 2-Pane UFiles & Scientific UCalculator
+
+![ReUnix UFiles](docs/screenshots/ude-mw-files.png)
+![ReUnix UCalculator](docs/screenshots/ude-mw-calc.png)
+
+### 7-Tab UMonitor (Real Kernel Telemetry) & 12-Theme USettings
 
 ![ReUnix UMonitor Overview](docs/screenshots/ude-mw-sysmon-overview.png)
-![ReUnix UMonitor Processes](docs/screenshots/ude-mw-sysmon-procs.png)
-![ReUnix UMonitor Storage](docs/screenshots/ude-mw-sysmon-storage.png)
-
-### Themes & Persistent `~/.ude.conf` Across Reboot
-
-![Breeze Light](docs/screenshots/ude-mw-theme-light.png)
-![High Contrast](docs/screenshots/ude-mw-theme-hc.png)
-![ReUnix Classic + ReUnix Emblem](docs/screenshots/ude-mw-theme-classic.png)
-![Persisted After Reboot](docs/screenshots/ude-mw-persist-reboot.png)
+![ReUnix USettings 12 Themes](docs/screenshots/ude-mw-settings-themes.png)
 
 See [docs/ACQUISITION_PLAN.md](docs/ACQUISITION_PLAN.md) for the current source acquisition and bring-up plan.
 See [docs/BOOTABLE_IMAGE.md](docs/BOOTABLE_IMAGE.md) for the current image and QEMU validation workflow.

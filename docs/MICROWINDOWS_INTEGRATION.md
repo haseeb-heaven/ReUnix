@@ -51,37 +51,48 @@ The V7 framebuffer is 1280x720x32, and the Microwindows session renders at the f
 `ctod = 24576 < nswap = 32000`) so the ~3.52 MiB surface and all in-process GUI
 applications fit comfortably within V7's process limit.
 
-## UDE Desktop Shell & In-Process Applications
+## UDE Desktop Shell & Hybrid Application Architecture
 
-All UDE desktop applications are GUI wrappers built in pure C11 over pure-C11
-Unix/V7/V10 logic modules and kernel syscalls directly in-process — no CLI,
-no `exec`, and no `pipe` calls are used. New apps include both their C11 logic
-source and their UDE MicroWindows GUI layer:
+ReUnix provides ONE unified, MATE-inspired desktop environment (`gui/mw/`) over
+Microwindows/Nano-X combining `14` native C11 GUI applications and `42`
+installed V7/V10 Unix CLI utilities in a single coherent catalog (`mw_catalog.c`)
+with six categories (`All Apps`, `Accessories`, `Graphics`, `Office`, `System`,
+`Utilities`). All GUI applications use pure-C11 userland/kernel interfaces in
+process and keep `mwsession` within Research Unix V7 IA-32's 1023-page
+(`4,190,208`-byte) single-PDE limit via `--gc-sections` and on-demand heap
+buffers:
 
-- `mw_desktop.c` + `mw_wm.c`: Plasma 6-inspired UDE shell with ReUnix logo launcher
-  button + hover tooltip, Kickoff-style launcher (categories, live search, footer),
-  single-click select / double-click launch, right-click desktop & window context
-  menus, virtual desktops `[1..4]`, Window Overview `[OV]`, Show Desktop `[D]`,
-  taskbar overflow scrolling (`<`/`>`), Alt+Tab / Ctrl+Tab cycling, 4 themes,
-  5 wallpapers + 4 scaling modes.
-- `mw_terminal.c` (`UTerminal`): in-process V7/V10 shell with 96-line scrollback
-  (mouse wheel + `PgUp`/`PgDn`) and history.
-- `mw_files.c` (`UFiles`): file browser with mouse wheel/`PgUp`/`PgDn` scrolling,
-  single-click select, double-click open, and right-click file context menu.
-- `mw_editor.c` (`UEditor` + `mw_editbuf.c`): text editor with line-number gutter,
-  scroll wheel/`PgUp`/`PgDn`, cursor tracking, and `Ctrl+S`/`Ctrl+Q`.
-- `mw_archive.c` (`UArchive` + `mw_tar.c`): `.tar` archive inspector, packer, and extractor.
-- `mw_calendar.c` (`UCalendar` + `mw_calutil.c`): interactive monthly calendar.
-- `mw_calc.c` (`UCalculator` + `mw_calcutil.c`): calculator with recursive-descent evaluator.
-- `mw_sysmon.c` (`UMonitor` + `system-monitor/`): 7-tab system monitor (`Overview`,
-  `CPU`, `Memory`, `Processes`, `Storage`, `Network`, `System`) with real-time
-  `/dev/fb0` kernel ioctl telemetry, ring-buffer charts, process sorting/filtering,
+- `mw_desktop.c` + `mw_wm.c`: UDE shell with ReUnix logo launcher button +
+  hover tooltip, unified MATE-style launcher (live search across GUI apps and
+  `[CLI]` Unix tools, mouse wheel & `PgUp`/`PgDn` scrolling), single-click
+  select / double-click launch, rubber-band multi-select + `Ctrl`+click toggle,
+  12-item right-click desktop & window context menus, virtual desktops `[1..4]`,
+  Window Overview `[OV]`, Show Desktop `[D]`, taskbar overflow scrolling (`<`/`>`),
+  `Alt+Tab`/`Ctrl+Tab` cycling, 12 themes (`Breeze Dark`, `Breeze Light`,
+  `Adwaita Dark`, `Adwaita Light`, `Nordic`, `Dracula`, `Catppuccin Mocha`,
+  `Catppuccin Latte`, `Solarized Dark`, `Solarized Light`, `High Contrast`,
+  `ReUnix Classic`), and 5 wallpapers + 4 scaling modes.
+- `mw_terminal.c` (`UTerminal`): in-process V7/V10 shell with 48-line scrollback,
+  history, and `mw_terminal_run_command()` integration for `[CLI]` launcher items.
+- `mw_files.c` (`UFiles`): 2-pane file explorer with Places sidebar (`Home`, `/`,
+  `/tmp`, `/etc`, `/usr`, `/bin`, `Trash`), Icon/List view toggle, hidden files
+  toggle, Copy/Cut/Paste/Trash, and right-click file context menu.
+- `mw_editor.c` (`UEditor` + `mw_editbuf.c`), `mw_archive.c` (`UArchive` + `mw_tar.c`),
+  `mw_calendar.c` (`UCalendar` + `mw_calutil.c`), `mw_calc.c` (`UCalculator` +
+  `mw_calcutil.c` scientific/memory/history), `mw_clock.c` (`UClock` + stopwatch/timer),
+  `mw_viewer.c` (`UViewer` PPM/BMP viewer), `mw_paint.c` (`UPaint`),
+  `mw_screenshot.c` (`UScreenshot`), `mw_sysinfo.c` (`USysInfo`), `mw_about.c` (`UAbout`).
+- `mw_sysmon.c` (`UMonitor` + `system-monitor/`): 7-tab system monitor with
+  real `/dev/fb0` kernel ioctl telemetry, 1s wall-clock `v7_time()` sampling,
+  real kernel uptime (`fb_boot_epoch`), ring-buffer charts, process sorting/filtering,
   and permission-checked process termination.
-- `mw_settings.c` (`USettings` + `mw_config.c`): customizable Appearance &
-  Workspace/Input settings persisted per-user to `~/.ude.conf`.
+- `mw_settings.c` (`USettings` + `mw_config.c`): 12-theme Appearance &
+  Workspace/Input settings persisted per-user to `~/.ude.conf` (with `/etc/ude.conf`
+  fallback).
 - `mw_auth.c`: salted SHA-256 `/etc/shadow` verification and `/etc/passwd` lookup
   used by `mw_session.c` to drop root to `reunix` (`uid=1000`, `gid=1000`).
-- `mw_clock.c` (`UClock`) & `mw_about.c` (`UAbout`): wall clock and Research Unix V7 / ReUnix attribution.
+
+Verification: `23/23` CTest passing, `PASS qemu-mouse-cursor`, and `PASS kernel-security-guard`.
 
 ### Known Scope Boundaries
 

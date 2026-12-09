@@ -81,5 +81,9 @@ int main(void)
               !mw_click_is_double(&tr, 2, 80, 62, 2150));
     }
 
+    check("rects intersect overlap", mw_rects_intersect(10, 10, 50, 50, 40, 40, 50, 50));
+    check("rects intersect disjoint", !mw_rects_intersect(10, 10, 20, 20, 40, 40, 20, 20));
+    check("rects intersect zero size", !mw_rects_intersect(10, 10, 0, 20, 10, 10, 20, 20));
+
     return failures == 0 ? 0 : 1;
 }

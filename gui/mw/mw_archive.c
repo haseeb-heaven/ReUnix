@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <v7_sys.h>
 
@@ -28,7 +29,7 @@
 
 typedef struct archive_state {
     mw_app *app;
-    unsigned char raw[ARCHIVE_BUF_MAX];
+    unsigned char *raw;
     int raw_len;
     mw_tar_entry entries[MW_TAR_MAX_ENTRIES];
     int count;
@@ -46,14 +47,28 @@ static void archive_set_status(archive_state *state, const char *text)
     (void)snprintf(state->status, sizeof(state->status), "%s", text);
 }
 
+static bool archive_ensure_buf(archive_state *state)
+{
+    if (state->raw == NULL) {
+        state->raw = (unsigned char *)malloc(ARCHIVE_BUF_MAX);
+        if (state->raw == NULL) {
+            archive_set_status(state, "Out of memory");
+            return false;
+        }
+    }
+    return true;
+}
+
 static void archive_load(archive_state *state, const char *path)
 {
     char resolved[MW_PATH_MAX];
     int len;
     int count;
 
+    if (!archive_ensure_buf(state))
+        return;
     mw_fs_resolve(resolved, (int)sizeof(resolved), path);
-    len = mw_fs_readfile(resolved, (char *)state->raw, sizeof(state->raw));
+    len = mw_fs_readfile(resolved, (char *)state->raw, ARCHIVE_BUF_MAX);
     if (len < 0) {
         state->raw_len = 0;
         state->count = 0;
@@ -86,6 +101,8 @@ static void archive_pack_cwd(archive_state *state)
     int i;
     const char *out_path = "/tmp/reunix-backup.tar";
 
+    if (!archive_ensure_buf(state))
+        return;
     dir_count = mw_fs_listdir(mw_fs_cwd(), dir_entries, MW_FS_MAX_ENTRIES);
     if (dir_count <= 0) {
         archive_set_status(state, "Nothing in current directory to pack");
@@ -101,7 +118,7 @@ static void archive_pack_cwd(archive_state *state)
             continue;
         mw_path_join(full, sizeof(full), mw_fs_cwd(), dir_entries[i].name);
         if (dir_entries[i].is_dir) {
-            next = mw_tar_append(state->raw, sizeof(state->raw), (size_t)used,
+            next = mw_tar_append(state->raw, ARCHIVE_BUF_MAX, (size_t)used,
                                  dir_entries[i].name, 0755, true, NULL, 0);
             if (next > 0) {
                 used = next;
@@ -112,14 +129,14 @@ static void archive_pack_cwd(archive_state *state)
         flen = mw_fs_readfile(full, (char *)file_buf, sizeof(file_buf));
         if (flen < 0)
             continue;
-        next = mw_tar_append(state->raw, sizeof(state->raw), (size_t)used,
+        next = mw_tar_append(state->raw, ARCHIVE_BUF_MAX, (size_t)used,
                              dir_entries[i].name, 0644, false, file_buf, (size_t)flen);
         if (next < 0)
             break;
         used = next;
         packed++;
     }
-    used = mw_tar_finish(state->raw, sizeof(state->raw), (size_t)used);
+    used = mw_tar_finish(state->raw, ARCHIVE_BUF_MAX, (size_t)used);
     if (used < 0 || mw_fs_writefile(out_path, (const char *)state->raw, used) < 0) {
         archive_set_status(state, "Failed to write /tmp/reunix-backup.tar");
         return;
@@ -174,7 +191,7 @@ static void archive_draw(archive_state *state)
     mw_fill_rect(wid, mw_gc, 0, 0, ARCHIVE_WIDTH, ARCHIVE_TOOLBAR_H, th->panel);
     mw_draw_button(wid, mw_gc, 8, 4, 86, 24, "Pack CWD", false, true);
     mw_draw_button(wid, mw_gc, 102, 4, 86, 24, "Extract", false, false);
-    mw_draw_button(wid, mw_gc, 196, 4, 86, 24, "Open Demo", false, false);
+    mw_draw_button(wid, mw_gc, 196, 4, 86, 24, "Open Tar", false, false);
     mw_draw_button(wid, mw_gc, 290, 4, 80, 24, "Refresh", false, false);
 
     mw_fill_rect(wid, mw_gc, 0, ARCHIVE_TOOLBAR_H, ARCHIVE_WIDTH, 24, th->toolbar_bg);
@@ -297,6 +314,17 @@ static void archive_open(mw_app *app)
     archive_draw(state);
 }
 
+static void archive_close(mw_app *app)
+{
+    archive_state *state = (archive_state *)app->data;
+
+    if (state != NULL && state->raw != NULL) {
+        free(state->raw);
+        state->raw = NULL;
+        state->raw_len = 0;
+    }
+}
+
 void mw_archive_open_path(const char *path)
 {
     archive_load(&archive, path);
@@ -319,6 +347,7 @@ void mw_archive_register(void)
     archive_app.open_window = archive_open;
     archive_app.draw = archive_draw_cb;
     archive_app.event = archive_event;
+    archive_app.close = archive_close;
     archive_app.data = &archive;
     mw_app_register(&archive_app);
 }

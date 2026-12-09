@@ -1,8 +1,8 @@
 /* ReUnix project code; not part of original Research Unix V7.
  *
- * USettings: UDE Desktop Settings application for selecting themes,
- * built-in wallpapers, scaling modes, and persisting preferences to
- * /etc/ude.conf across reboots.
+ * USettings: UDE Desktop Settings Center for selecting among 12 themes,
+ * built-in wallpapers, scaling modes, panel layout, workspaces, and input
+ * settings, persisted to per-user ~/.ude.conf.
  */
 
 #include <nano-X.h>
@@ -16,13 +16,13 @@
 #include "mw/mw_theme.h"
 #include "mw/mw_ui.h"
 
-#define SETTINGS_WIDTH 540
-#define SETTINGS_HEIGHT 420
+#define SETTINGS_WIDTH 640
+#define SETTINGS_HEIGHT 460
 
 static mw_app settings_app;
-static int settings_tab = 0; /* 0 = Appearance, 1 = Workspace & Input */
+static int settings_tab = 0; /* 0 = Appearance, 1 = Workspace */
 static int settings_dblclick_ms = 500;
-static char settings_status[72] = "Changes apply live. Click Save to persist.";
+static char settings_status[72] = "Changes apply live. Click Save Preferences to persist.";
 
 static void settings_draw(mw_app *app)
 {
@@ -32,87 +32,90 @@ static void settings_draw(mw_app *app)
     int i;
 
     mw_fill_rect(wid, mw_gc, 0, 0, SETTINGS_WIDTH, SETTINGS_HEIGHT, th->window_bg);
-    mw_fill_rect(wid, mw_gc, 0, 0, SETTINGS_WIDTH, 36, th->panel);
-    mw_fill_rect(wid, mw_gc, 0, 35, SETTINGS_WIDTH, 2, th->accent);
-    mw_draw_text(wid, mw_gc, 14, 10, "UDE Desktop Settings", th->panel_text);
-    mw_draw_button(wid, mw_gc, 304, 6, 98, 24, "Appearance",
+    mw_fill_rect(wid, mw_gc, 0, 0, SETTINGS_WIDTH, 38, th->panel);
+    mw_fill_rect(wid, mw_gc, 0, 36, SETTINGS_WIDTH, 2, th->accent);
+    mw_draw_text(wid, mw_gc, 14, 11, "UDE Desktop Settings", th->panel_text);
+    mw_draw_button(wid, mw_gc, 390, 7, 112, 24, "Appearance",
                    settings_tab == 0, settings_tab == 0);
-    mw_draw_button(wid, mw_gc, 408, 6, 120, 24, "Workspace",
+    mw_draw_button(wid, mw_gc, 510, 7, 116, 24, "Workspace",
                    settings_tab == 1, settings_tab == 1);
 
     if (settings_tab == 0) {
-        /* Theme Section */
-        mw_draw_text(wid, mw_gc, 16, 50, "Desktop Theme:", th->window_text);
+        /* 12-Theme 4x3 Grid */
+        mw_draw_text(wid, mw_gc, 16, 48, "Desktop Theme (12 palettes):", th->window_text);
         for (i = 0; i < mw_theme_count(); i++) {
-            int bx = 16 + i * 128;
+            int col = i % 4;
+            int row = i / 4;
+            int bx = 16 + col * 154;
+            int by = 68 + row * 34;
             bool active = (mw_theme_index() == i);
-            mw_draw_button(wid, mw_gc, bx, 74, 120, 30, mw_theme_name_at(i), active, active);
+            mw_draw_button(wid, mw_gc, bx, by, 146, 28, mw_theme_name_at(i), active, active);
         }
 
         /* Wallpaper Section */
-        mw_draw_text(wid, mw_gc, 16, 122, "Wallpaper Design:", th->window_text);
+        mw_draw_text(wid, mw_gc, 16, 178, "Wallpaper Design:", th->window_text);
         for (i = 0; i < mw_wallpaper_count(); i++) {
             int col = i % 3;
             int row = i / 3;
-            int bx = 16 + col * 172;
-            int by = 146 + row * 38;
+            int bx = 16 + col * 204;
+            int by = 198 + row * 34;
             bool active = (mw_wallpaper_index() == i);
-            mw_draw_button(wid, mw_gc, bx, by, 162, 30, mw_wallpaper_name_at(i), active, active);
+            mw_draw_button(wid, mw_gc, bx, by, 194, 28, mw_wallpaper_name_at(i), active, active);
         }
 
         /* Scaling Mode Section */
-        mw_draw_text(wid, mw_gc, 16, 236, "Wallpaper Scaling Mode:", th->window_text);
+        mw_draw_text(wid, mw_gc, 16, 272, "Wallpaper Scaling Mode:", th->window_text);
         for (i = 0; i < mw_scale_count(); i++) {
-            int bx = 16 + i * 128;
+            int bx = 16 + i * 154;
             bool active = (mw_scale_index() == i);
-            mw_draw_button(wid, mw_gc, bx, 260, 120, 30, mw_scale_name_at(i), active, active);
+            mw_draw_button(wid, mw_gc, bx, 292, 146, 28, mw_scale_name_at(i), active, active);
         }
 
-        /* Preview / Active Summary Card */
-        mw_fill_rect(wid, mw_gc, 16, 306, SETTINGS_WIDTH - 32, 42, th->card);
-        mw_frame_rect(wid, mw_gc, 16, 306, SETTINGS_WIDTH - 32, 42, th->card_border);
+        /* Active Summary Card */
+        mw_fill_rect(wid, mw_gc, 16, 334, SETTINGS_WIDTH - 32, 42, th->card);
+        mw_frame_rect(wid, mw_gc, 16, 334, SETTINGS_WIDTH - 32, 42, th->card_border);
         (void)snprintf(summary, sizeof(summary), "Active: %s  |  %s (%s)",
                        mw_theme_name(), mw_wallpaper_name(), mw_scale_name());
-        mw_draw_text_limited(wid, mw_gc, 26, 319, summary, 60, th->panel_text);
+        mw_draw_text_limited(wid, mw_gc, 26, 347, summary, 72, th->panel_text);
     } else {
         const mw_wm_state *wm = mw_wm();
         static const int dbl_vals[3] = { 300, 500, 700 };
         static const char *const dbl_lbls[3] = { "300 ms", "500 ms", "700 ms" };
 
-        mw_draw_text(wid, mw_gc, 16, 50, "Panel Position:", th->window_text);
-        mw_draw_button(wid, mw_gc, 16, 74, 120, 30, "Bottom",
+        mw_draw_text(wid, mw_gc, 16, 52, "Panel Layout:", th->window_text);
+        mw_draw_button(wid, mw_gc, 16, 76, 170, 30, "Bottom (KDE)",
                        wm->panel_pos == MW_PANEL_BOTTOM, wm->panel_pos == MW_PANEL_BOTTOM);
-        mw_draw_button(wid, mw_gc, 144, 74, 120, 30, "Top",
+        mw_draw_button(wid, mw_gc, 198, 76, 170, 30, "Top (GNOME)",
                        wm->panel_pos == MW_PANEL_TOP, wm->panel_pos == MW_PANEL_TOP);
 
-        mw_draw_text(wid, mw_gc, 16, 122, "Virtual Desktops:", th->window_text);
+        mw_draw_text(wid, mw_gc, 16, 124, "Virtual Desktops:", th->window_text);
         for (i = 0; i < 4; i++) {
             char nbuf[8];
             (void)snprintf(nbuf, sizeof(nbuf), "%d", i + 1);
-            mw_draw_button(wid, mw_gc, 16 + i * 68, 146, 58, 30, nbuf,
+            mw_draw_button(wid, mw_gc, 16 + i * 74, 148, 64, 30, nbuf,
                            wm->workspace_count == i + 1, wm->workspace_count == i + 1);
         }
 
-        mw_draw_text(wid, mw_gc, 16, 194, "Double-Click Speed:", th->window_text);
+        mw_draw_text(wid, mw_gc, 16, 196, "Double-Click Speed:", th->window_text);
         for (i = 0; i < 3; i++) {
-            mw_draw_button(wid, mw_gc, 16 + i * 128, 218, 120, 30, dbl_lbls[i],
+            mw_draw_button(wid, mw_gc, 16 + i * 144, 220, 134, 30, dbl_lbls[i],
                            settings_dblclick_ms == dbl_vals[i],
                            settings_dblclick_ms == dbl_vals[i]);
         }
 
-        mw_draw_text(wid, mw_gc, 16, 266, "Window Snapping & Tiling:", th->window_text);
-        mw_draw_button(wid, mw_gc, 16, 290, 120, 30, "Enabled",
+        mw_draw_text(wid, mw_gc, 16, 268, "Window Snapping & Tiling:", th->window_text);
+        mw_draw_button(wid, mw_gc, 16, 292, 140, 30, "Enabled",
                        wm->snap_enabled, wm->snap_enabled);
-        mw_draw_button(wid, mw_gc, 144, 290, 120, 30, "Disabled",
+        mw_draw_button(wid, mw_gc, 168, 292, 140, 30, "Disabled",
                        !wm->snap_enabled, !wm->snap_enabled);
     }
 
     /* Action Buttons */
-    mw_draw_button(wid, mw_gc, 16, 360, 180, 30, "Save Preferences", false, true);
-    mw_draw_button(wid, mw_gc, 208, 360, 140, 30, "Reset Defaults", false, false);
+    mw_draw_button(wid, mw_gc, 16, 392, 190, 32, "Save Preferences", false, true);
+    mw_draw_button(wid, mw_gc, 218, 392, 150, 32, "Reset Defaults", false, false);
 
     mw_fill_rect(wid, mw_gc, 0, SETTINGS_HEIGHT - 22, SETTINGS_WIDTH, 22, th->panel_hi);
-    mw_draw_text_limited(wid, mw_gc, 10, SETTINGS_HEIGHT - 19, settings_status, 64,
+    mw_draw_text_limited(wid, mw_gc, 10, SETTINGS_HEIGHT - 19, settings_status, 74,
                          th->panel_text);
     GrFlush();
 }
@@ -128,19 +131,19 @@ static void settings_event(mw_app *app, GR_EVENT *event)
         bool changed = false;
 
         GrSetFocus(app->wid);
-        if (y >= 6 && y < 30) {
-            if (x >= 304 && x < 402) {
+        if (y >= 7 && y < 31) {
+            if (x >= 390 && x < 502) {
                 settings_tab = 0;
                 settings_draw(app);
                 return;
-            } else if (x >= 408 && x < 528) {
+            } else if (x >= 510 && x < 626) {
                 settings_tab = 1;
                 settings_draw(app);
                 return;
             }
         }
-        if (y >= 360 && y < 390) {
-            if (x >= 16 && x < 196) {
+        if (y >= 392 && y < 424) {
+            if (x >= 16 && x < 206) {
                 const char *cfg_path = mw_config_active_path();
                 mw_ude_config cfg;
                 mw_config_defaults(&cfg);
@@ -160,7 +163,7 @@ static void settings_event(mw_app *app, GR_EVENT *event)
                 }
                 settings_draw(app);
                 return;
-            } else if (x >= 208 && x < 348) {
+            } else if (x >= 218 && x < 368) {
                 mw_ude_config cfg;
                 mw_config_defaults(&cfg);
                 mw_config_apply(&cfg);
@@ -177,10 +180,13 @@ static void settings_event(mw_app *app, GR_EVENT *event)
         }
 
         if (settings_tab == 0) {
-            if (y >= 74 && y < 104) {
+            if (y >= 68 && y < 170) {
                 for (i = 0; i < mw_theme_count(); i++) {
-                    int bx = 16 + i * 128;
-                    if (x >= bx && x < bx + 120) {
+                    int col = i % 4;
+                    int row = i / 4;
+                    int bx = 16 + col * 154;
+                    int by = 68 + row * 34;
+                    if (x >= bx && x < bx + 146 && y >= by && y < by + 28) {
                         mw_theme_set(i);
                         (void)snprintf(settings_status, sizeof(settings_status),
                                        "Theme set to %s (click Save to persist)",
@@ -189,13 +195,13 @@ static void settings_event(mw_app *app, GR_EVENT *event)
                         break;
                     }
                 }
-            } else if (y >= 146 && y < 216) {
+            } else if (y >= 198 && y < 266) {
                 for (i = 0; i < mw_wallpaper_count(); i++) {
                     int col = i % 3;
                     int row = i / 3;
-                    int bx = 16 + col * 172;
-                    int by = 146 + row * 38;
-                    if (x >= bx && x < bx + 162 && y >= by && y < by + 30) {
+                    int bx = 16 + col * 204;
+                    int by = 198 + row * 34;
+                    if (x >= bx && x < bx + 194 && y >= by && y < by + 28) {
                         mw_wallpaper_set(i);
                         mw_desktop_set_wallpaper_path("");
                         (void)snprintf(settings_status, sizeof(settings_status),
@@ -204,10 +210,10 @@ static void settings_event(mw_app *app, GR_EVENT *event)
                         break;
                     }
                 }
-            } else if (y >= 260 && y < 290) {
+            } else if (y >= 292 && y < 320) {
                 for (i = 0; i < mw_scale_count(); i++) {
-                    int bx = 16 + i * 128;
-                    if (x >= bx && x < bx + 120) {
+                    int bx = 16 + i * 154;
+                    if (x >= bx && x < bx + 146) {
                         mw_scale_set(i);
                         (void)snprintf(settings_status, sizeof(settings_status),
                                        "Scaling set to %s", mw_scale_name());
@@ -217,18 +223,18 @@ static void settings_event(mw_app *app, GR_EVENT *event)
                 }
             }
         } else {
-            if (y >= 74 && y < 104) {
-                if (x >= 16 && x < 136) {
+            if (y >= 76 && y < 106) {
+                if (x >= 16 && x < 186) {
                     mw_wm()->panel_pos = MW_PANEL_BOTTOM;
                     changed = true;
-                } else if (x >= 144 && x < 264) {
+                } else if (x >= 198 && x < 368) {
                     mw_wm()->panel_pos = MW_PANEL_TOP;
                     changed = true;
                 }
-            } else if (y >= 146 && y < 176) {
+            } else if (y >= 148 && y < 178) {
                 for (i = 0; i < 4; i++) {
-                    int bx = 16 + i * 68;
-                    if (x >= bx && x < bx + 58) {
+                    int bx = 16 + i * 74;
+                    if (x >= bx && x < bx + 64) {
                         mw_wm()->workspace_count = i + 1;
                         if (mw_wm()->current_workspace >= mw_wm()->workspace_count)
                             mw_wm()->current_workspace = mw_wm()->workspace_count - 1;
@@ -236,21 +242,21 @@ static void settings_event(mw_app *app, GR_EVENT *event)
                         break;
                     }
                 }
-            } else if (y >= 218 && y < 248) {
+            } else if (y >= 220 && y < 250) {
                 static const int dbl_vals[3] = { 300, 500, 700 };
                 for (i = 0; i < 3; i++) {
-                    int bx = 16 + i * 128;
-                    if (x >= bx && x < bx + 120) {
+                    int bx = 16 + i * 144;
+                    if (x >= bx && x < bx + 134) {
                         settings_dblclick_ms = dbl_vals[i];
                         settings_draw(app);
                         break;
                     }
                 }
-            } else if (y >= 290 && y < 320) {
-                if (x >= 16 && x < 136) {
+            } else if (y >= 292 && y < 322) {
+                if (x >= 16 && x < 156) {
                     mw_wm()->snap_enabled = true;
                     settings_draw(app);
-                } else if (x >= 144 && x < 264) {
+                } else if (x >= 168 && x < 308) {
                     mw_wm()->snap_enabled = false;
                     settings_draw(app);
                 }
@@ -263,13 +269,12 @@ static void settings_event(mw_app *app, GR_EVENT *event)
 
 static void settings_open(mw_app *app)
 {
-    app->x = 340;
-    app->y = 120;
+    app->x = 300;
+    app->y = 100;
     if (!mw_app_window(app, GR_WM_PROPS_APPFRAME | GR_WM_PROPS_CAPTION |
                                 GR_WM_PROPS_CLOSEBOX | GR_WM_PROPS_NOAUTOMOVE,
-                       SETTINGS_WIDTH, SETTINGS_HEIGHT, mw_theme_current()->window_bg))
+                       SETTINGS_WIDTH, SETTINGS_HEIGHT, MW_COLOR_WINDOW))
         return;
-    GrSetFocus(app->wid);
     settings_draw(app);
 }
 
@@ -278,7 +283,7 @@ void mw_settings_register(void)
     memset(&settings_app, 0, sizeof(settings_app));
     settings_app.id = "settings";
     settings_app.title = "USettings";
-    settings_app.subtitle = "Themes and wallpapers";
+    settings_app.subtitle = "12 themes, wallpapers & layout";
     settings_app.open_window = settings_open;
     settings_app.draw = settings_draw;
     settings_app.event = settings_event;

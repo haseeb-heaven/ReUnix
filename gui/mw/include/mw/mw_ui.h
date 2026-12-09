@@ -12,7 +12,7 @@
 #define MW_SCREEN_WIDTH 1280
 #define MW_SCREEN_HEIGHT 720
 #define MW_PANEL_HEIGHT 38
-#define MW_MAX_APPS 16
+#define MW_MAX_APPS 20
 
 /* KDE Breeze-Dark inspired palette. */
 #define MW_COLOR_DESKTOP GR_RGB(22, 34, 52)
@@ -142,9 +142,15 @@ void mw_sysmon_register(void);
 void mw_clock_register(void);
 void mw_about_register(void);
 void mw_settings_register(void);
+void mw_viewer_register(void);
+void mw_paint_register(void);
+void mw_screenshot_register(void);
+void mw_sysinfo_register(void);
 
-/* Entry points used by the file manager. */
+/* Entry points used by the file manager and screenshot/paint apps. */
 void mw_editor_open_path(const char *path);
 void mw_archive_open_path(const char *path);
+void mw_viewer_open_path(const char *path);
+void mw_terminal_run_command(const char *cmd);
 
 #endif

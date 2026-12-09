@@ -16,6 +16,8 @@
 #include <v7_sys.h>
 
 #include "mw/mw_auth.h"
+#include "mw/mw_catalog.h"
+#include "mw/mw_fs.h"
 #include "mw/mw_inpututil.h"
 #include "mw/mw_theme.h"
 #include "mw/mw_ui.h"
@@ -34,9 +36,9 @@
 #define MENU_PADDING 6
 #define CTX_WIDTH 224
 #define CTX_HEADER_H 26
-#define CTX_ITEM_H 25
+#define CTX_ITEM_H 24
 #define CTX_PADDING 4
-#define CTX_ITEM_COUNT 11
+#define CTX_ITEM_COUNT 12
 #define CTX_HEIGHT (CTX_HEADER_H + CTX_ITEM_COUNT * CTX_ITEM_H + CTX_PADDING * 2)
 #define ICON_WIDTH 96
 #define ICON_HEIGHT 72
@@ -68,6 +70,13 @@ static bool overview_visible;
 static bool tooltip_visible;
 static int winctx_app_idx = -1;
 static int selected_icon = -1;
+static bool icon_selected[MW_MAX_APPS];
+static bool drag_selecting;
+static int drag_x0;
+static int drag_y0;
+static int drag_x1;
+static int drag_y1;
+static void overview_show(bool visible);
 
 #define WINCTX_W 176
 #define WINCTX_ITEM_H 22
@@ -79,7 +88,8 @@ static int selected_icon = -1;
 #define OV_H 380
 static int selected_menu_item = -1;
 static int selected_quick_item = -1;
-static int menu_category = 0; /* 0=All, 1=System, 2=Utilities, 3=Office */
+static int menu_category = 0;
+static int menu_scroll = 0;
 static char menu_search[24];
 static mw_click_tracker desktop_clicks;
 static mw_click_tracker menu_clicks;
@@ -356,7 +366,7 @@ static void draw_desktop_icon(int idx)
 {
     const mw_theme_palette *th = mw_theme_current();
     const desktop_icon *icon = &desktop_icons[idx];
-    bool sel = (idx == selected_icon);
+    bool sel = (idx == selected_icon) || (idx >= 0 && idx < MW_MAX_APPS && icon_selected[idx]);
     int gx = icon->x + (ICON_WIDTH - 34) / 2;
     int gy = icon->y + 4;
     int lx;
@@ -394,6 +404,18 @@ static void draw_desktop(void)
     for (index = 0; index < desktop_icon_total; index++)
         draw_desktop_icon(index);
     draw_desktop_widgets();
+    if (drag_selecting) {
+        const mw_theme_palette *th = mw_theme_current();
+        int rx = drag_x0 < drag_x1 ? drag_x0 : drag_x1;
+        int ry = drag_y0 < drag_y1 ? drag_y0 : drag_y1;
+        int rw = drag_x0 < drag_x1 ? (drag_x1 - drag_x0) : (drag_x0 - drag_x1);
+        int rh = drag_y0 < drag_y1 ? (drag_y1 - drag_y0) : (drag_y0 - drag_y1);
+        if (rw > 2 && rh > 2) {
+            mw_frame_rect(desktop_window, mw_gc, rx, ry, rw, rh, th->accent);
+            mw_frame_rect(desktop_window, mw_gc, rx + 1, ry + 1, rw - 2, rh - 2,
+                          GR_RGB(255, 255, 255));
+        }
+    }
     GrFlush();
 }
 
@@ -583,62 +605,45 @@ static void tooltip_show(bool visible)
     }
 }
 
-static bool str_contains_ci(const char *hay, const char *needle)
-{
-    size_t i;
-
-    if (needle == NULL || needle[0] == '\0')
-        return true;
-    if (hay == NULL)
-        return false;
-    for (; *hay != '\0'; hay++) {
-        for (i = 0; needle[i] != '\0'; i++) {
-            char a = hay[i];
-            char b = needle[i];
-            if (a >= 'A' && a <= 'Z') a = (char)(a + ('a' - 'A'));
-            if (b >= 'A' && b <= 'Z') b = (char)(b + ('a' - 'A'));
-            if (a != b)
-                break;
-        }
-        if (needle[i] == '\0')
-            return true;
-    }
-    return false;
-}
-
-static bool menu_app_matches(const mw_app *app)
-{
-    if (app == NULL || app->hidden_from_menu)
-        return false;
-    if (menu_category == 1) {
-        if (strcmp(app->id, "terminal") != 0 && strcmp(app->id, "files") != 0 &&
-            strcmp(app->id, "sysmon") != 0 && strcmp(app->id, "settings") != 0)
-            return false;
-    } else if (menu_category == 2) {
-        if (strcmp(app->id, "archive") != 0 && strcmp(app->id, "calc") != 0 &&
-            strcmp(app->id, "clock") != 0 && strcmp(app->id, "about") != 0)
-            return false;
-    } else if (menu_category == 3) {
-        if (strcmp(app->id, "editor") != 0 && strcmp(app->id, "calendar") != 0)
-            return false;
-    }
-    return str_contains_ci(app->title, menu_search) ||
-           str_contains_ci(app->id, menu_search);
-}
+#define MENU_VISIBLE_ROWS 10
 
 static int menu_height_px(void)
 {
     return MENU_H;
 }
 
+static void menu_show(bool visible);
+
+static void menu_launch_entry(const mw_catalog_entry *entry)
+{
+    if (entry == NULL)
+        return;
+    menu_show(false);
+    if (entry->is_cli)
+        mw_terminal_run_command(entry->launch_cmd);
+    else
+        mw_app_launch(entry->launch_cmd);
+}
+
 static void draw_menu(void)
 {
-    static const char *const cat_labels[4] = { "All Apps", "System", "Utilities", "Office" };
+    const mw_catalog_entry *items[64];
     const mw_theme_palette *th = mw_theme_current();
+    int total;
+    int max_scroll;
     int y = MENU_HEADER_HEIGHT + MENU_PADDING;
     int index;
-    int vis_idx = 0;
+    int row;
     char search_buf[36];
+
+    total = mw_catalog_query(menu_category, menu_search, items, 64);
+    if (total > 64)
+        total = 64;
+    max_scroll = total > MENU_VISIBLE_ROWS ? (total - MENU_VISIBLE_ROWS) : 0;
+    if (menu_scroll > max_scroll)
+        menu_scroll = max_scroll;
+    if (menu_scroll < 0)
+        menu_scroll = 0;
 
     mw_fill_rect(menu_window, mw_gc, 0, 0, MENU_WIDTH, MENU_H, th->menu);
     mw_fill_rect(menu_window, mw_gc, 0, 0, MENU_WIDTH, MENU_HEADER_HEIGHT, th->panel);
@@ -651,47 +656,52 @@ static void draw_menu(void)
     if (menu_search[0] != '\0')
         (void)snprintf(search_buf, sizeof(search_buf), "Search: %s_", menu_search);
     else
-        (void)snprintf(search_buf, sizeof(search_buf), "Type to search apps...");
+        (void)snprintf(search_buf, sizeof(search_buf), "Search apps & Unix tools...");
     mw_draw_text_limited(menu_window, mw_gc, 176, 15, search_buf, 32,
                          menu_search[0] ? th->panel_text : th->muted);
 
-    /* Left Category Sidebar */
+    /* Left Category Sidebar (MATE-style unified categories) */
     mw_fill_rect(menu_window, mw_gc, 1, MENU_HEADER_HEIGHT, MENU_SIDEBAR_W,
                  MENU_H - MENU_HEADER_HEIGHT - MENU_FOOTER_H, th->panel_hi);
-    for (index = 0; index < 4; index++) {
+    for (index = 0; index < MW_CAT_COUNT; index++) {
         int cy = MENU_HEADER_HEIGHT + 10 + index * 34;
         bool csel = (menu_category == index);
         mw_draw_button(menu_window, mw_gc, 8, cy, MENU_SIDEBAR_W - 16, 28,
-                       cat_labels[index], csel, csel);
+                       mw_catalog_category_name((mw_catalog_category)index), csel, csel);
     }
 
-    /* Right App List */
-    for (index = 0; index < mw_app_count() && vis_idx < 10; index++) {
-        mw_app *app = mw_app_at(index);
-        const char *sub;
-        bool msel;
+    /* Right Unified App & Utility List */
+    for (row = 0; row < MENU_VISIBLE_ROWS && menu_scroll + row < total; row++) {
+        int idx = menu_scroll + row;
+        const mw_catalog_entry *entry = items[idx];
+        char sub[48];
+        bool msel = (idx == selected_menu_item);
 
-        if (!menu_app_matches(app))
-            continue;
-        msel = (vis_idx == selected_menu_item);
         if (msel) {
             mw_fill_rect(menu_window, mw_gc, MENU_SIDEBAR_W + 4, y,
                          MENU_WIDTH - MENU_SIDEBAR_W - 10, MENU_ITEM_HEIGHT - 1, th->select);
             mw_fill_rect(menu_window, mw_gc, MENU_SIDEBAR_W + 4, y, 3,
                          MENU_ITEM_HEIGHT - 1, th->accent);
         }
-        mw_draw_icon_glyph(menu_window, mw_gc, MENU_SIDEBAR_W + 12, y + 5, 22, app->id);
-        mw_draw_text(menu_window, mw_gc, MENU_SIDEBAR_W + 42, y + 2, app->title,
-                     msel ? th->select_text : th->menu_text);
-        sub = (app->subtitle != NULL) ? app->subtitle : "ReUnix Desktop App";
+        mw_draw_icon_glyph(menu_window, mw_gc, MENU_SIDEBAR_W + 12, y + 5, 22,
+                           entry->icon_id);
+        mw_draw_text(menu_window, mw_gc, MENU_SIDEBAR_W + 42, y + 2,
+                     entry->display_name, msel ? th->select_text : th->menu_text);
+        if (entry->is_cli) {
+            mw_draw_text(menu_window, mw_gc, MENU_WIDTH - 48, y + 2, "[CLI]",
+                         msel ? th->select_text : th->accent);
+            (void)snprintf(sub, sizeof(sub), "%s - %s",
+                           entry->exec_path, entry->description);
+        } else {
+            (void)snprintf(sub, sizeof(sub), "%s", entry->description);
+        }
         mw_draw_text_limited(menu_window, mw_gc, MENU_SIDEBAR_W + 42, y + 16, sub, 34,
                              msel ? th->select_text : th->muted);
         mw_fill_rect(menu_window, mw_gc, MENU_SIDEBAR_W + 10, y + MENU_ITEM_HEIGHT - 1,
                      MENU_WIDTH - MENU_SIDEBAR_W - 20, 1, th->panel_hi);
         y += MENU_ITEM_HEIGHT;
-        vis_idx++;
     }
-    if (vis_idx == 0)
+    if (total == 0)
         mw_draw_text(menu_window, mw_gc, MENU_SIDEBAR_W + 20, MENU_HEADER_HEIGHT + 24,
                      "No matching applications.", th->muted);
 
@@ -705,46 +715,24 @@ static void draw_menu(void)
     GrFlush();
 }
 
-static int menu_app_for_visible(int vis_target)
+static const mw_catalog_entry *menu_entry_at(int x, int y, int *out_idx)
 {
-    int index;
-    int visible = 0;
-
-    for (index = 0; index < mw_app_count(); index++) {
-        mw_app *app = mw_app_at(index);
-        if (!menu_app_matches(app))
-            continue;
-        if (visible == vis_target)
-            return index;
-        visible++;
-    }
-    return -1;
-}
-
-static int menu_visible_count(void)
-{
-    int index;
-    int count = 0;
-
-    for (index = 0; index < mw_app_count(); index++) {
-        if (menu_app_matches(mw_app_at(index)))
-            count++;
-    }
-    return count;
-}
-
-static int menu_entry_at(int x, int y, int *out_vis_idx)
-{
+    const mw_catalog_entry *items[64];
     int item = (y - MENU_HEADER_HEIGHT - MENU_PADDING) / MENU_ITEM_HEIGHT;
-    int app_idx;
+    int idx = menu_scroll + item;
+    int total;
 
     if (x < MENU_SIDEBAR_W || y < MENU_HEADER_HEIGHT + MENU_PADDING ||
         y >= MENU_H - MENU_FOOTER_H || item < 0)
-        return -1;
-    app_idx = menu_app_for_visible(item);
-    if (app_idx >= 0 && out_vis_idx != NULL)
-        *out_vis_idx = item;
-    return app_idx;
+        return NULL;
+    total = mw_catalog_query(menu_category, menu_search, items, 64);
+    if (total > 64)
+        total = 64;
+    if (idx < 0 || idx >= total)
+        return NULL;
+    if (out_idx != NULL)
+        *out_idx = idx;
+    return items[idx];
 }
 
 static void menu_show(bool visible)
@@ -770,6 +758,7 @@ static void menu_show(bool visible)
         draw_menu();
     } else {
         selected_menu_item = -1;
+        menu_scroll = 0;
         menu_search[0] = '\0';
         menu_category = 0;
         mw_click_reset(&menu_clicks);
@@ -779,28 +768,30 @@ static void menu_show(bool visible)
 }
 
 static const char *const ctx_labels[CTX_ITEM_COUNT] = {
-    "Open UTerminal",
-    "Open UFiles",
-    "New File (UEditor)",
-    "Open UMonitor",
-    "Open UArchive",
+    "New Folder",
+    "New File",
+    "Open Terminal Here",
+    "Select All Icons",
+    "Arrange Icons",
+    "Change Wallpaper",
     "Desktop Settings...",
-    "Next Theme",
-    "Next Wallpaper",
+    "System Monitor",
+    "Window Overview",
     "Refresh Desktop",
     "Close All Windows",
     "About ReUnix"
 };
 
 static const char *const ctx_icons[CTX_ITEM_COUNT] = {
-    "terminal",
     "files",
     "editor",
-    "sysmon",
-    "archive",
+    "terminal",
+    "files",
+    "files",
+    "viewer",
     "settings",
-    "clock",
-    "calc",
+    "sysmon",
+    "sysmon",
     "clock",
     "calc",
     "about"
@@ -853,44 +844,53 @@ static void ctx_execute(int item)
 
     switch (item) {
     case 0:
-        mw_app_launch("terminal");
-        break;
-    case 1:
+        (void)mw_fs_mkdir("NewFolder");
         mw_app_launch("files");
         break;
+    case 1:
+        (void)mw_fs_writefile("untitled.txt", "", 0);
+        mw_editor_open_path("untitled.txt");
+        break;
     case 2:
-        mw_app_launch("editor");
+        mw_app_launch("terminal");
         break;
     case 3:
-        mw_app_launch("sysmon");
+        for (index = 0; index < desktop_icon_total && index < MW_MAX_APPS; index++)
+            icon_selected[index] = true;
+        selected_icon = desktop_icon_total > 0 ? 0 : -1;
+        draw_desktop();
         break;
     case 4:
-        mw_app_launch("archive");
+        memset(icon_selected, 0, sizeof(icon_selected));
+        selected_icon = -1;
+        draw_desktop();
         break;
     case 5:
-        mw_app_launch("settings");
-        break;
-    case 6:
-        mw_theme_next();
-        mw_ui_redraw_all();
-        break;
-    case 7:
         mw_wallpaper_next();
         custom_wallpaper_path[0] = '\0';
         mw_ui_redraw_all();
         break;
+    case 6:
+        mw_app_launch("settings");
+        break;
+    case 7:
+        mw_app_launch("sysmon");
+        break;
     case 8:
+        overview_show(true);
+        break;
+    case 9:
         draw_desktop();
         draw_panel();
         break;
-    case 9:
+    case 10:
         for (index = 0; index < mw_app_count(); index++) {
             mw_app *app = mw_app_at(index);
             if (app != NULL && app->open)
                 mw_app_close(app);
         }
         break;
-    case 10:
+    case 11:
         mw_app_launch("about");
         break;
     default:
@@ -1181,8 +1181,8 @@ void mw_desktop_init(void)
                                  GR_WM_PROPS_NOMOVE | GR_WM_PROPS_NORAISE,
                                  "Panel", GR_ROOT_WINDOW_ID, 0, desktop_panel_y(),
                                  MW_SCREEN_WIDTH, MW_PANEL_HEIGHT, th->panel);
-    menu_window = GrNewWindowEx(GR_WM_PROPS_NODECORATE | GR_WM_PROPS_NOFOCUS |
-                                GR_WM_PROPS_NOMOVE | GR_WM_PROPS_NORAISE,
+    menu_window = GrNewWindowEx(GR_WM_PROPS_NODECORATE | GR_WM_PROPS_NOMOVE |
+                                GR_WM_PROPS_NORAISE,
                                 "Menu", GR_ROOT_WINDOW_ID, 6, PANEL_Y - height - 4,
                                 MENU_WIDTH, height, th->menu);
     ctx_window = GrNewWindowEx(GR_WM_PROPS_NODECORATE | GR_WM_PROPS_NOFOCUS |
@@ -1304,11 +1304,36 @@ void mw_desktop_event(GR_EVENT *event)
             draw_overview();
         break;
     case GR_EVENT_TYPE_MOUSE_MOTION:
-        if (event->mouse.wid == panel_window) {
+        if (drag_selecting && event->mouse.wid == desktop_window) {
+            int rx = drag_x0 < event->mouse.x ? drag_x0 : event->mouse.x;
+            int ry = drag_y0 < event->mouse.y ? drag_y0 : event->mouse.y;
+            int rw = drag_x0 < event->mouse.x ? (event->mouse.x - drag_x0)
+                                             : (drag_x0 - event->mouse.x);
+            int rh = drag_y0 < event->mouse.y ? (event->mouse.y - drag_y0)
+                                             : (drag_y0 - event->mouse.y);
+            int idx;
+            drag_x1 = event->mouse.x;
+            drag_y1 = event->mouse.y;
+            selected_icon = -1;
+            for (idx = 0; idx < desktop_icon_total && idx < MW_MAX_APPS; idx++) {
+                icon_selected[idx] = mw_rects_intersect(
+                    rx, ry, rw, rh, desktop_icons[idx].x, desktop_icons[idx].y,
+                    ICON_WIDTH, ICON_HEIGHT);
+                if (icon_selected[idx] && selected_icon < 0)
+                    selected_icon = idx;
+            }
+            draw_desktop();
+        } else if (event->mouse.wid == panel_window) {
             tooltip_show(!menu_visible && event->mouse.x >= 6 &&
                          event->mouse.x < 6 + MENU_BUTTON_WIDTH);
         } else {
             tooltip_show(false);
+        }
+        break;
+    case GR_EVENT_TYPE_BUTTON_UP:
+        if (drag_selecting) {
+            drag_selecting = false;
+            draw_desktop();
         }
         break;
     case GR_EVENT_TYPE_MOUSE_EXIT:
@@ -1327,25 +1352,32 @@ void mw_desktop_event(GR_EVENT *event)
                 ctx_show(0, 0, false);
                 GrSetFocus(desktop_window);
                 if (icon >= 0) {
-                    int prev = selected_icon;
+                    int i;
+                    if ((event->button.modifiers & MWKMOD_LCTRL) != 0) {
+                        icon_selected[icon] = !icon_selected[icon];
+                    } else {
+                        for (i = 0; i < MW_MAX_APPS; i++)
+                            icon_selected[i] = false;
+                        icon_selected[icon] = true;
+                    }
                     selected_icon = icon;
-                    if (prev >= 0 && prev < desktop_icon_total && prev != selected_icon)
-                        draw_desktop_icon(prev);
-                    draw_desktop_icon(selected_icon);
-                    GrFlush();
+                    draw_desktop();
                     if (mw_click_is_double(&desktop_clicks, icon, event->button.x,
                                            event->button.y, now_ms)) {
                         mw_app_launch(desktop_icons[icon].app_id);
                     }
                 } else {
+                    int i;
                     mw_click_reset(&desktop_clicks);
-                    if (selected_icon >= 0) {
-                        int prev = selected_icon;
-                        selected_icon = -1;
-                        if (prev < desktop_icon_total)
-                            draw_desktop_icon(prev);
-                        GrFlush();
-                    }
+                    for (i = 0; i < MW_MAX_APPS; i++)
+                        icon_selected[i] = false;
+                    selected_icon = -1;
+                    drag_selecting = true;
+                    drag_x0 = event->button.x;
+                    drag_y0 = event->button.y;
+                    drag_x1 = event->button.x;
+                    drag_y1 = event->button.y;
+                    draw_desktop();
                 }
             }
         } else if (wid == ctx_window) {
@@ -1446,6 +1478,18 @@ void mw_desktop_event(GR_EVENT *event)
             int mx = event->button.x;
             int my = event->button.y;
             ctx_show(0, 0, false);
+            if ((event->button.changebuttons & GR_BUTTON_SCROLLUP) != 0) {
+                if (menu_scroll > 0)
+                    menu_scroll -= 3;
+                if (menu_scroll < 0)
+                    menu_scroll = 0;
+                draw_menu();
+                break;
+            } else if ((event->button.changebuttons & GR_BUTTON_SCROLLDN) != 0) {
+                menu_scroll += 3;
+                draw_menu();
+                break;
+            }
             if (my >= MENU_H - MENU_FOOTER_H) {
                 if (mx >= 10 && mx < 116) {
                     menu_show(false);
@@ -1460,21 +1504,20 @@ void mw_desktop_event(GR_EVENT *event)
                 }
             } else if (mx < MENU_SIDEBAR_W && my >= MENU_HEADER_HEIGHT) {
                 int cat = (my - MENU_HEADER_HEIGHT - 10) / 34;
-                if (cat >= 0 && cat < 4) {
+                if (cat >= 0 && cat < MW_CAT_COUNT) {
                     menu_category = cat;
+                    menu_scroll = 0;
                     selected_menu_item = 0;
                     draw_menu();
                 }
             } else {
-                int vis_idx = -1;
-                int app_idx = menu_entry_at(mx, my, &vis_idx);
-                if (app_idx >= 0) {
-                    selected_menu_item = vis_idx;
+                int item_idx = -1;
+                const mw_catalog_entry *entry = menu_entry_at(mx, my, &item_idx);
+                if (entry != NULL) {
+                    selected_menu_item = item_idx;
                     draw_menu();
-                    if (mw_click_is_double(&menu_clicks, app_idx, mx, my, now_ms)) {
-                        menu_show(false);
-                        mw_app_launch(mw_app_at(app_idx)->id);
-                    }
+                    if (mw_click_is_double(&menu_clicks, item_idx, mx, my, now_ms))
+                        menu_launch_entry(entry);
                 }
             }
         } else {
@@ -1490,26 +1533,44 @@ void mw_desktop_event(GR_EVENT *event)
             ctx_show(0, 0, false);
             winctx_show(-1, 0, 0, false);
             overview_show(false);
-        } else if (menu_visible && event->keystroke.wid == menu_window) {
-            int total = menu_visible_count();
+        } else if (menu_visible) {
+            const mw_catalog_entry *items[64];
+            int total = mw_catalog_query(menu_category, menu_search, items, 64);
             GR_KEY mk = event->keystroke.ch;
+
+            if (total > 64)
+                total = 64;
             if (mk == MWKEY_DOWN && total > 0) {
                 selected_menu_item = (selected_menu_item + 1) % total;
+                if (selected_menu_item < menu_scroll)
+                    menu_scroll = selected_menu_item;
+                else if (selected_menu_item >= menu_scroll + MENU_VISIBLE_ROWS)
+                    menu_scroll = selected_menu_item - MENU_VISIBLE_ROWS + 1;
                 draw_menu();
             } else if (mk == MWKEY_UP && total > 0) {
                 selected_menu_item = selected_menu_item <= 0 ? total - 1
                                                              : selected_menu_item - 1;
+                if (selected_menu_item < menu_scroll)
+                    menu_scroll = selected_menu_item;
+                else if (selected_menu_item >= menu_scroll + MENU_VISIBLE_ROWS)
+                    menu_scroll = selected_menu_item - MENU_VISIBLE_ROWS + 1;
                 draw_menu();
-            } else if (mk == MWKEY_ENTER && selected_menu_item >= 0) {
-                int app_idx = menu_app_for_visible(selected_menu_item);
-                if (app_idx >= 0) {
-                    menu_show(false);
-                    mw_app_launch(mw_app_at(app_idx)->id);
-                }
+            } else if (mk == MWKEY_PAGEUP) {
+                menu_scroll -= MENU_VISIBLE_ROWS;
+                if (menu_scroll < 0)
+                    menu_scroll = 0;
+                draw_menu();
+            } else if (mk == MWKEY_PAGEDOWN) {
+                menu_scroll += MENU_VISIBLE_ROWS;
+                draw_menu();
+            } else if (mk == MWKEY_ENTER && selected_menu_item >= 0 &&
+                       selected_menu_item < total) {
+                menu_launch_entry(items[selected_menu_item]);
             } else if (mk == MWKEY_BACKSPACE) {
                 size_t sl = strlen(menu_search);
                 if (sl > 0U) {
                     menu_search[sl - 1U] = '\0';
+                    menu_scroll = 0;
                     selected_menu_item = 0;
                     draw_menu();
                 }
@@ -1518,6 +1579,7 @@ void mw_desktop_event(GR_EVENT *event)
                 if (sl + 1U < sizeof(menu_search)) {
                     menu_search[sl] = (char)mk;
                     menu_search[sl + 1U] = '\0';
+                    menu_scroll = 0;
                     selected_menu_item = 0;
                     draw_menu();
                 }

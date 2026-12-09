@@ -45,5 +45,6 @@ void mw_popup_clamp(int req_x, int req_y, int pop_w, int pop_h,
 
 void mw_click_reset(mw_click_tracker *tr);
 bool mw_click_is_double(mw_click_tracker *tr, int item_id, int x, int y, uint32_t now_ms);
+bool mw_rects_intersect(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh);
 
 #endif

@@ -149,3 +149,10 @@ bool mw_click_is_double(mw_click_tracker *tr, int item_id, int x, int y, uint32_
     tr->has_last = true;
     return false;
 }
+
+bool mw_rects_intersect(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh)
+{
+    if (aw <= 0 || ah <= 0 || bw <= 0 || bh <= 0)
+        return false;
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+}

@@ -116,6 +116,10 @@ int main(int argc, char **argv)
     mw_sysmon_register();
     mw_settings_register();
     mw_clock_register();
+    mw_viewer_register();
+    mw_paint_register();
+    mw_screenshot_register();
+    mw_sysinfo_register();
     mw_about_register();
     mw_desktop_set_wallpaper_path(cfg.wallpaper_path);
     mw_desktop_init();
@@ -128,7 +132,7 @@ int main(int argc, char **argv)
 
         mw_v7host_poll_input();
         GrGetNextEventTimeout(&event, EVENT_TIMEOUT_MS);
-        mw_v7host_advance_ticks(EVENT_TIMEOUT_MS);
+        mw_v7host_advance_ticks(event.type == GR_EVENT_TYPE_TIMEOUT ? EVENT_TIMEOUT_MS : 1U);
         mw_v7host_present_cursor();
         if (event.type != GR_EVENT_TYPE_TIMEOUT) {
             mw_app *app;

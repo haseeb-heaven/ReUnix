@@ -285,6 +285,26 @@ void mw_draw_icon_glyph(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int size,
         mw_fill_rect(wid, gc, x + size / 2 - 1, y + 5, 2, size / 2 - 4,
                      GR_RGB(240, 246, 255));
         mw_fill_rect(wid, gc, x + size / 2 - 1, y + size / 2 - 1, size / 3, 2, border);
+    } else if (strcmp(id, "viewer") == 0) {
+        mw_fill_rect(wid, gc, x, y, size, size, GR_RGB(30, 56, 78));
+        mw_frame_rect(wid, gc, x, y, size, size, GR_RGB(98, 198, 244));
+        mw_fill_rect(wid, gc, x + 4, y + size / 2, size - 8, size / 3, GR_RGB(62, 168, 120));
+        mw_fill_rect(wid, gc, x + size - 10, y + 5, 5, 5, GR_RGB(244, 212, 82));
+    } else if (strcmp(id, "paint") == 0) {
+        mw_fill_rect(wid, gc, x, y, size, size, GR_RGB(48, 36, 62));
+        mw_frame_rect(wid, gc, x, y, size, size, GR_RGB(189, 147, 249));
+        mw_fill_rect(wid, gc, x + 4, y + 5, 6, 6, GR_RGB(240, 82, 82));
+        mw_fill_rect(wid, gc, x + size / 2, y + 5, 6, 6, GR_RGB(80, 220, 130));
+        mw_fill_rect(wid, gc, x + 6, y + size / 2 + 2, size - 12, 4, GR_RGB(90, 180, 245));
+    } else if (strcmp(id, "screenshot") == 0) {
+        mw_fill_rect(wid, gc, x, y + 3, size, size - 6, GR_RGB(36, 46, 60));
+        mw_frame_rect(wid, gc, x, y + 3, size, size - 6, GR_RGB(110, 200, 245));
+        mw_fill_rect(wid, gc, x + size / 3, y + size / 3, size / 3, size / 3,
+                     GR_RGB(110, 200, 245));
+    } else if (strcmp(id, "sysinfo") == 0) {
+        mw_fill_rect(wid, gc, x, y, size, size, GR_RGB(28, 52, 84));
+        mw_frame_rect(wid, gc, x, y, size, size, GR_RGB(61, 174, 233));
+        mw_draw_text(wid, gc, x + pad, y + size / 4, "CPU", GR_RGB(220, 244, 255));
     } else {
         mw_fill_rect(wid, gc, x, y, size, size, badge);
         mw_frame_rect(wid, gc, x, y, size, size, border);

@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <v7_sys.h>
 
@@ -27,9 +28,10 @@
 #define SYSMON_PROC_Y 114
 
 static mw_app sysmon_app;
-static umon_context sysmon_ctx;
+static umon_context *sysmon_ctx_ptr;
+#define sysmon_ctx (*sysmon_ctx_ptr)
 static bool sysmon_initialized;
-static uint32_t sysmon_last_poll_ms;
+static int32_t sysmon_last_sec;
 static char sysmon_status[96] = "Live V7 kernel telemetry (/dev/fb0 ioctls)";
 static int sysmon_win_scroll;
 
@@ -434,6 +436,9 @@ static void sysmon_draw(mw_app *app)
     GR_WINDOW_ID wid = app->wid;
     int i;
 
+    if (sysmon_ctx_ptr == NULL)
+        return;
+
     mw_fill_rect(wid, mw_gc, 0, 0, SYSMON_WIDTH, SYSMON_HEIGHT, th->panel);
     mw_fill_rect(wid, mw_gc, 0, 0, SYSMON_WIDTH, SYSMON_HEADER_H, th->panel_hi);
     mw_fill_rect(wid, mw_gc, 0, SYSMON_HEADER_H - 1, SYSMON_WIDTH, 2, th->accent);
@@ -478,6 +483,8 @@ static void sysmon_draw(mw_app *app)
 
 static void sysmon_event(mw_app *app, GR_EVENT *event)
 {
+    if (sysmon_ctx_ptr == NULL)
+        return;
     if (event->type == GR_EVENT_TYPE_EXPOSURE && event->exposure.wid == app->wid) {
         sysmon_draw(app);
     } else if (event->type == GR_EVENT_TYPE_BUTTON_DOWN && event->button.wid == app->wid) {
@@ -512,7 +519,9 @@ static void sysmon_event(mw_app *app, GR_EVENT *event)
                 }
             }
             if (x >= SYSMON_WIDTH - 92 && x < SYSMON_WIDTH - 12) {
-                umonitor_sample(&sysmon_ctx, (uint64_t)mw_v7host_ticks_ms(), true);
+                int32_t now_s = v7_time(NULL);
+                sysmon_last_sec = now_s;
+                umonitor_sample(&sysmon_ctx, (uint64_t)now_s * 1000ULL, true);
                 (void)snprintf(sysmon_status, sizeof(sysmon_status), "Sample refreshed");
                 sysmon_draw(app);
                 return;
@@ -542,7 +551,7 @@ static void sysmon_event(mw_app *app, GR_EVENT *event)
                         (void)umon_process_terminate(target, sysmon_ctx.caller_uid,
                                                      sysmon_ctx.caller_is_admin,
                                                      sysmon_status, sizeof(sysmon_status));
-                        umonitor_sample(&sysmon_ctx, (uint64_t)mw_v7host_ticks_ms(), true);
+                        umonitor_sample(&sysmon_ctx, (uint64_t)v7_time(NULL) * 1000ULL, true);
                     }
                 }
                 sysmon_draw(app);
@@ -615,13 +624,13 @@ static void sysmon_event(mw_app *app, GR_EVENT *event)
 
 static void sysmon_tick(mw_app *app)
 {
-    uint32_t now_ms = mw_v7host_ticks_ms();
+    int32_t now_sec = v7_time(NULL);
 
-    if (!sysmon_initialized)
+    if (!sysmon_initialized || sysmon_ctx_ptr == NULL)
         return;
-    if (now_ms - sysmon_last_poll_ms >= 1000U) {
-        sysmon_last_poll_ms = now_ms;
-        if (umonitor_sample(&sysmon_ctx, (uint64_t)now_ms, false))
+    if (now_sec > sysmon_last_sec) {
+        sysmon_last_sec = now_sec;
+        if (umonitor_sample(&sysmon_ctx, (uint64_t)now_sec * 1000ULL, true))
             sysmon_draw(app);
     }
 }
@@ -633,6 +642,11 @@ static void sysmon_open(mw_app *app)
 
     app->x = 240;
     app->y = 80;
+    if (sysmon_ctx_ptr == NULL) {
+        sysmon_ctx_ptr = (umon_context *)calloc(1, sizeof(*sysmon_ctx_ptr));
+        if (sysmon_ctx_ptr == NULL)
+            return;
+    }
     if (!mw_app_window(app, GR_WM_PROPS_APPFRAME | GR_WM_PROPS_CAPTION |
                                 GR_WM_PROPS_CLOSEBOX | GR_WM_PROPS_NOAUTOMOVE,
                        SYSMON_WIDTH, SYSMON_HEIGHT, MW_COLOR_PANEL))
@@ -641,8 +655,8 @@ static void sysmon_open(mw_app *app)
         uname = ent.name;
     umonitor_init(&sysmon_ctx, uname);
     sysmon_initialized = true;
-    sysmon_last_poll_ms = mw_v7host_ticks_ms();
-    umonitor_sample(&sysmon_ctx, (uint64_t)sysmon_last_poll_ms, true);
+    sysmon_last_sec = v7_time(NULL);
+    umonitor_sample(&sysmon_ctx, (uint64_t)sysmon_last_sec * 1000ULL, true);
     sysmon_draw(app);
 }
 
@@ -650,6 +664,10 @@ static void sysmon_close(mw_app *app)
 {
     (void)app;
     sysmon_initialized = false;
+    if (sysmon_ctx_ptr != NULL) {
+        free(sysmon_ctx_ptr);
+        sysmon_ctx_ptr = NULL;
+    }
 }
 
 void mw_sysmon_register(void)

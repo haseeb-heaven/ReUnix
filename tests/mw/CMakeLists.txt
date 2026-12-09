@@ -68,3 +68,10 @@ add_executable(mw-wm-test
 )
 target_include_directories(mw-wm-test PRIVATE ${CMAKE_SOURCE_DIR}/gui/mw/include)
 add_test(NAME mw-wm COMMAND mw-wm-test)
+
+add_executable(mw-catalog-test
+    test_catalog.c
+    ${CMAKE_SOURCE_DIR}/gui/mw/mw_catalog.c
+)
+target_include_directories(mw-catalog-test PRIVATE ${CMAKE_SOURCE_DIR}/gui/mw/include)
+add_test(NAME mw-catalog COMMAND mw-catalog-test)

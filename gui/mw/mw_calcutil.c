@@ -76,9 +76,23 @@ static double parse_factor(calc_parser *ps)
     return parse_number(ps);
 }
 
+static double parse_power(calc_parser *ps)
+{
+    double base = parse_factor(ps);
+
+    skip_ws(ps);
+    if (*ps->p == '^') {
+        double exp;
+        ps->p++;
+        exp = parse_power(ps);
+        return mw_calc_pow_int(base, (int)exp);
+    }
+    return base;
+}
+
 static double parse_term(calc_parser *ps)
 {
-    double left = parse_factor(ps);
+    double left = parse_power(ps);
 
     for (;;) {
         char op;
@@ -89,7 +103,7 @@ static double parse_term(calc_parser *ps)
         if (op != '*' && op != '/')
             break;
         ps->p++;
-        right = parse_factor(ps);
+        right = parse_power(ps);
         if (op == '*') {
             left *= right;
         } else {
@@ -194,4 +208,124 @@ void mw_calc_format(double val, char *out_buf, int out_cap)
     while (len > 0 && frac_buf[len - 1] == '0')
         frac_buf[--len] = '\0';
     (void)snprintf(out_buf, (size_t)out_cap, "%s%lld.%s", neg ? "-" : "", whole, frac_buf);
+}
+
+double mw_calc_pow_int(double base, int exp)
+{
+    double r = 1.0;
+    bool neg = exp < 0;
+    int i;
+
+    if (neg)
+        exp = -exp;
+    for (i = 0; i < exp && i < 64; i++)
+        r *= base;
+    if (neg)
+        return (r != 0.0) ? (1.0 / r) : 0.0;
+    return r;
+}
+
+double mw_calc_sqrt(double x, bool *ok)
+{
+    double g;
+    int i;
+
+    if (x < 0.0) {
+        if (ok != NULL) *ok = false;
+        return 0.0;
+    }
+    if (ok != NULL) *ok = true;
+    if (x == 0.0)
+        return 0.0;
+    g = x > 1.0 ? x * 0.5 : 1.0;
+    for (i = 0; i < 24; i++)
+        g = 0.5 * (g + x / g);
+    return g;
+}
+
+static double wrap_rad(double x)
+{
+    const double two_pi = 2.0 * MW_CALC_PI;
+    while (x > MW_CALC_PI) x -= two_pi;
+    while (x < -MW_CALC_PI) x += two_pi;
+    return x;
+}
+
+double mw_calc_sin(double rad)
+{
+    double x = wrap_rad(rad);
+    double term = x;
+    double sum = x;
+    int n;
+
+    for (n = 1; n <= 9; n++) {
+        term *= (-x * x) / (double)((2 * n) * (2 * n + 1));
+        sum += term;
+    }
+    return sum;
+}
+
+double mw_calc_cos(double rad)
+{
+    double x = wrap_rad(rad);
+    double term = 1.0;
+    double sum = 1.0;
+    int n;
+
+    for (n = 1; n <= 9; n++) {
+        term *= (-x * x) / (double)((2 * n - 1) * (2 * n));
+        sum += term;
+    }
+    return sum;
+}
+
+double mw_calc_tan(double rad, bool *ok)
+{
+    double c = mw_calc_cos(rad);
+    if (c > -1e-7 && c < 1e-7) {
+        if (ok != NULL) *ok = false;
+        return 0.0;
+    }
+    if (ok != NULL) *ok = true;
+    return mw_calc_sin(rad) / c;
+}
+
+double mw_calc_ln(double x, bool *ok)
+{
+    double y;
+    double y2;
+    double term;
+    double sum = 0.0;
+    int k = 0;
+    int n;
+
+    if (x <= 0.0) {
+        if (ok != NULL) *ok = false;
+        return 0.0;
+    }
+    if (ok != NULL) *ok = true;
+    while (x > 2.0) {
+        x *= 0.5;
+        k++;
+    }
+    while (x < 0.5) {
+        x *= 2.0;
+        k--;
+    }
+    y = (x - 1.0) / (x + 1.0);
+    y2 = y * y;
+    term = y;
+    for (n = 1; n <= 19; n += 2) {
+        sum += term / (double)n;
+        term *= y2;
+    }
+    return 2.0 * sum + (double)k * 0.6931471805599453;
+}
+
+double mw_calc_log10(double x, bool *ok)
+{
+    double l = mw_calc_ln(x, ok);
+    if (ok != NULL && !*ok)
+        return 0.0;
+    return l / 2.3025850929940459;
 }

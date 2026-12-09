@@ -64,6 +64,7 @@ if [ "${MW_SKIP_LIBS:-0}" != 1 ]; then
 fi
 
 CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding \
+-ffunction-sections -fdata-sections \
 -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc \
 -I$ROOT/os/user/include -I$ROOT/gui/mw/v7compat -I$ROOT/gui/mw/include \
 -I$ROOT/include -I$ROOT/system-monitor/include -I$MWDIR/src/include \
@@ -94,6 +95,7 @@ gui/mw/mw_theme.c
 gui/mw/mw_config.c
 gui/mw/mw_auth.c
 gui/mw/mw_wm.c
+gui/mw/mw_catalog.c
 gui/mw/mw_fs.c
 gui/mw/mw_ui.c
 gui/mw/mw_desktop.c
@@ -119,6 +121,10 @@ system-monitor/backends/network_backend.c
 gui/mw/mw_sysmon.c
 gui/mw/mw_settings.c
 gui/mw/mw_clock.c
+gui/mw/mw_viewer.c
+gui/mw/mw_paint.c
+gui/mw/mw_screenshot.c
+gui/mw/mw_sysinfo.c
 gui/mw/mw_about.c
 gui/mw/mw_session.c
 "
@@ -133,7 +139,7 @@ for src in ${C_SRCS}; do
     ${CC} ${CFLAGS} -c "${ROOT}/${src}" -o "${obj}"
 done
 
-${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/mwsession.elf" \
+${LD} -m elf_i386 --gc-sections -T "$ROOT/os/user/linker.ld" -o "$OUT/mwsession.elf" \
     "$OBJ"/*.o \
     --start-group "$MWDIR/src/lib/libnano-X.a" --end-group
 "$ELF2AOUT" --magic 0407 "$OUT/mwsession.elf" "$OUT/mwsession"

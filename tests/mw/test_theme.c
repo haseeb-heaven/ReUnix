@@ -20,7 +20,7 @@ int main(void)
     int i;
     int ox, oy, ow, oh;
 
-    check("4 themes", mw_theme_count() == 4);
+    check("12 themes", mw_theme_count() == 12);
     check("5 wallpapers", mw_wallpaper_count() == 5);
     check("4 scale modes", mw_scale_count() == 4);
     check("default Breeze Dark", strcmp(mw_theme_name(), "Breeze Dark") == 0);
@@ -35,9 +35,11 @@ int main(void)
 
     mw_theme_set(1);
     check("Breeze Light", strcmp(mw_theme_name(), "Breeze Light") == 0);
-    mw_theme_set(2);
+    mw_theme_set(5);
+    check("Dracula", strcmp(mw_theme_name(), "Dracula") == 0);
+    mw_theme_set(10);
     check("High Contrast", strcmp(mw_theme_name(), "High Contrast") == 0);
-    mw_theme_set(3);
+    mw_theme_set(11);
     check("ReUnix Classic", strcmp(mw_theme_name(), "ReUnix Classic") == 0);
     mw_theme_set(0);
 
