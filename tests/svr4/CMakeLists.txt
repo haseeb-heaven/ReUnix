@@ -11,3 +11,10 @@ add_executable(svr4-vm-test
 )
 target_include_directories(svr4-vm-test PRIVATE ${CMAKE_SOURCE_DIR}/include)
 add_test(NAME svr4-vm COMMAND svr4-vm-test)
+
+add_executable(svr4-ipc-test
+    test_svr4_ipc.c
+    ${CMAKE_SOURCE_DIR}/src/svr4/svr4_ipc.c
+)
+target_include_directories(svr4-ipc-test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+add_test(NAME svr4-ipc COMMAND svr4-ipc-test)
