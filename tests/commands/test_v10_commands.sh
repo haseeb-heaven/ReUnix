@@ -106,7 +106,7 @@ mkdir -p "${TMP_DIR}/mkfull"
 
 # 4. cut & paste
 printf "a:b:c\n1:2:3\n" | "${BIN_DIR}/cut" -d: -f1,3 > "${TMP_DIR}/cut.out"
-[ "$(cat "${TMP_DIR}/cut.out" | tr '\n' ';')" = "a:c;1:3;" ]
+[ "$(tr '\n' ';' < "${TMP_DIR}/cut.out")" = "a:c;1:3;" ]
 printf "x\ny\n" > "${TMP_DIR}/p1"
 printf "1\n2\n" > "${TMP_DIR}/p2"
 [ "$("${BIN_DIR}/paste" -d: "${TMP_DIR}/p1" "${TMP_DIR}/p2" | tr '\n' ';')" = "x:1;y:2;" ]
@@ -130,7 +130,7 @@ printf '\0\1hello\0\2world!\0' | "${BIN_DIR}/strings" -n 5 > "${TMP_DIR}/str.out
 printf '\001\001hello' | "${BIN_DIR}/strings" -t d | grep -q ' 2 hello'
 printf '\001\001hello' | "${BIN_DIR}/strings" -t x | grep -q ' 2 hello'
 printf '\001\001hello' | "${BIN_DIR}/strings" -o | grep -q ' 2 hello'
-[ "$(cat "${TMP_DIR}/str.out" | tr '\n' ',')" = "hello,world!," ]
+[ "$(tr '\n' ',' < "${TMP_DIR}/str.out")" = "hello,world!," ]
 
 # 7. xargs
 [ "$(printf "alpha beta\ngamma\n" | "${BIN_DIR}/xargs" -n 2 echo | tr '\n' ';')" = "alpha beta;gamma;" ]
