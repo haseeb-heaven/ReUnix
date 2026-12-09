@@ -141,9 +141,17 @@ make x86-iso
 qemu-system-i386 -M pc -m 128M -rtc base=utc -drive file=build-x86/reunix-0.0.4-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -serial stdio
 ```
 
-## Target Desktop — Real MATE Desktop (AT&T Unix Only)
+## Target Desktop — MATE-Inspired Hybrid Desktop (AT&T Unix Only)
 
-Custom Microwindows/UDE has been removed from this branch and archived in release [`v0.0.3-mwm-alpha`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.0.3-mwm-alpha) (`reunix-0.0.3-mwm-alpha.iso`). `feat/mate-att-unix` targets **real upstream MATE Desktop** (`https://github.com/mate-desktop`) over **strictly AT&T / Bell Labs True Unix** (`V1–V10`, `System III`, `System V` / `SVR4`) using the source repositories in [docs/UNIX_SOURCES.md](docs/UNIX_SOURCES.md). See [docs/MATE_DESKTOP_PLAN.md](docs/MATE_DESKTOP_PLAN.md) for the component map and AT&T SVR4 POSIX/X11/GTK3 bring-up roadmap.
+Custom Microwindows/UDE has been removed from this branch and archived in release [`v0.0.3-mwm-alpha`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.0.3-mwm-alpha) (`reunix-0.0.3-mwm-alpha.iso`). `feat/mate-att-unix` boots a lightweight pure-C11 **MATE-inspired Hybrid Desktop** (`gui/mate/`, `umatesession` = 43 KiB binary, `800 KiB` total guest RAM, banded `/dev/fb0` compositor, 12 hybrid U-prefixed apps, 8 themes, 4 wallpapers) over **strictly AT&T / Bell Labs True Unix** while advancing toward real upstream MATE (`docs/MATE_DESKTOP_PLAN.md`, `docs/SVR4_MATE_AUDIT.md`, `docs/TRUE_UNIX_INVENTORY.md`).
+
+Verified `1280x720x32` QEMU captures (`18/18` CTest passing, `PASS qemu-mate-e2e`, `PASS kernel-security-guard`):
+
+![MATE Desktop](docs/screenshots/mate-desktop.png)
+![MATE Applications Menu](docs/screenshots/mate-menu.png)
+![UFiles File Manager](docs/screenshots/mate-files.png)
+![UMonitor System Telemetry](docs/screenshots/mate-sysmon.png)
+![USettings & Multiple Windows](docs/screenshots/mate-settings.png)
 
 See [docs/ACQUISITION_PLAN.md](docs/ACQUISITION_PLAN.md) for the current source acquisition and bring-up plan.
 See [docs/BOOTABLE_IMAGE.md](docs/BOOTABLE_IMAGE.md) for the current image and QEMU validation workflow.
