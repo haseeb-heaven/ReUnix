@@ -70,4 +70,10 @@ ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/dltest" ${RUNTIME_OBJS} 
 ${CC} ${CFLAGS} -c "$ROOT/os/user/v7_pthread.c" -o "$OBJ/v7_pthread.o"
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_threadtest.c" -o "$OBJ/cmd_threadtest.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/threadtest" ${RUNTIME_OBJS} "$OBJ/v7_pthread.o" "$OBJ/cmd_threadtest.o"
-ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest" "$OUT/threadtest"
+
+${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_dbus_daemon.c" -o "$OBJ/cmd_dbus_daemon.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/dbus-daemon" ${RUNTIME_OBJS} "$OBJ/cmd_dbus_daemon.o"
+
+${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_dbustest.c" -o "$OBJ/cmd_dbustest.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/dbustest" ${RUNTIME_OBJS} "$OBJ/cmd_dbustest.o"
+ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest" "$OUT/threadtest" "$OUT/dbus-daemon" "$OUT/dbustest"
