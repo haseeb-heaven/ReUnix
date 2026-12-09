@@ -1,6 +1,6 @@
 /* ReUnix project code; not part of original Research Unix V7.
  *
- * KDE KCalc-inspired Calculator: clickable keypad + keyboard input over
+ * UCalculator: UDE Calculator with clickable keypad + keyboard input over
  * the pure-C11 expression evaluator (mw_calcutil.c).
  */
 
@@ -156,7 +156,7 @@ void mw_calc_register(void)
     memset(&calc, 0, sizeof(calc));
     calc.app = &calc_app;
     calc_app.id = "calc";
-    calc_app.title = "Calculator";
+    calc_app.title = "UCalculator";
     calc_app.subtitle = "Arithmetic evaluator";
     calc_app.open_window = calc_open;
     calc_app.event = calc_event;

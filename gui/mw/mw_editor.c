@@ -1,6 +1,6 @@
 /* ReUnix project code; not part of original Research Unix V7.
  *
- * KDE Kate-inspired Text Editor over V7 system calls: load, edit, and
+ * UEditor: UDE Text Editor over V7 system calls: load, edit, and
  * save files in-process without exec'ing an external editor.
  */
 
@@ -243,7 +243,7 @@ void mw_editor_register(void)
     memset(&editor_app, 0, sizeof(editor_app));
     memset(&editor, 0, sizeof(editor));
     editor_app.id = "editor";
-    editor_app.title = "Editor";
+    editor_app.title = "UEditor";
     editor_app.subtitle = "Edit and save text";
     editor_app.data = &editor;
     editor_app.open_window = editor_open;

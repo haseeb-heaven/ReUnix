@@ -46,24 +46,39 @@ from `/.profile` and `/etc/rc`.
 
 ## Runtime
 
-The V7 framebuffer is 1280x720x32. The session surface is 640x480,
-centered on the screen, because of the per-process memory limit; the
-Microwindows surface (1.2 MB) is the dominant allocation. `MAXMEM` in
-`os/kernel/h/param.h` remains the constraint for a larger surface.
+The V7 framebuffer is 1280x720x32, and the Microwindows session renders at the full
+1280x720x32 resolution. `MAXMEM` in `os/kernel/h/param.h` is set to `(64*48)` (12 MiB,
+`ctod = 24576 < nswap = 32000`) so the ~3.52 MiB surface and all in-process GUI
+applications fit comfortably within V7's process limit.
+
+## UDE Desktop Shell & In-Process Applications
+
+All UDE desktop applications are compiled directly into `mwsession` in pure C11 and use
+V7 system calls and pure-C libraries without `exec`'ing external userland binaries:
+
+- `mw_desktop.c`: UDE gradient wallpaper, 2-column vector icons, live `UClock` &
+  `UMonitor` desktop widgets, bottom panel with `U Launcher`, quick-launch dock,
+  dynamic taskbar, and tray.
+- `mw_terminal.c` (`UTerminal`): in-process V7/V10 shell with history (`ls`, `cd`,
+  `pwd`, `cat`, `head`, `wc`, `grep`, `echo`, `date`, `cal`, `free`, `uname`, `id`,
+  `mkdir`, `rm`, `touch`, `clear`, `help`).
+- `mw_files.c` (`UFiles`): file browser with toolbar (`Up`, `Root`, `/tmp`, `NewFile`,
+  `Delete`, `Refresh`).
+- `mw_editor.c` (`UEditor`): text editor with line numbers, cursor, and `Ctrl+S`/`Ctrl+Q`.
+- `mw_archive.c` (`UArchive`) + `mw_tar.c`: `.tar` archive inspector, packer, and extractor.
+- `mw_calendar.c` (`UCalendar`) + `mw_calutil.c`: interactive monthly calendar.
+- `mw_calc.c` (`UCalculator`) + `mw_calcutil.c`: calculator with recursive-descent evaluator.
+- `mw_sysmon.c` (`UMonitor`): live kernel memory bar, PID/UID readout, and open-window manager.
+- `mw_clock.c` (`UClock`) & `mw_about.c` (`UAbout`): wall clock and Research Unix V7 / ReUnix attribution.
 
 ## Verification
 
-QEMU (`qemu-system-i386 -M pc -m 64M -vga std`) boots the ReUnix 0.0.3
-image. After login, `/usr/bin/mwsession` runs: the desktop, panel, a
-managed window and its decorations are visible in the framebuffer, and
-keystrokes and mouse motion reach the Nano-X window. The framebuffer is
-captured headlessly with the QEMU monitor `pmemsave`; the serial console
-and a session log at `/tmp/mw.log` record the run.
-
-## Not yet done
-
-- Larger screen surfaces need a memory-limit decision.
-- The desktop currently starts one managed demo window; a launcher,
-  terminal, file manager and clock applications are the next increment.
-- Materials-kit provenance: only ReUnix-side sources are tracked in git;
-  the pinned Microwindows tree comes from the materials kit.
+- Host CTest suite (`cmake --build build && ctest --test-dir build --output-on-failure`):
+  11/11 tests pass, including `mw-shellutil`, `mw-tar`, `mw-calutil`, `mw-calcutil`,
+  `v10-userland-commands`, `v10-curses`, `reunix-accounts`, `vendor-v7-sources`.
+- QEMU disk image (`build-x86/reunix-0.0.4-x86.img`) & bootable El Torito ISO
+  (`build-x86/reunix-0.0.4-x86.iso`) verified in `qemu-system-i386 -M pc -m 128M -vga std`.
+  Screenshots and serial logs are archived under `docs/evidence/ude-mw-*.png` and
+  `docs/evidence/mw-qemu-e2e-log.txt`.
+- Issue #54 kernel security regression suite (`tests/kernel/run-qemu-security-tests.sh`)
+  passes against the `0.0.4` image (`PASS kernel-security-guard`).

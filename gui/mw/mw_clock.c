@@ -38,7 +38,7 @@ static void clock_draw(mw_app *app)
     mw_fill_rect(app->wid, mw_gc, 0, 0, CLOCK_WIDTH, CLOCK_HEIGHT, MW_COLOR_PANEL);
     mw_fill_rect(app->wid, mw_gc, 0, 0, CLOCK_WIDTH, 32, MW_COLOR_CARD);
     mw_fill_rect(app->wid, mw_gc, 0, 31, CLOCK_WIDTH, 1, MW_COLOR_ACCENT);
-    mw_draw_text(app->wid, mw_gc, 14, 8, "ReUnix Clock", MW_COLOR_ACCENT);
+    mw_draw_text(app->wid, mw_gc, 14, 8, "UClock", MW_COLOR_ACCENT);
     mw_draw_text(app->wid, mw_gc, 14, 54, clock, GR_RGB(240, 246, 255));
     mw_draw_text(app->wid, mw_gc, 14, 88, date, MW_COLOR_PANEL_TEXT);
     mw_draw_text(app->wid, mw_gc, 14, 122, "Local time (/etc/reunix_tz)", MW_COLOR_MUTED);
@@ -78,7 +78,7 @@ void mw_clock_register(void)
 {
     memset(&clock_app, 0, sizeof(clock_app));
     clock_app.id = "clock";
-    clock_app.title = "Clock";
+    clock_app.title = "UClock";
     clock_app.subtitle = "RTC wall clock";
     clock_app.open_window = clock_open;
     clock_app.event = clock_event;

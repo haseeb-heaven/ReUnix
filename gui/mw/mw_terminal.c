@@ -1,6 +1,6 @@
 /* ReUnix project code; not part of original Research Unix V7.
  *
- * KDE Konsole-inspired graphical terminal.  The interpreter is built in:
+ * UTerminal: UDE graphical terminal.  The interpreter is built in:
  * commands run through the V7 system calls and pure-C helpers in this
  * process, so no userland binary is exec'd.
  */
@@ -91,7 +91,7 @@ static void terminal_draw(terminal_state *state)
     mw_fill_rect(wid, mw_gc, 0, 0, TERM_WIDTH, TERM_HEIGHT, MW_COLOR_TERM_BG);
     mw_fill_rect(wid, mw_gc, 0, 0, TERM_WIDTH, TERM_HEADER_H, MW_COLOR_PANEL);
     mw_fill_rect(wid, mw_gc, 0, TERM_HEADER_H - 1, TERM_WIDTH, 1, MW_COLOR_ACCENT);
-    mw_draw_text(wid, mw_gc, 10, 5, "Konsole  (in-process V7 built-ins, type 'help')",
+    mw_draw_text(wid, mw_gc, 10, 5, "UTerminal  (in-process V7 built-ins, type 'help')",
                  MW_COLOR_PANEL_TEXT);
 
     for (index = 0; index < state->line_count; index++) {
@@ -415,6 +415,7 @@ static void terminal_event(mw_app *app, GR_EVENT *event)
 
         if (key == MWKEY_ENTER) {
             char command[TERM_COLS + 1];
+            char echo_line[TERM_COLS + 32];
 
             strncpy(command, terminal.input, sizeof(command) - 1);
             command[sizeof(command) - 1] = '\0';
@@ -430,10 +431,9 @@ static void terminal_event(mw_app *app, GR_EVENT *event)
                 }
             }
             terminal.history_pos = terminal.history_count;
-            terminal_print(&terminal, mw_fs_cwd());
-            terminal_print(&terminal, "$ ");
-            terminal_print(&terminal, command);
-            terminal_print(&terminal, "\n");
+            (void)snprintf(echo_line, sizeof(echo_line), "%s$ %s\n",
+                           mw_fs_cwd(), command);
+            terminal_print(&terminal, echo_line);
             terminal.input[0] = '\0';
             terminal.input_length = 0;
             terminal_execute(&terminal, command);
@@ -480,7 +480,7 @@ static void terminal_open(mw_app *app)
         return;
     terminal.app = app;
     if (terminal.line_count == 0) {
-        terminal_push_line(&terminal, "ReUnix Konsole  (Research Unix V7 IA-32)");
+        terminal_push_line(&terminal, "ReUnix UTerminal  (Research Unix V7 IA-32)");
         terminal_push_line(&terminal, "Type 'help' for built-in V7/V10 shell commands.");
     }
     GrSetFocus(app->wid);
@@ -498,7 +498,7 @@ void mw_terminal_register(void)
     memset(&terminal_app, 0, sizeof(terminal_app));
     memset(&terminal, 0, sizeof(terminal));
     terminal_app.id = "terminal";
-    terminal_app.title = "Terminal";
+    terminal_app.title = "UTerminal";
     terminal_app.subtitle = "In-process V7 shell";
     terminal_app.data = &terminal;
     terminal_app.open_window = terminal_open;

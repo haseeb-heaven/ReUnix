@@ -1,6 +1,6 @@
 /* ReUnix project code; not part of original Research Unix V7.
  *
- * KDE Dolphin-inspired File Manager: browses directories with V7 syscalls
+ * UFiles: UDE File Manager.  Browses directories with V7 syscalls
  * and opens files in the in-process Editor or Archive Manager.
  */
 
@@ -231,7 +231,7 @@ void mw_fileman_register(void)
     memset(&files_app, 0, sizeof(files_app));
     memset(&files, 0, sizeof(files));
     files_app.id = "files";
-    files_app.title = "Files";
+    files_app.title = "UFiles";
     files_app.subtitle = "Browse V7 filesystem";
     files_app.data = &files;
     files_app.open_window = files_open;

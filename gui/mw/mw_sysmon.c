@@ -1,6 +1,6 @@
 /* ReUnix project code; not part of original Research Unix V7.
  *
- * KDE System Monitor-inspired window: live kernel memory stats from
+ * UMonitor: UDE System Monitor with live kernel memory stats from
  * /dev/fb0, RTC time, session PID/UID, and running UDE application list
  * with interactive Focus and Close actions.
  */
@@ -140,7 +140,7 @@ void mw_sysmon_register(void)
 {
     memset(&sysmon_app, 0, sizeof(sysmon_app));
     sysmon_app.id = "sysmon";
-    sysmon_app.title = "SysMon";
+    sysmon_app.title = "UMonitor";
     sysmon_app.subtitle = "Memory and open apps";
     sysmon_app.open_window = sysmon_open;
     sysmon_app.event = sysmon_event;

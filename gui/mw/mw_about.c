@@ -55,7 +55,7 @@ void mw_about_register(void)
 {
     memset(&about_app, 0, sizeof(about_app));
     about_app.id = "about";
-    about_app.title = "About";
+    about_app.title = "UAbout";
     about_app.subtitle = "System & attribution";
     about_app.open_window = about_open;
     about_app.event = about_event;

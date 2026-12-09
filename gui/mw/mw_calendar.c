@@ -1,6 +1,6 @@
 /* ReUnix project code; not part of original Research Unix V7.
  *
- * KDE Calendar-inspired interactive month calendar using pure-C11
+ * UCalendar: UDE interactive month calendar using pure-C11
  * Gregorian math (mw_calutil.c) and V7 RTC time (mw_local_time).
  */
 
@@ -179,7 +179,7 @@ void mw_calendar_register(void)
     memset(&calendar, 0, sizeof(calendar));
     calendar.app = &calendar_app;
     calendar_app.id = "calendar";
-    calendar_app.title = "Calendar";
+    calendar_app.title = "UCalendar";
     calendar_app.subtitle = "Monthly date planner";
     calendar_app.open_window = calendar_open;
     calendar_app.event = calendar_event;

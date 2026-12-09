@@ -1,8 +1,7 @@
 /* ReUnix project code; not part of original Research Unix V7.
  *
- * KDE Plasma-inspired UDE desktop shell: Breeze-Dark gradient wallpaper,
- * desktop icons, live clock/system widgets, bottom taskbar panel, quick-launch
- * dock, and Kickoff-style application launcher menu.
+ * UDE desktop shell: gradient wallpaper, desktop icons, live clock/system
+ * widgets, bottom taskbar panel, quick-launch dock, and U Launcher menu.
  */
 
 #include <nano-X.h>
@@ -18,18 +17,18 @@
 #include "mw/mw_v7host.h"
 
 #define PANEL_Y (MW_SCREEN_HEIGHT - MW_PANEL_HEIGHT)
-#define MENU_BUTTON_WIDTH 92
+#define MENU_BUTTON_WIDTH 104
 #define QUICK_BUTTON_WIDTH 30
 #define QUICK_MAX 8
 #define MENU_WIDTH 276
 #define MENU_HEADER_HEIGHT 32
 #define MENU_ITEM_HEIGHT 36
 #define MENU_PADDING 6
-#define ICON_WIDTH 76
+#define ICON_WIDTH 96
 #define ICON_HEIGHT 72
 #define ICON_TOP 28
-#define ICON_LEFT 24
-#define ICON_COL_STEP 92
+#define ICON_LEFT 20
+#define ICON_COL_STEP 106
 #define ICON_ROW_STEP 88
 #define WIDGET_X 952
 #define WIDGET_W 304
@@ -163,14 +162,14 @@ static void draw_desktop_widgets(void)
     mw_draw_text(desktop_window, mw_gc, WIDGET_X + 16, 62, date_buf, MW_COLOR_PANEL_TEXT);
     mw_draw_text(desktop_window, mw_gc, WIDGET_X + 16, 86, "root@ReUnix  (IA-32 V7)",
                  MW_COLOR_ACCENT);
-    mw_draw_text(desktop_window, mw_gc, WIDGET_X + 16, 106, "UDE Desktop  •  Nano-X",
+    mw_draw_text(desktop_window, mw_gc, WIDGET_X + 16, 106, "UDE Desktop | Nano-X",
                  MW_COLOR_MUTED);
 
     /* System Status Widget. */
     mw_fill_rect(desktop_window, mw_gc, WIDGET_X, 146, WIDGET_W, 118, MW_COLOR_CARD);
     mw_frame_rect(desktop_window, mw_gc, WIDGET_X, 146, WIDGET_W, 118, MW_COLOR_CARD_BORDER);
     mw_fill_rect(desktop_window, mw_gc, WIDGET_X, 146, 4, 118, MW_COLOR_SUCCESS);
-    mw_draw_text(desktop_window, mw_gc, WIDGET_X + 16, 158, "System Monitor",
+    mw_draw_text(desktop_window, mw_gc, WIDGET_X + 16, 158, "UMonitor",
                  MW_COLOR_PANEL_TEXT);
     (void)snprintf(mem_buf, sizeof(mem_buf), "Memory: %u / %u MiB (%d%%)",
                    used_mib, total_mib, mem_pct);
@@ -196,7 +195,7 @@ static void draw_wallpaper(void)
     mw_draw_gradient_v(desktop_window, mw_gc, 0, 0, MW_SCREEN_WIDTH, PANEL_Y,
                        MW_COLOR_DESKTOP_DEEP, MW_COLOR_DESKTOP, 24);
 
-    /* Subtle KDE Breeze-style geometric accents. */
+    /* Subtle UDE geometric wallpaper accents. */
     GrSetGCForeground(mw_gc, GR_RGB(28, 46, 72));
     GrFillEllipse(desktop_window, mw_gc, 760, 340, 260, 260);
     GrSetGCForeground(mw_gc, GR_RGB(34, 58, 92));
@@ -256,9 +255,9 @@ static void draw_panel(void)
     mw_fill_rect(panel_window, mw_gc, 0, 0, MW_SCREEN_WIDTH, MW_PANEL_HEIGHT, MW_COLOR_PANEL);
     mw_fill_rect(panel_window, mw_gc, 0, 0, MW_SCREEN_WIDTH, 2, MW_COLOR_ACCENT);
 
-    /* K-Menu Application Launcher button. */
+    /* U Launcher button. */
     mw_draw_button(panel_window, mw_gc, 6, 5, MENU_BUTTON_WIDTH, MW_PANEL_HEIGHT - 10,
-                   "ReUnix", menu_visible, menu_visible);
+                   "U Launcher", menu_visible, menu_visible);
     x = 6 + MENU_BUTTON_WIDTH + 8;
 
     /* Quick-launch pinned icons. */
@@ -324,7 +323,7 @@ static void draw_menu(void)
 
     mw_fill_rect(menu_window, mw_gc, 0, 0, MENU_WIDTH, height, MW_COLOR_MENU);
     mw_fill_rect(menu_window, mw_gc, 0, 0, MENU_WIDTH, MENU_HEADER_HEIGHT, MW_COLOR_PANEL);
-    mw_draw_text(menu_window, mw_gc, 12, 8, "ReUnix Applications", MW_COLOR_ACCENT);
+    mw_draw_text(menu_window, mw_gc, 12, 8, "U Launcher - Applications", MW_COLOR_ACCENT);
     mw_frame_rect(menu_window, mw_gc, 0, 0, MENU_WIDTH, height, MW_COLOR_ACCENT);
 
     for (index = 0; index < mw_app_count(); index++) {

@@ -1,6 +1,6 @@
 /* ReUnix project code; not part of original Research Unix V7.
  *
- * KDE Ark-inspired Archive Manager: inspect, create and extract POSIX/V7
+ * UArchive: UDE Archive Manager.  Inspect, create and extract POSIX/V7
  * .tar archives in-process using V7 system calls and mw_tar.c (no exec).
  */
 
@@ -282,7 +282,7 @@ void mw_archive_register(void)
     memset(&archive, 0, sizeof(archive));
     archive.app = &archive_app;
     archive_app.id = "archive";
-    archive_app.title = "Archive";
+    archive_app.title = "UArchive";
     archive_app.subtitle = "Create and extract .tar";
     archive_app.open_window = archive_open;
     archive_app.event = archive_event;

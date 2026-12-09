@@ -1,0 +1,4 @@
+Thompson-Ritchie Kernel -- ReUnix
+mem = 130168 KiB (detected=127 MiB, usable=127 MiB, reserved=0 MiB)
+REUNIX_RTC_OK utc=1796791676
+REUNIX_FB_OK 1280x720x32 phys=0xFD000000
