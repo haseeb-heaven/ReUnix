@@ -25,13 +25,14 @@ if [ -z "$AR_BIN" ]; then
     exit 1
 fi
 
-mkdir -p "$OBJ" "$SYSROOT/bin" "$SYSROOT/usr/include/sys" "$SYSROOT/usr/lib/pkgconfig"
+mkdir -p "$OBJ" "$SYSROOT/bin" "$SYSROOT/usr/include/sys" "$SYSROOT/usr/include/dbus" "$SYSROOT/usr/lib/pkgconfig"
 
 for hdr in ctype.h stdarg.h stdbool.h stddef.h stdint.h stdio.h stdlib.h string.h; do
     cp "$ROOT/os/user/include/$hdr" "$SYSROOT/usr/include/$hdr"
 done
 cp "$ROOT/os/user/sysroot/include/"*.h "$SYSROOT/usr/include/"
 cp "$ROOT/os/user/sysroot/include/sys/"*.h "$SYSROOT/usr/include/sys/"
+cp "$ROOT/os/user/sysroot/include/dbus/"*.h "$SYSROOT/usr/include/dbus/"
 cp "$ROOT/os/user/linker.ld" "$SYSROOT/usr/lib/linker.ld"
 
 BASE_CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra"
@@ -44,10 +45,23 @@ ${CC} ${BASE_CFLAGS} -I"$ROOT/os/user/include" -c "$ROOT/os/user/v7_dl.c" -o "$O
 ${CC} ${BASE_CFLAGS} -I"$ROOT/os/user/include" -c "$ROOT/os/user/v7_pthread.c" -o "$OBJ/v7_pthread.o"
 ${CC} ${SHIM_CFLAGS} -c "$ROOT/os/user/posix_shim.c" -o "$OBJ/posix_shim.o"
 
-rm -f "$SYSROOT/usr/lib/libc.a" "$SYSROOT/usr/lib/libdl.a" "$SYSROOT/usr/lib/libpthread.a"
+${CC} ${SHIM_CFLAGS} -c "$ROOT/os/user/libdbus_trueunix.c" -o "$OBJ/libdbus_trueunix.o"
+rm -f "$SYSROOT/usr/lib/libc.a" "$SYSROOT/usr/lib/libdl.a" "$SYSROOT/usr/lib/libpthread.a" "$SYSROOT/usr/lib/libdbus-1.a"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libc.a" "$OBJ/v7_syscalls.o" "$OBJ/v7_libc.o" "$OBJ/posix_shim.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libdl.a" "$OBJ/v7_dl.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libpthread.a" "$OBJ/v7_pthread.o"
+"$AR_BIN" rcs "$SYSROOT/usr/lib/libdbus-1.a" "$OBJ/libdbus_trueunix.o"
+cat > "$SYSROOT/usr/lib/pkgconfig/dbus-1.pc" <<PCEOF
+prefix=/usr
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: dbus-1
+Description: True Unix offline D-Bus client (ReUnix adapter over dbus-daemon framing)
+Version: 1.0.0-reunix
+Libs: -L\${libdir} -ldbus-1
+Cflags: -I\${includedir}
+PCEOF
 
 cat > "$SYSROOT/bin/i386-trueunix-cc" <<EOF
 #!/bin/sh
@@ -112,7 +126,7 @@ done
 
 \${LD_BIN} -m elf_i386 -T "\${SYSROOT}/usr/lib/linker.ld" -o "\$OUT_FILE" \\
     "\${SYSROOT}/usr/lib/crt0.o" \${OBJS} \\
-    "\${SYSROOT}/usr/lib/libc.a" "\${SYSROOT}/usr/lib/libdl.a" "\${SYSROOT}/usr/lib/libpthread.a"
+    "\${SYSROOT}/usr/lib/libdbus-1.a" "\${SYSROOT}/usr/lib/libc.a" "\${SYSROOT}/usr/lib/libdl.a" "\${SYSROOT}/usr/lib/libpthread.a"
 EOF
 chmod +x "$SYSROOT/bin/i386-trueunix-cc"
 

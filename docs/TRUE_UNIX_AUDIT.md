@@ -116,3 +116,13 @@ into a single misleading number.
 | 10. Offline Local D-Bus Daemon (`dbus-daemon` over `AF_UNIX`) | N/A (ReUnix) | 70% | 70% | 70% | 70% |
 | 11. X11 Server, Upstream `libdbus`, GLib, GTK 3 | 0% | 0% | 0% | 0% | 0% |
 | 12. Official Upstream MATE Desktop (18 repos) | 100% (pinned) | 15% (fetch + branding) | 0% | 0% | 0% |
+
+## libdbus-1 sysroot adapter
+
+`os/user/libdbus_trueunix.c` provides a libdbus-1 API subset (`dbus_bus_get`,
+`dbus_bus_request_name`, `dbus_bus_name_has_owner`, message send/reply, basic
+string/uint32 args) built as `build-x86/sysroot/usr/lib/libdbus-1.a` with
+`dbus-1.pc`. It speaks the offline `/usr/bin/dbus-daemon` fixed-struct framing
+(`v7_dbus.h`), **not** the real D-Bus wire protocol, so upstream GLib/GDBus
+cannot talk to it yet. Evidence: `tests/kernel/run-qemu-libdbus-test.sh`
+(PASS kernel-libdbus). A real wire-protocol daemon/library remains required.
