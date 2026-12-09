@@ -76,4 +76,10 @@ ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/dbus-daemon" ${RUNTIME_O
 
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_dbustest.c" -o "$OBJ/cmd_dbustest.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/dbustest" ${RUNTIME_OBJS} "$OBJ/cmd_dbustest.o"
-ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest" "$OUT/threadtest" "$OUT/dbus-daemon" "$OUT/dbustest"
+
+${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_upkg.c" -o "$OBJ/cmd_upkg.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/upkg" ${RUNTIME_OBJS} "$OBJ/cmd_upkg.o"
+
+${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_usvc.c" -o "$OBJ/cmd_usvc.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/usvc" ${RUNTIME_OBJS} "$OBJ/cmd_usvc.o"
+ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest" "$OUT/threadtest" "$OUT/dbus-daemon" "$OUT/dbustest" "$OUT/upkg" "$OUT/usvc"
