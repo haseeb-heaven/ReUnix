@@ -1,13 +1,14 @@
 #!/bin/sh
 # ReUnix project code; not part of original Research Unix V7.
-# Assemble the complete bootable IA-32 ReUnix V7/x86 disk image -> build-x86/reunix-0.0.3-x86.img.
+# Assemble the complete bootable IA-32 ReUnix V7/x86 disk image -> build-x86/reunix-<version>-x86.img.
 
 set -eu
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+VERSION_NUM="$(sed -n '1s/-[^-]*$//p' "${ROOT_DIR}/VERSION" | tr -d '[:space:]')"
 OUT_DIR="${ROOT_DIR}/build-x86"
 BASE_IMG="${ROOT_DIR}/reunix-materials/extracted/v7x86-vm/v7x86-0.8a-vm/hd0.img"
-OUT_IMG="${OUT_DIR}/reunix-0.0.3-x86.img"
+OUT_IMG="${OUT_DIR}/reunix-${VERSION_NUM}-x86.img"
 V7FS_TOOL="${ROOT_DIR}/build/v7fs_tool"
 
 if [ ! -f "${BASE_IMG}" ]; then
@@ -53,8 +54,8 @@ MOTD_TMP="${OUT_DIR}/motd.tmp"
 PROFILE_TMP="${OUT_DIR}/profile.tmp"
 RC_TMP="${OUT_DIR}/rc.tmp"
 
-cat > "${MOTD_TMP}" << 'EOF'
-ReUnix 0.0.3 (Research Unix / IA-32)
+cat > "${MOTD_TMP}" << EOF
+ReUnix ${VERSION_NUM} (Research Unix / IA-32)
 Historical AT&T Bell Labs Unix foundation by Dennis M. Ritchie and Ken Thompson.
 Microwindows Desktop Environment & IA-32 drivers by the ReUnix project.
 EOF

@@ -22,15 +22,20 @@ VENDOR_TEST_SOURCES := \
 
 VENDOR_TEST_OBJECTS := $(VENDOR_TEST_SOURCES:%.c=$(BUILD_DIR)/%.o)
 
-.PHONY: all test clean x86-image run-x86
+REUNIX_VERSION := $(shell sed -n '1s/-[^-]*$$//p' VERSION)
+
+.PHONY: all test clean x86-image x86-iso run-x86
 
 all: $(BUILD_DIR)/vendor-tests $(BUILD_DIR)/reunix-info
 
 x86-image:
 	./tools/build-reunix-image.sh
 
+x86-iso: x86-image
+	./tools/build-reunix-iso.sh
+
 run-x86: x86-image
-	qemu-system-i386 -M pc -m 128M -rtc base=utc -drive file=build-x86/reunix-0.0.3-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -full-screen -serial stdio
+	qemu-system-i386 -M pc -m 128M -rtc base=utc -drive file=build-x86/reunix-$(REUNIX_VERSION)-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -full-screen -serial stdio
 
 $(BUILD_DIR)/vendor-tests: $(VENDOR_TEST_OBJECTS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
