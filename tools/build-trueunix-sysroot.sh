@@ -1,0 +1,129 @@
+#!/bin/sh
+# ReUnix project code; not part of original Research Unix V7.
+# Build the IA-32 True Unix POSIX/SVR4 cross-compilation sysroot.
+
+set -eu
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+OUT="$ROOT/build-x86"
+OBJ="$OUT/sysroot-obj"
+SYSROOT="$OUT/sysroot"
+CC="${CC:-clang}"
+LD="${LD:-ld.lld}"
+
+AR_BIN="${AR:-}"
+if [ -z "$AR_BIN" ]; then
+    for cand in llvm-ar /opt/homebrew/opt/llvm/bin/llvm-ar ar; do
+        if command -v "$cand" >/dev/null 2>&1; then
+            AR_BIN="$cand"
+            break
+        fi
+    done
+fi
+if [ -z "$AR_BIN" ]; then
+    echo "Missing ar / llvm-ar" >&2
+    exit 1
+fi
+
+mkdir -p "$OBJ" "$SYSROOT/bin" "$SYSROOT/usr/include/sys" "$SYSROOT/usr/lib/pkgconfig"
+
+for hdr in ctype.h stdarg.h stdbool.h stddef.h stdint.h stdio.h stdlib.h string.h; do
+    cp "$ROOT/os/user/include/$hdr" "$SYSROOT/usr/include/$hdr"
+done
+cp "$ROOT/os/user/sysroot/include/"*.h "$SYSROOT/usr/include/"
+cp "$ROOT/os/user/sysroot/include/sys/"*.h "$SYSROOT/usr/include/sys/"
+cp "$ROOT/os/user/linker.ld" "$SYSROOT/usr/lib/linker.ld"
+
+BASE_CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra"
+SHIM_CFLAGS="$BASE_CFLAGS -I$SYSROOT/usr/include -I$ROOT/os/user/include"
+
+${CC} -target i386-unknown-none-elf -m32 -c "$ROOT/os/user/v7_crt0.S" -o "$SYSROOT/usr/lib/crt0.o"
+${CC} -target i386-unknown-none-elf -m32 -c "$ROOT/os/user/v7_syscalls.S" -o "$OBJ/v7_syscalls.o"
+${CC} ${BASE_CFLAGS} -I"$ROOT/os/user/include" -c "$ROOT/os/user/v7_libc.c" -o "$OBJ/v7_libc.o"
+${CC} ${BASE_CFLAGS} -I"$ROOT/os/user/include" -c "$ROOT/os/user/v7_dl.c" -o "$OBJ/v7_dl.o"
+${CC} ${BASE_CFLAGS} -I"$ROOT/os/user/include" -c "$ROOT/os/user/v7_pthread.c" -o "$OBJ/v7_pthread.o"
+${CC} ${SHIM_CFLAGS} -c "$ROOT/os/user/posix_shim.c" -o "$OBJ/posix_shim.o"
+
+rm -f "$SYSROOT/usr/lib/libc.a" "$SYSROOT/usr/lib/libdl.a" "$SYSROOT/usr/lib/libpthread.a"
+"$AR_BIN" rcs "$SYSROOT/usr/lib/libc.a" "$OBJ/v7_syscalls.o" "$OBJ/v7_libc.o" "$OBJ/posix_shim.o"
+"$AR_BIN" rcs "$SYSROOT/usr/lib/libdl.a" "$OBJ/v7_dl.o"
+"$AR_BIN" rcs "$SYSROOT/usr/lib/libpthread.a" "$OBJ/v7_pthread.o"
+
+cat > "$SYSROOT/bin/i386-trueunix-cc" <<EOF
+#!/bin/sh
+set -eu
+
+SYSROOT="$SYSROOT"
+CC_BIN="${CC}"
+LD_BIN="${LD}"
+CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -I\${SYSROOT}/usr/include"
+
+COMPILE_ONLY=0
+OUT_FILE="a.out"
+SRCS=""
+OBJS=""
+EXTRA_CFLAGS=""
+
+while [ \$# -gt 0 ]; do
+    case "\$1" in
+        -c)
+            COMPILE_ONLY=1
+            shift
+            ;;
+        -o)
+            OUT_FILE="\$2"
+            shift 2
+            ;;
+        -I*|-D*|-W*|-O*|-g*|-std=*)
+            EXTRA_CFLAGS="\$EXTRA_CFLAGS \$1"
+            shift
+            ;;
+        -l*|-L*)
+            shift
+            ;;
+        *.c|*.S|*.s)
+            SRCS="\$SRCS \$1"
+            shift
+            ;;
+        *.o|*.a)
+            OBJS="\$OBJS \$1"
+            shift
+            ;;
+        *)
+            EXTRA_CFLAGS="\$EXTRA_CFLAGS \$1"
+            shift
+            ;;
+    esac
+done
+
+if [ "\$COMPILE_ONLY" -eq 1 ]; then
+    exec \${CC_BIN} \${CFLAGS} \${EXTRA_CFLAGS} -c \${SRCS} -o "\$OUT_FILE"
+fi
+
+TMP_DIR=\$(mktemp -d)
+trap 'rm -rf "\$TMP_DIR"' EXIT
+IDX=0
+for src in \$SRCS; do
+    IDX=\$((IDX + 1))
+    obj="\$TMP_DIR/obj_\${IDX}.o"
+    \${CC_BIN} \${CFLAGS} \${EXTRA_CFLAGS} -c "\$src" -o "\$obj"
+    OBJS="\$OBJS \$obj"
+done
+
+\${LD_BIN} -m elf_i386 -T "\${SYSROOT}/usr/lib/linker.ld" -o "\$OUT_FILE" \\
+    "\${SYSROOT}/usr/lib/crt0.o" \${OBJS} \\
+    "\${SYSROOT}/usr/lib/libc.a" "\${SYSROOT}/usr/lib/libdl.a" "\${SYSROOT}/usr/lib/libpthread.a"
+EOF
+chmod +x "$SYSROOT/bin/i386-trueunix-cc"
+
+cat > "$SYSROOT/bin/i386-trueunix-pkg-config" <<EOF
+#!/bin/sh
+set -eu
+export PKG_CONFIG_SYSROOT_DIR="$SYSROOT"
+export PKG_CONFIG_LIBDIR="$SYSROOT/usr/lib/pkgconfig"
+export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig"
+exec pkg-config "\$@"
+EOF
+chmod +x "$SYSROOT/bin/i386-trueunix-pkg-config"
+
+echo "Built True Unix IA-32 sysroot: $SYSROOT"

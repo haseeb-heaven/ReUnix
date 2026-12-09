@@ -58,6 +58,7 @@ into a single misleading number.
 | ELF32 `ET_EXEC` static loading | Implemented | `PASS kernel-elf32-exec` in QEMU |
 | ELF32 `ET_DYN` shared-object loader (`dlopen`/`dlsym`/`dlclose`) | Implemented | `PASS kernel-elf-dlopen` (`/usr/lib/libutest.so`) |
 | ELF32 `PT_INTERP` automatic runtime (`ld.so.1`) | Implemented | `PASS kernel-pt-interp` in QEMU (`/usr/bin/dyntest` -> `/usr/lib/ld.so.1` -> `/usr/lib/libutest.so`) |
+| IA-32 POSIX/SVR4 Cross-Compilation Sysroot (`i386-trueunix-cc`, `libc.a`, `libdl.a`, `libpthread.a`) | Implemented | `PASS kernel-sysroot-posix` in QEMU (`cmd_posixtest.c`) |
 | IA-32 `mmap` / `munmap` / `mprotect` + `fork` isolation | Implemented | `PASS kernel-mmap` in QEMU |
 | `AF_UNIX` `SOCK_STREAM` & `SOCK_DGRAM` + `SO_PEERCRED` | Implemented | `PASS kernel-af-unix` in QEMU |
 | `poll()` multiplexing on sockets/pipes/fds | Implemented | `PASS kernel-poll` in QEMU |
@@ -73,7 +74,7 @@ into a single misleading number.
 
 - **Imported & pinned upstream MATE (18/18 repos in `reunix-materials/third_party/mate/`):** Verified offline by `./tools/fetch-mate-upstream.sh --verify` against `vendor/mate/UPSTREAM_MANIFEST.md`.
 - **Imported AT&T USL SVR4.2 reference:** `reunix-materials/third_party/usl-svr42` (`fe51183e3855ff974c1d0ecd38b8e9e00896ca36`).
-- **Missing upstream dependency tarballs/trees in sysroot:** `X.Org`, `libX11`, `dbus`, `glib`, `cairo`, `pango`, `harfbuzz`, `freetype`, `fontconfig`, `gdk-pixbuf`, `gtk+3`, `dconf`, and POSIX `libc`/`libpthread`/`ld.so.1`.
+- **Missing upstream dependency tarballs/trees in sysroot:** `X.Org`, `libX11`, `dbus`, `glib`, `cairo`, `pango`, `harfbuzz`, `freetype`, `fontconfig`, `gdk-pixbuf`, `gtk+3`, `dconf` (IA-32 POSIX/SVR4 base sysroot `i386-trueunix-cc` + `libc.a`/`libdl.a`/`libpthread.a` is now built and verified).
 
 ## 8. Build and Runtime Test Report
 
