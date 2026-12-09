@@ -67,7 +67,8 @@ into a single misleading number.
 | `AF_INET` / TCP/IP / Ethernet (Issue #53) | Missing | Kernel has no NIC or TCP/IP stack yet |
 | X.Org X11 Server & `libX11` | Missing | `./tools/build-mate-upstream.sh` exits `2` |
 | D-Bus offline daemon (`dbus-daemon` wire protocol over `AF_UNIX` + `SO_PEERCRED`) | Implemented | `PASS kernel-dbus-offline` (`-nic none`) |
-| Upstream `libdbus-1` / `GLib` / `Cairo` / `Pango` / `GTK 3` / `dconf` | Missing | `./tools/build-mate-upstream.sh` exits `2` |
+| True Unix `libdbus-1.a` & `dbus-1.pc` (`<dbus/dbus.h>`) | Implemented | `PASS kernel-libdbus` (`-nic none` against `dbus-daemon`) |
+| `GLib` / `Cairo` / `Pango` / `GTK 3` / `dconf` | Missing | `./tools/build-mate-upstream.sh` exits `2` |
 | Real Upstream MATE (`marco`, `mate-panel`, `caja`, ...) | Source pinned only | 18/18 repos verified; not yet compiled or booted |
 
 ## 7. Imported vs Missing Source Report

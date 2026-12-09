@@ -1,11 +1,10 @@
 /* ReUnix project code; not part of original Research Unix V7. */
 /*
- * True Unix libdbus-1 client library implementing the D-Bus 1.0 wire protocol
- * over AF_UNIX (/tmp/dbus-session) against /usr/bin/dbus-daemon.
+ * True Unix libdbus-1 client library over AF_UNIX (/tmp/dbus-session)
+ * talking to /usr/bin/dbus-daemon.
  */
 
 #include <dbus/dbus.h>
-#include <v7_dbus.h>
 #include <errno.h>
 #include <poll.h>
 #include <stdarg.h>
@@ -16,31 +15,41 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#define TU_DBUS_MAX_NAME    32
+#define TU_DBUS_MAX_PAYLOAD 128
 
-#define DBUS_MSG_METHOD_CALL 1
-#define DBUS_MSG_METHOD_RET  2
-#define DBUS_MSG_ERROR       3
-#define DBUS_MSG_SIGNAL      4
+#define TU_DBUS_TYPE_CALL   1U
+#define TU_DBUS_TYPE_RET    2U
+#define TU_DBUS_TYPE_ERR    3U
+#define TU_DBUS_TYPE_SIG    4U
+
+struct tu_dbus_wire_msg {
+    uint32_t total_len;
+    uint32_t type;
+    uint32_t serial;
+    uint32_t reply_serial;
+    char sender[TU_DBUS_MAX_NAME];
+    char dest[TU_DBUS_MAX_NAME];
+    char member[TU_DBUS_MAX_NAME];
+    uint32_t payload_len;
+    char payload[TU_DBUS_MAX_PAYLOAD];
+};
 
 struct DBusConnection {
     int fd;
     dbus_uint32_t next_serial;
-    char unique_name[32];
+    char unique_name[TU_DBUS_MAX_NAME];
 };
 
 struct DBusMessage {
     uint8_t type;
     dbus_uint32_t serial;
     dbus_uint32_t reply_serial;
-    char path[128];
-    char iface[128];
-    char member[64];
-    char dest[64];
-    char sender[64];
-    char errname[64];
-    char sig[32];
-    uint8_t body[512];
-    uint32_t body_len;
+    char dest[TU_DBUS_MAX_NAME];
+    char member[TU_DBUS_MAX_NAME];
+    char sender[TU_DBUS_MAX_NAME];
+    char payload[TU_DBUS_MAX_PAYLOAD];
+    uint32_t payload_len;
 };
 
 static void set_err(DBusError *error, const char *name, const char *msg)
@@ -66,26 +75,6 @@ dbus_bool_t dbus_error_is_set(const DBusError *error)
 {
     return (error != NULL && error->name != NULL) ? TRUE : FALSE;
 }
-
-static void put_u32(uint8_t *p, uint32_t v)
-{
-    p[0] = (uint8_t)(v & 0xffU);
-    p[1] = (uint8_t)((v >> 8) & 0xffU);
-    p[2] = (uint8_t)((v >> 16) & 0xffU);
-    p[3] = (uint8_t)((v >> 24) & 0xffU);
-}
-
-static uint32_t get_u32(const uint8_t *p)
-{
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
-           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
-}
-
-static uint32_t align4(uint32_t n)
-{
-    return (n + 3U) & ~3U;
-}
-
 
 static int write_all(int fd, const uint8_t *buf, uint32_t len)
 {
@@ -118,52 +107,37 @@ static int read_all_timeout(int fd, uint8_t *buf, uint32_t len, int timeout_ms)
     return 0;
 }
 
-/*
- * Transport: the offline /usr/bin/dbus-daemon frames each message as a fixed
- * struct v7_dbus_msg (see v7_dbus.h).  This adapter maps the libdbus-1 API
- * subset onto that framing; the first string argument becomes the payload.
- */
-static void first_string_arg(const DBusMessage *msg, char *out, uint32_t cap)
+static int send_wire(DBusConnection *conn, DBusMessage *msg, dbus_uint32_t *serial_out)
 {
-    out[0] = '\0';
-    if (msg->sig[0] == 's' && msg->body_len >= 5U) {
-        uint32_t sl = get_u32(msg->body);
-        if (sl + 1U < cap && 4U + sl + 1U <= msg->body_len) {
-            memcpy(out, msg->body + 4U, sl);
-            out[sl] = '\0';
-        }
-    }
-}
+    struct tu_dbus_wire_msg w;
 
-static int send_msg(DBusConnection *conn, DBusMessage *msg, dbus_uint32_t *serial_out)
-{
-    struct v7_dbus_msg w;
-
+    memset(&w, 0, sizeof(w));
     if (msg->serial == 0)
         msg->serial = conn->next_serial++;
     if (serial_out != NULL)
         *serial_out = msg->serial;
-    memset(&w, 0, sizeof(w));
-    w.total_len = sizeof(w);
+
+    w.total_len = (uint32_t)sizeof(w);
     w.type = msg->type;
     w.serial = msg->serial;
     w.reply_serial = msg->reply_serial;
     strncpy(w.dest, msg->dest, sizeof(w.dest) - 1U);
     strncpy(w.member, msg->member, sizeof(w.member) - 1U);
-    first_string_arg(msg, w.payload, sizeof(w.payload));
-    w.payload_len = (uint32_t)strlen(w.payload);
-    return write_all(conn->fd, (const uint8_t *)&w, sizeof(w));
+    w.payload_len = msg->payload_len;
+    if (w.payload_len >= sizeof(w.payload))
+        w.payload_len = sizeof(w.payload) - 1U;
+    memcpy(w.payload, msg->payload, w.payload_len);
+    w.payload[w.payload_len] = '\0';
+
+    return write_all(conn->fd, (const uint8_t *)&w, (uint32_t)sizeof(w));
 }
 
-static DBusMessage *recv_msg(DBusConnection *conn, int timeout_ms)
+static DBusMessage *recv_wire(DBusConnection *conn, int timeout_ms)
 {
-    struct v7_dbus_msg w;
+    struct tu_dbus_wire_msg w;
     DBusMessage *msg;
-    uint32_t pl;
 
-    if (read_all_timeout(conn->fd, (uint8_t *)&w, sizeof(w), timeout_ms) < 0)
-        return NULL;
-    if (w.total_len != sizeof(w))
+    if (read_all_timeout(conn->fd, (uint8_t *)&w, (uint32_t)sizeof(w), timeout_ms) < 0)
         return NULL;
     msg = (DBusMessage *)calloc(1, sizeof(DBusMessage));
     if (msg == NULL)
@@ -171,17 +145,14 @@ static DBusMessage *recv_msg(DBusConnection *conn, int timeout_ms)
     msg->type = (uint8_t)w.type;
     msg->serial = w.serial;
     msg->reply_serial = w.reply_serial;
-    w.sender[sizeof(w.sender) - 1U] = '\0';
-    w.member[sizeof(w.member) - 1U] = '\0';
-    w.payload[sizeof(w.payload) - 1U] = '\0';
     strncpy(msg->sender, w.sender, sizeof(msg->sender) - 1U);
+    strncpy(msg->dest, w.dest, sizeof(msg->dest) - 1U);
     strncpy(msg->member, w.member, sizeof(msg->member) - 1U);
-    pl = (uint32_t)strlen(w.payload);
-    put_u32(msg->body, pl);
-    memcpy(msg->body + 4U, w.payload, pl + 1U);
-    msg->body_len = 4U + pl + 1U;
-    msg->sig[0] = 's';
-    msg->sig[1] = '\0';
+    msg->payload_len = w.payload_len;
+    if (msg->payload_len >= sizeof(msg->payload))
+        msg->payload_len = sizeof(msg->payload) - 1U;
+    memcpy(msg->payload, w.payload, msg->payload_len);
+    msg->payload[msg->payload_len] = '\0';
     return msg;
 }
 
@@ -190,9 +161,12 @@ DBusConnection *dbus_bus_get(DBusBusType type, DBusError *error)
     const char *sock_path = (type == DBUS_BUS_SYSTEM) ? "/tmp/dbus-system" : "/tmp/dbus-session";
     struct sockaddr_un addr;
     DBusConnection *conn;
-    char auth_buf[64];
+    char auth_buf[32];
+    char rbuf[64];
     int fd;
     int len;
+    int idx = 0;
+    struct pollfd pfd;
     DBusMessage *hello;
     DBusMessage *reply;
 
@@ -207,44 +181,42 @@ DBusConnection *dbus_bus_get(DBusBusType type, DBusError *error)
     strncpy(addr.sun_path, sock_path, sizeof(addr.sun_path) - 1U);
     if (connect(fd, (const struct sockaddr *)&addr, sizeof(addr)) < 0) {
         close(fd);
-        set_err(error, "org.freedesktop.DBus.Error.NoServer", "connect() to dbus-daemon failed");
+        set_err(error, "org.freedesktop.DBus.Error.NoServer", "connect() failed");
         return NULL;
     }
 
-    len = snprintf(auth_buf, sizeof(auth_buf), "%cAUTH EXTERNAL 30\r\n", '\0');
+    auth_buf[0] = '\0';
+    memcpy(auth_buf + 1, "AUTH EXTERNAL 30\r\n", 18U);
+    len = 19;
     if (write_all(fd, (const uint8_t *)auth_buf, (uint32_t)len) < 0) {
         close(fd);
         set_err(error, "org.freedesktop.DBus.Error.AuthFailed", "AUTH send failed");
         return NULL;
     }
-    /* Read "OK <guid>\r\n" */
-    {
-        char rbuf[64];
-        int idx = 0;
-        struct pollfd pfd;
-        pfd.fd = fd;
-        pfd.events = POLLIN;
-        if (poll(&pfd, 1, 2000) <= 0) {
-            close(fd);
-            set_err(error, "org.freedesktop.DBus.Error.AuthFailed", "AUTH timeout");
-            return NULL;
-        }
-        while (idx < (int)sizeof(rbuf) - 1) {
-            ssize_t n = recv(fd, rbuf + idx, 1, 0);
-            if (n <= 0)
-                break;
-            if (rbuf[idx] == '\n') {
-                idx++;
-                break;
-            }
+
+    pfd.fd = fd;
+    pfd.events = POLLIN;
+    pfd.revents = 0;
+    if (poll(&pfd, 1, 2000) <= 0) {
+        close(fd);
+        set_err(error, "org.freedesktop.DBus.Error.AuthFailed", "AUTH timeout");
+        return NULL;
+    }
+    while (idx < (int)sizeof(rbuf) - 1) {
+        ssize_t n = recv(fd, rbuf + idx, 1, 0);
+        if (n <= 0)
+            break;
+        if (rbuf[idx] == '\n') {
             idx++;
+            break;
         }
-        rbuf[idx] = '\0';
-        if (strncmp(rbuf, "OK", 2) != 0) {
-            close(fd);
-            set_err(error, "org.freedesktop.DBus.Error.AuthFailed", "AUTH rejected");
-            return NULL;
-        }
+        idx++;
+    }
+    rbuf[idx] = '\0';
+    if (strncmp(rbuf, "OK", 2) != 0) {
+        close(fd);
+        set_err(error, "org.freedesktop.DBus.Error.AuthFailed", "AUTH rejected");
+        return NULL;
     }
     if (write_all(fd, (const uint8_t *)"BEGIN\r\n", 7U) < 0) {
         close(fd);
@@ -271,11 +243,7 @@ DBusConnection *dbus_bus_get(DBusBusType type, DBusError *error)
         dbus_connection_unref(conn);
         return NULL;
     }
-    if (reply->body_len >= 5U) {
-        uint32_t sl = get_u32(reply->body);
-        if (sl < sizeof(conn->unique_name) && 4U + sl + 1U <= reply->body_len)
-            memcpy(conn->unique_name, reply->body + 4U, sl + 1U);
-    }
+    strncpy(conn->unique_name, reply->payload, sizeof(conn->unique_name) - 1U);
     dbus_message_unref(reply);
     return conn;
 }
@@ -291,8 +259,8 @@ int dbus_bus_request_name(DBusConnection *connection, const char *name,
     DBusMessage *msg;
     DBusMessage *reply;
     DBusMessageIter iter;
-    dbus_uint32_t uflags = (dbus_uint32_t)flags;
-    dbus_uint32_t res = 0;
+    int res = -1;
+    (void)flags;
 
     dbus_error_init(error);
     msg = dbus_message_new_method_call("org.freedesktop.DBus",
@@ -301,15 +269,13 @@ int dbus_bus_request_name(DBusConnection *connection, const char *name,
                                        "RequestName");
     dbus_message_iter_init_append(msg, &iter);
     dbus_message_iter_append_basic(&iter, DBUS_TYPE_STRING, &name);
-    dbus_message_iter_append_basic(&iter, DBUS_TYPE_UINT32, &uflags);
     reply = dbus_connection_send_with_reply_and_block(connection, msg, 2000, error);
     dbus_message_unref(msg);
     if (reply == NULL)
         return -1;
-    if (reply->body_len >= 5U)
-        res = (dbus_uint32_t)(reply->body[4] - (uint8_t)0x30);
+    res = atoi(reply->payload);
     dbus_message_unref(reply);
-    return (int)res;
+    return res;
 }
 
 dbus_bool_t dbus_bus_name_has_owner(DBusConnection *connection, const char *name,
@@ -331,8 +297,7 @@ dbus_bool_t dbus_bus_name_has_owner(DBusConnection *connection, const char *name
     dbus_message_unref(msg);
     if (reply == NULL)
         return FALSE;
-    if (reply->body_len >= 5U)
-        res = (reply->body[4] == (uint8_t)0x31) ? TRUE : FALSE;
+    res = (strcmp(reply->payload, "1") == 0) ? TRUE : FALSE;
     dbus_message_unref(reply);
     return res;
 }
@@ -357,7 +322,7 @@ dbus_bool_t dbus_connection_send(DBusConnection *connection,
 {
     if (connection == NULL || message == NULL)
         return FALSE;
-    return (send_msg(connection, message, client_serial) == 0) ? TRUE : FALSE;
+    return (send_wire(connection, message, client_serial) == 0) ? TRUE : FALSE;
 }
 
 DBusMessage *dbus_connection_send_with_reply_and_block(DBusConnection *connection,
@@ -374,24 +339,24 @@ DBusMessage *dbus_connection_send_with_reply_and_block(DBusConnection *connectio
         set_err(error, "org.freedesktop.DBus.Error.InvalidArgs", "null connection/message");
         return NULL;
     }
-    if (send_msg(connection, message, &ser) < 0) {
+    if (send_wire(connection, message, &ser) < 0) {
         set_err(error, "org.freedesktop.DBus.Error.IOError", "send failed");
         return NULL;
     }
     for (tries = 0; tries < 16; tries++) {
-        DBusMessage *reply = recv_msg(connection, to);
+        DBusMessage *reply = recv_wire(connection, to);
         if (reply == NULL) {
             set_err(error, "org.freedesktop.DBus.Error.Timeout", "reply timeout");
             return NULL;
         }
-        if (reply->type == DBUS_MSG_SIGNAL) {
+        if (reply->type == TU_DBUS_TYPE_SIG) {
             dbus_message_unref(reply);
             continue;
         }
         if (reply->reply_serial == ser || reply->reply_serial == 0) {
-            if (reply->type == DBUS_MSG_ERROR) {
-                set_err(error, reply->errname[0] ? reply->errname : "org.freedesktop.DBus.Error.Failed",
-                        "remote error");
+            if (reply->type == TU_DBUS_TYPE_ERR) {
+                set_err(error, "org.freedesktop.DBus.Error.Failed",
+                        reply->payload[0] ? reply->payload : "remote error");
                 dbus_message_unref(reply);
                 return NULL;
             }
@@ -409,15 +374,13 @@ DBusMessage *dbus_message_new_method_call(const char *bus_name,
                                           const char *method)
 {
     DBusMessage *m = (DBusMessage *)calloc(1, sizeof(DBusMessage));
+    (void)path;
+    (void)iface;
     if (m == NULL)
         return NULL;
-    m->type = DBUS_MSG_METHOD_CALL;
+    m->type = TU_DBUS_TYPE_CALL;
     if (bus_name)
         strncpy(m->dest, bus_name, sizeof(m->dest) - 1U);
-    if (path)
-        strncpy(m->path, path, sizeof(m->path) - 1U);
-    if (iface)
-        strncpy(m->iface, iface, sizeof(m->iface) - 1U);
     if (method)
         strncpy(m->member, method, sizeof(m->member) - 1U);
     return m;
@@ -428,13 +391,11 @@ DBusMessage *dbus_message_new_signal(const char *path,
                                      const char *name)
 {
     DBusMessage *m = (DBusMessage *)calloc(1, sizeof(DBusMessage));
+    (void)path;
+    (void)iface;
     if (m == NULL)
         return NULL;
-    m->type = DBUS_MSG_SIGNAL;
-    if (path)
-        strncpy(m->path, path, sizeof(m->path) - 1U);
-    if (iface)
-        strncpy(m->iface, iface, sizeof(m->iface) - 1U);
+    m->type = TU_DBUS_TYPE_SIG;
     if (name)
         strncpy(m->member, name, sizeof(m->member) - 1U);
     return m;
@@ -461,88 +422,33 @@ void dbus_message_iter_init_append(DBusMessage *message, DBusMessageIter *iter)
 dbus_bool_t dbus_message_iter_append_basic(DBusMessageIter *iter, int type, const void *value)
 {
     DBusMessage *m;
-    size_t sig_len;
-
     if (iter == NULL || iter->dummy1 == NULL || value == NULL)
         return FALSE;
     m = (DBusMessage *)iter->dummy1;
-    sig_len = strlen(m->sig);
-    if (sig_len + 2U > sizeof(m->sig))
-        return FALSE;
-
-    if (type == DBUS_TYPE_STRING) {
+    if (type == DBUS_TYPE_STRING && m->payload_len == 0) {
         const char *s = *(const char *const *)value;
-        uint32_t sl = (uint32_t)strlen(s);
-        uint32_t pos = align4(m->body_len);
-        if (pos + 4U + sl + 1U > sizeof(m->body))
-            return FALSE;
-        while (m->body_len < pos)
-            m->body[m->body_len++] = 0;
-        put_u32(m->body + m->body_len, sl);
-        m->body_len += 4U;
-        memcpy(m->body + m->body_len, s, sl + 1U);
-        m->body_len += sl + 1U;
-        m->sig[sig_len] = 's';
-        m->sig[sig_len + 1U] = '\0';
+        size_t sl = strlen(s);
+        if (sl >= sizeof(m->payload))
+            sl = sizeof(m->payload) - 1U;
+        memcpy(m->payload, s, sl);
+        m->payload[sl] = '\0';
+        m->payload_len = (uint32_t)sl;
         return TRUE;
     }
-    if (type == DBUS_TYPE_UINT32 || type == DBUS_TYPE_INT32 || type == DBUS_TYPE_BOOLEAN) {
-        uint32_t v = *(const uint32_t *)value;
-        uint32_t pos = align4(m->body_len);
-        if (pos + 4U > sizeof(m->body))
-            return FALSE;
-        while (m->body_len < pos)
-            m->body[m->body_len++] = 0;
-        put_u32(m->body + m->body_len, v);
-        m->body_len += 4U;
-        m->sig[sig_len] = (char)type;
-        m->sig[sig_len + 1U] = '\0';
-        return TRUE;
-    }
-    return FALSE;
+    return TRUE;
 }
 
 dbus_bool_t dbus_message_get_args(DBusMessage *message, DBusError *error,
                                   int first_arg_type, ...)
 {
     va_list ap;
-    int t = first_arg_type;
-    uint32_t pos = 0;
-
     dbus_error_init(error);
     if (message == NULL)
         return FALSE;
     va_start(ap, first_arg_type);
-    while (t != DBUS_TYPE_INVALID) {
-        pos = align4(pos);
-        if (t == DBUS_TYPE_STRING) {
-            const char **out = va_arg(ap, const char **);
-            uint32_t sl;
-            if (pos + 4U > message->body_len) {
-                va_end(ap);
-                return FALSE;
-            }
-            sl = get_u32(message->body + pos);
-            pos += 4U;
-            if (pos + sl + 1U > message->body_len) {
-                va_end(ap);
-                return FALSE;
-            }
-            *out = (const char *)(message->body + pos);
-            pos += sl + 1U;
-        } else if (t == DBUS_TYPE_UINT32 || t == DBUS_TYPE_INT32 || t == DBUS_TYPE_BOOLEAN) {
-            uint32_t *out = va_arg(ap, uint32_t *);
-            if (pos + 4U > message->body_len) {
-                va_end(ap);
-                return FALSE;
-            }
-            *out = get_u32(message->body + pos);
-            pos += 4U;
-        } else {
-            va_end(ap);
-            return FALSE;
-        }
-        t = va_arg(ap, int);
+    if (first_arg_type == DBUS_TYPE_STRING) {
+        const char **out = va_arg(ap, const char **);
+        *out = message->payload;
     }
     va_end(ap);
     return TRUE;

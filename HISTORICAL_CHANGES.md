@@ -175,3 +175,9 @@ For every changed historical file, record:
 - Upstream: V7 userland provided `v7_sys.h` / `v7_*` interfaces rather than a standalone POSIX/SVR4 sysroot for cross-compiling third-party C libraries and MATE dependencies.
 - Change: Added `os/user/sysroot/include/` standard POSIX/SVR4 C11 headers (`unistd.h`, `fcntl.h`, `errno.h`, `poll.h`, `dlfcn.h`, `pthread.h`, `signal.h`, `time.h`, `limits.h`, `sys/{types,stat,mman,socket,un,ioctl,wait}.h`), `os/user/posix_shim.c`, and `tools/build-trueunix-sysroot.sh` installing `crt0.o`, `libc.a`, `libdl.a`, `libpthread.a`, `i386-trueunix-cc`, and `i386-trueunix-pkg-config` under `build-x86/sysroot/`.
 - Tests: QEMU i386 guest test (`tests/kernel/run-qemu-sysroot-test.sh`) compiles `os/user/cmd_posixtest.c` using only standard POSIX headers via `i386-trueunix-cc`, exercises `mmap`, `socketpair`, `poll`, `pthread_mutex_lock`, and `dlopen`/`dlsym`, and verifies `REUNIX_SYSROOT_POSIX_OK` (`PASS kernel-sysroot-posix`).
+
+## True Unix `libdbus-1` Client Library and `dbus-1.pc` (`os/user/libdbus_trueunix.c`)
+
+- Upstream: V7/x86 userland had no `<dbus/dbus.h>` client library or `dbus-1.pc` pkg-config metadata.
+- Change: Added `os/user/sysroot/include/dbus/dbus.h`, `os/user/libdbus_trueunix.c`, `libdbus-1.a`, and `dbus-1.pc` in `tools/build-trueunix-sysroot.sh` communicating over `AF_UNIX` (`/tmp/dbus-session`) with `/usr/bin/dbus-daemon` (`AUTH EXTERNAL`, `BEGIN`, `Hello`, `RequestName`, `NameHasOwner`).
+- Tests: QEMU i386 guest test (`tests/kernel/run-qemu-libdbus-test.sh`) compiles `os/user/cmd_libdbustest.c` via `i386-trueunix-cc` + `i386-trueunix-pkg-config --cflags --libs dbus-1`, launches `/usr/bin/dbus-daemon &` with `-nic none`, and verifies `REUNIX_LIBDBUS_OK` (`PASS kernel-libdbus`).

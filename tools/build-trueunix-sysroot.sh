@@ -76,6 +76,7 @@ COMPILE_ONLY=0
 OUT_FILE="a.out"
 SRCS=""
 OBJS=""
+LIBS=""
 EXTRA_CFLAGS=""
 
 while [ \$# -gt 0 ]; do
@@ -92,7 +93,14 @@ while [ \$# -gt 0 ]; do
             EXTRA_CFLAGS="\$EXTRA_CFLAGS \$1"
             shift
             ;;
-        -l*|-L*)
+        -l*)
+            LNAME="\${1#-l}"
+            if [ -f "\${SYSROOT}/usr/lib/lib\${LNAME}.a" ]; then
+                LIBS="\$LIBS \${SYSROOT}/usr/lib/lib\${LNAME}.a"
+            fi
+            shift
+            ;;
+        -L*)
             shift
             ;;
         *.c|*.S|*.s)
@@ -125,7 +133,7 @@ for src in \$SRCS; do
 done
 
 \${LD_BIN} -m elf_i386 -T "\${SYSROOT}/usr/lib/linker.ld" -o "\$OUT_FILE" \\
-    "\${SYSROOT}/usr/lib/crt0.o" \${OBJS} \\
+    "\${SYSROOT}/usr/lib/crt0.o" \${OBJS} \${LIBS} \\
     "\${SYSROOT}/usr/lib/libdbus-1.a" "\${SYSROOT}/usr/lib/libc.a" "\${SYSROOT}/usr/lib/libdl.a" "\${SYSROOT}/usr/lib/libpthread.a"
 EOF
 chmod +x "$SYSROOT/bin/i386-trueunix-cc"
