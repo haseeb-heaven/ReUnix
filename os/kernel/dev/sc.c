@@ -248,6 +248,8 @@ void scrint(void)
 	static int ctrl, shift, lock;
 	int st, sn, ch, x, i;
 
+	static int reunix_alt = 0;
+
 	for (i = 1024; i != 0 && (st = inb(KST)) & KOB; i--) {
 		if (st & 0x20) {
 			mouseintr(0);
@@ -281,6 +283,12 @@ void scrint(void)
 		case BRK | CTRL:
 			ctrl = 0;
 			break;
+		case 0x38:
+			reunix_alt = 1;
+			break;
+		case BRK | 0x38:
+			reunix_alt = 0;
+			break;
 		case LSHIFT:
 		case RSHIFT:
 			shift = 1;
@@ -310,7 +318,8 @@ void scrint(void)
 				}
 				ch = map[x][sn];
 				if (reunix_kbd_is_active()) {
-					int mods = (shift ? 1 : 0) | (ctrl ? 2 : 0);
+					int mods = (shift ? 1 : 0) | (ctrl ? 2 : 0) |
+					           (reunix_alt ? 4 : 0);
 					reunix_kbd_push(sn, ch == 0xff ? 0 : ch, 1, mods);
 				} else if (ch != 0xff) {
 					if (ch & 0x80) {
@@ -320,7 +329,8 @@ void scrint(void)
 					ttyinput(ch, &sc);
 				}
 			} else if (reunix_kbd_is_active() && (sn & BRK) && (sn & 0x7f) < 0x60) {
-				int mods = (shift ? 1 : 0) | (ctrl ? 2 : 0);
+				int mods = (shift ? 1 : 0) | (ctrl ? 2 : 0) |
+				           (reunix_alt ? 4 : 0);
 				reunix_kbd_push(sn & 0x7f, 0, 0, mods);
 			}
 		}

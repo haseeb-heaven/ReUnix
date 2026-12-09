@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "mw/mw_theme.h"
 #include "mw/mw_ui.h"
 
 #define ABOUT_WIDTH 380
@@ -15,20 +16,22 @@ static mw_app about_app;
 
 static void about_draw(mw_app *app)
 {
-    mw_fill_rect(app->wid, mw_gc, 0, 0, ABOUT_WIDTH, ABOUT_HEIGHT, MW_COLOR_PANEL);
-    mw_fill_rect(app->wid, mw_gc, 0, 0, ABOUT_WIDTH, 46, MW_COLOR_CARD);
-    mw_fill_rect(app->wid, mw_gc, 0, 45, ABOUT_WIDTH, 2, MW_COLOR_ACCENT);
-    mw_draw_text(app->wid, mw_gc, 16, 14, "ReUnix 0.0.4  (IA-32 UDE)", MW_COLOR_ACCENT);
-    mw_draw_text(app->wid, mw_gc, 16, 62, "Preserving Research Unix V7.", MW_COLOR_PANEL_TEXT);
+    const mw_theme_palette *th = mw_theme_current();
+
+    mw_fill_rect(app->wid, mw_gc, 0, 0, ABOUT_WIDTH, ABOUT_HEIGHT, th->panel);
+    mw_fill_rect(app->wid, mw_gc, 0, 0, ABOUT_WIDTH, 46, th->card);
+    mw_fill_rect(app->wid, mw_gc, 0, 45, ABOUT_WIDTH, 2, th->accent);
+    mw_draw_text(app->wid, mw_gc, 16, 14, "ReUnix 0.0.4  (IA-32 UDE)", th->accent);
+    mw_draw_text(app->wid, mw_gc, 16, 62, "Preserving Research Unix V7.", th->panel_text);
     mw_draw_text(app->wid, mw_gc, 16, 82, "Historical foundation by Dennis M. Ritchie",
-                 MW_COLOR_PANEL_TEXT);
-    mw_draw_text(app->wid, mw_gc, 16, 98, "and Ken Thompson.", MW_COLOR_PANEL_TEXT);
+                 th->panel_text);
+    mw_draw_text(app->wid, mw_gc, 16, 98, "and Ken Thompson.", th->panel_text);
     mw_draw_text(app->wid, mw_gc, 16, 128, "Desktop: UDE on Microwindows / Nano-X",
-                 MW_COLOR_MUTED);
+                 th->muted);
     mw_draw_text(app->wid, mw_gc, 16, 146, "Userland: V7 + V10 commands & libraries",
-                 MW_COLOR_MUTED);
+                 th->muted);
     mw_draw_text(app->wid, mw_gc, 16, 176, "UDE, drivers & new apps: ReUnix project.",
-                 MW_COLOR_ACCENT);
+                 th->accent);
     GrFlush();
 }
 
@@ -58,6 +61,7 @@ void mw_about_register(void)
     about_app.title = "UAbout";
     about_app.subtitle = "System & attribution";
     about_app.open_window = about_open;
+    about_app.draw = about_draw;
     about_app.event = about_event;
     mw_app_register(&about_app);
 }

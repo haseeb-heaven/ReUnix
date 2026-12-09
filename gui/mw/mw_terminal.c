@@ -17,11 +17,13 @@
 #include "mw/mw_calutil.h"
 #include "mw/mw_fs.h"
 #include "mw/mw_shellutil.h"
+#include "mw/mw_theme.h"
 #include "mw/mw_ui.h"
 #include "mw/mw_v7host.h"
 
 #define TERM_COLS 74
 #define TERM_ROWS 19
+#define TERM_SCROLLBACK_MAX 96
 #define TERM_WIDTH 620
 #define TERM_HEIGHT 380
 #define TERM_HEADER_H 26
@@ -30,8 +32,9 @@
 
 typedef struct terminal_state {
     mw_app *app;
-    char lines[TERM_ROWS][TERM_COLS + 1];
+    char lines[TERM_SCROLLBACK_MAX][TERM_COLS + 1];
     int line_count;
+    int scroll_offset;
     char input[TERM_COLS + 1];
     int input_length;
     char history[TERM_HISTORY_MAX][TERM_COLS + 1];
@@ -48,14 +51,15 @@ static void terminal_push_line(terminal_state *state, const char *text)
 
     if (length > TERM_COLS)
         length = TERM_COLS;
-    if (state->line_count == TERM_ROWS) {
+    if (state->line_count == TERM_SCROLLBACK_MAX) {
         memmove(state->lines[0], state->lines[1],
-                (size_t)(TERM_ROWS - 1) * sizeof(state->lines[0]));
+                (size_t)(TERM_SCROLLBACK_MAX - 1) * sizeof(state->lines[0]));
         state->line_count--;
     }
     memcpy(state->lines[state->line_count], text, (size_t)length);
     state->lines[state->line_count][length] = '\0';
     state->line_count++;
+    state->scroll_offset = 0;
 }
 
 static void terminal_print(terminal_state *state, const char *text)
@@ -88,16 +92,38 @@ static void terminal_draw(terminal_state *state)
     int px;
     int py;
 
-    mw_fill_rect(wid, mw_gc, 0, 0, TERM_WIDTH, TERM_HEIGHT, MW_COLOR_TERM_BG);
-    mw_fill_rect(wid, mw_gc, 0, 0, TERM_WIDTH, TERM_HEADER_H, MW_COLOR_PANEL);
-    mw_fill_rect(wid, mw_gc, 0, TERM_HEADER_H - 1, TERM_WIDTH, 1, MW_COLOR_ACCENT);
-    mw_draw_text(wid, mw_gc, 10, 5, "UTerminal  (in-process V7 built-ins, type 'help')",
-                 MW_COLOR_PANEL_TEXT);
+    const mw_theme_palette *th = mw_theme_current();
 
-    for (index = 0; index < state->line_count; index++) {
+    int max_scroll = state->line_count > TERM_ROWS ? state->line_count - TERM_ROWS : 0;
+    int start;
+    int shown;
+
+    if (state->scroll_offset < 0)
+        state->scroll_offset = 0;
+    if (state->scroll_offset > max_scroll)
+        state->scroll_offset = max_scroll;
+    start = (state->line_count > TERM_ROWS)
+                ? (state->line_count - TERM_ROWS - state->scroll_offset)
+                : 0;
+    shown = state->line_count - start;
+    if (shown > TERM_ROWS)
+        shown = TERM_ROWS;
+
+    mw_fill_rect(wid, mw_gc, 0, 0, TERM_WIDTH, TERM_HEIGHT, MW_COLOR_TERM_BG);
+    mw_fill_rect(wid, mw_gc, 0, 0, TERM_WIDTH, TERM_HEADER_H, th->panel);
+    mw_fill_rect(wid, mw_gc, 0, TERM_HEADER_H - 1, TERM_WIDTH, 1, th->accent);
+    mw_draw_text(wid, mw_gc, 10, 5, "UTerminal  (in-process V7 built-ins, type 'help')",
+                 th->panel_text);
+    if (state->scroll_offset > 0) {
+        char sbuf[24];
+        (void)snprintf(sbuf, sizeof(sbuf), "[-%d lines]", state->scroll_offset);
+        mw_draw_text_right(wid, mw_gc, TERM_WIDTH - 10, 5, sbuf, th->accent);
+    }
+
+    for (index = 0; index < shown; index++) {
         mw_draw_text_limited(wid, mw_gc, 10,
                              TERM_HEADER_H + 6 + index * TERM_LINE_HEIGHT,
-                             state->lines[index], TERM_COLS, MW_COLOR_TERM_FG);
+                             state->lines[start + index], TERM_COLS, MW_COLOR_TERM_FG);
     }
 
     (void)snprintf(prompt, sizeof(prompt), "%s$ ", mw_fs_cwd());
@@ -410,8 +436,30 @@ static void terminal_event(mw_app *app, GR_EVENT *event)
         terminal_draw(&terminal);
     } else if (event->type == GR_EVENT_TYPE_BUTTON_DOWN && event->button.wid == app->wid) {
         GrSetFocus(app->wid);
+        if ((event->button.changebuttons & GR_BUTTON_SCROLLUP) != 0) {
+            terminal.scroll_offset += 3;
+            terminal_draw(&terminal);
+        } else if ((event->button.changebuttons & GR_BUTTON_SCROLLDN) != 0) {
+            terminal.scroll_offset -= 3;
+            if (terminal.scroll_offset < 0)
+                terminal.scroll_offset = 0;
+            terminal_draw(&terminal);
+        }
     } else if (event->type == GR_EVENT_TYPE_KEY_DOWN && event->keystroke.wid == app->wid) {
         GR_KEY key = event->keystroke.ch;
+
+        if (key == MWKEY_PAGEUP) {
+            terminal.scroll_offset += 8;
+            terminal_draw(&terminal);
+            return;
+        } else if (key == MWKEY_PAGEDOWN) {
+            terminal.scroll_offset -= 8;
+            if (terminal.scroll_offset < 0)
+                terminal.scroll_offset = 0;
+            terminal_draw(&terminal);
+            return;
+        }
+        terminal.scroll_offset = 0;
 
         if (key == MWKEY_ENTER) {
             char command[TERM_COLS + 1];
@@ -493,6 +541,11 @@ static void terminal_close(mw_app *app)
     terminal.app = NULL;
 }
 
+static void terminal_draw_cb(mw_app *app)
+{
+    terminal_draw((terminal_state *)app->data);
+}
+
 void mw_terminal_register(void)
 {
     memset(&terminal_app, 0, sizeof(terminal_app));
@@ -502,6 +555,7 @@ void mw_terminal_register(void)
     terminal_app.subtitle = "In-process V7 shell";
     terminal_app.data = &terminal;
     terminal_app.open_window = terminal_open;
+    terminal_app.draw = terminal_draw_cb;
     terminal_app.event = terminal_event;
     terminal_app.close = terminal_close;
     mw_app_register(&terminal_app);

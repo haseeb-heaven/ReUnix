@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "mw/mw_calcutil.h"
+#include "mw/mw_theme.h"
 #include "mw/mw_ui.h"
 
 #define CALC_WIDTH 300
@@ -70,17 +71,18 @@ static void calc_press(calc_state *state, const char *key)
 
 static void calc_draw(calc_state *state)
 {
+    const mw_theme_palette *th = mw_theme_current();
     GR_WINDOW_ID wid = state->app->wid;
     int row;
     int col;
 
-    mw_fill_rect(wid, mw_gc, 0, 0, CALC_WIDTH, CALC_HEIGHT, MW_COLOR_PANEL);
+    mw_fill_rect(wid, mw_gc, 0, 0, CALC_WIDTH, CALC_HEIGHT, th->panel);
 
     /* Display box. */
     mw_fill_rect(wid, mw_gc, 14, 14, CALC_WIDTH - 28, 68, MW_COLOR_TERM_BG);
-    mw_frame_rect(wid, mw_gc, 14, 14, CALC_WIDTH - 28, 68, MW_COLOR_ACCENT);
+    mw_frame_rect(wid, mw_gc, 14, 14, CALC_WIDTH - 28, 68, th->accent);
     mw_draw_text_limited(wid, mw_gc, 24, 24,
-                         state->expr[0] ? state->expr : "0", 30, MW_COLOR_MUTED);
+                         state->expr[0] ? state->expr : "0", 30, th->muted);
     mw_draw_text_right(wid, mw_gc, CALC_WIDTH - 24, 50,
                        state->result[0] ? state->result : "0", MW_COLOR_TERM_FG);
 
@@ -96,6 +98,11 @@ static void calc_draw(calc_state *state)
         }
     }
     GrFlush();
+}
+
+static void calc_draw_cb(mw_app *app)
+{
+    calc_draw((calc_state *)app->data);
 }
 
 static void calc_event(mw_app *app, GR_EVENT *event)
@@ -159,6 +166,7 @@ void mw_calc_register(void)
     calc_app.title = "UCalculator";
     calc_app.subtitle = "Arithmetic evaluator";
     calc_app.open_window = calc_open;
+    calc_app.draw = calc_draw_cb;
     calc_app.event = calc_event;
     calc_app.data = &calc;
     mw_app_register(&calc_app);

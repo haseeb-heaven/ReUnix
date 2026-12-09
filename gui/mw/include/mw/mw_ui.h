@@ -7,6 +7,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "mw/mw_wm.h"
+
 #define MW_SCREEN_WIDTH 1280
 #define MW_SCREEN_HEIGHT 720
 #define MW_PANEL_HEIGHT 38
@@ -95,6 +97,8 @@ void mw_draw_button(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int width, int 
                     const char *label, bool active, bool accent);
 void mw_draw_icon_glyph(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int size,
                         const char *id);
+void mw_draw_reunix_logo(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int size);
+void mw_ui_redraw_all(void);
 
 /* App registry. */
 void mw_app_register(mw_app *app);
@@ -102,8 +106,15 @@ int mw_app_count(void);
 mw_app *mw_app_at(int index);
 mw_app *mw_app_find(const char *id);
 mw_app *mw_app_from_window(GR_WINDOW_ID wid);
+int mw_app_index_of(const mw_app *app);
+mw_wm_state *mw_wm(void);
 void mw_app_launch(const char *id);
 void mw_app_focus(mw_app *app);
+void mw_app_minimize(mw_app *app);
+void mw_app_restore(mw_app *app);
+void mw_app_toggle_maximize(mw_app *app);
+void mw_app_snap(mw_app *app, mw_wm_snap_zone zone);
+void mw_app_sync_all_wm(void);
 void mw_app_close(mw_app *app);
 
 /* Create a managed application window (decorated by NanoWM). */
@@ -112,9 +123,13 @@ bool mw_app_window(mw_app *app, GR_WM_PROPS props, int width, int height, GR_COL
 /* Desktop shell (panel, menu, icons, taskbar, widgets). */
 void mw_desktop_init(void);
 void mw_desktop_event(GR_EVENT *event);
+bool mw_desktop_handle_global_key(GR_EVENT *event);
 void mw_desktop_tick(void);
 void mw_desktop_raise_panel(void);
 void mw_desktop_panel_changed(void);
+void mw_desktop_redraw_all(void);
+void mw_desktop_set_wallpaper_path(const char *path);
+const char *mw_desktop_wallpaper_path(void);
 
 /* Applications. */
 void mw_terminal_register(void);
@@ -126,6 +141,7 @@ void mw_calc_register(void);
 void mw_sysmon_register(void);
 void mw_clock_register(void);
 void mw_about_register(void);
+void mw_settings_register(void);
 
 /* Entry points used by the file manager. */
 void mw_editor_open_path(const char *path);

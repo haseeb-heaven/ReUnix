@@ -8,6 +8,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "mw/mw_theme.h"
 #include "mw/mw_ui.h"
 
 #define CLOCK_WIDTH 260
@@ -23,6 +24,7 @@ static void clock_draw(mw_app *app)
     static const char *const months[] = {"January", "February", "March", "April", "May",
                                          "June", "July", "August", "September", "October",
                                          "November", "December"};
+    const mw_theme_palette *th = mw_theme_current();
     time_t now = (time_t)mw_local_time(NULL);
     struct tm *parts = localtime(&now);
     char clock[16];
@@ -35,13 +37,13 @@ static void clock_draw(mw_app *app)
     (void)snprintf(date, sizeof(date), "%s %d %s %d", weekdays[parts->tm_wday],
                    parts->tm_mday, months[parts->tm_mon], parts->tm_year + 1900);
 
-    mw_fill_rect(app->wid, mw_gc, 0, 0, CLOCK_WIDTH, CLOCK_HEIGHT, MW_COLOR_PANEL);
-    mw_fill_rect(app->wid, mw_gc, 0, 0, CLOCK_WIDTH, 32, MW_COLOR_CARD);
-    mw_fill_rect(app->wid, mw_gc, 0, 31, CLOCK_WIDTH, 1, MW_COLOR_ACCENT);
-    mw_draw_text(app->wid, mw_gc, 14, 8, "UClock", MW_COLOR_ACCENT);
-    mw_draw_text(app->wid, mw_gc, 14, 54, clock, GR_RGB(240, 246, 255));
-    mw_draw_text(app->wid, mw_gc, 14, 88, date, MW_COLOR_PANEL_TEXT);
-    mw_draw_text(app->wid, mw_gc, 14, 122, "Local time (/etc/reunix_tz)", MW_COLOR_MUTED);
+    mw_fill_rect(app->wid, mw_gc, 0, 0, CLOCK_WIDTH, CLOCK_HEIGHT, th->panel);
+    mw_fill_rect(app->wid, mw_gc, 0, 0, CLOCK_WIDTH, 32, th->card);
+    mw_fill_rect(app->wid, mw_gc, 0, 31, CLOCK_WIDTH, 1, th->accent);
+    mw_draw_text(app->wid, mw_gc, 14, 8, "UClock", th->accent);
+    mw_draw_text(app->wid, mw_gc, 14, 54, clock, th->panel_text);
+    mw_draw_text(app->wid, mw_gc, 14, 88, date, th->panel_text);
+    mw_draw_text(app->wid, mw_gc, 14, 122, "Local time (/etc/reunix_tz)", th->muted);
     GrFlush();
     clock_last_second = parts->tm_sec;
 }
@@ -81,6 +83,7 @@ void mw_clock_register(void)
     clock_app.title = "UClock";
     clock_app.subtitle = "RTC wall clock";
     clock_app.open_window = clock_open;
+    clock_app.draw = clock_draw;
     clock_app.event = clock_event;
     clock_app.tick = clock_tick;
     mw_app_register(&clock_app);

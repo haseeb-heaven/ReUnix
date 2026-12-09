@@ -88,3 +88,64 @@ int mw_mouse_dirty_rects(mw_mouse_state *state, mw_rect rects[2])
     state->has_prev = true;
     return count;
 }
+
+void mw_popup_clamp(int req_x, int req_y, int pop_w, int pop_h,
+                    int area_w, int area_h, int *out_x, int *out_y)
+{
+    int x = req_x;
+    int y = req_y;
+
+    if (x + pop_w > area_w)
+        x = area_w - pop_w;
+    if (y + pop_h > area_h)
+        y = area_h - pop_h;
+    if (x < 0)
+        x = 0;
+    if (y < 0)
+        y = 0;
+    if (out_x != NULL)
+        *out_x = x;
+    if (out_y != NULL)
+        *out_y = y;
+}
+
+void mw_click_reset(mw_click_tracker *tr)
+{
+    if (tr == NULL)
+        return;
+    tr->last_id = -1;
+    tr->last_x = 0;
+    tr->last_y = 0;
+    tr->last_time_ms = 0;
+    tr->has_last = false;
+}
+
+bool mw_click_is_double(mw_click_tracker *tr, int item_id, int x, int y, uint32_t now_ms)
+{
+    int dx;
+    int dy;
+    uint32_t dt;
+    bool is_dbl = false;
+
+    if (tr == NULL || item_id < 0)
+        return false;
+    if (tr->has_last && tr->last_id == item_id) {
+        dx = x - tr->last_x;
+        dy = y - tr->last_y;
+        if (dx < 0) dx = -dx;
+        if (dy < 0) dy = -dy;
+        dt = now_ms >= tr->last_time_ms ? (now_ms - tr->last_time_ms) : 0U;
+        if (dx <= MW_DBLCLICK_DIST && dy <= MW_DBLCLICK_DIST && dt <= MW_DBLCLICK_MS)
+            is_dbl = true;
+    }
+    if (is_dbl) {
+        mw_click_reset(tr);
+        return true;
+    }
+    tr->last_id = item_id;
+    tr->last_x = x;
+    tr->last_y = y;
+    tr->last_time_ms = now_ms;
+    tr->has_last = true;
+    return false;
+}

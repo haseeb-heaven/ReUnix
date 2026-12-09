@@ -13,6 +13,7 @@
 #include <time.h>
 
 #include "mw/mw_calutil.h"
+#include "mw/mw_theme.h"
 #include "mw/mw_ui.h"
 
 #define CAL_WIDTH 440
@@ -58,6 +59,7 @@ static void calendar_sync_today(calendar_state *state)
 static void calendar_draw(calendar_state *state)
 {
     static const char *const dow[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+    const mw_theme_palette *th = mw_theme_current();
     GR_WINDOW_ID wid = state->app->wid;
     char title[40];
     char footer[64];
@@ -66,9 +68,9 @@ static void calendar_draw(calendar_state *state)
     int day;
     int col;
 
-    mw_fill_rect(wid, mw_gc, 0, 0, CAL_WIDTH, CAL_HEIGHT, MW_COLOR_PANEL);
-    mw_fill_rect(wid, mw_gc, 0, 0, CAL_WIDTH, CAL_HEADER_H, MW_COLOR_CARD);
-    mw_fill_rect(wid, mw_gc, 0, CAL_HEADER_H - 1, CAL_WIDTH, 1, MW_COLOR_ACCENT);
+    mw_fill_rect(wid, mw_gc, 0, 0, CAL_WIDTH, CAL_HEIGHT, th->panel);
+    mw_fill_rect(wid, mw_gc, 0, 0, CAL_WIDTH, CAL_HEADER_H, th->card);
+    mw_fill_rect(wid, mw_gc, 0, CAL_HEADER_H - 1, CAL_WIDTH, 1, th->accent);
 
     mw_draw_button(wid, mw_gc, 12, 8, 56, 26, "< Prev", false, false);
     mw_draw_button(wid, mw_gc, 74, 8, 56, 26, "Today", false, true);
@@ -76,11 +78,11 @@ static void calendar_draw(calendar_state *state)
 
     (void)snprintf(title, sizeof(title), "%s %d",
                    mw_cal_month_name(state->view_month), state->view_year);
-    mw_draw_text(wid, mw_gc, 154, 13, title, MW_COLOR_PANEL_TEXT);
+    mw_draw_text(wid, mw_gc, 154, 13, title, th->panel_text);
 
     for (col = 0; col < 7; col++) {
         mw_draw_text(wid, mw_gc, CAL_GRID_X + col * CAL_CELL_W + 16, 52, dow[col],
-                     col == 0 ? MW_COLOR_DANGER : MW_COLOR_ACCENT);
+                     col == 0 ? MW_COLOR_DANGER : th->accent);
     }
 
     first_wd = mw_cal_weekday(state->view_year, state->view_month, 1);
@@ -99,26 +101,32 @@ static void calendar_draw(calendar_state *state)
 
         if (is_today)
             mw_fill_rect(wid, mw_gc, x + 2, y + 2, CAL_CELL_W - 4, CAL_CELL_H - 4,
-                         MW_COLOR_SELECT);
+                         th->select);
         else if (is_sel)
             mw_fill_rect(wid, mw_gc, x + 2, y + 2, CAL_CELL_W - 4, CAL_CELL_H - 4,
-                         MW_COLOR_BUTTON_HI);
+                         th->button_hi);
         else
             mw_fill_rect(wid, mw_gc, x + 2, y + 2, CAL_CELL_W - 4, CAL_CELL_H - 4,
-                         MW_COLOR_CARD);
+                         th->card);
 
         mw_frame_rect(wid, mw_gc, x + 2, y + 2, CAL_CELL_W - 4, CAL_CELL_H - 4,
-                      is_sel ? MW_COLOR_ACCENT : MW_COLOR_CARD_BORDER);
+                      is_sel ? th->accent : th->card_border);
         (void)snprintf(num, sizeof(num), "%d", day);
-        mw_draw_text(wid, mw_gc, x + 18, y + 12, num, MW_COLOR_PANEL_TEXT);
+        mw_draw_text(wid, mw_gc, x + 18, y + 12, num,
+                     is_today ? th->select_text : th->panel_text);
     }
 
-    mw_fill_rect(wid, mw_gc, 0, CAL_HEIGHT - 28, CAL_WIDTH, 28, MW_COLOR_CARD);
+    mw_fill_rect(wid, mw_gc, 0, CAL_HEIGHT - 28, CAL_WIDTH, 28, th->card);
     (void)snprintf(footer, sizeof(footer), "Selected: %04d-%02d-%02d   Today: %04d-%02d-%02d",
                    state->view_year, state->view_month, state->selected_day,
                    state->today_year, state->today_month, state->today_day);
-    mw_draw_text(wid, mw_gc, 14, CAL_HEIGHT - 22, footer, MW_COLOR_MUTED);
+    mw_draw_text(wid, mw_gc, 14, CAL_HEIGHT - 22, footer, th->muted);
     GrFlush();
+}
+
+static void calendar_draw_cb(mw_app *app)
+{
+    calendar_draw((calendar_state *)app->data);
 }
 
 static void calendar_event(mw_app *app, GR_EVENT *event)
@@ -182,6 +190,7 @@ void mw_calendar_register(void)
     calendar_app.title = "UCalendar";
     calendar_app.subtitle = "Monthly date planner";
     calendar_app.open_window = calendar_open;
+    calendar_app.draw = calendar_draw_cb;
     calendar_app.event = calendar_event;
     calendar_app.data = &calendar;
     mw_app_register(&calendar_app);

@@ -52,5 +52,34 @@ int main(void)
     check("clamp bottom-right", mw_mouse_apply_delta(&state, 5000, 5000, 0));
     check("clamped to 1279,719", state.x == 1279 && state.y == 719);
 
+    {
+        int px = -1;
+        int py = -1;
+
+        mw_popup_clamp(540, 260, 216, 268, 1280, 682, &px, &py);
+        check("popup normal", px == 540 && py == 260);
+
+        mw_popup_clamp(1200, 600, 216, 268, 1280, 682, &px, &py);
+        check("popup clamped bottom-right", px == 1064 && py == 414);
+
+        mw_popup_clamp(-20, -10, 216, 268, 1280, 682, &px, &py);
+        check("popup clamped negative", px == 0 && py == 0);
+    }
+
+    {
+        mw_click_tracker tr;
+
+        mw_click_reset(&tr);
+        check("first click selects only", !mw_click_is_double(&tr, 1, 60, 60, 1000));
+        check("second fast click launches", mw_click_is_double(&tr, 1, 64, 62, 1250));
+        check("third click after launch is single", !mw_click_is_double(&tr, 1, 64, 62, 1300));
+        check("slow second click >500ms does not launch",
+              !mw_click_is_double(&tr, 1, 64, 62, 2000));
+        check("moved >8px does not launch",
+              !mw_click_is_double(&tr, 1, 80, 62, 2100));
+        check("different item does not launch",
+              !mw_click_is_double(&tr, 2, 80, 62, 2150));
+    }
+
     return failures == 0 ? 0 : 1;
 }

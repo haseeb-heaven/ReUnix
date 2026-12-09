@@ -61,6 +61,7 @@ int v7_stat(const char *path, struct v7_stat *st);
 int32_t v7_lseek(int fd, int32_t offset, int whence);
 int v7_getpid(void);
 int v7_setuid(int uid);
+int v7_setgid(int gid);
 int v7_getuid(void);
 int v7_getgid(void);
 int v7_fstat(int fd, struct v7_stat *st);

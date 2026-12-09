@@ -29,4 +29,8 @@ void mw_v7host_present_all(void);
 /* Query live kernel memory statistics from /dev/fb0. */
 bool mw_v7host_get_mem_info(struct reunix_mem_info *out);
 
+/* Monotonic millisecond tick counter for double-click timing. */
+unsigned int mw_v7host_ticks_ms(void);
+void mw_v7host_advance_ticks(unsigned int delta_ms);
+
 #endif

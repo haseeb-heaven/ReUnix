@@ -139,23 +139,28 @@ qemu-system-i386 -M pc -m 128M -rtc base=utc -drive file=build-x86/reunix-0.0.4-
 
 ## Screenshots
 
-Verified `1280x720x32` QEMU captures of ReUnix `0.0.4` running the Microwindows / Nano-X UDE desktop and in-process applications (`U Launcher`, `UTerminal`, `UFiles`, `UEditor`, `UArchive`, `UCalendar`, `UCalculator`, `UMonitor`, `UClock`, `UAbout`):
+Verified `1280x720x32` QEMU captures of ReUnix `0.0.4` running the unprivileged (`reunix`, `uid=1000`) Microwindows / Nano-X UDE desktop, Kickoff-style ReUnix launcher, 7-tab `UMonitor`, multi-theme `USettings`, and `/home/reunix/.ude.conf` reboot persistence:
 
-### UDE Desktop (`1280x720x32`)
+### UDE Desktop (`Breeze Dark`, `uid=1000`)
 
-![ReUnix UDE Desktop](docs/evidence/ude-mw-desktop.png)
+![ReUnix UDE Desktop](docs/screenshots/ude-mw-desktop.png)
 
-### U Launcher Menu
+### Kickoff-style ReUnix Launcher (Categories & Live Search)
 
-![ReUnix U Launcher](docs/evidence/ude-mw-launcher.png)
+![ReUnix Launcher](docs/screenshots/ude-mw-launcher.png)
 
-### In-Process UDE Applications (`UTerminal`, `UCalendar`, `UCalculator`, `UMonitor`)
+### 7-Tab UMonitor (Overview, Kernel Processes, Storage & Disk I/O)
 
-![ReUnix UDE Applications](docs/evidence/ude-mw-apps.png)
+![ReUnix UMonitor Overview](docs/screenshots/ude-mw-sysmon-overview.png)
+![ReUnix UMonitor Processes](docs/screenshots/ude-mw-sysmon-procs.png)
+![ReUnix UMonitor Storage](docs/screenshots/ude-mw-sysmon-storage.png)
 
-### Bootable ISO (`reunix-0.0.4-x86.iso`)
+### Themes & Persistent `~/.ude.conf` Across Reboot
 
-![ReUnix ISO Boot](docs/evidence/ude-mw-iso-boot.png)
+![Breeze Light](docs/screenshots/ude-mw-theme-light.png)
+![High Contrast](docs/screenshots/ude-mw-theme-hc.png)
+![ReUnix Classic + ReUnix Emblem](docs/screenshots/ude-mw-theme-classic.png)
+![Persisted After Reboot](docs/screenshots/ude-mw-persist-reboot.png)
 
 See [docs/ACQUISITION_PLAN.md](docs/ACQUISITION_PLAN.md) for the current source acquisition and bring-up plan.
 See [docs/BOOTABLE_IMAGE.md](docs/BOOTABLE_IMAGE.md) for the current image and QEMU validation workflow.

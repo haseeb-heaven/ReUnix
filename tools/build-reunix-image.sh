@@ -64,9 +64,19 @@ cat > "${PROFILE_TMP}" << 'EOF'
 PATH=/usr/bin:/bin
 export PATH
 /etc/mount /dev/hd0e /usr >/dev/null 2>&1
+chmod 0600 /etc/shadow >/dev/null 2>&1
+mkdir /home >/dev/null 2>&1
+chmod 0755 /home >/dev/null 2>&1
+mkdir /home/reunix >/dev/null 2>&1
+chown reunix /home/reunix >/dev/null 2>&1
+chmod 0700 /home/reunix >/dev/null 2>&1
+mkdir /home/guest >/dev/null 2>&1
+chown guest /home/guest >/dev/null 2>&1
+chmod 0700 /home/guest >/dev/null 2>&1
 /etc/update
 echo "Starting ReUnix Microwindows Desktop..." >/dev/console
 /usr/bin/mwsession </dev/console >/dev/console 2>&1
+sync
 EOF
 
 cat > "${RC_TMP}" << 'EOF'
@@ -77,6 +87,17 @@ the components of this distribution." >/dev/console
 rm -f /etc/mtab
 cat /dev/null >/etc/utmp
 /etc/mount /dev/hd0e /usr >/dev/null 2>&1
+chmod 0600 /etc/shadow >/dev/null 2>&1
+mkdir /home >/dev/null 2>&1
+chmod 0755 /home >/dev/null 2>&1
+mkdir /home/reunix >/dev/null 2>&1
+/etc/chown reunix /home/reunix >/dev/null 2>&1
+chown reunix /home/reunix >/dev/null 2>&1
+chmod 0700 /home/reunix >/dev/null 2>&1
+mkdir /home/guest >/dev/null 2>&1
+/etc/chown guest /home/guest >/dev/null 2>&1
+chown guest /home/guest >/dev/null 2>&1
+chmod 0700 /home/guest >/dev/null 2>&1
 rm -f /usr/spool/lpd/lock
 : /etc/accton /usr/adm/acct
 rm -f /usr/tmp/*
@@ -88,9 +109,48 @@ echo "Starting ReUnix Microwindows Desktop..." >/dev/console
 /usr/bin/mwsession </dev/console >/dev/console 2>&1
 EOF
 
+sha256_hash() {
+    salt="$1"
+    pass="$2"
+    if command -v shasum >/dev/null 2>&1; then
+        hex=$(printf '%s:%s' "${salt}" "${pass}" | shasum -a 256 | awk '{print $1}')
+    else
+        hex=$(printf '%s:%s' "${salt}" "${pass}" | sha256sum | awk '{print $1}')
+    fi
+    printf '$5$%s$%s' "${salt}" "${hex}"
+}
+
+PASSWD_TMP="${OUT_DIR}/passwd.tmp"
+GROUP_TMP="${OUT_DIR}/group.tmp"
+SHADOW_TMP="${OUT_DIR}/shadow.tmp"
+
+cat > "${PASSWD_TMP}" << 'EOF'
+root:x:0:0:System Administrator:/:/bin/sh
+reunix:x:1000:1000:ReUnix Desktop:/home/reunix:/bin/sh
+guest:x:1001:1001:Guest User:/home/guest:/bin/sh
+EOF
+
+cat > "${GROUP_TMP}" << 'EOF'
+wheel:*:0:root
+reunix:*:1000:reunix
+guest:*:1001:guest
+EOF
+
+REUNIX_HASH=$(sha256_hash "reunix01" "reunix")
+GUEST_HASH=$(sha256_hash "guest001" "guest")
+cat > "${SHADOW_TMP}" << EOF
+root:!locked:0:0:99999:7:::
+reunix:${REUNIX_HASH}:0:0:99999:7:::
+guest:${GUEST_HASH}:0:0:99999:7:::
+EOF
+
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${MOTD_TMP}" /etc/motd 0644
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${PROFILE_TMP}" /.profile 0644
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${RC_TMP}" /etc/rc 0644
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${PASSWD_TMP}" /etc/passwd 0644
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${GROUP_TMP}" /etc/group 0644
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${SHADOW_TMP}" /etc/shadow 0600
+rm -f "${PASSWD_TMP}" "${GROUP_TMP}" "${SHADOW_TMP}"
 TZ_TMP=$(mktemp)
 TZ_STR=$(date +%z 2>/dev/null || echo "+0000")
 TZ_OFFSET_MIN=$(echo "${TZ_STR}" | awk '{

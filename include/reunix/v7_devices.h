@@ -32,6 +32,7 @@ typedef int8_t reunix_i8;
 
 #define REUNIX_KBD_MOD_SHIFT 0x01U
 #define REUNIX_KBD_MOD_CTRL 0x02U
+#define REUNIX_KBD_MOD_ALT 0x04U
 
 struct reunix_fb_info {
     reunix_u32 width;

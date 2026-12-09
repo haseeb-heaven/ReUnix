@@ -93,8 +93,12 @@ static GR_KEY translate_scancode(const struct reunix_kbd_event *event)
         return MWKEY_RIGHT;
     case 0x47:
         return MWKEY_HOME;
+    case 0x49:
+        return MWKEY_PAGEUP;
     case 0x4f:
         return MWKEY_END;
+    case 0x51:
+        return MWKEY_PAGEDOWN;
     case 0x53:
         return MWKEY_DELETE;
     case 0x0e:
@@ -118,6 +122,8 @@ static GR_KEYMOD translate_modifiers(unsigned char modifiers)
         result |= MWKMOD_LSHIFT;
     if ((modifiers & REUNIX_KBD_MOD_CTRL) != 0U)
         result |= MWKMOD_LCTRL;
+    if ((modifiers & REUNIX_KBD_MOD_ALT) != 0U)
+        result |= MWKMOD_LALT;
     return result;
 }
 
@@ -220,6 +226,18 @@ bool mw_v7host_get_mem_info(struct reunix_mem_info *out)
         return false;
     memset(out, 0, sizeof(*out));
     return v7_ioctl(fb_fd, REUNIX_FB_IOCTL_GET_MEM_INFO, out) >= 0;
+}
+
+static unsigned int host_ticks_ms;
+
+unsigned int mw_v7host_ticks_ms(void)
+{
+    return host_ticks_ms;
+}
+
+void mw_v7host_advance_ticks(unsigned int delta_ms)
+{
+    host_ticks_ms += delta_ms;
 }
 
 bool mw_v7host_start(void)

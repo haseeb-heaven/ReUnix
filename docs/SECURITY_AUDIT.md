@@ -33,21 +33,20 @@ downstream C11 tree under `os/` and `gui/`.
 | 14 | Any user could hard-link another user's file | `os/kernel/sys/sys2.c` | Non-root callers may only link files they own | QEMU: uid 5 linking `/bin/sh` `EPERM`; own file and root allowed |
 | 15 | Any user could delete another user's file in a shared directory | `os/kernel/sys/sys4.c` | Sticky-directory semantics: only root, the file owner or the directory owner may unlink in a 1777 directory | QEMU: uid 6 `EPERM` in sticky `/tmp`, owner succeeds, uid 6 succeeds in a non-sticky 777 directory |
 | 16 | `mount`/`umount` did not check the caller (relied on device permissions) | `os/kernel/sys/sys3.c` | Require `suser()` in both calls | QEMU: uid 5 gets `EPERM` from both |
+| 17 | UDE desktop ran as UID 0 (`root`) | `gui/mw/mw_session.c`, `os/user/v7_syscalls.S` | Open `/dev/fb0`/`/dev/mouse`/`/dev/kbd`, then drop privileges via `v7_setgid(1000)` + `v7_setuid(1000)` to `reunix` | QEMU: `UMonitor` Processes tab & desktop widget show `uid=1000` (`reunix`) |
+| 18 | No `/etc/shadow` or salted SHA-256 password verification; no per-user `/home` isolation | `gui/mw/mw_auth.c`, `tools/build-reunix-image.sh` | Salted SHA-256 `$5$<salt>$<hex>` in `/etc/shadow` (`0600`), locked `root` (`!locked`), `/home/reunix` & `/home/guest` (`0700`), per-user `~/.ude.conf` | CTest `mw-auth` (`16/16`+); QEMU reboot persistence of `/home/reunix/.ude.conf` |
+| 19 | UMonitor process selection & termination | `system-monitor/core/process.c`, `gui/mw/mw_sysmon.c` | Selection tracked by PID; `umon_process_can_terminate` enforces UID/admin & guards `SSYS`/PID 0/1 | CTest `umonitor-process` (`22/22`); QEMU `Processes` tab |
 
 ## Open
 
 | Area | Risk | Status |
 |---|---|---|
-| Desktop privilege | UDE runs as UID 0 from the single-user boot profile; there is no unprivileged desktop session | Open |
-| Accounts | No account creation, deletion, disabling, `/home` policy or per-user desktop data separation | Open |
-| Password storage | Legacy V7 8-character DES crypt in a world-readable `/etc/passwd`; no shadow database | Open |
-| Login/session | Lock screen exists; no verified multi-user login/logout/user-switch flow in the image | Open |
+| Login/session | `mwsession` drops privileges to `reunix` (`uid=1000`) automatically; no interactive graphical login/logout/user-switch greeter yet | Open |
+| Supplementary groups | Kernel tracks primary `uid`/`gid` only; no multi-group `setgroups()` list | Open |
+| Account CLI parity | Host/V10 `useradd`/`userdel` exist in userland, but interactive V7 `/etc/shadow` rotation tools are not yet wired in the desktop | Open |
 | Syscall audit | Only the destructive paths above were reviewed; no complete audit or fuzzing of all V7 calls | Open |
 | Kernel memory safety | No sanitizer is possible on this freestanding kernel; V7 segmentation is the isolation boundary | Open |
 | Boot integrity | `/unix` and `/boot` are not verified before execution | Open |
-| Trash and recovery | Restore always goes to the current directory, not the original path; permanent deletion is not privilege-gated; no conflict resolution | Open |
-| Desktop file operations | UDE operations run with root authority; kernel checks protect system objects, not per-user data | Open |
-| Regression suite | Guest test binaries are ad hoc; no automated kernel security test suite is committed |
 
 ## Verification commands
 
@@ -72,7 +71,9 @@ the image, boots QEMU with a serial shell, and fails unless
 
 ## Honest status
 
-Issue #54 is **not complete**. The destructive-filesystem and process-signal
-paths listed above are fixed and tested, but the multi-user, audit,
-memory-safety, boot-integrity, desktop-security and full-regression-suite
-phases remain open.
+Issue #54 is **partially complete**. Kernel destructive-filesystem/process-signal
+protections, the unprivileged `reunix` (`uid=1000`) desktop session, `/etc/shadow`
+(`0600`) salted SHA-256 verification, `/home/<user>` (`0700`) isolation, and
+per-user `~/.ude.conf` persistence are implemented and verified. Interactive
+graphical login/logout/user-switching, supplementary groups, complete syscall
+fuzzing, memory-safety tooling, and boot integrity remain open.

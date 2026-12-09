@@ -15,6 +15,7 @@
 #include "mw/mw_fs.h"
 #include "mw/mw_shellutil.h"
 #include "mw/mw_tar.h"
+#include "mw/mw_theme.h"
 #include "mw/mw_ui.h"
 
 #define ARCHIVE_WIDTH 520
@@ -23,7 +24,7 @@
 #define ARCHIVE_LIST_TOP 62
 #define ARCHIVE_ROW_H 18
 #define ARCHIVE_VISIBLE 14
-#define ARCHIVE_BUF_MAX 65536
+#define ARCHIVE_BUF_MAX 16384
 
 typedef struct archive_state {
     mw_app *app;
@@ -165,19 +166,20 @@ static void archive_extract(archive_state *state)
 
 static void archive_draw(archive_state *state)
 {
+    const mw_theme_palette *th = mw_theme_current();
     GR_WINDOW_ID wid = state->app->wid;
     int row;
 
-    mw_fill_rect(wid, mw_gc, 0, 0, ARCHIVE_WIDTH, ARCHIVE_HEIGHT, MW_COLOR_WINDOW);
-    mw_fill_rect(wid, mw_gc, 0, 0, ARCHIVE_WIDTH, ARCHIVE_TOOLBAR_H, MW_COLOR_PANEL);
+    mw_fill_rect(wid, mw_gc, 0, 0, ARCHIVE_WIDTH, ARCHIVE_HEIGHT, th->window_bg);
+    mw_fill_rect(wid, mw_gc, 0, 0, ARCHIVE_WIDTH, ARCHIVE_TOOLBAR_H, th->panel);
     mw_draw_button(wid, mw_gc, 8, 4, 86, 24, "Pack CWD", false, true);
     mw_draw_button(wid, mw_gc, 102, 4, 86, 24, "Extract", false, false);
     mw_draw_button(wid, mw_gc, 196, 4, 86, 24, "Open Demo", false, false);
     mw_draw_button(wid, mw_gc, 290, 4, 80, 24, "Refresh", false, false);
 
-    mw_fill_rect(wid, mw_gc, 0, ARCHIVE_TOOLBAR_H, ARCHIVE_WIDTH, 24, MW_COLOR_TOOLBAR);
+    mw_fill_rect(wid, mw_gc, 0, ARCHIVE_TOOLBAR_H, ARCHIVE_WIDTH, 24, th->toolbar_bg);
     mw_draw_text_limited(wid, mw_gc, 8, ARCHIVE_TOOLBAR_H + 4,
-                         state->path[0] ? state->path : "(no archive)", 60, MW_COLOR_TEXT);
+                         state->path[0] ? state->path : "(no archive)", 60, th->window_text);
 
     for (row = 0; row < ARCHIVE_VISIBLE && state->scroll + row < state->count; row++) {
         int idx = state->scroll + row;
@@ -186,24 +188,29 @@ static void archive_draw(archive_state *state)
         char meta[32];
 
         if (idx == state->selected)
-            mw_fill_rect(wid, mw_gc, 0, y - 2, ARCHIVE_WIDTH, ARCHIVE_ROW_H, MW_COLOR_SELECT);
+            mw_fill_rect(wid, mw_gc, 0, y - 2, ARCHIVE_WIDTH, ARCHIVE_ROW_H, th->select);
         mw_draw_text_limited(wid, mw_gc, 10, y, e->name, 42,
-                             idx == state->selected ? GR_RGB(255, 255, 255) : MW_COLOR_TEXT);
+                             idx == state->selected ? th->select_text : th->window_text);
         (void)snprintf(meta, sizeof(meta), "%s %6u B", e->is_dir ? "DIR " : "FILE",
                        (unsigned int)e->size);
         mw_draw_text_right(wid, mw_gc, ARCHIVE_WIDTH - 10, y, meta,
-                           idx == state->selected ? GR_RGB(230, 240, 255) : MW_COLOR_MUTED);
+                           idx == state->selected ? th->select_text : th->muted);
     }
     if (state->count == 0) {
         mw_draw_text(wid, mw_gc, 12, ARCHIVE_LIST_TOP + 8,
-                     "Click 'Pack CWD' to archive current directory or open a .tar in Files.",
-                     MW_COLOR_MUTED);
+                     "Click 'Pack CWD' to archive current directory or open a .tar in UFiles.",
+                     th->muted);
     }
 
-    mw_fill_rect(wid, mw_gc, 0, ARCHIVE_HEIGHT - 22, ARCHIVE_WIDTH, 22, MW_COLOR_PANEL_HI);
+    mw_fill_rect(wid, mw_gc, 0, ARCHIVE_HEIGHT - 22, ARCHIVE_WIDTH, 22, th->panel_hi);
     mw_draw_text_limited(wid, mw_gc, 8, ARCHIVE_HEIGHT - 19, state->status, 62,
-                         MW_COLOR_PANEL_TEXT);
+                         th->panel_text);
     GrFlush();
+}
+
+static void archive_draw_cb(mw_app *app)
+{
+    archive_draw((archive_state *)app->data);
 }
 
 static void archive_event(mw_app *app, GR_EVENT *event)
@@ -217,6 +224,20 @@ static void archive_event(mw_app *app, GR_EVENT *event)
         int y = event->button.y;
 
         GrSetFocus(app->wid);
+        if ((event->button.changebuttons & GR_BUTTON_SCROLLUP) != 0) {
+            state->scroll -= 3;
+            if (state->scroll < 0)
+                state->scroll = 0;
+            archive_draw(state);
+            return;
+        } else if ((event->button.changebuttons & GR_BUTTON_SCROLLDN) != 0) {
+            int max_s = state->count > ARCHIVE_VISIBLE ? state->count - ARCHIVE_VISIBLE : 0;
+            state->scroll += 3;
+            if (state->scroll > max_s)
+                state->scroll = max_s;
+            archive_draw(state);
+            return;
+        }
         if (y < ARCHIVE_TOOLBAR_H) {
             if (x >= 8 && x < 94)
                 archive_pack_cwd(state);
@@ -245,6 +266,17 @@ static void archive_event(mw_app *app, GR_EVENT *event)
             state->selected++;
             if (state->selected >= state->scroll + ARCHIVE_VISIBLE)
                 state->scroll = state->selected - ARCHIVE_VISIBLE + 1;
+            archive_draw(state);
+        } else if (event->keystroke.ch == MWKEY_PAGEUP) {
+            state->scroll -= ARCHIVE_VISIBLE;
+            if (state->scroll < 0)
+                state->scroll = 0;
+            archive_draw(state);
+        } else if (event->keystroke.ch == MWKEY_PAGEDOWN) {
+            int max_s = state->count > ARCHIVE_VISIBLE ? state->count - ARCHIVE_VISIBLE : 0;
+            state->scroll += ARCHIVE_VISIBLE;
+            if (state->scroll > max_s)
+                state->scroll = max_s;
             archive_draw(state);
         }
     }
@@ -285,6 +317,7 @@ void mw_archive_register(void)
     archive_app.title = "UArchive";
     archive_app.subtitle = "Create and extract .tar";
     archive_app.open_window = archive_open;
+    archive_app.draw = archive_draw_cb;
     archive_app.event = archive_event;
     archive_app.data = &archive;
     mw_app_register(&archive_app);

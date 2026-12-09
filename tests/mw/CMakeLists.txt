@@ -39,3 +39,32 @@ add_executable(mw-editbuf-test
 )
 target_include_directories(mw-editbuf-test PRIVATE ${CMAKE_SOURCE_DIR}/gui/mw/include)
 add_test(NAME mw-editbuf COMMAND mw-editbuf-test)
+
+add_executable(mw-theme-test
+    test_theme.c
+    ${CMAKE_SOURCE_DIR}/gui/mw/mw_theme.c
+)
+target_include_directories(mw-theme-test PRIVATE ${CMAKE_SOURCE_DIR}/gui/mw/include)
+add_test(NAME mw-theme COMMAND mw-theme-test)
+
+add_executable(mw-config-test
+    test_config.c
+    ${CMAKE_SOURCE_DIR}/gui/mw/mw_config.c
+    ${CMAKE_SOURCE_DIR}/gui/mw/mw_theme.c
+)
+target_include_directories(mw-config-test PRIVATE ${CMAKE_SOURCE_DIR}/gui/mw/include)
+add_test(NAME mw-config COMMAND mw-config-test)
+
+add_executable(mw-auth-test
+    test_auth.c
+    ${CMAKE_SOURCE_DIR}/gui/mw/mw_auth.c
+)
+target_include_directories(mw-auth-test PRIVATE ${CMAKE_SOURCE_DIR}/gui/mw/include)
+add_test(NAME mw-auth COMMAND mw-auth-test)
+
+add_executable(mw-wm-test
+    test_wm.c
+    ${CMAKE_SOURCE_DIR}/gui/mw/mw_wm.c
+)
+target_include_directories(mw-wm-test PRIVATE ${CMAKE_SOURCE_DIR}/gui/mw/include)
+add_test(NAME mw-wm COMMAND mw-wm-test)

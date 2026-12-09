@@ -66,8 +66,8 @@ fi
 CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding \
 -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc \
 -I$ROOT/os/user/include -I$ROOT/gui/mw/v7compat -I$ROOT/gui/mw/include \
--I$ROOT/include -I$MWDIR/src/include \
--DUNIX=1 -DREUNIX=1 -DMWPIXEL_FORMAT=MWPF_TRUECOLORARGB \
+-I$ROOT/include -I$ROOT/system-monitor/include -I$MWDIR/src/include \
+-DUNIX=1 -DREUNIX=1 -DREUNIX_V7_TARGET=1 -DMWPIXEL_FORMAT=MWPF_TRUECOLORARGB \
 -DSCREEN_WIDTH=1280 -DSCREEN_HEIGHT=720 -DLINK_APP_INTO_SERVER=1 \
 -DNONETWORK=1 -DNANOWM=1 -DTHREADSAFE=0 \
 -include $ROOT/gui/mw/v7compat/v7compat_prelude.h"
@@ -90,6 +90,10 @@ gui/mw/mw_tar.c
 gui/mw/mw_calutil.c
 gui/mw/mw_calcutil.c
 gui/mw/mw_editbuf.c
+gui/mw/mw_theme.c
+gui/mw/mw_config.c
+gui/mw/mw_auth.c
+gui/mw/mw_wm.c
 gui/mw/mw_fs.c
 gui/mw/mw_ui.c
 gui/mw/mw_desktop.c
@@ -99,7 +103,21 @@ gui/mw/mw_editor.c
 gui/mw/mw_archive.c
 gui/mw/mw_calendar.c
 gui/mw/mw_calc.c
+system-monitor/core/monitor.c
+system-monitor/core/sampler.c
+system-monitor/core/cpu.c
+system-monitor/core/memory.c
+system-monitor/core/process.c
+system-monitor/core/storage.c
+system-monitor/core/network.c
+system-monitor/core/system_info.c
+system-monitor/backends/unix_kernel.c
+system-monitor/backends/process_backend.c
+system-monitor/backends/memory_backend.c
+system-monitor/backends/storage_backend.c
+system-monitor/backends/network_backend.c
 gui/mw/mw_sysmon.c
+gui/mw/mw_settings.c
 gui/mw/mw_clock.c
 gui/mw/mw_about.c
 gui/mw/mw_session.c

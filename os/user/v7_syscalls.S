@@ -36,6 +36,7 @@ V7_SYSCALL v7_stat, 18
 V7_SYSCALL v7_lseek, 19
 V7_SYSCALL v7_getpid, 20
 V7_SYSCALL v7_setuid, 23
+V7_SYSCALL v7_setgid, 46
 V7_SYSCALL v7_getuid, 24
 V7_SYSCALL v7_getgid, 47
 V7_SYSCALL v7_fstat, 28

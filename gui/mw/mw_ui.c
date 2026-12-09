@@ -13,6 +13,7 @@
 #include <string.h>
 #include <v7_sys.h>
 
+#include "mw/mw_theme.h"
 #include "mw/mw_ui.h"
 
 GR_GC_ID mw_gc;
@@ -23,6 +24,7 @@ int mw_char_height = 16;
 static int log_fd = -1;
 static mw_app *app_table[MW_MAX_APPS];
 static int app_total;
+static mw_wm_state global_wm;
 
 void mw_debug_log(const char *text)
 {
@@ -64,6 +66,7 @@ void mw_ui_init(void)
     GR_FONT_INFO info;
 
     mw_gc = GrNewGC();
+    mw_wm_init(&global_wm, MW_SCREEN_WIDTH, MW_SCREEN_HEIGHT, MW_PANEL_HEIGHT);
     /* Text sits on surfaces painted by the caller; never fill behind glyphs. */
     GrSetGCUseBackground(mw_gc, GR_FALSE);
     mw_font = GrCreateFontEx(GR_FONT_SYSTEM_FIXED, 0, 0, NULL);
@@ -164,22 +167,44 @@ void mw_draw_gradient_v(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int width, 
 void mw_draw_button(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int width, int height,
                     const char *label, bool active, bool accent)
 {
-    GR_COLOR fill = accent ? MW_COLOR_SELECT
-                           : (active ? MW_COLOR_BUTTON_HI : MW_COLOR_BUTTON);
-    GR_COLOR border = (accent || active) ? MW_COLOR_ACCENT : MW_COLOR_CARD_BORDER;
+    const mw_theme_palette *th = mw_theme_current();
+    GR_COLOR fill = accent ? th->select
+                           : (active ? th->button_hi : th->button);
+    GR_COLOR border = (accent || active) ? th->accent : th->card_border;
+    GR_COLOR fg = accent ? GR_RGB(255, 255, 255) : th->panel_text;
     int text_x;
     int text_y;
 
     mw_fill_rect(wid, gc, x, y, width, height, fill);
+    if (!accent && height > 4)
+        mw_fill_rect(wid, gc, x + 1, y + 1, width - 2, 1, th->panel_hi);
     mw_frame_rect(wid, gc, x, y, width, height, border);
+    if (active && !accent && height > 6)
+        mw_fill_rect(wid, gc, x + 2, y + height - 2, width - 4, 2, th->accent);
     if (label != NULL && *label != '\0') {
         text_x = x + (width - mw_text_width(label)) / 2;
         if (text_x < x + 4)
             text_x = x + 4;
         text_y = y + (height - mw_char_height) / 2;
         mw_draw_text_limited(wid, gc, text_x, text_y, label, (width - 8) / mw_char_width,
-                             MW_COLOR_PANEL_TEXT);
+                             fg);
     }
+}
+
+void mw_draw_reunix_logo(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int size)
+{
+    const mw_theme_palette *th = mw_theme_current();
+
+    mw_fill_rect(wid, gc, x, y, size, size, GR_RGB(24, 52, 92));
+    mw_frame_rect(wid, gc, x, y, size, size, th->accent);
+    /* Stylized 'R' + Unix bars inside emblem. */
+    mw_fill_rect(wid, gc, x + 4, y + 4, 3, size - 8, GR_RGB(240, 248, 255));
+    mw_fill_rect(wid, gc, x + 4, y + 4, size - 9, 3, th->accent);
+    mw_fill_rect(wid, gc, x + size - 7, y + 6, 3, size / 2 - 5, th->accent);
+    mw_fill_rect(wid, gc, x + 6, y + size / 2 - 1, size - 11, 2, GR_RGB(240, 248, 255));
+    mw_fill_rect(wid, gc, x + size / 2, y + size / 2 + 1, 3, size / 2 - 5,
+                 GR_RGB(240, 248, 255));
+    mw_fill_rect(wid, gc, x + size - 7, y + size - 7, 3, 3, th->accent2);
 }
 
 void mw_draw_icon_glyph(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int size,
@@ -243,6 +268,15 @@ void mw_draw_icon_glyph(GR_WINDOW_ID wid, GR_GC_ID gc, int x, int y, int size,
         mw_fill_rect(wid, gc, x + 4, y + size - 10, 4, 6, GR_RGB(46, 198, 126));
         mw_fill_rect(wid, gc, x + 10, y + size - 15, 4, 11, border);
         mw_fill_rect(wid, gc, x + 16, y + size - 12, 4, 8, GR_RGB(238, 180, 64));
+    } else if (strcmp(id, "settings") == 0) {
+        badge = GR_RGB(48, 60, 78);
+        border = GR_RGB(61, 174, 233);
+        mw_fill_rect(wid, gc, x, y, size, size, badge);
+        mw_frame_rect(wid, gc, x, y, size, size, border);
+        mw_fill_rect(wid, gc, x + 4, y + size / 4, size - 8, 2, border);
+        mw_fill_rect(wid, gc, x + size / 2, y + size / 4 - 2, 4, 6, GR_RGB(240, 246, 255));
+        mw_fill_rect(wid, gc, x + 4, y + (size * 2) / 3, size - 8, 2, border);
+        mw_fill_rect(wid, gc, x + 6, y + (size * 2) / 3 - 2, 4, 6, GR_RGB(240, 246, 255));
     } else if (strcmp(id, "clock") == 0) {
         badge = GR_RGB(34, 44, 62);
         border = GR_RGB(130, 198, 246);
@@ -301,6 +335,70 @@ mw_app *mw_app_from_window(GR_WINDOW_ID wid)
     return NULL;
 }
 
+int mw_app_index_of(const mw_app *app)
+{
+    int index;
+
+    for (index = 0; index < app_total; index++) {
+        if (app_table[index] == app)
+            return index;
+    }
+    return -1;
+}
+
+mw_wm_state *mw_wm(void)
+{
+    return &global_wm;
+}
+
+static void apply_wm_window(mw_app *app, int idx)
+{
+    const mw_wm_window *w = mw_wm_find_const(&global_wm, idx);
+
+    if (app == NULL || !app->open || app->wid == 0 || w == NULL)
+        return;
+    if (!mw_wm_is_visible(&global_wm, idx)) {
+        GrUnmapWindow(app->wid);
+        return;
+    }
+    GrMapWindow(app->wid);
+    if (app->x != w->x || app->y != w->y) {
+        GrMoveWindow(app->wid, w->x, w->y);
+        app->x = w->x;
+        app->y = w->y;
+    }
+    if (app->width != w->w || app->height != w->h) {
+        GrResizeWindow(app->wid, w->w, w->h);
+        app->width = w->w;
+        app->height = w->h;
+    }
+}
+
+void mw_app_sync_all_wm(void)
+{
+    int i;
+
+    for (i = 0; i < app_total; i++) {
+        apply_wm_window(app_table[i], i);
+    }
+    for (i = 0; i < app_total; i++) {
+        const mw_wm_window *w = mw_wm_find_const(&global_wm, i);
+        if (w != NULL && w->always_on_top && mw_wm_is_visible(&global_wm, i) &&
+            app_table[i]->open && app_table[i]->wid != 0) {
+            GrRaiseWindow(app_table[i]->wid);
+        }
+    }
+    if (global_wm.active_id >= 0 && global_wm.active_id < app_total) {
+        mw_app *active = app_table[global_wm.active_id];
+        if (active != NULL && active->open && active->wid != 0 &&
+            mw_wm_is_visible(&global_wm, global_wm.active_id)) {
+            GrRaiseWindow(active->wid);
+            GrSetFocus(active->wid);
+        }
+    }
+    mw_desktop_panel_changed();
+}
+
 bool mw_app_window(mw_app *app, GR_WM_PROPS props, int width, int height, GR_COLOR background)
 {
     GR_WM_PROPERTIES properties;
@@ -328,6 +426,7 @@ bool mw_app_window(mw_app *app, GR_WM_PROPS props, int width, int height, GR_COL
                                 GR_EVENT_MASK_MOUSE_EXIT);
     GrMapWindow(app->wid);
     app->open = true;
+    mw_wm_open_window(&global_wm, mw_app_index_of(app), app->x, app->y, width, height);
     return true;
 }
 
@@ -338,7 +437,7 @@ void mw_app_launch(const char *id)
     if (app == NULL)
         return;
     if (app->open) {
-        mw_app_focus(app);
+        mw_app_restore(app);
         return;
     }
     if (app->open_window != NULL)
@@ -348,20 +447,68 @@ void mw_app_launch(const char *id)
 
 void mw_app_focus(mw_app *app)
 {
+    int idx;
+
     if (app == NULL || !app->open)
         return;
-    GrRaiseWindow(app->wid);
-    GrSetFocus(app->wid);
+    idx = mw_app_index_of(app);
+    mw_wm_focus_window(&global_wm, idx);
+    mw_app_sync_all_wm();
+}
+
+void mw_app_minimize(mw_app *app)
+{
+    if (app == NULL || !app->open)
+        return;
+    mw_wm_minimize_window(&global_wm, mw_app_index_of(app));
+    mw_app_sync_all_wm();
+}
+
+void mw_app_restore(mw_app *app)
+{
+    if (app == NULL || !app->open)
+        return;
+    mw_wm_restore_window(&global_wm, mw_app_index_of(app));
+    mw_app_sync_all_wm();
+}
+
+void mw_app_toggle_maximize(mw_app *app)
+{
+    if (app == NULL || !app->open)
+        return;
+    mw_wm_toggle_maximize(&global_wm, mw_app_index_of(app));
+    mw_app_sync_all_wm();
+}
+
+void mw_app_snap(mw_app *app, mw_wm_snap_zone zone)
+{
+    if (app == NULL || !app->open)
+        return;
+    mw_wm_snap_window(&global_wm, mw_app_index_of(app), zone);
+    mw_app_sync_all_wm();
 }
 
 void mw_app_close(mw_app *app)
 {
     if (app == NULL || !app->open)
         return;
+    mw_wm_close_window(&global_wm, mw_app_index_of(app));
     if (app->close != NULL)
         app->close(app);
     GrDestroyWindow(app->wid);
     app->wid = 0;
     app->open = false;
     mw_desktop_panel_changed();
+}
+
+void mw_ui_redraw_all(void)
+{
+    int index;
+
+    mw_desktop_redraw_all();
+    for (index = 0; index < app_total; index++) {
+        mw_app *app = app_table[index];
+        if (app != NULL && app->open && app->draw != NULL)
+            app->draw(app);
+    }
 }

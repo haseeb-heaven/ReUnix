@@ -14,6 +14,7 @@
 #include "mw/mw_editbuf.h"
 #include "mw/mw_fs.h"
 #include "mw/mw_shellutil.h"
+#include "mw/mw_theme.h"
 #include "mw/mw_ui.h"
 
 #define EDITOR_WIDTH 560
@@ -31,6 +32,7 @@ typedef struct editor_state {
     char buffer[EDITOR_BUFFER + 1];
     int length;
     int cursor;
+    int scroll_line;
     char path[MW_PATH_MAX];
     bool dirty;
     char status[64];
@@ -42,6 +44,42 @@ static editor_state editor;
 static void editor_set_status(editor_state *state, const char *text)
 {
     (void)snprintf(state->status, sizeof(state->status), "%s", text);
+}
+
+static int editor_total_lines(const editor_state *state)
+{
+    int lines = 1;
+    int i;
+
+    for (i = 0; i < state->length; i++) {
+        if (state->buffer[i] == '\n')
+            lines++;
+    }
+    return lines;
+}
+
+static int editor_cursor_line(const editor_state *state)
+{
+    int line = 0;
+    int i;
+
+    for (i = 0; i < state->cursor && i < state->length; i++) {
+        if (state->buffer[i] == '\n')
+            line++;
+    }
+    return line;
+}
+
+static void editor_ensure_cursor_visible(editor_state *state)
+{
+    int cur_line = editor_cursor_line(state);
+
+    if (cur_line < state->scroll_line)
+        state->scroll_line = cur_line;
+    if (cur_line >= state->scroll_line + EDITOR_VISIBLE)
+        state->scroll_line = cur_line - EDITOR_VISIBLE + 1;
+    if (state->scroll_line < 0)
+        state->scroll_line = 0;
 }
 
 static void editor_save(editor_state *state)
@@ -58,26 +96,43 @@ static void editor_save(editor_state *state)
 
 static void editor_draw(editor_state *state)
 {
+    const mw_theme_palette *th = mw_theme_current();
     GR_WINDOW_ID wid = state->app->wid;
     const char *shown = state->path[0] != '\0' ? state->path : "(untitled - /tmp/untitled.txt)";
     int index = 0;
     int row = 0;
 
-    mw_fill_rect(wid, mw_gc, 0, 0, EDITOR_WIDTH, EDITOR_HEIGHT, MW_COLOR_WINDOW);
-    mw_fill_rect(wid, mw_gc, 0, 0, EDITOR_WIDTH, EDITOR_TOOLBAR_H, MW_COLOR_PANEL);
+    mw_fill_rect(wid, mw_gc, 0, 0, EDITOR_WIDTH, EDITOR_HEIGHT, th->window_bg);
+    mw_fill_rect(wid, mw_gc, 0, 0, EDITOR_WIDTH, EDITOR_TOOLBAR_H, th->panel);
     mw_draw_button(wid, mw_gc, 8, 4, 62, 24, "New", false, false);
     mw_draw_button(wid, mw_gc, 76, 4, 62, 24, "Save", false, true);
     mw_draw_button(wid, mw_gc, 144, 4, 62, 24, "Close", false, false);
 
     mw_fill_rect(wid, mw_gc, 0, EDITOR_TOOLBAR_H, EDITOR_WIDTH, EDITOR_HEADER_H,
-                 MW_COLOR_TOOLBAR);
-    mw_draw_text_limited(wid, mw_gc, 8, EDITOR_TOOLBAR_H + 4, shown, 50, MW_COLOR_TEXT);
+                 th->toolbar_bg);
+    mw_draw_text_limited(wid, mw_gc, 8, EDITOR_TOOLBAR_H + 4, shown, 50, th->window_text);
     mw_draw_text_right(wid, mw_gc, EDITOR_WIDTH - 8, EDITOR_TOOLBAR_H + 4,
                        state->dirty ? "MODIFIED" : "SAVED",
                        state->dirty ? MW_COLOR_WARNING : MW_COLOR_SUCCESS);
 
     mw_fill_rect(wid, mw_gc, 0, EDITOR_TOP - 4, EDITOR_GUTTER_W,
-                 EDITOR_HEIGHT - EDITOR_TOP - 18, MW_COLOR_TOOLBAR);
+                 EDITOR_HEIGHT - EDITOR_TOP - 18, th->toolbar_bg);
+
+    {
+        int total_lines = editor_total_lines(state);
+        int max_scroll = total_lines > EDITOR_VISIBLE ? total_lines - EDITOR_VISIBLE : 0;
+        int skip = 0;
+
+        if (state->scroll_line < 0)
+            state->scroll_line = 0;
+        if (state->scroll_line > max_scroll)
+            state->scroll_line = max_scroll;
+        while (index < state->length && skip < state->scroll_line) {
+            if (state->buffer[index] == '\n')
+                skip++;
+            index++;
+        }
+    }
 
     while (index <= state->length && row < EDITOR_VISIBLE) {
         char text[72];
@@ -85,9 +140,9 @@ static void editor_draw(editor_state *state)
         int length = 0;
         int cursor_col = -1;
 
-        (void)snprintf(lno, sizeof(lno), "%2d", row + 1);
+        (void)snprintf(lno, sizeof(lno), "%2d", state->scroll_line + row + 1);
         mw_draw_text(wid, mw_gc, 6, EDITOR_TOP + row * EDITOR_LINE_HEIGHT, lno,
-                     MW_COLOR_MUTED);
+                     th->muted);
 
         while (index < state->length && state->buffer[index] != '\n' &&
                length < (int)sizeof(text) - 1) {
@@ -101,12 +156,12 @@ static void editor_draw(editor_state *state)
             cursor_col = length;
         text[length] = '\0';
         mw_draw_text(wid, mw_gc, EDITOR_GUTTER_W + 8,
-                     EDITOR_TOP + row * EDITOR_LINE_HEIGHT, text, MW_COLOR_TEXT);
+                     EDITOR_TOP + row * EDITOR_LINE_HEIGHT, text, th->window_text);
         if (cursor_col >= 0) {
             mw_fill_rect(wid, mw_gc,
                          EDITOR_GUTTER_W + 8 + cursor_col * mw_char_width,
                          EDITOR_TOP + row * EDITOR_LINE_HEIGHT + 1, 2, 14,
-                         MW_COLOR_SELECT);
+                         th->accent);
         }
         row++;
         if (index < state->length && state->buffer[index] == '\n')
@@ -115,11 +170,16 @@ static void editor_draw(editor_state *state)
             break;
     }
 
-    mw_fill_rect(wid, mw_gc, 0, EDITOR_HEIGHT - 22, EDITOR_WIDTH, 22, MW_COLOR_PANEL_HI);
+    mw_fill_rect(wid, mw_gc, 0, EDITOR_HEIGHT - 22, EDITOR_WIDTH, 22, th->panel_hi);
     mw_draw_text_limited(wid, mw_gc, 8, EDITOR_HEIGHT - 19,
                          state->status[0] ? state->status : "Ctrl+S Save  Ctrl+Q Close",
-                         64, MW_COLOR_PANEL_TEXT);
+                         64, th->panel_text);
     GrFlush();
+}
+
+static void editor_draw_cb(mw_app *app)
+{
+    editor_draw((editor_state *)app->data);
 }
 
 static void editor_load(editor_state *state, const char *name)
@@ -140,7 +200,9 @@ static void editor_load(editor_state *state, const char *name)
     }
     state->length = length;
     state->cursor = length;
+    state->scroll_line = 0;
     state->dirty = false;
+    editor_ensure_cursor_visible(state);
     strncpy(state->path, resolved, sizeof(state->path) - 1);
     state->path[sizeof(state->path) - 1] = '\0';
     editor_set_status(state, "Ctrl+S Save   Ctrl+Q Close");
@@ -189,10 +251,22 @@ static void editor_event(mw_app *app, GR_EVENT *event)
         int y = event->button.y;
 
         GrSetFocus(app->wid);
+        if ((event->button.changebuttons & GR_BUTTON_SCROLLUP) != 0) {
+            state->scroll_line -= 3;
+            if (state->scroll_line < 0)
+                state->scroll_line = 0;
+            editor_draw(state);
+            return;
+        } else if ((event->button.changebuttons & GR_BUTTON_SCROLLDN) != 0) {
+            state->scroll_line += 3;
+            editor_draw(state);
+            return;
+        }
         if (y < EDITOR_TOOLBAR_H) {
             if (x >= 8 && x < 70) {
                 state->length = 0;
                 state->cursor = 0;
+                state->scroll_line = 0;
                 state->buffer[0] = '\0';
                 state->path[0] = '\0';
                 state->dirty = false;
@@ -213,18 +287,29 @@ static void editor_event(mw_app *app, GR_EVENT *event)
         } else if (key == 17) {
             mw_app_close(app);
             return;
+        } else if (key == MWKEY_PAGEUP) {
+            state->scroll_line -= 10;
+            if (state->scroll_line < 0)
+                state->scroll_line = 0;
+        } else if (key == MWKEY_PAGEDOWN) {
+            state->scroll_line += 10;
         } else if (key == MWKEY_LEFT && state->cursor > 0) {
             state->cursor--;
+            editor_ensure_cursor_visible(state);
         } else if (key == MWKEY_RIGHT && state->cursor < state->length) {
             state->cursor++;
+            editor_ensure_cursor_visible(state);
         } else if (key == MWKEY_ENTER) {
             editor_insert(state, '\n');
+            editor_ensure_cursor_visible(state);
         } else if (key == MWKEY_BACKSPACE) {
             editor_backspace(state);
+            editor_ensure_cursor_visible(state);
         } else if (key == MWKEY_TAB) {
             editor_insert(state, ' ');
         } else if (key >= 32 && key < 127) {
             editor_insert(state, (char)key);
+            editor_ensure_cursor_visible(state);
         }
         editor_draw(state);
     }
@@ -252,6 +337,7 @@ void mw_editor_register(void)
     editor_app.subtitle = "Edit and save text";
     editor_app.data = &editor;
     editor_app.open_window = editor_open;
+    editor_app.draw = editor_draw_cb;
     editor_app.event = editor_event;
     mw_app_register(&editor_app);
 }
