@@ -148,6 +148,12 @@ static int find_free_vrange(unsigned int npages, unsigned int *out_vp)
 			return 0;
 		}
 	}
+	for (vp = 1040U; vp + npages <= 16384U; vp++) {
+		if (!vpage_overlaps(vp, npages)) {
+			*out_vp = vp;
+			return 0;
+		}
+	}
 	return -1;
 }
 
@@ -175,7 +181,7 @@ void sys_mmap(void)
 		return;
 	}
 	npages = (req.len + PGSZ - 1U) / PGSZ;
-	if (npages == 0 || npages > 256U) {
+	if (npages == 0 || npages > 4096U) {
 		u.u_error = ENOMEM;
 		return;
 	}

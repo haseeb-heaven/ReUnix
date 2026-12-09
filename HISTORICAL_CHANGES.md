@@ -181,3 +181,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 userland had no `<dbus/dbus.h>` client library or `dbus-1.pc` pkg-config metadata.
 - Change: Added `os/user/sysroot/include/dbus/dbus.h`, `os/user/libdbus_trueunix.c`, `libdbus-1.a`, and `dbus-1.pc` in `tools/build-trueunix-sysroot.sh` communicating over `AF_UNIX` (`/tmp/dbus-session`) with `/usr/bin/dbus-daemon` (`AUTH EXTERNAL`, `BEGIN`, `Hello`, `RequestName`, `NameHasOwner`).
 - Tests: QEMU i386 guest test (`tests/kernel/run-qemu-libdbus-test.sh`) compiles `os/user/cmd_libdbustest.c` via `i386-trueunix-cc` + `i386-trueunix-pkg-config --cflags --libs dbus-1`, launches `/usr/bin/dbus-daemon &` with `-nic none`, and verifies `REUNIX_LIBDBUS_OK` (`PASS kernel-libdbus`).
+
+## Native True Unix X11 Display Server (`/usr/bin/Xorg`), `libX11.a`, and 16 MiB `mmap` (`os/kernel/sys/sys_mmap.c`, `os/user/cmd_xorg.c`, `os/user/libx11_trueunix.c`)
+
+- Upstream: V7/x86 had no X11 display server or Xlib client library, and `sys_mmap.c` capped anonymous `mmap()` to `256U` pages (1 MiB) and searched only `< 1024` pages in `find_free_vrange()`.
+- Change: Extended `find_free_vrange()` in `os/kernel/sys/sys_mmap.c` to allocate across `1040..16384` (up to 64 MiB VA) and raised the per-mapping cap to `4096U` pages (16 MiB); added `os/user/include/reunix_x11_proto.h`, `/usr/bin/Xorg` (`os/user/cmd_xorg.c` over `/dev/fb0`, `/dev/mouse`, `/dev/kbd`, and `AF_UNIX` `/tmp/X11-X0`), `os/user/sysroot/include/X11/{X,Xlib,Xutil,keysym}.h`, `os/user/libx11_trueunix.c`, `libX11.a`, and `x11.pc`.
+- Tests: QEMU i386 guest test (`tests/kernel/run-qemu-x11-test.sh`) compiles `os/user/cmd_x11test.c` via `i386-trueunix-cc` + `i386-trueunix-pkg-config --cflags --libs x11`, boots `/usr/bin/Xorg &` with `-vga std`, and verifies `REUNIX_XORG_READY` + `REUNIX_X11_CLIENT_OK` (`PASS kernel-x11-fb`).

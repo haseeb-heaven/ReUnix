@@ -65,7 +65,7 @@ into a single misleading number.
 | Pseudo-terminals (`/dev/ptym0..3`, `/dev/ptys0..3`, `TIOCSWINSZ`/`TIOCGWINSZ`) | Implemented | `PASS kernel-pty` (`/bin/sh` over PTY) |
 | POSIX Threads / Sync (`MAP_SHARED`, `sys_futex`, mutex/cond/TLS) | Implemented (`fork`+`MAP_SHARED`) | `PASS kernel-thread-sync` in QEMU |
 | `AF_INET` / TCP/IP / Ethernet (Issue #53) | Missing | Kernel has no NIC or TCP/IP stack yet |
-| X.Org X11 Server & `libX11` | Missing | `./tools/build-mate-upstream.sh` exits `2` |
+| X11 Display Server (`/usr/bin/Xorg` on `/dev/fb0`) & `libX11.a` (`x11.pc`) | Implemented | `PASS kernel-x11-fb` in QEMU (`REUNIX_XORG_READY` + `REUNIX_X11_CLIENT_OK`) |
 | D-Bus offline daemon (`dbus-daemon` wire protocol over `AF_UNIX` + `SO_PEERCRED`) | Implemented | `PASS kernel-dbus-offline` (`-nic none`) |
 | True Unix `libdbus-1.a` & `dbus-1.pc` (`<dbus/dbus.h>`) | Implemented | `PASS kernel-libdbus` (`-nic none` against `dbus-daemon`) |
 | `GLib` / `Cairo` / `Pango` / `GTK 3` / `dconf` | Missing | `./tools/build-mate-upstream.sh` exits `2` |
