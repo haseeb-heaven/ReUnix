@@ -23,7 +23,7 @@ All 17 commands named in issue #55 are implemented, plus `fmt`, `cpio`, `compres
 | `expand` | `-t list` / `-N`, default 8-column stops |
 | `unexpand` | `-a`, leading blanks by default |
 | `fmt` | `-w N` / `-N`, paragraph reflow |
-| `xargs` | `-n`, `-t`, `fork`/`exec`/`wait` on IA-32 |
+| `xargs` | `-n`, `-l N`, `-i[text]`, `-t`, `fork`/`exec`/`wait` on IA-32 |
 | `dirname` | Trailing slash normalization and root handling |
 | `printenv` | `environ` lookup and exit status |
 | `strings` | `-n N`, `-t d\|o\|x` offsets, `-o` octal |

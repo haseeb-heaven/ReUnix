@@ -134,6 +134,10 @@ printf '\001\001hello' | "${BIN_DIR}/strings" -o | grep -q ' 2 hello'
 
 # 7. xargs
 [ "$(printf "alpha beta\ngamma\n" | "${BIN_DIR}/xargs" -n 2 echo | tr '\n' ';')" = "alpha beta;gamma;" ]
+[ "$(printf 'a b\nc d\n' | "${BIN_DIR}/xargs" -l1 echo | tr '\n' ';')" = "a b;c d;" ]
+[ "$(printf 'a\nb\nc\nd\n' | "${BIN_DIR}/xargs" -l2 echo | tr '\n' ';')" = "a b;c d;" ]
+[ "$(printf 'one\ntwo\n' | "${BIN_DIR}/xargs" -i echo X{}Y | tr '\n' ';')" = "XoneY;XtwoY;" ]
+[ "$(printf 'x\ny\n' | "${BIN_DIR}/xargs" -i echo pre | tr '\n' ';')" = "pre x;pre y;" ]
 
 # 8. cpio (-o, -t, -i)
 printf "reunix cpio payload\n" > "${TMP_DIR}/src.txt"
