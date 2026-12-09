@@ -68,14 +68,15 @@ into a single misleading number.
 | X11 Display Server (`/usr/bin/Xorg` on `/dev/fb0`) & `libX11.a` (`x11.pc`) | Implemented | `PASS kernel-x11-fb` in QEMU (`REUNIX_XORG_READY` + `REUNIX_X11_CLIENT_OK`) |
 | D-Bus offline daemon (`dbus-daemon` wire protocol over `AF_UNIX` + `SO_PEERCRED`) | Implemented | `PASS kernel-dbus-offline` (`-nic none`) |
 | True Unix `libdbus-1.a` & `dbus-1.pc` (`<dbus/dbus.h>`) | Implemented | `PASS kernel-libdbus` (`-nic none` against `dbus-daemon`) |
-| `GLib` / `Cairo` / `Pango` / `GTK 3` / `dconf` | Missing | `./tools/build-mate-upstream.sh` exits `2` |
+| True Unix `glib-2.0`, `gio-unix-2.0` & `cairo` Xlib | Implemented | `PASS kernel-glib-cairo` in QEMU (`REUNIX_GLIB_CAIRO_OK` on `/usr/bin/Xorg`) |
+| `Pango` / `HarfBuzz` / `FreeType` / `Fontconfig` / `GdkPixbuf` / `GTK 3` / `dconf` | Missing | `./tools/build-mate-upstream.sh` exits `2` |
 | Real Upstream MATE (`marco`, `mate-panel`, `caja`, ...) | Source pinned only | 18/18 repos verified; not yet compiled or booted |
 
 ## 7. Imported vs Missing Source Report
 
 - **Imported & pinned upstream MATE (18/18 repos in `reunix-materials/third_party/mate/`):** Verified offline by `./tools/fetch-mate-upstream.sh --verify` against `vendor/mate/UPSTREAM_MANIFEST.md`.
 - **Imported AT&T USL SVR4.2 reference:** `reunix-materials/third_party/usl-svr42` (`fe51183e3855ff974c1d0ecd38b8e9e00896ca36`).
-- **Missing upstream dependency tarballs/trees in sysroot:** `X.Org`, `libX11`, `dbus`, `glib`, `cairo`, `pango`, `harfbuzz`, `freetype`, `fontconfig`, `gdk-pixbuf`, `gtk+3`, `dconf` (IA-32 POSIX/SVR4 base sysroot `i386-trueunix-cc` + `libc.a`/`libdl.a`/`libpthread.a` is now built and verified).
+- **Missing upstream dependency tarballs/trees in sysroot:** `pango`, `harfbuzz`, `freetype`, `fontconfig`, `gdk-pixbuf`, `gtk+3`, `dconf` (`libc.a`/`libdl.a`/`libpthread.a`/`libdbus-1.a`/`libX11.a`/`libglib-2.0.a`/`libcairo.a` + `Xorg` + `dbus-daemon` are built and verified in QEMU).
 
 ## 8. Build and Runtime Test Report
 
