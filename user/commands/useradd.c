@@ -148,6 +148,32 @@ static int next_uid(const char *database)
     return -1;
 }
 
+static int gid_exists(const char *database, int gid)
+{
+    const char *cursor = database;
+
+    while (*cursor != '\0') {
+        const char *end = strchr(cursor, '\n');
+        size_t length = end != NULL ? (size_t)(end - cursor) : strlen(cursor);
+        char line[ACCOUNT_LINE];
+        int value = -1;
+
+        if (length >= sizeof(line)) {
+            length = sizeof(line) - 1;
+        }
+        memcpy(line, cursor, length);
+        line[length] = '\0';
+        if (line_field(line, 2, &value) && value == gid) {
+            return 1;
+        }
+        cursor += length;
+        if (*cursor == '\n') {
+            cursor++;
+        }
+    }
+    return 0;
+}
+
 static int name_in_use(const char *database, const char *name)
 {
     const char *cursor = database;
@@ -224,6 +250,8 @@ int main(int argc, char **argv)
     char database[ACCOUNT_FILE_CAPACITY];
     char updated[ACCOUNT_FILE_CAPACITY];
     char home[ACCOUNT_LINE];
+    char group_path[ACCOUNT_LINE];
+    char group_database[ACCOUNT_FILE_CAPACITY];
     const char *name = NULL;
     const char *shell = "/bin/sh";
     int uid = -1;
@@ -262,6 +290,12 @@ int main(int argc, char **argv)
         return 1;
     }
     snprintf(passwd_path, sizeof(passwd_path), "%s/passwd", etc_dir());
+    snprintf(group_path, sizeof(group_path), "%s/group", etc_dir());
+    if (read_accounts(group_path, group_database, sizeof(group_database)) >= 0 &&
+        !gid_exists(group_database, gid)) {
+        fprintf(stderr, "useradd: group %d does not exist\n", gid);
+        return 1;
+    }
     length = read_accounts(passwd_path, database, sizeof(database));
     if (length < 0) {
         fprintf(stderr, "useradd: cannot read %s\n", passwd_path);

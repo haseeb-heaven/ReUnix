@@ -43,4 +43,15 @@ if "${BIN_DIR}/userdel" alice >/dev/null 2>&1; then
     exit 1
 fi
 
+if "${BIN_DIR}/useradd" -g 999 carol >/dev/null 2>&1; then
+    echo "missing group was accepted" >&2
+    exit 1
+fi
+
+if "${BIN_DIR}/userdel" root >/dev/null 2>&1; then
+    echo "last root account was removed" >&2
+    exit 1
+fi
+grep -q '^root:' "${TMP_DIR}/etc/passwd"
+
 echo "PASS accounts"

@@ -55,6 +55,48 @@ static int write_file(const char *path, const char *buffer, size_t length)
     return 0;
 }
 
+static int line_field(const char *line, int field, int *value)
+{
+    const char *cursor = line;
+
+    for (int i = 0; i < field; i++) {
+        cursor = strchr(cursor, ':');
+        if (cursor == NULL) {
+            return 0;
+        }
+        cursor++;
+    }
+    *value = atoi(cursor);
+    return 1;
+}
+
+static int uid_zero_count(const char *database)
+{
+    const char *cursor = database;
+    int count = 0;
+
+    while (*cursor != '\0') {
+        const char *end = strchr(cursor, '\n');
+        size_t length = end != NULL ? (size_t)(end - cursor) : strlen(cursor);
+        char line[ACCOUNT_LINE];
+        int uid = -1;
+
+        if (length >= sizeof(line)) {
+            length = sizeof(line) - 1;
+        }
+        memcpy(line, cursor, length);
+        line[length] = '\0';
+        if (line_field(line, 2, &uid) && uid == 0) {
+            count++;
+        }
+        cursor += length;
+        if (*cursor == '\n') {
+            cursor++;
+        }
+    }
+    return count;
+}
+
 static int line_name_is(const char *line, const char *name)
 {
     size_t length = strlen(name);
@@ -200,6 +242,29 @@ int main(int argc, char **argv)
     if (!found) {
         fprintf(stderr, "userdel: user %s does not exist\n", name);
         return 1;
+    }
+    if (uid_zero_count(database) <= 1) {
+        const char *cursor = database;
+        while (*cursor != '\0') {
+            const char *end = strchr(cursor, '\n');
+            size_t line_length = end != NULL ? (size_t)(end - cursor) : strlen(cursor);
+            char line[ACCOUNT_LINE];
+            int uid = -1;
+
+            if (line_length >= sizeof(line)) {
+                line_length = sizeof(line) - 1;
+            }
+            memcpy(line, cursor, line_length);
+            line[line_length] = '\0';
+            if (line_name_is(line, name) && line_field(line, 2, &uid) && uid == 0) {
+                fprintf(stderr, "userdel: refusing to remove the last root account\n");
+                return 1;
+            }
+            cursor += line_length;
+            if (*cursor == '\n') {
+                cursor++;
+            }
+        }
     }
     length = filter_accounts(database, name, 1, updated, sizeof(updated));
     if (write_file(passwd_path, updated, length) != 0) {
