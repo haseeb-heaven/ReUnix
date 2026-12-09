@@ -1,13 +1,12 @@
-# ReUnix — Unix remastered for modern Desktop OS
+# ReUnix — Preserving and modernizing the Bell Labs / AT&T Unix legacy
 
 <p align="center">
   <img src="assets/reunix-logo.svg" alt="ReUnix — Unix remastered for modern Desktop OS" width="760">
 </p>
 
 <p align="center">
-  <strong>A complete, end-to-end modern Unix operating-system project in pure C.</strong><br>
-  Preserving the original Unix source code from original authors while delivering a practical x86 (32-bit) desktop system.<br>
-  Unix lineage is exclusively AT&amp;T Bell Labs Research Unix (V7 foundation, selected V10 userland) and Unix System III/IV/V material with recorded provenance; no other Unix-like OS code is included.
+  <strong>A long-term Unix preservation and modernization project in C.</strong><br>
+  Preserving original Bell Labs Research Unix and AT&amp;T System V heritage while developing a modern x86 desktop environment.
 </p>
 
 <p align="center">
@@ -21,54 +20,103 @@
     <img src="https://shieldcn.dev/github/license/haseeb-heaven/ReUnix.svg?variant=secondary" alt="MIT license">
   </a>
   <img src="https://shieldcn.dev/badge/language-C11-00599C.svg?variant=secondary" alt="C11">
-  <img src="https://shieldcn.dev/badge/target-x86--32-orange.svg?variant=secondary" alt="x86 (32-bit) target">
 </p>
 
+ReUnix is a long-term operating-system preservation and modernization project rooted in the original Unix work created at Bell Labs and developed further at AT&amp;T. It aims to preserve historically significant Unix systems and their source heritage while making them practical to study, boot, use, and extend on modern x86 hardware.
 
-
-ReUnix is a reimplementation: a full, end-to-end effort to preserve the spirit and behavior of Research Unix Version 7 while building a modern desktop OS around that foundation. The historical foundation is Research Unix V7 by Dennis M. Ritchie and Ken Thompson, and ReUnix supports historical code from **Research Unix**, **AT&T Unix System III**, and **AT&T Unix System IV** (including networking) — sourced strictly from original **AT&T / Bell Labs** Unix only, never from outside Bell Labs. </br>
-The Microwindows desktop, its drivers, modernization work, and all new components are developed separately and are not attributed to them.
+The project has **two distinct historical preservation tracks**. They share the ReUnix project identity and desktop ambitions, but they are not one blended kernel or a claim that Research Unix V7 and System V are the same codebase.
 
 ## Mission
 
-ReUnix is a full modern desktop operating-system reimplementation of the original AT&T / Bell Labs Research Unix lineage. Its goal is a usable, bootable, maintainable modern Unix desktop operating system with:
+ReUnix has two complementary goals:
 
-- A genuine Research Unix V7-descendant kernel and userland, with support for historical **AT&T Unix System III** and **AT&T Unix System IV** code (including networking), strictly from original AT&T / Bell Labs Unix sources only.
-- x86 (32 Bit) boot and hardware support for QEMU and documented real-machine targets.
-- A graphical desktop, compositor, window manager, terminal, file manager, launcher, and settings tools.
-- The original shell, utilities, process model, filesystem semantics, and command-line workflow.
-- A disciplined C11 codebase with reproducible builds and historical change tracking.
-- A long-term 64-bit evolution plan after the 32-bit foundation reaches stable release quality.
+1. Preserve and modernize the Research Unix lineage, starting with Version 7 (V7), while developing the ReUnix Unix Desktop Environment (UDE).
+2. Establish a future x86-64 preservation and modernization track based on original AT&amp;T UNIX System V source, with SVR4 as the principal target for a complete workstation-class system.
 
-The current implementation and boot materials are strictly for 32-bit x86. Do not add ARM, x86-64, or other architecture support to the current bring-up track.
+The long-term vision is a usable Unix desktop that respects the original systems: retain historical code and behavior where possible, make architecture-specific changes explicit, and keep new desktop and compatibility work clearly separated from historical source.
 
-The project is being built in vertical slices: every layer must be bootable, testable, and useful before the next layer expands.
+## Preservation tracks
 
-## Project direction
+### Track A — Research Unix V7 (current foundation)
 
-- Preserve the V7 process, filesystem, TTY, shell, utilities, and programming model.
-- Restrict all historical Unix code (including Research Unix, Unix System III, Unix System IV, and networking) strictly to original AT&T / Bell Labs Unix sources, never from outside Bell Labs.
-- Use Robert Nordier's V7/x86 as the planned x86 (32 Bit) source foundation after its source and licensing are reviewed.
-- Add graphical facilities above the existing userland rather than replacing `sh`, `ls`, `cp`, `mv`, `rm`, `vi`, or `ed`.
-- Keep historical source snapshots and change records reviewable.
-- Use C11 for new and modernized C code; use x86 (32 Bit) assembly only where the target requires it.
+The current development foundation is Research Unix Version 7, associated with Dennis M. Ritchie and Ken Thompson.
+
+- Preserve the V7 kernel, shell, utilities, interfaces, and historical behavior.
+- Continue the existing 32-bit x86 bring-up and validation work.
+- Modernize build and C-language compatibility where required, without silently changing historical semantics.
+- Develop ReUnix UDE as a separate graphical layer above the Unix system.
+- Keep imported source, clean-room implementations, modernization patches, and new components clearly identified.
+
+The current V7 bring-up remains a 32-bit x86 target. This is the active foundation track; it is not being silently converted into SVR4.
+
+### Track B — AT&T System V and SVR4 (future x86-64 preservation track)
+
+The future System V track will study and preserve original AT&amp;T UNIX System V source, with UNIX System V Release 4.2 (SVR4.2) as the leading candidate for a full x86-64 workstation port.
+
+Its goals are to:
+
+- Preserve original System V kernel and userland code wherever technically and legally possible.
+- Develop a native x86-64 architecture port, rather than presenting a 32-bit guest running on a 64-bit processor as a 64-bit port.
+- Retain and bring up the original System V facilities, including its process, memory, filesystem, IPC, terminal, and networking subsystems.
+- Evaluate the existing System V TCP/IP, STREAMS, sockets, NFS, libraries, and development tools for the target configuration.
+- Bring up an X Window System environment and build or adapt a ReUnix desktop environment above it.
+- Consider a 32-bit compatibility execution environment to preserve original applications where practical.
+- Document every architecture change, compatibility layer, source import, and deviation from historical behavior.
+
+This is a planned research and engineering track, not a claim that SVR4.2 already builds or boots on x86-64 in this repository. The exact source baseline, source provenance, licensing, ABI strategy, and porting scope must be audited before implementation begins.
+
+## Desktop vision
+
+ReUnix aims to provide a coherent graphical Unix workstation while keeping the operating-system lineage underneath it understandable and attributable.
+
+The desktop direction includes:
+
+- A ReUnix desktop environment with a window manager, panel, launcher, terminal, file manager, settings, and session management.
+- Support for an appropriate graphics stack for each preservation track.
+- Preservation of the original command-line environment alongside graphical applications.
+- Clear separation between historical window-system components, third-party software, and ReUnix-developed desktop components.
+
+The desktop must not be confused with the historical operating systems themselves. ReUnix UDE is new project work, not an original Bell Labs or AT&amp;T component.
+
+## Engineering and preservation principles
+
+- **Preserve before replacing:** retain original source and behavior when possible.
+- **Separate the lineages:** V7 and System V remain distinct source and architecture tracks.
+- **Make ports explicit:** architecture-specific code belongs in clearly identified architecture directories and interfaces.
+- **Keep provenance:** record upstream repositories, exact revisions, file-level notices, modifications, and generated artifacts.
+- **Respect licensing:** historical Unix source and third-party components retain their own terms. The repository's MIT license applies only to new ReUnix code where explicitly stated; it does not relicense imported historical material.
+- **Test complete systems:** boot, shell, storage, process management, networking, graphical sessions, and sustained desktop use must be validated independently.
+- **Use modern tooling carefully:** C11 and contemporary build/test tools may be used for new and modernized code without misrepresenting historical code as original.
 
 ## Repository structure
 
+The current repository contains the early V7 foundation and project documentation. Future System V work should be isolated rather than mixed into the V7 kernel tree. The eventual organization is expected to distinguish the tracks, for example:
+
 ```text
 ReUnix/
-├── kernel/       x86 (32 Bit) kernel, drivers, interrupts, memory, filesystem
-├── gui/          Microwindows Nano-X desktop session, V7 screen/input host
-├── user/         Modernized and new user-space programs
-├── vendor/       Local upstream sources and reviewed third-party dependencies
-├── include/      Public C interfaces and version definitions
-├── src/          Host-side tools and bootstrap utilities
-├── tests/        Build, behavior, and regression tests
-├── docs/         Architecture, acquisition, bring-up, and historical records
-└── assets/       Project branding and documentation graphics
+├── tracks/
+│   ├── research-unix-v7/       V7 source, x86 bring-up, preservation patches
+│   └── system-v-svr4/          System V source audit and future x86-64 port
+├── gui/
+│   └── ude/                    ReUnix-developed desktop environment
+├── user/                       New tools and clearly identified clean-room work
+├── vendor/                     Reviewed third-party dependencies
+├── docs/
+│   ├── v7/                     V7 provenance, architecture, and bring-up
+│   ├── system-v/               System V provenance, ABI, and porting plans
+│   └── desktop/                 UDE and graphics architecture
+├── tests/
+├── assets/
+└── ...
 ```
 
-## Build the current C foundation
+This is a target organizational model, not a statement that these directories or both port implementations already exist.
+
+## Current V7 development
+
+The active implementation and boot materials remain focused on the existing 32-bit x86 V7 foundation. Do not introduce unreviewed x86-64 or System V code into that bring-up path.
+
+Build the current C foundation:
 
 ```sh
 cmake -S . -B build
@@ -77,47 +125,46 @@ ctest --test-dir build --output-on-failure
 ./build/reunix-info
 ```
 
-Expected banner:
-
-```text
-ReUnix V7 foundation — historical Thompson-Ritchie Kernel attribution
-Research Unix V7 reimplementation foundation
-Architecture: x86 (32 Bit)
-```
-
-## Screenshots
-
-The desktop is now a Microwindows Nano-X session. Previous UDE screenshots
-were removed with the custom GUI; new captures will be added as the desktop
-grows.
-
-Build and boot the disk image (press `Enter` at `BOOT [hd(0,0)unix]:`; omit `-full-screen` for a scaled window):
+Build and boot the ReUnix `0.0.4` UDE desktop disk image or ISO in QEMU (press `Ctrl-D` at the single-user `#` prompt if prompted):
 
 ```sh
 cmake -S . -B build
 cmake --build build --parallel
 make run-x86
+# Build bootable El Torito ISO:
+make x86-iso
 # Or run QEMU directly:
-qemu-system-i386 -M pc -m 32M -drive file=build-x86/reunix-0.0.3-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -full-screen -serial stdio
+qemu-system-i386 -M pc -m 128M -rtc base=utc -drive file=build-x86/reunix-0.0.4-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -serial stdio
 ```
 
-## End-to-end roadmap
+## Screenshots
 
-1. Import and document the pristine V7/x86 baseline.
-2. Build and boot the unmodified baseline under QEMU.
-3. Establish the x86 (32 Bit) framebuffer, keyboard, mouse, storage, and diagnostics interfaces.
-4. Modernize the build boundary to C11 without changing Unix semantics.
-5. Add Microwindows desktop applications: launcher, terminal, file manager, clock.
-6. Add packaging, installation, recovery, release testing, and long-term maintenance workflows.
-7. Validate historical behavior and document every justified deviation.
+Verified `1280x720x32` QEMU captures of ReUnix `0.0.4` running the Microwindows / Nano-X UDE desktop and in-process applications (`U Launcher`, `UTerminal`, `UFiles`, `UEditor`, `UArchive`, `UCalendar`, `UCalculator`, `UMonitor`, `UClock`, `UAbout`):
 
-See [docs/ACQUISITION_PLAN.md](docs/ACQUISITION_PLAN.md) for the complete source acquisition and bring-up plan.
-See [docs/BOOTABLE_IMAGE.md](docs/BOOTABLE_IMAGE.md) for the current ISO, disk-image, and QEMU validation workflow.
+### UDE Desktop (`1280x720x32`)
 
-## Attribution
+![ReUnix UDE Desktop](docs/evidence/ude-mw-desktop.png)
 
-ReUnix pays tribute to Dennis M. Ritchie and Ken Thompson, whose work on Unix established the historical foundation this project studies. See [THIRD_PARTY.md](THIRD_PARTY.md) and [HISTORICAL_CHANGES.md](HISTORICAL_CHANGES.md) for the attribution and preservation policy.
+### U Launcher Menu
+
+![ReUnix U Launcher](docs/evidence/ude-mw-launcher.png)
+
+### In-Process UDE Applications (`UTerminal`, `UCalendar`, `UCalculator`, `UMonitor`)
+
+![ReUnix UDE Applications](docs/evidence/ude-mw-apps.png)
+
+### Bootable ISO (`reunix-0.0.4-x86.iso`)
+
+![ReUnix ISO Boot](docs/evidence/ude-mw-iso-boot.png)
+
+See [docs/ACQUISITION_PLAN.md](docs/ACQUISITION_PLAN.md) for the current source acquisition and bring-up plan.
+See [docs/BOOTABLE_IMAGE.md](docs/BOOTABLE_IMAGE.md) for the current image and QEMU validation workflow.
+See [THIRD_PARTY.md](THIRD_PARTY.md) and [HISTORICAL_CHANGES.md](HISTORICAL_CHANGES.md) for source attribution and preservation policy.
+
+## Historical attribution
+
+ReUnix pays tribute to the original Unix work at Bell Labs, including the foundational contributions of Ken Thompson and Dennis M. Ritchie, and to the subsequent AT&amp;T System V development lineage. Attribution is attached to the source and work it actually describes; ReUnix UDE and other new components are not attributed to the historical authors.
 
 ## License
 
-New ReUnix code is released under the MIT License. Historical Unix source and third-party components retain their own notices and licenses; they are not relicensed by this repository.
+New ReUnix code is released under the MIT License where explicitly covered. Historical Unix source and third-party components retain their original notices and licenses; they are not relicensed by this repository. No historical source will be imported or redistributed until its provenance and applicable rights have been reviewed.
