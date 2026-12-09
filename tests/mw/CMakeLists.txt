@@ -25,3 +25,17 @@ add_executable(mw-calcutil-test
 )
 target_include_directories(mw-calcutil-test PRIVATE ${CMAKE_SOURCE_DIR}/gui/mw/include)
 add_test(NAME mw-calcutil COMMAND mw-calcutil-test)
+
+add_executable(mw-mouse-test
+    test_mouse_host.c
+    ${CMAKE_SOURCE_DIR}/gui/mw/mw_inpututil.c
+)
+target_include_directories(mw-mouse-test PRIVATE ${CMAKE_SOURCE_DIR}/gui/mw/include)
+add_test(NAME mw-mouse COMMAND mw-mouse-test)
+
+add_executable(mw-editbuf-test
+    test_editbuf.c
+    ${CMAKE_SOURCE_DIR}/gui/mw/mw_editbuf.c
+)
+target_include_directories(mw-editbuf-test PRIVATE ${CMAKE_SOURCE_DIR}/gui/mw/include)
+add_test(NAME mw-editbuf COMMAND mw-editbuf-test)

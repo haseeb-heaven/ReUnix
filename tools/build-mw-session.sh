@@ -83,11 +83,13 @@ os/user/v7_syscalls.S
 C_SRCS="
 os/user/v7_libc.c
 gui/mw/v7compat.c
+gui/mw/mw_inpututil.c
 gui/mw/mw_v7host.c
 gui/mw/mw_shellutil.c
 gui/mw/mw_tar.c
 gui/mw/mw_calutil.c
 gui/mw/mw_calcutil.c
+gui/mw/mw_editbuf.c
 gui/mw/mw_fs.c
 gui/mw/mw_ui.c
 gui/mw/mw_desktop.c

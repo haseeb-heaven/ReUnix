@@ -53,8 +53,10 @@ applications fit comfortably within V7's process limit.
 
 ## UDE Desktop Shell & In-Process Applications
 
-All UDE desktop applications are compiled directly into `mwsession` in pure C11 and use
-V7 system calls and pure-C libraries without `exec`'ing external userland binaries:
+All UDE desktop applications are GUI wrappers built in pure C11 over pure-C11
+Unix/V7/V10 logic modules and kernel syscalls directly in-process — no CLI,
+no `exec`, and no `pipe` calls are used. New apps include both their C11 logic
+source and their UDE MicroWindows GUI layer:
 
 - `mw_desktop.c`: UDE gradient wallpaper, 2-column vector icons, live `UClock` &
   `UMonitor` desktop widgets, bottom panel with `U Launcher`, quick-launch dock,
@@ -64,18 +66,29 @@ V7 system calls and pure-C libraries without `exec`'ing external userland binari
   `mkdir`, `rm`, `touch`, `clear`, `help`).
 - `mw_files.c` (`UFiles`): file browser with toolbar (`Up`, `Root`, `/tmp`, `NewFile`,
   `Delete`, `Refresh`).
-- `mw_editor.c` (`UEditor`): text editor with line numbers, cursor, and `Ctrl+S`/`Ctrl+Q`.
-- `mw_archive.c` (`UArchive`) + `mw_tar.c`: `.tar` archive inspector, packer, and extractor.
-- `mw_calendar.c` (`UCalendar`) + `mw_calutil.c`: interactive monthly calendar.
-- `mw_calc.c` (`UCalculator`) + `mw_calcutil.c`: calculator with recursive-descent evaluator.
+- `mw_editor.c` (`UEditor` + `mw_editbuf.c`): text editor with line numbers, cursor, and `Ctrl+S`/`Ctrl+Q`.
+- `mw_archive.c` (`UArchive` + `mw_tar.c`): `.tar` archive inspector, packer, and extractor.
+- `mw_calendar.c` (`UCalendar` + `mw_calutil.c`): interactive monthly calendar.
+- `mw_calc.c` (`UCalculator` + `mw_calcutil.c`): calculator with recursive-descent evaluator.
 - `mw_sysmon.c` (`UMonitor`): live kernel memory bar, PID/UID readout, and open-window manager.
 - `mw_clock.c` (`UClock`) & `mw_about.c` (`UAbout`): wall clock and Research Unix V7 / ReUnix attribution.
+
+### Mouse Cursor Fix (`MOUSE=NOMOUSE`)
+
+Because `config.reunix-v7` uses `MOUSE=NOMOUSE` (`mou_null.c`, returning `-2`),
+Microwindows' `GdOpenMouse()` initially hid the cursor (`curvisible = -1`).
+`mw_v7host_show_cursor()` advances `curvisible` to `1` after `GrOpen()` and
+`mw_v7host_present_cursor()` uses `mw_inpututil.c` to flush both the previous and
+new cursor bounding rectangles cleanly.
 
 ## Verification
 
 - Host CTest suite (`cmake --build build && ctest --test-dir build --output-on-failure`):
-  11/11 tests pass, including `mw-shellutil`, `mw-tar`, `mw-calutil`, `mw-calcutil`,
-  `v10-userland-commands`, `v10-curses`, `reunix-accounts`, `vendor-v7-sources`.
+  13/13 tests pass, including `mw-shellutil`, `mw-tar`, `mw-calutil`, `mw-calcutil`,
+  `mw-mouse`, `mw-editbuf`, `v10-userland-commands`, `v10-curses`, `reunix-accounts`,
+  and `vendor-v7-sources`.
+- Pixel-level QEMU mouse verification (`tests/mw/run-qemu-mouse-test.sh`) confirms
+  the cursor is visibly drawn at `(640,360)` and moves cleanly to `(760,440)`.
 - QEMU disk image (`build-x86/reunix-0.0.4-x86.img`) & bootable El Torito ISO
   (`build-x86/reunix-0.0.4-x86.iso`) verified in `qemu-system-i386 -M pc -m 128M -vga std`.
   Screenshots and serial logs are archived under `docs/evidence/ude-mw-*.png` and

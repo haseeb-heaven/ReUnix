@@ -79,6 +79,7 @@ int main(int argc, char **argv)
     mw_about_register();
     mw_desktop_init();
     mw_v7host_present_all();
+    mw_v7host_show_cursor();
     mw_debug_log("session: desktop ready\n");
 
     for (;;) {

@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "mw/mw_editbuf.h"
 #include "mw/mw_fs.h"
 #include "mw/mw_shellutil.h"
 #include "mw/mw_ui.h"
@@ -147,30 +148,34 @@ static void editor_load(editor_state *state, const char *name)
 
 static void editor_insert(editor_state *state, char ch)
 {
-    if (state->length >= EDITOR_BUFFER)
-        return;
-    if (state->cursor < 0)
-        state->cursor = 0;
-    if (state->cursor > state->length)
-        state->cursor = state->length;
-    memmove(state->buffer + state->cursor + 1, state->buffer + state->cursor,
-            (size_t)(state->length - state->cursor));
-    state->buffer[state->cursor++] = ch;
-    state->length++;
-    state->buffer[state->length] = '\0';
-    state->dirty = true;
+    mw_editbuf eb;
+
+    eb.data = state->buffer;
+    eb.capacity = EDITOR_BUFFER;
+    eb.length = state->length;
+    eb.cursor = state->cursor;
+    eb.dirty = state->dirty;
+    if (mw_editbuf_insert(&eb, ch)) {
+        state->length = eb.length;
+        state->cursor = eb.cursor;
+        state->dirty = eb.dirty;
+    }
 }
 
 static void editor_backspace(editor_state *state)
 {
-    if (state->cursor <= 0)
-        return;
-    memmove(state->buffer + state->cursor - 1, state->buffer + state->cursor,
-            (size_t)(state->length - state->cursor));
-    state->cursor--;
-    state->length--;
-    state->buffer[state->length] = '\0';
-    state->dirty = true;
+    mw_editbuf eb;
+
+    eb.data = state->buffer;
+    eb.capacity = EDITOR_BUFFER;
+    eb.length = state->length;
+    eb.cursor = state->cursor;
+    eb.dirty = state->dirty;
+    if (mw_editbuf_backspace(&eb)) {
+        state->length = eb.length;
+        state->cursor = eb.cursor;
+        state->dirty = eb.dirty;
+    }
 }
 
 static void editor_event(mw_app *app, GR_EVENT *event)

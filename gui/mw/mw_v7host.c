@@ -8,6 +8,7 @@
 #include <string.h>
 #include <v7_sys.h>
 
+#include "mw/mw_inpututil.h"
 #include "mw/mw_v7host.h"
 #include "reunix/v7_devices.h"
 
@@ -18,11 +19,7 @@ void v7fb_screen_set_update_callback(v7fb_update_fn callback, void *context);
 void v7fb_screen_present_area(int x, int y, int width, int height);
 void mw_debug_log(const char *text);
 
-/* The Nano-X cursor paints through DrawPixel without reporting an update,
- * so the host redraws and flushes the pointer rectangle itself. */
-#define CURSOR_PRESENT_SIZE 24
-
-#include "device.h" /* SCREENDEVICE, PSD, GdHideCursor, GdShowCursor */
+#include "device.h" /* SCREENDEVICE, PSD, GdHideCursor, GdShowCursor, GdMoveCursor */
 
 /* Non-blocking input is injected straight into the Nano-X server that is
  * linked into this process (LINK_APP_INTO_SERVER=Y). */
@@ -38,20 +35,9 @@ static int surface_width;
 static int surface_height;
 static int surface_offset_x;
 static int surface_offset_y;
-static int pointer_x;
-static int pointer_y;
-static int prev_pointer_x = -1;
-static int prev_pointer_y = -1;
+static mw_mouse_state mouse_state;
+static bool mouse_dirty;
 static bool host_started;
-
-static int clamp_int(int value, int low, int high)
-{
-    if (value < low)
-        return low;
-    if (value > high)
-        return high;
-    return value;
-}
 
 static void present_rectangle(void *context, unsigned int *pixels, int stride_pixels, int x,
                               int y, int width, int height)
@@ -144,23 +130,25 @@ void mw_v7host_poll_input(void)
            v7_read(mouse_fd, &mouse_event, sizeof(mouse_event)) == (int)sizeof(mouse_event)) {
         int buttons = 0;
 
-        pointer_x = clamp_int(pointer_x + mouse_event.delta_x, 0, surface_width - 1);
-        pointer_y = clamp_int(pointer_y + mouse_event.delta_y, 0, surface_height - 1);
         if ((mouse_event.buttons & 0x01U) != 0U)
             buttons |= MWBUTTON_L;
         if ((mouse_event.buttons & 0x02U) != 0U)
             buttons |= MWBUTTON_R;
         if ((mouse_event.buttons & 0x04U) != 0U)
             buttons |= MWBUTTON_M;
-        GsHandleMouseStatus((GR_COORD)pointer_x, (GR_COORD)pointer_y, buttons);
+        if (mw_mouse_apply_delta(&mouse_state, mouse_event.delta_x, mouse_event.delta_y,
+                                 buttons)) {
+            mouse_dirty = true;
+        }
+        GsHandleMouseStatus((GR_COORD)mouse_state.x, (GR_COORD)mouse_state.y, buttons);
         if (mouse_event.wheel > 0) {
-            GsHandleMouseStatus((GR_COORD)pointer_x, (GR_COORD)pointer_y,
+            GsHandleMouseStatus((GR_COORD)mouse_state.x, (GR_COORD)mouse_state.y,
                                 buttons | MWBUTTON_SCROLLUP);
-            GsHandleMouseStatus((GR_COORD)pointer_x, (GR_COORD)pointer_y, buttons);
+            GsHandleMouseStatus((GR_COORD)mouse_state.x, (GR_COORD)mouse_state.y, buttons);
         } else if (mouse_event.wheel < 0) {
-            GsHandleMouseStatus((GR_COORD)pointer_x, (GR_COORD)pointer_y,
+            GsHandleMouseStatus((GR_COORD)mouse_state.x, (GR_COORD)mouse_state.y,
                                 buttons | MWBUTTON_SCROLLDN);
-            GsHandleMouseStatus((GR_COORD)pointer_x, (GR_COORD)pointer_y, buttons);
+            GsHandleMouseStatus((GR_COORD)mouse_state.x, (GR_COORD)mouse_state.y, buttons);
         }
     }
 
@@ -178,25 +166,45 @@ void mw_v7host_poll_input(void)
     }
 }
 
-void mw_v7host_present_cursor(void)
+void mw_v7host_show_cursor(void)
 {
-    int old_x = prev_pointer_x;
-    int old_y = prev_pointer_y;
+    int guard;
 
     if (!host_started)
         return;
-    GdHideCursor(&scrdev);
-    GdShowCursor(&scrdev);
-    if (old_x >= 0 && old_y >= 0 && (old_x != pointer_x || old_y != pointer_y)) {
-        v7fb_screen_present_area(old_x - CURSOR_PRESENT_SIZE / 2,
-                                 old_y - CURSOR_PRESENT_SIZE / 2, CURSOR_PRESENT_SIZE,
-                                 CURSOR_PRESENT_SIZE);
+    /* MOUSE=NOMOUSE causes GdOpenMouse() to hide the cursor (curvisible < 0).
+     * Advance curvisible until GdShowCursor() transitions 0 -> 1 and paints. */
+    for (guard = 0; guard < 8; guard++) {
+        int prev = GdShowCursor(&scrdev);
+        if (prev >= 0) {
+            if (prev > 0)
+                GdHideCursor(&scrdev);
+            break;
+        }
     }
-    v7fb_screen_present_area(pointer_x - CURSOR_PRESENT_SIZE / 2,
-                             pointer_y - CURSOR_PRESENT_SIZE / 2, CURSOR_PRESENT_SIZE,
-                             CURSOR_PRESENT_SIZE);
-    prev_pointer_x = pointer_x;
-    prev_pointer_y = pointer_y;
+    GdMoveCursor((MWCOORD)mouse_state.x, (MWCOORD)mouse_state.y);
+    mouse_dirty = true;
+    mw_v7host_present_cursor();
+}
+
+void mw_v7host_present_cursor(void)
+{
+    mw_rect rects[2];
+    int count;
+    int i;
+
+    if (!host_started)
+        return;
+    if (!mouse_dirty)
+        return;
+    mouse_dirty = false;
+    GdHideCursor(&scrdev);
+    GdMoveCursor((MWCOORD)mouse_state.x, (MWCOORD)mouse_state.y);
+    GdShowCursor(&scrdev);
+    count = mw_mouse_dirty_rects(&mouse_state, rects);
+    for (i = 0; i < count; i++) {
+        v7fb_screen_present_area(rects[i].x, rects[i].y, rects[i].width, rects[i].height);
+    }
 }
 
 void mw_v7host_present_all(void)
@@ -238,8 +246,8 @@ bool mw_v7host_start(void)
     surface_height = SCREEN_HEIGHT < (int)fb_info.height ? SCREEN_HEIGHT : (int)fb_info.height;
     surface_offset_x = ((int)fb_info.width - surface_width) / 2;
     surface_offset_y = ((int)fb_info.height - surface_height) / 2;
-    pointer_x = surface_width / 2;
-    pointer_y = surface_height / 2;
+    mw_mouse_init(&mouse_state, surface_width, surface_height);
+    mouse_dirty = false;
 
     mouse_fd = v7_open("/dev/mouse", V7_O_RDONLY);
     kbd_fd = v7_open("/dev/kbd", V7_O_RDONLY);

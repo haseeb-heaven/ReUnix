@@ -17,6 +17,9 @@ bool mw_v7host_start(void);
  * normal message loop. */
 void mw_v7host_poll_input(void);
 
+/* Force the Nano-X cursor visible (compensating for MOUSE=NOMOUSE) and present it. */
+void mw_v7host_show_cursor(void);
+
 /* Flush the software cursor rectangle after the server has moved it. */
 void mw_v7host_present_cursor(void);
 
