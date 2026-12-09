@@ -6,7 +6,8 @@
 
 <p align="center">
   <strong>A complete, end-to-end modern Unix operating-system project in pure C.</strong><br>
-  Preserving the original Unix source code from original authors while delivering a practical x86 (32-bit) desktop system.
+  Preserving the original Unix source code from original authors while delivering a practical x86 (32-bit) desktop system.<br>
+  Unix lineage is exclusively AT&amp;T Bell Labs Research Unix (V7 foundation, selected V10 userland) and Unix System III/IV/V material with recorded provenance; no other Unix-like OS code is included.
 </p>
 
 <p align="center">

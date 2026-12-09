@@ -1,6 +1,7 @@
 # ReUnix project code; not part of original Research Unix V7.
 
 CC ?= clang
+QEMU_MEM ?= 1024M
 BUILD_DIR ?= build-make
 CFLAGS ?= -O2
 CPPFLAGS ?=
@@ -11,6 +12,7 @@ override CPPFLAGS += -Iinclude -Itests/common
 override CPPFLAGS += -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE=1
 override CPPFLAGS += -DREUNIX_VERSION_FILE=\"$(CURDIR)/VERSION\"
 override CPPFLAGS += -DREUNIX_SOURCE_ROOT=\"$(CURDIR)\"
+
 
 VENDOR_TEST_SOURCES := \
 	tests/common/test_harness.c \

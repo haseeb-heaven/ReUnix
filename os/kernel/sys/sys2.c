@@ -220,6 +220,17 @@ void link(void)
 		return;
 	if((ip->i_mode&IFMT)==IFDIR && !suser())
 		goto out;
+	/* ReUnix: do not create aliases of protected system files (#54).
+	 * Directory links stay allowed: mkdir(1) links "." and "..". */
+	if ((ip->i_mode&IFMT) != IFDIR && reunix_inode_protected(ip)) {
+		u.u_error = EPERM;
+		goto out;
+	}
+	/* ReUnix: only the owner or root may create additional links (#54). */
+	if (u.u_uid != 0 && u.u_uid != ip->i_uid) {
+		u.u_error = EPERM;
+		goto out;
+	}
 	/*
 	 * Unlock to avoid possibly hanging the namei.
 	 * Sadly, this means races. (Suppose someone

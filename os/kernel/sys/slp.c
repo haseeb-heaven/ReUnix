@@ -469,6 +469,8 @@ retry:
 	rpp->p_ppid = rip->p_pid;
 	rpp->p_time = 0;
 	rpp->p_cpu = 0;
+	rpp->p_utime = 0;
+	rpp->p_stime = 0;
 	bcopy((caddr_t)rip->p_comm, (caddr_t)rpp->p_comm, 14);
 
 	/*

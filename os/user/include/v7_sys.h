@@ -53,17 +53,24 @@ int v7_unlink(const char *path);
 int v7_chdir(const char *path);
 int32_t v7_time(int32_t *tloc);
 int v7_mknod(const char *path, int mode, int dev);
+int v7_chmod(const char *path, int mode);
+int v7_chown(const char *path, int uid, int gid);
 int v7_brk(void *addr);
 void *v7_sbrk(int32_t increment);
 int v7_stat(const char *path, struct v7_stat *st);
 int32_t v7_lseek(int fd, int32_t offset, int whence);
 int v7_getpid(void);
+int v7_setuid(int uid);
 int v7_getuid(void);
+int v7_getgid(void);
 int v7_fstat(int fd, struct v7_stat *st);
 int v7_kill(int pid, int sig);
 int v7_dup(int fd);
+int v7_mount(const char *special, const char *directory, int readonly);
+int v7_umount(const char *special);
 int v7_pipe(int fds[2]);
 int v7_ioctl(int fd, int request, void *arg);
 int v7_execve(const char *path, char *const argv[], char *const envp[]);
+int v7_setprio(int pid, int nice_value);
 
 #endif

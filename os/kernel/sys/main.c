@@ -63,6 +63,7 @@ int main(void)
 	u.u_cdir = iget(rootdev, (ino_t)ROOTINO);
 	u.u_cdir->i_flag &= ~ILOCK;
 	u.u_rdir = NULL;
+	reunix_protect_init();
 
 	/*
 	 * make init process

@@ -17,10 +17,10 @@ Historical V7 source under kernel/, userland/, utils/, shell/ is NEVER
 touched — those files preserve their original form verbatim.
 """
 
-import os
 import re
 import sys
 from pathlib import Path
+from typing import Optional
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPT_DIR.parent
@@ -53,7 +53,7 @@ _PREFIX_LINE = re.compile(
 FUNC_NAME_LINE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 
 
-def is_path_historical(path: Path, root: Path = None) -> bool:
+def is_path_historical(path: Path, root: Optional[Path] = None) -> bool:
     # Determine the project-relative path components.
     if root is None:
         root = PROJECT_ROOT

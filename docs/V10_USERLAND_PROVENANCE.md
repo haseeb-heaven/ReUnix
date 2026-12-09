@@ -2,40 +2,85 @@
 
 ## Licensing & Provenance Policy
 
-Research Unix V10 (`v10/`) is covered by historical academic/research licensing distinct from the Caldera-licensed Research Unix V7 baseline preserved in `kernel/`, `userland/`, `utils/`, and `shell/`. To ensure zero redistribution or licensing ambiguity:
+Research Unix V10 (`v10/`) is covered by historical academic/research licensing distinct from the Caldera-licensed Research Unix V7 baseline preserved in `kernel/`, `userland/`, `utils/`, and `shell/`. To avoid redistribution or licensing ambiguity:
 
 - **No verbatim V10 source files were copied** into ReUnix.
-- All 12 Priority 1 utilities under `user/commands/` are **clean-room C11 implementations** authored for ReUnix, using only V7-compatible syscalls and ReUnix's freestanding `os/user/v7_libc.c` interfaces.
+- Utilities under `user/commands/` are **clean-room C11 implementations** authored for ReUnix, using only V7-compatible syscalls and ReUnix's freestanding `os/user/v7_libc.c` interfaces.
 - Original V7 commands, `/bin/sh`, kernel, and libc remain byte-identical and intact.
+- The pinned upstream V10 snapshot is fetched locally with `tools/fetch-v10-source.sh` (commit `59b9cdae24725c9832d4ff615cf22507d26796f3`) and is not redistributed.
 
-## Priority 1 Utilities Implemented (`user/commands/`)
+## Commands implemented (`user/commands/`)
 
-| Utility | Destination | Implementation Notes |
+All 17 commands named in issue #55 are implemented, plus `fmt`, `cpio`, `compress`, `tput` and `ps`.
+
+| Utility | Implementation notes |
+|---|---|
+| `cut` | `-c`, `-f`, `-d`, `-s`, range lists |
+| `paste` | `-d`, `-s`, multi-file and `-` stdin |
+| `head` | `-n N` / `-N`, multi-file headers |
+| `tail` | `-n N` / `-N`, `-c N`, `+N` from start, multi-file headers, `-` stdin; bounded ring buffer |
+| `fold` | `-w N` / `-N`, `-s` space break, tab columns |
+| `expand` | `-t list` / `-N`, default 8-column stops |
+| `unexpand` | `-a`, leading blanks by default |
+| `fmt` | `-w N` / `-N`, paragraph reflow |
+| `xargs` | `-n`, `-l N`, `-i[text]`, `-t`, `fork`/`exec`/`wait` on IA-32 |
+| `dirname` | Trailing slash normalization and root handling |
+| `printenv` | `environ` lookup and exit status |
+| `strings` | `-n N`, `-t d\|o\|x` offsets, `-o` octal |
+| `seq` | `LAST`, `FIRST LAST`, `FIRST INCR LAST`, `-s`, `-w` equal width |
+| `printf` | Escape processing, `%s %c %d %i %u %o %x %X`, `*` width, format reuse |
+| `id` | `-u -g -U -G -l`, passwd/group name lookup |
+| `groups` | Primary gid plus `/etc/group` memberships |
+| `vmstat` | `/dev/fb0` CPU, memory, swap and process statistics |
+| `renice` | Uses the ReUnix `setprio` kernel syscall; the guest test reads the changed nice value back from the kernel process table |
+| `ps` | `/dev/fb0` process table: PID, PPID, user, state, priority, nice, CPU weight, name |
+| `cpio` | Portable `070707` ASCII header (`-o`, `-i`, `-t`, `-v`) |
+| `compress` | 12-bit LZW `.Z` (`0x1f 0x9d`) compress/decompress |
+| `tput` | Termcap capability lookup on top of `libtermlib` |
+| `hoc` | Calculator: arithmetic, `^`, variables and assignment, `sqrt`/`abs`/`int`/`floor`, `print`, comparisons and `&&`/`||`, `if`/`else`, `while` and `{ }` blocks |
+| `mk` | Build tool: mkfile targets, prerequisites, tab recipes, `$VAR`/`${VAR}` macros, mtime rebuild checks, `-n` and `-f` |
+
+## Libraries (`userland/v10/`)
+
+| V10 library | ReUnix location | Status |
 |---|---|---|
-| `cut` | `user/commands/cut.c` | `-c`, `-f`, `-d`, `-s`, range lists |
-| `paste` | `user/commands/paste.c` | `-d`, `-s`, multi-file & `-` stdin |
-| `head` | `user/commands/head.c` | `-n N` / `-N`, multi-file headers |
-| `fold` | `user/commands/fold.c` | `-w N` / `-N`, `-s` space break, tab columns |
-| `fmt` | `user/commands/fmt.c` | `-w N` / `-N`, paragraph reflow |
-| `xargs` | `user/commands/xargs.c` | `-n`, `-t`, `v7_fork`/`v7_execve`/`v7_wait` on IA-32 |
-| `dirname` | `user/commands/dirname.c` | Trailing slash normalization & root handling |
-| `printenv` | `user/commands/printenv.c` | `environ` lookup and exit status |
-| `strings` | `user/commands/strings.c` | `-n N`, `-o` octal offsets |
-| `seq` | `user/commands/seq.c` | `LAST`, `FIRST LAST`, `FIRST INCR LAST`, `-s` |
-| `cpio` | `user/commands/cpio.c` | Portable `070707` ASCII header (`-o`, `-i`, `-t`, `-v`) |
-| `compress` | `user/commands/compress/compress.c` | 12-bit LZW `.Z` (`0x1f 0x9d`) compress/decompress |
+| `libtermlib` | `userland/v10/libtermlib/termlib.c`, header `userland/v10/include/termlib.h` | Ported clean-room: `tgetent`, `tgetflag`, `tgetnum`, `tgetstr`, `tgoto`, `tputs`; exercised by `tput` against the real `/etc/termcap` in QEMU |
+| `libcurses` | `userland/v10/libcurses/curses.c`, header `userland/v10/include/curses.h` | Ported subset with multiple windows: `initscr`, `endwin`, `newwin`, `delwin`, `mvwin`, per-window `wmove`/`waddch`/`waddstr`/`wprintw`/`werase`/`wclrtoeol`/`wclrtobot`/`wrefresh`, mode control, `box`, `insch`/`delch`, `insertln`/`deleteln`, `scroll`, `napms`, `getstr`; `subwin` is not implemented (returns NULL); host test `tests/v10/test_curses.c` |
+| `libpicfile` | - | Deferred: targets the AT&T 5620 (Jerq) graphics terminal protocol; no compatible display driver in ReUnix |
+| `libdbm`, `libm`, `libmp` | existing `userland/libdbm`, `userland/libm`, `userland/libmp` | Evaluated: keep the working V7 copies; V10 versions are not imported without a compatibility and licensing review |
 
-## Priority 2 Evaluation
+## Headers
 
-| Component | Compatibility & Dependency Assessment | Status |
+`userland/v10/include/` holds only headers for ported components (`termlib.h`). V7 headers are not overwritten.
+
+## Development-tool comparison (V10 vs V7)
+
+The V7 tree already contains `utils/lex`, `utils/yacc` and `utils/lint`; the V10
+copies differ substantially and were not imported.
+
+| Tool | V10 source | Difference from the V7 copy | Porting requirement |
+|---|---|---|---|
+| `lex` | `v10/cmd/lex/` | `parser.y`, `ldefs.c`, `sub1.c`, `once.c` and `header.c` differ; V10 adds `ncform`, `o.lex` and an `old/` tree | Reconcile the grammar and regenerate the parser tables; test against V7 lex grammars |
+| `yacc` | `v10/cmd/yacc/` | The V10 version is the 1978 strongly-typed yacc: `%start`, `%type`/`%union`-style typing, better error recovery, nonterminal productivity checks, `# line` directives in `y.tab.c`, and `yaccpar`/`yaccnews`/`yaccdiffs` documentation | Import the V10 `yaccpar` and `y1`-`y4` changes together; existing grammars should keep working |
+| `lint` | `v10/cmd/lint/` | V10 lint is a multi-pass implementation (`cgram.c`, `lint1.c`, `lint2.c`, `lint.sh`, `lint.h`, `llib-lc`, `llib-lipc`); V7 has the older single `lint.c` | Needs the V10 C grammar, the lint libraries and a compatible C preprocessor |
+
+**Differential tests:** original V10 binaries cannot be built here (they need
+the V10 libc, headers and kernel interfaces, and there is no V10 toolchain), so
+behavioural diffing against a running V10 is not possible. What is done instead:
+source-level comparison against the pinned snapshot, POSIX-documented behaviour
+tests for the ported commands, and QEMU runs inside ReUnix.
+
+## Remaining V10 evaluation
+
+| Component | Assessment | Status |
 |---|---|---|
-| `hoc` | Needs `yacc`/expression parser + `libm` math hooks (`sin`, `cos`, `pow`) | Deferred |
-| `mk` | Needs Plan 9-style recipe/process runner on top of `v7_fork`/`v7_execve` | Deferred |
-| `libcurses` / `libtermlib` | Requires `/etc/termcap` + `ioctl` raw TTY (`gtty`/`stty`) integration | Deferred |
-| `vmstat` | Requires kernel `coremap`/`vmeter` ioctl extensions | Deferred |
-| `renice` | Requires V7 `nice()`/`setpriority` kernel syscall check | Deferred |
+| `lex`, `yacc`, `lint` | V7 versions already exist in `utils/`; V10 comparison is documented above, V10 code not integrated | Deferred |
+| `u9fs` | Needs a Plan 9 file-service protocol and networking | Deferred |
+| V10 `ipc/` | Uses V10 kernel IPC services (messages, semaphores, shared memory) absent from V7 | Deferred |
+| V10 `netfs/` | Remote filesystem over the V10 networking stack; ReUnix V7 has no network stack | Deferred |
 
 ## Verification
 
-- **Host CTest**: `tests/commands/test_v10_commands.sh` (`v10-userland-commands`) verifies all 12 utilities, pipes, exit codes, and error cases.
-- **IA-32 V7 Image**: Compiled via `tools/build-ude.sh` and installed into `/usr/bin/*` on partition `e` via `tools/build-reunix-image.sh`.
+- **Host CTest**: `tests/commands/test_v10_commands.sh` (`v10-userland-commands`) verifies the utilities, pipes, exit codes and error cases; the full suite passes 29/29.
+- **IA-32 V7 image**: commands are compiled by `tools/build-ude.sh` and installed on partition `e` (`/usr/bin`) by `tools/build-reunix-image.sh`, then exercised in QEMU through a serial shell.
+- **OpenQodex**: local agent review of the change passes with no findings.

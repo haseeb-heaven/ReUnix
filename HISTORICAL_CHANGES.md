@@ -50,3 +50,62 @@ For every changed historical file, record:
 - Upstream source: `reunix-materials/extracted/v7x86-source/source-tree/boot` (kept untouched).
 - Downstream image artifact: `build-x86/boot` installed as `/boot` in `build-x86/reunix-0.0.2-x86.img`.
 - Change: Replaced `getchar()`'s blocking `int $0x16` wait (`30 e4 cd 16`) at offset `0x31` with `mov $0x000a, %ax; ret` (`b8 0a 00 c3`) so `/boot` automatically loads default `hd(0,0)unix` without pausing for Enter.
+
+## Protected entries and directories in `unlink` (`os/kernel/sys/sys4.c`) — issue #54 phase 3
+
+- Upstream: `unlink()` in V7 `sys4.c`; pristine `kernel/` untouched.
+- Change: added `reunix_dent_is()`, `reunix_dir_nonempty()` and `reunix_protected_entry()`. `unlink` now returns `EPERM` for a filesystem root inode, for `.`/`..`, and for `/bin /etc /dev /usr /lib /tmp /unix /boot /kernel` directly under the root, even for root. It returns `EEXIST` when anyone, including root, tries to unlink a non-empty directory. `unlink("/")` still returns `ENOENT` from `namei()` before an inode is resolved. All other V7 semantics preserved.
+- Tests: QEMU i386 boot with a serial shell and a guest test binary. Results: non-empty directory `EEXIST`; `/etc` `EPERM`; `unlink("..")` `EPERM`; `unlink(".")` `EPERM`. Other #54 phases not started.
+
+## `kill` guard for swapper/init/zombie slots (`os/kernel/sys/sys4.c`) — End Proc crash fix
+
+- Change: `kill()` returns `EPERM` instead of signalling `proc[0]`, `proc[1]`, any `SSYS` kernel process, `SZOMB` or `SIDL` slots. UMonitor `End Proc` protects PID 0/1, kernel (`SSYS`) processes, zombies, idle slots and the caller; ordinary children of `init` can be terminated.
+- Tests: builds and CTest only; crash not reproduced in QEMU, root cause assumed, unverified at runtime.
+
+## Protected system inodes (`os/kernel/sys/sys4.c`, `main.c`, `sys2.c`) — issue #54 phase 3/5
+
+- Upstream: V7 `unlink`, `chmod`, `chown`, `link`; pristine `kernel/` untouched.
+- Change: at boot, `reunix_protect_init()` resolves the inodes of `/bin /etc /dev /usr /lib /unix /boot /kernel`, `/etc/passwd` and `/etc/group` (`/tmp` stays protected by name only, so `mkdir` can link `..` to it). `unlink` refuses those inodes and entries inside `/bin`, `/dev`, `/boot`; `chmod`, `chown` and `link` refuse protected inodes. Existing permission checks are unchanged.
+- Tests: QEMU guest binary. `chmod`/`chown` on `/etc` and `/etc/passwd` return `EPERM`, while `/tmp` entries are allowed; unlink of `/etc/passwd`, `/etc/group`, `/unix`, `/dev/fb0` and `/bin/clear` returns `EPERM`.
+
+## ReUnix `setprio` system call and `renice` (#55)
+
+- Upstream: V7 `sysent.c` slot 62 (unused `nosys` entry) and V7 `nice()` in `sys4.c`.
+- Change: slot 62 is now `setprio(pid, nice)`. Root may change any non-kernel process; an owner may only raise the nice value. `proc[0..1]`, `SSYS`, zombie and idle slots are refused. Added `v7_setprio` to the V7 user runtime and a `renice` command. Other syscalls are unchanged.
+- Tests: host command tests, and a QEMU guest test showing `setprio(child,10)` succeeds with `nice=10` read back from the kernel process table, while `setprio(1,10)` returns `EPERM`.
+
+## `getenv` in the V7 user runtime (`os/user/v7_libc.c`)
+
+- Upstream: V7 userland had no `getenv`; the ReUnix freestanding runtime now provides it over `environ`.
+- Change: added `getenv()` and its `stdlib.h` declaration so ported V10 tools can read `TERM`/`TERMCAP`. No existing function changed.
+- Tests: host CTest and the V7/x86 `tput` build; `/etc/termcap` lookup verified in QEMU (`tput -T dumb cols` prints 80).
+
+## Per-process CPU time accounting (`os/kernel/h/proc.h`, `clock.c`, `slp.c`)
+
+- Upstream: V7 `struct proc`, `clock()` accounting and `newproc()`.
+- Change: added `p_utime`/`p_stime` counters, incremented beside `u.u_utime`/`u.u_stime` in `clock()` and zeroed for a new process in `newproc()`. Exported to UMonitor through the `/dev/fb0` process table so per-process CPU% is computed from real tick deltas. The process size now includes shared text.
+- Tests: QEMU guest test reads the tick counters before and after burning CPU and confirms they increase; host CTest covers the delta-to-percentage math.
+
+## Serial transmit path (`os/kernel/dev/sr.c`) — sustained-output reset
+
+- Upstream: V7/x86 8250 serial driver.
+- Change: `srstart()` drains the output queue synchronously and the UART is enabled for receive interrupts only. Waiting for a transmit interrupt after every character let TX interrupts re-enter the handler and overflow the kernel stack after roughly 30 lines of output.
+- Tests: QEMU i386: `seq 1 300` and `ls /bin` now complete without the machine resetting.
+
+## Link ownership check (`os/kernel/sys/sys2.c`) — issue #54 phase 3
+
+- Upstream: V7 `link()`.
+- Change: a non-root caller may only create a hard link to a file it owns. Root and the owner keep the historical behavior; directory links still require superuser.
+- Tests: QEMU guest binary: uid 5 linking `/bin/sh` returns `EPERM`, uid 5 linking its own file succeeds, root linking `/bin/sh` succeeds.
+
+## Sticky-directory semantics in `unlink` (`os/kernel/sys/sys4.c`) — issue #54 phase 2/3
+
+- Upstream: V7 `unlink()` treated the `ISVTX` bit as a text-segment hint only.
+- Change: in a directory with the sticky bit set, an entry may be removed only by root, the file owner or the directory owner. Non-sticky directories keep the historical behavior.
+- Tests: QEMU guest binary with `setuid` children: uid 6 gets `EPERM` in a 1777 directory, the file owner succeeds, and uid 6 still removes the file from a non-sticky 777 directory.
+
+## Privileged `mount`/`umount` (`os/kernel/sys/sys3.c`) — issue #54 phase 5
+
+- Upstream: V7 `smount()` and `sumount()` relied on block-device permissions instead of checking the caller.
+- Change: both return `EPERM` unless `suser()`. Added `v7_mount`/`v7_umount` wrappers to the V7 user runtime.
+- Tests: QEMU guest binary: uid 5 gets `EPERM` from both calls.

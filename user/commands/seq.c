@@ -43,16 +43,24 @@ int main(int argc, char **argv)
     long last = 1;
     int rem;
     bool printed = false;
+    bool equal_width = false;
+    int width = 0;
 
-    while (argi < argc && argv[argi][0] == '-' &&
-           (argv[argi][1] == 's' || strcmp(argv[argi], "--") == 0)) {
+    while (argi < argc && argv[argi][0] == '-' && argv[argi][1] != '\0') {
         if (strcmp(argv[argi], "--") == 0) {
             argi++;
             break;
         }
-        sep = argv[argi][2] != '\0' ? argv[argi] + 2
-                                    : (argi + 1 < argc ? argv[++argi] : "\n");
-        argi++;
+        if (argv[argi][1] == 'w') {
+            equal_width = true;
+            argi++;
+        } else if (argv[argi][1] == 's') {
+            sep = argv[argi][2] != '\0' ? argv[argi] + 2
+                                        : (argi + 1 < argc ? argv[++argi] : "\n");
+            argi++;
+        } else {
+            break;
+        }
     }
 
     rem = argc - argi;
@@ -82,11 +90,38 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    if (equal_width) {
+        char tmp[32];
+        (void)snprintf(tmp, sizeof(tmp), "%ld", first);
+        width = (int)strlen(tmp);
+        (void)snprintf(tmp, sizeof(tmp), "%ld", last);
+        if ((int)strlen(tmp) > width) {
+            width = (int)strlen(tmp);
+        }
+    }
     for (long cur = first; (incr > 0 ? cur <= last : cur >= last); cur += incr) {
+        char number[32];
+        int length;
         if (printed) {
             fputs(sep, stdout);
         }
-        printf("%ld", cur);
+        length = snprintf(number, sizeof(number), "%ld", cur);
+        if (equal_width && length > 0) {
+            if (number[0] == '-') {
+                putchar('-');
+                for (int pad = length; pad < width; pad++) {
+                    putchar('0');
+                }
+                fputs(number + 1, stdout);
+            } else {
+                for (int pad = length; pad < width; pad++) {
+                    putchar('0');
+                }
+                fputs(number, stdout);
+            }
+        } else {
+            fputs(number, stdout);
+        }
         printed = true;
     }
     if (printed) {

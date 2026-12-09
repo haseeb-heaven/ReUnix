@@ -30,14 +30,21 @@ V7_SYSCALL v7_unlink, 10
 V7_SYSCALL v7_chdir, 12
 V7_SYSCALL v7_time, 13
 V7_SYSCALL v7_mknod, 14
+V7_SYSCALL v7_chmod, 15
+V7_SYSCALL v7_chown, 16
 V7_SYSCALL v7_stat, 18
 V7_SYSCALL v7_lseek, 19
 V7_SYSCALL v7_getpid, 20
+V7_SYSCALL v7_setuid, 23
 V7_SYSCALL v7_getuid, 24
+V7_SYSCALL v7_getgid, 47
 V7_SYSCALL v7_fstat, 28
 V7_SYSCALL v7_kill, 37
 V7_SYSCALL v7_dup, 41
+V7_SYSCALL v7_mount, 21
+V7_SYSCALL v7_umount, 22
 V7_SYSCALL v7_execve, 59
+V7_SYSCALL v7_setprio, 62
 
 /*
  * V7 fork() returns to int+2 in the child process and int+4 in the parent.

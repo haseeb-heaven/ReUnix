@@ -21,24 +21,7 @@
 
 int errno;
 
-extern char **environ;
-
 static char current_directory[1024] = "/";
-
-char *getenv(const char *name)
-{
-    size_t length;
-    char **entry;
-
-    if (name == NULL || environ == NULL)
-        return NULL;
-    length = strlen(name);
-    for (entry = environ; *entry != NULL; entry++) {
-        if (strncmp(*entry, name, length) == 0 && (*entry)[length] == '=')
-            return *entry + length + 1;
-    }
-    return NULL;
-}
 
 int open(const char *path, int flags, ...)
 {

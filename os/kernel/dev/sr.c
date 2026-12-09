@@ -156,27 +156,31 @@ static int srstart(struct tty *tp)
 {
 	int port, c, i;
 
-	if (tp->t_state & (TIMEOUT | BUSY | TTSTOP))
+	if (tp->t_state & (TIMEOUT | TTSTOP))
 		return 0;
-	if ((c = getc(&tp->t_outq)) >= 0) {
+	port = (int)tp->t_addr;
+	/*
+	 * Drain the queue synchronously instead of waiting for a transmit
+	 * interrupt after every character: recursive TX interrupts overflowed
+	 * the kernel stack on sustained output.
+	 */
+	while ((c = getc(&tp->t_outq)) >= 0) {
 		if (c >= 0200 && (tp->t_flags & RAW) == 0) {
 			tp->t_state |= TIMEOUT;
 			timeout(ttrstrt, (caddr_t)tp, (c & 0177) + 6);
-		} else {
-			tp->t_char = c;
-			tp->t_state |= BUSY;
-			port = (int)tp->t_addr;
-			for (i = 8192; i; i--)
-				if ((inb(port + LSR) & THRE))
-					break;
-			if (i == 0)
-				printf("timeout in srstart\n");
-			outb(port + THR, c);
+			break;
 		}
-		if (tp->t_outq.c_cc <= TTLOWAT && tp->t_state & ASLEEP) {
-			tp->t_state &= ~ASLEEP;
-			wakeup((caddr_t)&tp->t_outq);
-		}
+		for (i = 8192; i; i--)
+			if ((inb(port + LSR) & THRE))
+				break;
+		if (i == 0)
+			break;
+		outb(port + THR, c);
+	}
+	tp->t_state &= ~BUSY;
+	if (tp->t_outq.c_cc <= TTLOWAT && tp->t_state & ASLEEP) {
+		tp->t_state &= ~ASLEEP;
+		wakeup((caddr_t)&tp->t_outq);
 	}
 	return 0;
 }
@@ -207,5 +211,5 @@ static void srparam(struct tty *tp)
 	outb(port + IIR, 0x81);
 	inb(port + LSR);
 	inb(port + RBR);
-	outb(port + IER, 3);
+	outb(port + IER, 1);	/* receive only: TX is drained in srstart */
 }

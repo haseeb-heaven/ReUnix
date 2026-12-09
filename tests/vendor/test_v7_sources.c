@@ -218,8 +218,10 @@ static bool directory_contains_foreign_marker(const char *directory, int *scanne
     char path[REUNIX_MANIFEST_LINE_CAPACITY * 2];
     bool found = false;
 
-    snprintf(command, sizeof(command), "find \"%s/%s\" -type f -name 'NOTICE.md' -prune -o -type f -print",
-             REUNIX_SOURCE_ROOT, directory);
+    /* userland/v10 holds downstream ReUnix V10 ports, not original V7 source. */
+    snprintf(command, sizeof(command),
+             "find \"%s/%s\" -path \"%s/userland/v10\" -prune -o -type f -name 'NOTICE.md' -prune -o -type f -print",
+             REUNIX_SOURCE_ROOT, directory, REUNIX_SOURCE_ROOT);
 
     FILE *listing = popen(command, "r");
 

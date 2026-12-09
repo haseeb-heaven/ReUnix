@@ -31,11 +31,16 @@ for cmd in clear uname; do
     "$ELF2AOUT" --magic 0407 "$OUT/${cmd}.elf" "$OUT/${cmd}"
 done
 
-for cmd in cut paste head fold fmt xargs dirname printenv strings seq cpio; do
+for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice ps mk useradd userdel hoc cpio; do
     ${CC} ${CFLAGS} -c "$ROOT/user/commands/${cmd}.c" -o "$OBJ/cmd_${cmd}.o"
     ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/${cmd}.elf" ${RUNTIME_OBJS} "$OBJ/cmd_${cmd}.o"
     "$ELF2AOUT" --magic 0407 "$OUT/${cmd}.elf" "$OUT/${cmd}"
 done
+
+${CC} ${CFLAGS} -I"$ROOT/userland/v10/include" -c "$ROOT/userland/v10/libtermlib/termlib.c" -o "$OBJ/v10_termlib.o"
+${CC} ${CFLAGS} -I"$ROOT/userland/v10/include" -c "$ROOT/user/commands/tput.c" -o "$OBJ/cmd_tput.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/tput.elf" ${RUNTIME_OBJS} "$OBJ/cmd_tput.o" "$OBJ/v10_termlib.o"
+"$ELF2AOUT" --magic 0407 "$OUT/tput.elf" "$OUT/tput"
 
 ${CC} ${CFLAGS} -c "$ROOT/user/commands/compress/compress.c" -o "$OBJ/cmd_compress.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/compress.elf" ${RUNTIME_OBJS} "$OBJ/cmd_compress.o"

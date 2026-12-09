@@ -503,6 +503,7 @@ int vsnprintf(char *buffer, size_t capacity, const char *format, va_list args)
     while (*format != '\0') {
         char pad_char = ' ';
         int width = 0;
+        int left_align = 0;
         int is_long = 0;
         int is_long_long = 0;
 
@@ -517,6 +518,10 @@ int vsnprintf(char *buffer, size_t capacity, const char *format, va_list args)
             continue;
         }
 
+        if (*format == '-') {
+            left_align = 1;
+            format++;
+        }
         if (*format == '0') {
             pad_char = '0';
             format++;
@@ -538,9 +543,14 @@ int vsnprintf(char *buffer, size_t capacity, const char *format, va_list args)
         }
 
         switch (*format) {
-        case 'c':
-            format_emit_char(buffer, capacity, &written, (char)va_arg(args, int));
+        case 'c': {
+            char ch = (char)va_arg(args, int);
+            format_emit_char(buffer, capacity, &written, ch);
+            while (--width > 0) {
+                format_emit_char(buffer, capacity, &written, ' ');
+            }
             break;
+        }
         case 's': {
             const char *str = va_arg(args, const char *);
             int len;
@@ -548,12 +558,20 @@ int vsnprintf(char *buffer, size_t capacity, const char *format, va_list args)
                 str = "(null)";
             }
             len = (int)strlen(str);
-            while (width > len) {
-                format_emit_char(buffer, capacity, &written, ' ');
-                width--;
+            if (!left_align) {
+                while (width > len) {
+                    format_emit_char(buffer, capacity, &written, ' ');
+                    width--;
+                }
             }
             while (*str != '\0') {
                 format_emit_char(buffer, capacity, &written, *str++);
+            }
+            if (left_align) {
+                while (width > len) {
+                    format_emit_char(buffer, capacity, &written, ' ');
+                    width--;
+                }
             }
             break;
         }
@@ -859,4 +877,27 @@ long ftell(FILE *stream)
         return -1;
     }
     return (long)v7_lseek(stream->fd, 0, 1);
+}
+
+char *getenv(const char *name)
+{
+    size_t len;
+
+    if (name == NULL || environ == NULL) {
+        return NULL;
+    }
+    len = strlen(name);
+    for (int i = 0; environ[i] != NULL; i++) {
+        if (strncmp(environ[i], name, len) == 0 && environ[i][len] == '=') {
+            return environ[i] + len + 1;
+        }
+    }
+    return NULL;
+}
+
+/* Output is written straight to the descriptor, so there is nothing to flush. */
+int fflush(FILE *stream)
+{
+    (void)stream;
+    return 0;
 }

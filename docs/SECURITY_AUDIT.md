@@ -1,0 +1,78 @@
+# ReUnix security audit
+
+Working audit for issue #54 (OS security, safety and filesystem integrity).
+The historical V7 source stays pristine in `kernel/`; all fixes are in the
+downstream C11 tree under `os/` and `gui/`.
+
+## Method
+
+1. Read the downstream syscall implementations in `os/kernel/sys/` and the
+   device interfaces in `os/kernel/reunix/`.
+2. Compare each destructive operation with the issue's phases.
+3. Fix in the kernel, not in UDE.
+4. Verify with host CTest and a guest test binary run in QEMU through a serial
+   shell (`-m 1024`, V7 IA-32 image).
+
+## Fixed and verified
+
+| # | Hardening gap | Location | Fix | Evidence |
+|---|---|---|---|---|
+| 1 | Root could unlink `/`, filesystem roots and top-level system directories | `os/kernel/sys/sys4.c` | `EPERM` for root inode, mounted roots and protected root entries | QEMU: `/etc` `EPERM`, `/` `ENOENT` |
+| 2 | `unlink(".")` / `unlink("..")` corrupted the directory tree | `os/kernel/sys/sys4.c` | Explicit `EPERM` | QEMU: both `EPERM` |
+| 3 | Even root could unlink a non-empty directory | `os/kernel/sys/sys4.c` | `EEXIST` after scanning the directory | QEMU: `EEXIST` |
+| 4 | `/etc/passwd`, `/etc/group`, `/unix`, `/bin/*`, `/dev/*`, `/boot/*` were deletable | `os/kernel/sys/sys4.c`, `os/kernel/sys/main.c` | Inode table resolved at boot; `unlink` refuses them | QEMU: all `EPERM` |
+| 5 | `chmod`/`chown` could weaken protected objects | `os/kernel/sys/sys4.c` | `EPERM` for protected inodes | QEMU: `/etc` and `/etc/passwd` `EPERM`, `/tmp` allowed |
+| 6 | Hard links could alias protected objects | `os/kernel/sys/sys2.c` | `EPERM` for protected inodes | QEMU: `link("/etc/passwd")` `EPERM` |
+| 7 | `kill` could signal `init`, `SSYS` kernel processes, zombies or idle slots | `os/kernel/sys/sys4.c` | `EPERM`, and kernel/init slots skipped | QEMU: PID 1 `EPERM`, zombie `ESRCH` |
+| 8 | A process-group `kill(0)` aborted at the first protected member | `os/kernel/sys/sys4.c` | Continue scanning for group signals | Code review; not exercised in QEMU |
+| 9 | UMonitor selected a row index that re-sorting could change, so End Proc could signal a different process | `system-monitor/ui/process_view.c`, `system-monitor/core/monitor.c` | Selection stored and re-resolved by PID | Host tests |
+| 10 | V7 rename deleted the destination before knowing the move would succeed | `gui/ude/platform_v7.c` | Refuse an existing destination; never copy a directory as a file; remove a partial copy | Build and code review |
+| 11 | Free memory undercounted at the first empty `coremap` slot | `os/kernel/reunix/dev_fb.c` | Sum every slot | QEMU: `vmstat` shows real values |
+| 12 | Unnamed processes were all labelled `kernel` | `os/kernel/reunix/dev_fb.c` | `swapper`, `init`, `idle`, `ude`, `proc` | QEMU `ps` |
+| 13 | Sustained serial output reset the machine (recursive TX interrupts overflowed the kernel stack) | `os/kernel/dev/sr.c` | Drain the output queue synchronously; receive-only UART interrupts | QEMU: `seq 1 300` and `ls /bin` complete |
+| 14 | Any user could hard-link another user's file | `os/kernel/sys/sys2.c` | Non-root callers may only link files they own | QEMU: uid 5 linking `/bin/sh` `EPERM`; own file and root allowed |
+| 15 | Any user could delete another user's file in a shared directory | `os/kernel/sys/sys4.c` | Sticky-directory semantics: only root, the file owner or the directory owner may unlink in a 1777 directory | QEMU: uid 6 `EPERM` in sticky `/tmp`, owner succeeds, uid 6 succeeds in a non-sticky 777 directory |
+| 16 | `mount`/`umount` did not check the caller (relied on device permissions) | `os/kernel/sys/sys3.c` | Require `suser()` in both calls | QEMU: uid 5 gets `EPERM` from both |
+
+## Open
+
+| Area | Risk | Status |
+|---|---|---|
+| Desktop privilege | UDE runs as UID 0 from the single-user boot profile; there is no unprivileged desktop session | Open |
+| Accounts | No account creation, deletion, disabling, `/home` policy or per-user desktop data separation | Open |
+| Password storage | Legacy V7 8-character DES crypt in a world-readable `/etc/passwd`; no shadow database | Open |
+| Login/session | Lock screen exists; no verified multi-user login/logout/user-switch flow in the image | Open |
+| Syscall audit | Only the destructive paths above were reviewed; no complete audit or fuzzing of all V7 calls | Open |
+| Kernel memory safety | No sanitizer is possible on this freestanding kernel; V7 segmentation is the isolation boundary | Open |
+| Boot integrity | `/unix` and `/boot` are not verified before execution | Open |
+| Trash and recovery | Restore always goes to the current directory, not the original path; permanent deletion is not privilege-gated; no conflict resolution | Open |
+| Desktop file operations | UDE operations run with root authority; kernel checks protect system objects, not per-user data | Open |
+| Regression suite | Guest test binaries are ad hoc; no automated kernel security test suite is committed |
+
+## Verification commands
+
+```sh
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+The guest checks are automated:
+
+```sh
+tools/build-reunix-image.sh          # builds the kernel, UDE and the image
+tests/kernel/run-qemu-security-tests.sh
+```
+
+`tests/kernel/security_guard.c` runs inside ReUnix and checks unlink, chmod,
+chown, link, kill and setprio protections. The runner installs it into a copy of
+the image, boots QEMU with a serial shell, and fails unless
+`SECURITY TESTS PASSED` appears in the log. It needs `clang`, `ld.lld` and
+`qemu-system-i386`.
+
+## Honest status
+
+Issue #54 is **not complete**. The destructive-filesystem and process-signal
+paths listed above are fixed and tested, but the multi-user, audit,
+memory-safety, boot-integrity, desktop-security and full-regression-suite
+phases remain open.

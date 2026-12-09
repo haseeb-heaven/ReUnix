@@ -81,6 +81,7 @@ out:
 	a = dk_busy&07;
 	if (USERMODE(tr.cs)) {
 		u.u_utime++;
+		u.u_procp->p_utime++;
 		if(u.u_prof.pr_scale)
 			addupc((caddr_t)tr.eip, &u.u_prof, 1);
 		if(u.u_procp->p_nice > NZERO)
@@ -90,6 +91,7 @@ out:
 		if ((caddr_t)tr.eip == waitloc)
 			a += 8;
 		u.u_stime++;
+		u.u_procp->p_stime++;
 	}
 	dk_time[a] += 1;
 	pp = u.u_procp;

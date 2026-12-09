@@ -26,6 +26,8 @@ struct	proc {
 	struct text *p_textp;	/* pointer to text structure */
 	struct proc *p_link;	/* linked list of running processes */
 	int	p_clktim;	/* time to alarm clock signal */
+	unsigned int p_utime;	/* user CPU ticks */
+	unsigned int p_stime;	/* system CPU ticks */
 	char	p_comm[14];	/* command name from exec/fork */
 };
 

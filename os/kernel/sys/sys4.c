@@ -9,6 +9,7 @@
 #include "../h/inode.h"
 #include "../h/proc.h"
 #include "../h/timeb.h"
+#include "../h/buf.h"
 
 static void chdirec(struct inode **ipp);
 
@@ -142,6 +143,228 @@ void nice(void)
 	u.u_procp->p_nice = n;
 }
 
+/* ReUnix project code; not part of original Research Unix V7.
+ * setprio(pid, nice): re-nice another process for renice(1) (#55).
+ * Root may change any non-kernel process. A process owned by the caller
+ * may only be made less favourable (a larger nice value). */
+void setprio(void)
+{
+	register struct proc *p;
+	register struct a {
+		int	pid;
+		int	nice;
+	} *uap;
+	int n;
+
+	uap = (struct a *)u.u_ap;
+	n = uap->nice;
+	if(n < 0)
+		n = 0;
+	if(n >= 2*NZERO)
+		n = 2*NZERO - 1;
+	for(p = &proc[0]; p < &proc[NPROC]; p++) {
+		if(p->p_stat == NULL || p->p_pid != uap->pid)
+			continue;
+		if(p <= &proc[1] || (p->p_flag&SSYS) ||
+		   p->p_stat == SZOMB || p->p_stat == SIDL) {
+			u.u_error = EPERM;
+			return;
+		}
+		if(u.u_uid != 0) {
+			if(u.u_uid != p->p_uid || n < p->p_nice) {
+				u.u_error = EPERM;
+				return;
+			}
+		}
+		p->p_nice = n;
+		return;
+	}
+	u.u_error = ESRCH;
+}
+
+/* ReUnix project code; not part of original Research Unix V7.
+ * True when a directory entry name equals `name`, which is NUL padded to
+ * DIRSIZ in the on-disk directory entry. */
+static int reunix_dent_is(const char *name)
+{
+	int i;
+
+	for (i = 0; i < DIRSIZ; i++) {
+		if (name[i] != u.u_dent.d_name[i])
+			return 0;
+		if (name[i] == '\0')
+			return 1;
+	}
+	return name[DIRSIZ] == '\0';
+}
+
+/* ReUnix project code; not part of original Research Unix V7.
+ * True when the directory has an entry other than "." and "..". */
+static int reunix_dir_nonempty(struct inode *ip)
+{
+	struct buf *bp = NULL;
+	struct direct dent;
+	off_t off;
+
+	for (off = 0; off < ip->i_size; off += sizeof(struct direct)) {
+		if ((off&BMASK) == 0) {
+			if (bp != NULL)
+				brelse(bp);
+			bp = bread(ip->i_dev,
+				bmap(ip, (daddr_t)(off>>BSHIFT), B_READ));
+			if (bp->b_flags & B_ERROR) {
+				brelse(bp);
+				return 1;
+			}
+		}
+		bcopy(bp->b_un.b_addr+(off&BMASK), (caddr_t)&dent,
+			sizeof(struct direct));
+		if (dent.d_ino == 0)
+			continue;
+		if (dent.d_name[0] == '.' && dent.d_name[1] == '\0')
+			continue;
+		if (dent.d_name[0] == '.' && dent.d_name[1] == '.' &&
+		    dent.d_name[2] == '\0')
+			continue;
+		brelse(bp);
+		return 1;
+	}
+	if (bp != NULL)
+		brelse(bp);
+	return 0;
+}
+
+/* ReUnix project code; not part of original Research Unix V7.
+ * Names directly under the root of the root filesystem that nobody,
+ * including root, may unlink (issue #54, phase 3). */
+static int reunix_protected_entry(struct inode *pp, struct inode *ip)
+{
+	static const char *const names[] = {
+		"bin", "etc", "dev", "usr", "lib", "tmp", "unix", "boot",
+		"kernel", 0
+	};
+	int i;
+
+	if (ip->i_number == ROOTINO)
+		return 1;
+	if (pp->i_dev != rootdev || pp->i_number != ROOTINO)
+		return 0;
+	for (i = 0; names[i]; i++)
+		if (reunix_dent_is(names[i]))
+			return 1;
+	return 0;
+}
+
+/* ReUnix project code; not part of original Research Unix V7.
+ * Inode-identity protection for critical system objects (issue #54).
+ * The table is filled once at boot while the system is single threaded. */
+
+enum {
+	RP_BIN, RP_ETC, RP_DEV, RP_USR, RP_LIB, RP_TMP, RP_UNIX, RP_BOOT,
+	RP_KERNEL, RP_PASSWD, RP_GROUP, RP_COUNT
+};
+
+static struct {
+	dev_t dev;
+	ino_t ino;
+} reunix_prot[RP_COUNT];
+
+static int reunix_name_eq(const char *name, const char *dent_name)
+{
+	int i;
+
+	for (i = 0; i < DIRSIZ; i++) {
+		if (dent_name[i] != name[i])
+			return 0;
+		if (name[i] == '\0')
+			return 1;
+	}
+	return name[DIRSIZ] == '\0';
+}
+
+/* Find `name` in directory `dirino` on `dev` and return its inode number. */
+static ino_t reunix_dir_find(dev_t dev, ino_t dirino, const char *name)
+{
+	struct inode *dp;
+	struct buf *bp = NULL;
+	struct direct dent;
+	off_t off;
+	ino_t found = 0;
+
+	dp = iget(dev, dirino);
+	if (dp == NULL)
+		return 0;
+	for (off = 0; off < dp->i_size && found == 0;
+	     off += sizeof(struct direct)) {
+		if ((off&BMASK) == 0) {
+			if (bp != NULL)
+				brelse(bp);
+			bp = bread(dev, bmap(dp, (daddr_t)(off>>BSHIFT), B_READ));
+			if (bp->b_flags & B_ERROR) {
+				brelse(bp);
+				bp = NULL;
+				break;
+			}
+		}
+		bcopy(bp->b_un.b_addr+(off&BMASK), (caddr_t)&dent,
+		      sizeof(struct direct));
+		if (dent.d_ino != 0 && reunix_name_eq(name, dent.d_name))
+			found = dent.d_ino;
+	}
+	if (bp != NULL)
+		brelse(bp);
+	iput(dp);
+	return found;
+}
+
+static void reunix_prot_add(int slot, dev_t dev, ino_t ino)
+{
+	if (ino != 0) {
+		reunix_prot[slot].dev = dev;
+		reunix_prot[slot].ino = ino;
+	}
+}
+
+void reunix_protect_init(void)
+{
+	static const char *const top[] = {
+		"bin", "etc", "dev", "usr", "lib", "tmp", "unix", "boot", "kernel"
+	};
+	int i;
+
+	for (i = 0; i <= RP_KERNEL; i++) {
+		/* /tmp is shared scratch space; its own unlink is still blocked by
+		 * name in reunix_protected_entry(), and inode protection there would
+		 * break mkdir()'s link of ".." to the parent directory. */
+		if (i == RP_TMP)
+			continue;
+		reunix_prot_add(i, rootdev, reunix_dir_find(rootdev, (ino_t)ROOTINO, top[i]));
+	}
+	if (reunix_prot[RP_ETC].ino != 0) {
+		reunix_prot_add(RP_PASSWD, rootdev,
+			reunix_dir_find(rootdev, reunix_prot[RP_ETC].ino, "passwd"));
+		reunix_prot_add(RP_GROUP, rootdev,
+			reunix_dir_find(rootdev, reunix_prot[RP_ETC].ino, "group"));
+	}
+}
+
+int reunix_inode_protected(struct inode *ip)
+{
+	int i;
+
+	for (i = 0; i < RP_COUNT; i++)
+		if (reunix_prot[i].ino != 0 && reunix_prot[i].dev == ip->i_dev &&
+		    reunix_prot[i].ino == ip->i_number)
+			return 1;
+	return 0;
+}
+
+static int reunix_parent_is(struct inode *pp, int slot)
+{
+	return reunix_prot[slot].ino != 0 && reunix_prot[slot].dev == pp->i_dev &&
+	       reunix_prot[slot].ino == pp->i_number;
+}
+
 /*
  * Unlink system call.
  * Hard to avoid races here, especially
@@ -168,8 +391,35 @@ void unlink(void)
 		ip = iget(pp->i_dev, u.u_dent.d_ino);
 	if(ip == NULL)
 		goto out1;
-	if((ip->i_mode&IFMT)==IFDIR && !suser())
+	/* Removing "." or ".." corrupts the directory tree. */
+	if (reunix_dent_is(".") || reunix_dent_is("..")) {
+		u.u_error = EPERM;
 		goto out;
+	}
+	/* ReUnix: sticky directories (e.g. /tmp) let only the file owner, the
+	 * directory owner or root remove an entry (#54). */
+	if ((pp->i_mode&ISVTX) && u.u_uid != 0 &&
+	    u.u_uid != ip->i_uid && u.u_uid != pp->i_uid) {
+		u.u_error = EPERM;
+		goto out;
+	}
+	if (reunix_protected_entry(pp, ip) || reunix_inode_protected(ip) ||
+	    reunix_parent_is(pp, RP_BIN) || reunix_parent_is(pp, RP_DEV) ||
+	    reunix_parent_is(pp, RP_BOOT) ||
+	    (reunix_parent_is(pp, RP_ETC) &&
+	     (reunix_dent_is("passwd") || reunix_dent_is("group")))) {
+		u.u_error = EPERM;
+		goto out;
+	}
+	if((ip->i_mode&IFMT)==IFDIR) {
+		if(!suser())
+			goto out;
+		/* Even root must not unlink a non-empty directory. */
+		if (reunix_dir_nonempty(ip)) {
+			u.u_error = EEXIST;
+			goto out;
+		}
+	}
 	/*
 	 * Don't unlink a mounted file.
 	 */
@@ -246,6 +496,11 @@ void chmod(void)
 	uap = (struct a *)u.u_ap;
 	if ((ip = owner()) == NULL)
 		return;
+	if (reunix_inode_protected(ip)) {
+		u.u_error = EPERM;
+		iput(ip);
+		return;
+	}
 	ip->i_mode &= ~07777;
 	if (u.u_uid)
 		uap->fmode &= ~ISVTX;
@@ -268,6 +523,11 @@ void chown(void)
 	uap = (struct a *)u.u_ap;
 	if (!suser() || (ip = owner()) == NULL)
 		return;
+	if (reunix_inode_protected(ip)) {
+		u.u_error = EPERM;
+		iput(ip);
+		return;
+	}
 	ip->i_uid = uap->uid;
 	ip->i_gid = uap->gid;
 	ip->i_flag |= ICHG;
@@ -321,6 +581,14 @@ void kill(void)
 			continue;
 		if(u.u_uid != 0 && u.u_uid != p->p_uid)
 			continue;
+		/* ReUnix: never signal kernel (SSYS) processes or non-live slots (#54). */
+		if (p <= &proc[1] || (p->p_flag&SSYS) ||
+		    p->p_stat == SZOMB || p->p_stat == SIDL) {
+			u.u_error = EPERM;
+			if (a != 0)
+				return;
+			continue;
+		}
 		f++;
 		psignal(p, uap->signo);
 	}
