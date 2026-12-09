@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=UCalculator
+GenericName=Calculator
+Comment=Perform arithmetic and scientific calculations (powered by MATE Calc)
+Exec=mate-calc
+Icon=accessories-calculator
+Terminal=false
+Type=Application
+Categories=Utility;Calculator;
+StartupNotify=true

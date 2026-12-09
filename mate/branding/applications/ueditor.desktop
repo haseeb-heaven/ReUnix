@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=UEditor
+GenericName=Text Editor
+Comment=Edit text files on True Unix (powered by MATE Pluma)
+Exec=pluma %U
+Icon=accessories-text-editor
+Terminal=false
+Type=Application
+Categories=Utility;TextEditor;
+StartupNotify=true

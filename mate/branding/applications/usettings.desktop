@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=USettings
+GenericName=Control Center
+Comment=Configure True Unix desktop settings (powered by MATE Control Center)
+Exec=mate-control-center
+Icon=preferences-desktop
+Terminal=false
+Type=Application
+Categories=Settings;
+StartupNotify=true

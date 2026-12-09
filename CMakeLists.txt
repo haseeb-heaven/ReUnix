@@ -76,7 +76,6 @@ add_subdirectory(system-monitor)
 add_subdirectory(tests/v10)
 add_subdirectory(tests/svr4)
 add_subdirectory(tests/desktop)
-add_subdirectory(tests/mate)
 
 add_test(NAME reunix-info-smoke COMMAND reunix-info)
 add_test(NAME reunix-accounts

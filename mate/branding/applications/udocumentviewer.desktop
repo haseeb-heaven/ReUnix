@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=UDocumentViewer
+GenericName=Document Viewer
+Comment=View PDF and documents on True Unix (powered by MATE Atril)
+Exec=atril %U
+Icon=atril
+Terminal=false
+Type=Application
+Categories=Office;Viewer;
+StartupNotify=true

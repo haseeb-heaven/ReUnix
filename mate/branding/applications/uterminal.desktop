@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=UTerminal
+GenericName=Terminal Emulator
+Comment=Run True Unix shell and CLI utilities (powered by MATE Terminal)
+Exec=mate-terminal
+Icon=utilities-terminal
+Terminal=false
+Type=Application
+Categories=System;TerminalEmulator;
+StartupNotify=true

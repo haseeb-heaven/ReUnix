@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=UArchive
+GenericName=Archive Manager
+Comment=Create and extract archives on True Unix (powered by MATE Engrampa)
+Exec=engrampa %U
+Icon=engrampa
+Terminal=false
+Type=Application
+Categories=Utility;Archiving;Compression;
+StartupNotify=true

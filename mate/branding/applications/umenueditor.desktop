@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=UMenuEditor
+GenericName=Menu Editor
+Comment=Edit True Unix application menus (powered by MATE Mozo)
+Exec=mozo
+Icon=mozo
+Terminal=false
+Type=Application
+Categories=Settings;DesktopSettings;
+StartupNotify=true

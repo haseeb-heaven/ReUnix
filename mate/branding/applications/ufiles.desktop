@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=UFiles
+GenericName=File Manager
+Comment=Browse and manage files on True Unix (powered by MATE Caja)
+Exec=caja --no-desktop --browser %U
+Icon=system-file-manager
+Terminal=false
+Type=Application
+Categories=System;FileManager;
+StartupNotify=true

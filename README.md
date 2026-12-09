@@ -141,17 +141,17 @@ make x86-iso
 qemu-system-i386 -M pc -m 128M -rtc base=utc -drive file=build-x86/reunix-0.0.4-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -serial stdio
 ```
 
-## Target Desktop — MATE-Inspired Hybrid Desktop (AT&T Unix Only)
+## Target Desktop — Official Upstream MATE Desktop (AT&T Unix Only)
 
-Custom Microwindows/UDE has been removed from this branch and archived in release [`v0.0.3-mwm-alpha`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.0.3-mwm-alpha) (`reunix-0.0.3-mwm-alpha.iso`). `feat/mate-att-unix` boots a lightweight pure-C11 **MATE-inspired Hybrid Desktop** (`gui/mate/`, `umatesession` = 43 KiB binary, `800 KiB` total guest RAM, banded `/dev/fb0` compositor, 12 hybrid U-prefixed apps, 8 themes, 4 wallpapers) over **strictly AT&T / Bell Labs True Unix** while advancing toward real upstream MATE (`docs/MATE_DESKTOP_PLAN.md`, `docs/SVR4_MATE_AUDIT.md`, `docs/TRUE_UNIX_INVENTORY.md`).
+Custom Microwindows/UDE (archived in release [`v0.0.3-mwm-alpha`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.0.3-mwm-alpha), `reunix-0.0.3-mwm-alpha.iso`) and all custom C11 desktop imitations have been removed from `feat/mate-att-unix`.
 
-Verified `1280x720x32` QEMU captures (`18/18` CTest passing, `PASS qemu-mate-e2e`, `PASS kernel-security-guard`):
+This branch targets **100% real upstream MATE Desktop (`https://github.com/mate-desktop`)** over **strictly AT&T / Bell Labs True Unix** (Research UNIX + AT&T System V):
 
-![MATE Desktop](docs/screenshots/mate-desktop.png)
-![MATE Applications Menu](docs/screenshots/mate-menu.png)
-![UFiles File Manager](docs/screenshots/mate-files.png)
-![UMonitor System Telemetry](docs/screenshots/mate-sysmon.png)
-![USettings & Multiple Windows](docs/screenshots/mate-settings.png)
+- `tools/fetch-mate-upstream.sh` — shallow-clones the 18 official `https://github.com/mate-desktop/*` repositories into `reunix-materials/third_party/mate/`.
+- `vendor/mate/UPSTREAM_MANIFEST.md` — records exact upstream commit SHAs, licenses, and build order.
+- `tools/build-mate-upstream.sh` — verifies target sysroot `pkg-config` dependencies (`glib-2.0`, `gio-unix-2.0`, `gtk+-3.0`, `x11`, `dbus-1`, `cairo`, `pango`) and builds upstream MATE with `mate/branding/applications/*.desktop` (`UFiles`, `UEditor`, `UTerminal`, `UMonitor`, `UViewer`, `UDocumentViewer`, `UArchive`, `UCalculator`, `UScreenshot`, `USettings`, `UMenuEditor`).
+
+**Current boot status:** The IA-32 disk image and ISO currently boot the native AT&T True Unix shell. Real upstream MATE binaries are **not yet bootable** in QEMU until the AT&T SVR4 (`ELF32` dynamic linker, `mmap`, `AF_UNIX`, `pthreads`) -> `X.Org/X11` -> `D-Bus` -> `GLib` -> `GTK 3` stack is ported (`docs/SVR4_MATE_AUDIT.md`, `docs/MATE_DESKTOP_PLAN.md`).
 
 See [docs/ACQUISITION_PLAN.md](docs/ACQUISITION_PLAN.md) for the current source acquisition and bring-up plan.
 See [docs/BOOTABLE_IMAGE.md](docs/BOOTABLE_IMAGE.md) for the current image and QEMU validation workflow.

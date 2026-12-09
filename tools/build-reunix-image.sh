@@ -19,7 +19,6 @@ fi
 cmake --build "${ROOT_DIR}/build" --parallel
 "${ROOT_DIR}/tools/build-kernel.sh"
 "${ROOT_DIR}/tools/build-v7-userland.sh"
-"${ROOT_DIR}/tools/build-mate-session.sh"
 
 mkdir -p "${OUT_DIR}"
 cp "${BASE_IMG}" "${OUT_IMG}"
@@ -41,8 +40,7 @@ fi
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/mouse 020444 9 0
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/kbd 020444 10 0
 
-# Install MATE-inspired desktop session and userland utilities on partition e (/usr/bin/*).
-"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/umatesession" /bin/umatesession 0755
+# Install userland utilities on partition e (/usr/bin/*).
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/clear" /bin/clear 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/uname" /bin/uname 0755
 for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice tput ps mk useradd userdel hoc cpio compress; do
@@ -74,8 +72,6 @@ mkdir /home/guest >/dev/null 2>&1
 chown guest /home/guest >/dev/null 2>&1
 chmod 0700 /home/guest >/dev/null 2>&1
 /etc/update
-echo "Starting ReUnix MATE Desktop..." >/dev/console
-/usr/bin/umatesession </dev/console >/dev/console 2>&1
 sync
 EOF
 
@@ -105,8 +101,6 @@ rm -f /tmp/*
 /etc/update
 date >/dev/console
 /etc/cron
-echo "Starting ReUnix MATE Desktop..." >/dev/console
-/usr/bin/umatesession </dev/console >/dev/console 2>&1
 EOF
 
 sha256_hash() {

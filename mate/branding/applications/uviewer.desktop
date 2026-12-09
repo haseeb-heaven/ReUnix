@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=UViewer
+GenericName=Image Viewer
+Comment=View images on True Unix (powered by Eye of MATE)
+Exec=eom %U
+Icon=eom
+Terminal=false
+Type=Application
+Categories=Graphics;Viewer;
+StartupNotify=true
