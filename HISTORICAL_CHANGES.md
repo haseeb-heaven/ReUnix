@@ -218,3 +218,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 had no GObject type system.
 - Change: Added a minimal GObject runtime: type registry (`g_type_register_static`, `g_type_class_ref`, `g_type_class_peek_parent`), `G_DEFINE_TYPE`/`G_DEFINE_TYPE_WITH_PRIVATE`/`G_DEFINE_QUARK` macros, per-object qdata, properties (`GParamSpec`, `g_object_class_install_property`, `g_object_new`/`get`/`set`/`notify` with `set_property`/`get_property` vfuncs), `GValue` accessors, and signal registration/dispatch (`g_signal_new`, `g_signal_connect`, `g_signal_emit`, `g_signal_emit_by_name`, disconnect helpers). GTK widget `destroy`/`clicked` signals now use the generic dispatcher; the widget-local callback table was removed.
 - Tests: `PASS kernel-gtk3` in QEMU (window destroy reaches `gtk_main_quit` through the generic signal system); host CTest 16/16.
+
+## Cross-Compiler Shared Library Support (`tools/build-trueunix-sysroot.sh`)
+
+- Upstream: the True Unix `i386-trueunix-cc` wrapper always linked executables with `crt0.o` and `linker.ld`, so Meson/autotools library targets (`-shared`) could not be built through it.
+- Change: the wrapper now recognizes `-shared` and links ET_DYN shared objects with `ld.lld -shared` (no `crt0.o`, no executable linker script), and forwards `-Wl,` options to the linker as separate arguments.
+- Tests: rebuilt `libutest.so` through `i386-trueunix-cc -shared -Wl,-soname,libutest.so -Wl,--hash-style,sysv` and ran `tests/kernel/run-qemu-dlopen-test.sh`: `PASS kernel-elf-dlopen` in QEMU.

@@ -246,11 +246,13 @@ LD_BIN="${LD}"
 CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -I\${SYSROOT}/usr/include"
 
 COMPILE_ONLY=0
+SHARED=0
 OUT_FILE="a.out"
 SRCS=""
 OBJS=""
 LIBS=""
 EXTRA_CFLAGS=""
+LINKER_FLAGS=""
 ORIG_ARGS="\$@"
 
 while [ \$# -gt 0 ]; do
@@ -260,6 +262,15 @@ while [ \$# -gt 0 ]; do
             ;;
         -c)
             COMPILE_ONLY=1
+            shift
+            ;;
+        -shared)
+            SHARED=1
+            shift
+            ;;
+        -Wl,*)
+            WL_ARG="\${1#-Wl,}"
+            LINKER_FLAGS="\$LINKER_FLAGS \$(echo "\$WL_ARG" | tr ',' ' ')"
             shift
             ;;
         -o)
@@ -320,6 +331,11 @@ for src in \$SRCS; do
     \${CC_BIN} \${CFLAGS} \${EXTRA_CFLAGS} -c "\$src" -o "\$obj"
     OBJS="\$OBJS \$obj"
 done
+
+if [ "\$SHARED" -eq 1 ]; then
+    \${LD_BIN} -m elf_i386 -shared \${LINKER_FLAGS} -o "\$OUT_FILE" \${OBJS} \${LIBS}
+    exit 0
+fi
 
 \${LD_BIN} -m elf_i386 -T "\${SYSROOT}/usr/lib/linker.ld" -o "\$OUT_FILE" \\
     "\${SYSROOT}/usr/lib/crt0.o" \${OBJS} \${LIBS} \\
