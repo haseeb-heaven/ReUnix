@@ -146,6 +146,8 @@ void g_autofree_cleanup(gchar **p);
     static inline void g_autoptr_cleanup_##TypeName(TypeName **p) \
     { if (*p != NULL) { func(*p); *p = NULL; } }
 
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(GError, g_error_free)
+
 /* ---- GList / GSList ---- */
 
 GList *g_list_prepend(GList *list, gpointer data);

@@ -189,6 +189,159 @@ void g_error_free(GError *error)
     free(error);
 }
 
+/* ---- GObject type system ---- */
+
+#define G_MAX_TYPES 128
+#define G_MAX_SIGNALS 128
+#define G_MAX_HANDLERS 512
+
+struct g_type_entry {
+    int used;
+    GType id;
+    GType parent;
+    const gchar *name;
+    gsize instance_size;
+    gsize class_size;
+    gsize private_size;
+    void (*class_init)(gpointer);
+    void (*instance_init)(gpointer);
+    gpointer klass;
+};
+
+static struct g_type_entry g_type_entries[G_MAX_TYPES];
+static GType g_next_type_id = 2;
+
+static GObjectClass g_object_base_class = {
+    G_TYPE_OBJECT, NULL, NULL, NULL, 0, NULL, NULL
+};
+
+static struct g_type_entry *type_entry(GType type)
+{
+    if (type == 0 || type >= G_MAX_TYPES || !g_type_entries[type].used)
+        return NULL;
+    return &g_type_entries[type];
+}
+
+GType g_object_get_type(void)
+{
+    return G_TYPE_OBJECT;
+}
+
+GType g_type_register_static(GType parent_type, const gchar *type_name,
+                             const GTypeInfo *info, guint flags)
+{
+    GType id = g_next_type_id++;
+    struct g_type_entry *e;
+
+    (void)flags;
+    if (id >= G_MAX_TYPES || info == NULL)
+        return G_TYPE_NONE;
+    e = &g_type_entries[id];
+    e->used = 1;
+    e->id = id;
+    e->parent = parent_type;
+    e->name = type_name;
+    e->instance_size = info->instance_size;
+    e->class_size = info->class_size;
+    e->private_size = info->private_size;
+    e->class_init = info->class_init;
+    e->instance_init = info->instance_init;
+    return id;
+}
+
+gpointer g_type_class_ref(GType type)
+{
+    struct g_type_entry *e;
+    gsize size;
+
+    if (type == G_TYPE_OBJECT)
+        return &g_object_base_class;
+    e = type_entry(type);
+    if (e == NULL)
+        return NULL;
+    if (e->klass == NULL) {
+        size = e->class_size < sizeof(GObjectClass) ? sizeof(GObjectClass) : e->class_size;
+        e->klass = calloc(1, size);
+        if (e->klass == NULL)
+            return NULL;
+        G_OBJECT_CLASS(e->klass)->g_type = type;
+        if (e->class_init != NULL)
+            e->class_init(e->klass);
+    }
+    return e->klass;
+}
+
+gpointer g_type_class_peek_parent(gpointer klass)
+{
+    GType type;
+    struct g_type_entry *e;
+
+    if (klass == NULL)
+        return NULL;
+    type = G_OBJECT_CLASS(klass)->g_type;
+    e = type_entry(type);
+    if (e == NULL)
+        return NULL;
+    return g_type_class_ref(e->parent);
+}
+
+gboolean g_type_is_a(GType type, GType is_a_type)
+{
+    while (type != G_TYPE_NONE) {
+        struct g_type_entry *e;
+        if (type == is_a_type)
+            return TRUE;
+        if (type == G_TYPE_OBJECT)
+            break;
+        e = type_entry(type);
+        if (e == NULL)
+            break;
+        type = e->parent;
+    }
+    return is_a_type == G_TYPE_OBJECT;
+}
+
+/* ---- object data ---- */
+
+static GHashTable *qdata_map = NULL;
+
+static GHashTable *object_qdata(GObject *object, gboolean create)
+{
+    GHashTable *data;
+
+    if (qdata_map == NULL) {
+        if (!create)
+            return NULL;
+        qdata_map = g_hash_table_new_full(g_direct_hash, g_direct_equal, NULL, NULL);
+    }
+    data = g_hash_table_lookup(qdata_map, object);
+    if (data == NULL && create) {
+        data = g_hash_table_new_full(g_str_hash, g_str_equal, free, NULL);
+        g_hash_table_insert(qdata_map, object, data);
+    }
+    return data;
+}
+
+gpointer g_object_get_data(GObject *object, const gchar *key)
+{
+    GHashTable *data = object_qdata(object, FALSE);
+    return data != NULL ? g_hash_table_lookup(data, key) : NULL;
+}
+
+void g_object_set_data(GObject *object, const gchar *key, gpointer data)
+{
+    GHashTable *table = object_qdata(object, TRUE);
+    if (table != NULL)
+        g_hash_table_insert(table, g_strdup(key), data);
+}
+
+void g_object_set_data_full(GObject *object, const gchar *key, gpointer data,
+                            GDestroyNotify destroy)
+{
+    (void)destroy; /* per-entry destroy notify is not modeled yet */
+    g_object_set_data(object, key, data);
+}
+
 gpointer g_object_ref(gpointer object)
 {
     GObject *obj = (GObject *)object;
@@ -200,8 +353,614 @@ gpointer g_object_ref(gpointer object)
 void g_object_unref(gpointer object)
 {
     GObject *obj = (GObject *)object;
-    if (obj != NULL && obj->ref_count > 0)
-        obj->ref_count--;
+    GObjectClass *klass;
+    GHashTable *data;
+
+    if (obj == NULL || obj->ref_count == 0)
+        return;
+    obj->ref_count--;
+    if (obj->ref_count > 0)
+        return;
+    klass = (GObjectClass *)g_type_class_ref(obj->g_type);
+    if (klass != NULL && klass->finalize != NULL)
+        klass->finalize(obj);
+    g_signal_handlers_disconnect_all(obj);
+    data = object_qdata(obj, FALSE);
+    if (data != NULL) {
+        g_hash_table_destroy(data);
+        g_hash_table_remove(qdata_map, obj);
+    }
+    free(obj);
+}
+
+/* ---- properties ---- */
+
+static GParamSpec *class_find_property(GObjectClass *klass, const gchar *name)
+{
+    guint i;
+    for (i = 0; i < klass->n_properties; i++) {
+        if (klass->properties[i] != NULL && strcmp(klass->properties[i]->name, name) == 0)
+            return klass->properties[i];
+    }
+    return NULL;
+}
+
+static guint class_property_id(GObjectClass *klass, GParamSpec *pspec)
+{
+    guint i;
+    for (i = 0; i < klass->n_properties; i++) {
+        if (klass->properties[i] == pspec)
+            return i + 1;
+    }
+    return 0;
+}
+
+static GParamSpec *param_spec_new(const gchar *name, GType type, guint flags)
+{
+    GParamSpec *pspec = (GParamSpec *)calloc(1, sizeof(GParamSpec));
+    if (pspec != NULL) {
+        pspec->name = name;
+        pspec->value_type = type;
+        pspec->flags = flags;
+    }
+    return pspec;
+}
+
+GParamSpec *g_param_spec_string(const gchar *name, const gchar *nick,
+                                const gchar *blurb, const gchar *default_value,
+                                guint flags)
+{
+    GParamSpec *pspec = param_spec_new(name, G_TYPE_STRING, flags);
+    (void)nick;
+    (void)blurb;
+    if (pspec != NULL)
+        pspec->dflt.s = default_value;
+    return pspec;
+}
+
+GParamSpec *g_param_spec_int(const gchar *name, const gchar *nick,
+                             const gchar *blurb, gint min, gint max,
+                             gint default_value, guint flags)
+{
+    GParamSpec *pspec = param_spec_new(name, G_TYPE_INT, flags);
+    (void)nick;
+    (void)blurb;
+    (void)min;
+    (void)max;
+    if (pspec != NULL)
+        pspec->dflt.i = default_value;
+    return pspec;
+}
+
+GParamSpec *g_param_spec_uint(const gchar *name, const gchar *nick,
+                              const gchar *blurb, guint min, guint max,
+                              guint default_value, guint flags)
+{
+    GParamSpec *pspec = param_spec_new(name, G_TYPE_UINT, flags);
+    (void)nick;
+    (void)blurb;
+    (void)min;
+    (void)max;
+    if (pspec != NULL)
+        pspec->dflt.u = default_value;
+    return pspec;
+}
+
+GParamSpec *g_param_spec_boolean(const gchar *name, const gchar *nick,
+                                 const gchar *blurb, gboolean default_value,
+                                 guint flags)
+{
+    GParamSpec *pspec = param_spec_new(name, G_TYPE_BOOLEAN, flags);
+    (void)nick;
+    (void)blurb;
+    if (pspec != NULL)
+        pspec->dflt.b = default_value;
+    return pspec;
+}
+
+GParamSpec *g_param_spec_object(const gchar *name, const gchar *nick,
+                                const gchar *blurb, GType object_type,
+                                guint flags)
+{
+    GParamSpec *pspec = param_spec_new(name, G_TYPE_OBJECT, flags);
+    (void)nick;
+    (void)blurb;
+    (void)object_type;
+    return pspec;
+}
+
+GParamSpec *g_param_spec_boxed(const gchar *name, const gchar *nick,
+                               const gchar *blurb, GType boxed_type,
+                               guint flags)
+{
+    GParamSpec *pspec = param_spec_new(name, G_TYPE_BOXED, flags);
+    (void)nick;
+    (void)blurb;
+    (void)boxed_type;
+    return pspec;
+}
+
+void g_object_class_install_property(GObjectClass *oclass, guint property_id,
+                                     GParamSpec *pspec)
+{
+    guint idx = property_id > 0 ? property_id - 1U : 0U;
+    guint j;
+
+    if (oclass == NULL || pspec == NULL)
+        return;
+    if (idx >= oclass->n_properties) {
+        GParamSpec **grown = (GParamSpec **)realloc(oclass->properties,
+                                                   (idx + 1U) * sizeof(GParamSpec *));
+        if (grown == NULL)
+            return;
+        for (j = oclass->n_properties; j <= idx; j++)
+            grown[j] = NULL;
+        oclass->properties = grown;
+        oclass->n_properties = idx + 1U;
+    }
+    oclass->properties[idx] = pspec;
+}
+
+static void value_from_va(GValue *value, GParamSpec *pspec, va_list *args)
+{
+    value->g_type = pspec->value_type;
+    switch (pspec->value_type) {
+    case G_TYPE_STRING:  value->data.v_pointer = va_arg(*args, gchar *); break;
+    case G_TYPE_INT:     value->data.v_int = va_arg(*args, gint); break;
+    case G_TYPE_UINT:    value->data.v_uint = va_arg(*args, guint); break;
+    case G_TYPE_BOOLEAN: value->data.v_bool = va_arg(*args, gboolean); break;
+    case G_TYPE_DOUBLE:  value->data.v_double = va_arg(*args, gdouble); break;
+    default:             value->data.v_pointer = va_arg(*args, gpointer); break;
+    }
+}
+
+static void object_set_property_value(GObject *obj, GObjectClass *klass,
+                                      GParamSpec *pspec, const GValue *value)
+{
+    if (klass->set_property != NULL) {
+        klass->set_property(obj, class_property_id(klass, pspec), value, pspec);
+        return;
+    }
+    {
+        GValue *boxed = (GValue *)g_malloc0(sizeof(GValue));
+        if (boxed != NULL) {
+            *boxed = *value;
+            g_object_set_data_full(obj, pspec->name, boxed, NULL);
+        }
+    }
+}
+
+gpointer g_object_new(GType type, const gchar *first_property_name, ...)
+{
+    struct g_type_entry *e;
+    GObject *obj;
+    GObjectClass *klass;
+    gsize total;
+
+    if (type == G_TYPE_OBJECT) {
+        obj = (GObject *)calloc(1, sizeof(GObject));
+        if (obj == NULL)
+            return NULL;
+        obj->g_type = G_TYPE_OBJECT;
+        obj->ref_count = 1;
+        return obj;
+    }
+    e = type_entry(type);
+    if (e == NULL)
+        return NULL;
+    klass = (GObjectClass *)g_type_class_ref(type);
+    total = e->instance_size + e->private_size;
+    obj = (GObject *)calloc(1, total);
+    if (obj == NULL)
+        return NULL;
+    obj->g_type = type;
+    obj->ref_count = 1;
+    if (e->instance_init != NULL)
+        e->instance_init(obj);
+    if (first_property_name != NULL) {
+        va_list args;
+        const gchar *name = first_property_name;
+        va_start(args, first_property_name);
+        while (name != NULL) {
+            GParamSpec *pspec = class_find_property(klass, name);
+            if (pspec != NULL) {
+                GValue value = { 0, { 0 } };
+                value_from_va(&value, pspec, &args);
+                object_set_property_value(obj, klass, pspec, &value);
+            }
+            name = va_arg(args, const gchar *);
+        }
+        va_end(args);
+    }
+    return obj;
+}
+
+void g_object_set(gpointer object, const gchar *first_property_name, ...)
+{
+    GObject *obj = (GObject *)object;
+    GObjectClass *klass;
+    va_list args;
+    const gchar *name;
+
+    if (obj == NULL || first_property_name == NULL)
+        return;
+    klass = (GObjectClass *)g_type_class_ref(obj->g_type);
+    va_start(args, first_property_name);
+    name = first_property_name;
+    while (name != NULL) {
+        GParamSpec *pspec = class_find_property(klass, name);
+        if (pspec != NULL) {
+            GValue value = { 0, { 0 } };
+            value_from_va(&value, pspec, &args);
+            object_set_property_value(obj, klass, pspec, &value);
+        }
+        name = va_arg(args, const gchar *);
+    }
+    va_end(args);
+}
+
+void g_object_get(gpointer object, const gchar *first_property_name, ...)
+{
+    GObject *obj = (GObject *)object;
+    GObjectClass *klass;
+    va_list args;
+    const gchar *name;
+
+    if (obj == NULL || first_property_name == NULL)
+        return;
+    klass = (GObjectClass *)g_type_class_ref(obj->g_type);
+    va_start(args, first_property_name);
+    name = first_property_name;
+    while (name != NULL) {
+        GParamSpec *pspec = class_find_property(klass, name);
+        gpointer out = va_arg(args, gpointer);
+        if (pspec != NULL && out != NULL) {
+            GValue value = { 0, { 0 } };
+            if (klass->get_property != NULL) {
+                klass->get_property(obj, class_property_id(klass, pspec), &value, pspec);
+            } else {
+                GValue *stored = (GValue *)g_object_get_data(obj, name);
+                if (stored != NULL)
+                    value = *stored;
+                else
+                    value.g_type = pspec->value_type;
+            }
+            switch (pspec->value_type) {
+            case G_TYPE_STRING:  *(gchar **)out = g_strdup(g_value_get_string(&value)); break;
+            case G_TYPE_INT:     *(gint *)out = g_value_get_int(&value); break;
+            case G_TYPE_UINT:    *(guint *)out = g_value_get_uint(&value); break;
+            case G_TYPE_BOOLEAN: *(gboolean *)out = g_value_get_boolean(&value); break;
+            default:             *(gpointer *)out = g_value_get_object(&value); break;
+            }
+        }
+        name = va_arg(args, const gchar *);
+    }
+    va_end(args);
+}
+
+void g_object_freeze_notify(GObject *object) { (void)object; }
+void g_object_thaw_notify(GObject *object) { (void)object; }
+
+/* ---- GValue ---- */
+
+GValue *g_value_init(GValue *value, GType g_type)
+{
+    if (value != NULL) {
+        value->g_type = g_type;
+        memset(&value->data, 0, sizeof(value->data));
+    }
+    return value;
+}
+
+void g_value_unset(GValue *value)
+{
+    if (value != NULL)
+        value->g_type = G_TYPE_NONE;
+}
+
+void g_value_set_string(GValue *value, const gchar *v) { value->g_type = G_TYPE_STRING; value->data.v_pointer = (gpointer)v; }
+void g_value_set_int(GValue *value, gint v) { value->g_type = G_TYPE_INT; value->data.v_int = v; }
+void g_value_set_uint(GValue *value, guint v) { value->g_type = G_TYPE_UINT; value->data.v_uint = v; }
+void g_value_set_boolean(GValue *value, gboolean v) { value->g_type = G_TYPE_BOOLEAN; value->data.v_bool = v; }
+void g_value_set_object(GValue *value, gpointer v) { value->g_type = G_TYPE_OBJECT; value->data.v_pointer = v; }
+void g_value_set_boxed(GValue *value, gpointer v) { value->g_type = G_TYPE_BOXED; value->data.v_pointer = v; }
+
+const gchar *g_value_get_string(const GValue *value)
+{
+    return (value != NULL && value->g_type == G_TYPE_STRING) ? (const gchar *)value->data.v_pointer : NULL;
+}
+
+gint g_value_get_int(const GValue *value)
+{
+    return (value != NULL && value->g_type == G_TYPE_INT) ? value->data.v_int : 0;
+}
+
+guint g_value_get_uint(const GValue *value)
+{
+    return (value != NULL && value->g_type == G_TYPE_UINT) ? value->data.v_uint : 0U;
+}
+
+gboolean g_value_get_boolean(const GValue *value)
+{
+    return (value != NULL && value->g_type == G_TYPE_BOOLEAN) ? value->data.v_bool : FALSE;
+}
+
+gpointer g_value_get_object(const GValue *value)
+{
+    return (value != NULL) ? value->data.v_pointer : NULL;
+}
+
+gpointer g_value_get_boxed(const GValue *value)
+{
+    return (value != NULL) ? value->data.v_pointer : NULL;
+}
+
+gpointer g_value_dup_object(const GValue *value)
+{
+    gpointer obj = g_value_get_object(value);
+    return g_object_ref(obj);
+}
+
+/* ---- signals ---- */
+
+struct g_signal_spec {
+    int used;
+    guint id;
+    gchar name[64];
+    GType itype;
+    GType return_type;
+    guint n_params;
+    GType param_types[8];
+};
+
+struct g_handler_entry {
+    int used;
+    gulong id;
+    gpointer instance;
+    guint signal_id;
+    gchar detailed[64];
+    gpointer callback;
+    gpointer data;
+};
+
+static struct g_signal_spec g_signals[G_MAX_SIGNALS];
+static struct g_handler_entry g_handlers[G_MAX_HANDLERS];
+static guint g_next_signal_id = 1;
+static gulong g_next_handler_id = 1;
+
+static struct g_signal_spec *signal_spec_by_id(guint id)
+{
+    int i;
+    if (id == 0)
+        return NULL;
+    for (i = 0; i < G_MAX_SIGNALS; i++) {
+        if (g_signals[i].used && g_signals[i].id == id)
+            return &g_signals[i];
+    }
+    return NULL;
+}
+
+static struct g_signal_spec *signal_spec_by_name(const gchar *name)
+{
+    gsize len;
+    int i;
+    if (name == NULL)
+        return NULL;
+    len = 0;
+    while (name[len] != '\0' && name[len] != ':')
+        len++;
+    for (i = 0; i < G_MAX_SIGNALS; i++) {
+        if (g_signals[i].used && strlen(g_signals[i].name) == len &&
+            strncmp(g_signals[i].name, name, len) == 0)
+            return &g_signals[i];
+    }
+    return NULL;
+}
+
+guint g_signal_new(const gchar *signal_name, GType itype, guint signal_flags,
+                   guint class_offset, gpointer accumulator, gpointer accu_data,
+                   gpointer c_marshaller, GType return_type, guint n_params, ...)
+{
+    guint slot;
+    guint i;
+    va_list args;
+
+    (void)signal_flags;
+    (void)class_offset;
+    (void)accumulator;
+    (void)accu_data;
+    (void)c_marshaller;
+    for (slot = 0; slot < G_MAX_SIGNALS; slot++) {
+        if (!g_signals[slot].used)
+            break;
+    }
+    if (slot == G_MAX_SIGNALS)
+        return 0;
+    g_signals[slot].used = 1;
+    g_signals[slot].id = g_next_signal_id++;
+    g_strlcpy(g_signals[slot].name, signal_name, sizeof(g_signals[slot].name));
+    g_signals[slot].itype = itype;
+    g_signals[slot].return_type = return_type;
+    g_signals[slot].n_params = n_params > 8U ? 8U : n_params;
+    va_start(args, n_params);
+    for (i = 0; i < g_signals[slot].n_params; i++)
+        g_signals[slot].param_types[i] = va_arg(args, GType);
+    va_end(args);
+    return g_signals[slot].id;
+}
+
+gulong g_signal_connect(gpointer instance, const gchar *detailed_signal,
+                        GCallback c_handler, gpointer data)
+{
+    return g_signal_connect_data(instance, detailed_signal, c_handler, data, NULL, 0);
+}
+
+gulong g_signal_connect_data(gpointer instance, const gchar *detailed_signal,
+                             GCallback c_handler, gpointer data,
+                             GClosureNotify destroy_data, guint connect_flags)
+{
+    struct g_signal_spec *spec = signal_spec_by_name(detailed_signal);
+    gulong id;
+    int slot;
+
+    (void)destroy_data;
+    (void)connect_flags;
+    if (instance == NULL || spec == NULL || c_handler == NULL)
+        return 0;
+    for (slot = 0; slot < G_MAX_HANDLERS; slot++) {
+        if (!g_handlers[slot].used)
+            break;
+    }
+    if (slot == G_MAX_HANDLERS)
+        return 0;
+    id = g_next_handler_id++;
+    g_handlers[slot].used = 1;
+    g_handlers[slot].id = id;
+    g_handlers[slot].instance = instance;
+    g_handlers[slot].signal_id = spec->id;
+    g_strlcpy(g_handlers[slot].detailed, detailed_signal, sizeof(g_handlers[slot].detailed));
+    g_handlers[slot].callback = (gpointer)c_handler;
+    g_handlers[slot].data = data;
+    return id;
+}
+
+static void signal_emit_valist(gpointer instance, guint signal_id, guint detail, va_list args)
+{
+    struct g_signal_spec *spec = signal_spec_by_id(signal_id);
+    int h;
+
+    (void)detail;
+    if (instance == NULL || spec == NULL)
+        return;
+    for (h = 0; h < G_MAX_HANDLERS; h++) {
+        va_list copy;
+        long a[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+        guint i;
+
+        if (!g_handlers[h].used || g_handlers[h].instance != instance ||
+            g_handlers[h].signal_id != signal_id)
+            continue;
+        va_copy(copy, args);
+        for (i = 0; i < spec->n_params; i++) {
+            switch (spec->param_types[i]) {
+            case G_TYPE_INT:     a[i] = va_arg(copy, gint); break;
+            case G_TYPE_UINT:    a[i] = (long)va_arg(copy, guint); break;
+            case G_TYPE_BOOLEAN: a[i] = va_arg(copy, gboolean); break;
+            case G_TYPE_DOUBLE:  (void)va_arg(copy, gdouble); a[i] = 0; break;
+            default:             a[i] = (long)va_arg(copy, gpointer); break;
+            }
+        }
+        va_end(copy);
+        switch (spec->n_params) {
+        case 0:
+            ((void (*)(gpointer, gpointer))g_handlers[h].callback)(instance, g_handlers[h].data);
+            break;
+        case 1:
+            ((void (*)(gpointer, long, gpointer))g_handlers[h].callback)(instance, a[0], g_handlers[h].data);
+            break;
+        case 2:
+            ((void (*)(gpointer, long, long, gpointer))g_handlers[h].callback)(instance, a[0], a[1], g_handlers[h].data);
+            break;
+        case 3:
+            ((void (*)(gpointer, long, long, long, gpointer))g_handlers[h].callback)(instance, a[0], a[1], a[2], g_handlers[h].data);
+            break;
+        case 4:
+            ((void (*)(gpointer, long, long, long, long, gpointer))g_handlers[h].callback)(instance, a[0], a[1], a[2], a[3], g_handlers[h].data);
+            break;
+        default:
+            break;
+        }
+    }
+}
+
+void g_signal_emit(gpointer instance, guint signal_id, guint detail, ...)
+{
+    va_list args;
+    va_start(args, detail);
+    signal_emit_valist(instance, signal_id, detail, args);
+    va_end(args);
+}
+
+void g_signal_emit_by_name(gpointer instance, const gchar *detailed_signal, ...)
+{
+    struct g_signal_spec *spec = signal_spec_by_name(detailed_signal);
+    va_list args;
+
+    if (spec == NULL)
+        return;
+    va_start(args, detailed_signal);
+    signal_emit_valist(instance, spec->id, 0, args);
+    va_end(args);
+}
+
+void g_signal_handlers_disconnect_by_func(gpointer instance, gpointer func, gpointer data)
+{
+    int h;
+    for (h = 0; h < G_MAX_HANDLERS; h++) {
+        if (g_handlers[h].used && g_handlers[h].instance == instance &&
+            g_handlers[h].callback == func && g_handlers[h].data == data)
+            g_handlers[h].used = 0;
+    }
+}
+
+void g_signal_handlers_disconnect_by_data(gpointer instance, gpointer data)
+{
+    int h;
+    for (h = 0; h < G_MAX_HANDLERS; h++) {
+        if (g_handlers[h].used && g_handlers[h].instance == instance &&
+            g_handlers[h].data == data)
+            g_handlers[h].used = 0;
+    }
+}
+
+void g_signal_handler_disconnect(gpointer instance, gulong handler_id)
+{
+    int h;
+    for (h = 0; h < G_MAX_HANDLERS; h++) {
+        if (g_handlers[h].used && g_handlers[h].instance == instance &&
+            g_handlers[h].id == handler_id)
+            g_handlers[h].used = 0;
+    }
+}
+
+void g_signal_handlers_disconnect_all(gpointer instance)
+{
+    int h;
+    for (h = 0; h < G_MAX_HANDLERS; h++) {
+        if (g_handlers[h].used && g_handlers[h].instance == instance)
+            g_handlers[h].used = 0;
+    }
+}
+
+static void notify_object(GObject *object, GParamSpec *pspec)
+{
+    int h;
+    gchar detailed[64];
+
+    g_strlcpy(detailed, "notify::", sizeof(detailed));
+    g_strlcat(detailed, pspec->name, sizeof(detailed));
+    for (h = 0; h < G_MAX_HANDLERS; h++) {
+        if (!g_handlers[h].used || g_handlers[h].instance != object)
+            continue;
+        if (strcmp(g_handlers[h].detailed, "notify") == 0 ||
+            strcmp(g_handlers[h].detailed, detailed) == 0) {
+            ((void (*)(gpointer, gpointer, gpointer))g_handlers[h].callback)(
+                object, pspec, g_handlers[h].data);
+        }
+    }
+}
+
+void g_object_notify(GObject *object, const gchar *property_name)
+{
+    GObjectClass *klass;
+    GParamSpec *pspec;
+
+    if (object == NULL || property_name == NULL)
+        return;
+    klass = (GObjectClass *)g_type_class_ref(G_TYPE_FROM_INSTANCE(object));
+    pspec = class_find_property(klass, property_name);
+    if (pspec != NULL)
+        notify_object(object, pspec);
 }
 
 GMainContext *g_main_context_default(void)

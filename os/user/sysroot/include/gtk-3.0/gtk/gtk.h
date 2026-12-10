@@ -51,14 +51,4 @@ GtkWidget *gtk_button_new_with_label(const gchar *label);
 void gtk_widget_show_all(GtkWidget *widget);
 void gtk_widget_destroy(GtkWidget *widget);
 
-unsigned long g_signal_connect_data(gpointer instance,
-                                    const gchar *detailed_signal,
-                                    GCallback c_handler,
-                                    gpointer data,
-                                    gpointer destroy_data,
-                                    int connect_flags);
-
-#define g_signal_connect(instance, detailed_signal, c_handler, data) \
-    g_signal_connect_data((instance), (detailed_signal), (c_handler), (data), NULL, 0)
-
 #endif

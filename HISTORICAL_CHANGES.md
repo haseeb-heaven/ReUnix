@@ -212,3 +212,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 had no GLib, dconf, or `dirent` interfaces.
 - Change: Extended the True Unix GLib with `GArray`, `GPtrArray`, `GHashTable`, `GQueue`, `GSList`, a minimal `GVariant`, string/path/environment/filesystem helpers (`g_strsplit`, `g_build_filename`, `g_spawn_*`, `g_file_get_contents`, `g_mkstemp`, ...), `glib/gi18n*.h`, and `glib/gstdio.h`; added a dconf client adapter (`libdconf.a`, `dconf.pc`) over an in-memory key/value store, `dirent.h` over 16-byte V7 directory entries, and `math.h`/`locale.h`/`langinfo.h` stubs. The `i386-trueunix-cc` wrapper now handles dependency flags (`-MD`/`-MQ`/`-MF`) and linker probes (`-Wl,--version`) without prepending `crt0.o`.
 - Tests: `PASS kernel-glib-cairo` and `PASS kernel-gtk3` in QEMU (no regression); host CTest 16/16.
+
+## True Unix GObject Type System and Signal Dispatch (`os/user/libglib_trueunix.c`, `os/user/sysroot/include/glib-2.0/glib-object.h`)
+
+- Upstream: V7/x86 had no GObject type system.
+- Change: Added a minimal GObject runtime: type registry (`g_type_register_static`, `g_type_class_ref`, `g_type_class_peek_parent`), `G_DEFINE_TYPE`/`G_DEFINE_TYPE_WITH_PRIVATE`/`G_DEFINE_QUARK` macros, per-object qdata, properties (`GParamSpec`, `g_object_class_install_property`, `g_object_new`/`get`/`set`/`notify` with `set_property`/`get_property` vfuncs), `GValue` accessors, and signal registration/dispatch (`g_signal_new`, `g_signal_connect`, `g_signal_emit`, `g_signal_emit_by_name`, disconnect helpers). GTK widget `destroy`/`clicked` signals now use the generic dispatcher; the widget-local callback table was removed.
+- Tests: `PASS kernel-gtk3` in QEMU (window destroy reaches `gtk_main_quit` through the generic signal system); host CTest 16/16.

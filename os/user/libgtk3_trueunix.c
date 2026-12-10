@@ -37,10 +37,6 @@ struct _GtkWidget {
     Window xwin;
     GtkWidget *children[GTK_MAX_CHILDREN];
     int nchildren;
-    void (*on_clicked)(GtkWidget *, gpointer);
-    gpointer clicked_data;
-    void (*on_destroy)(GtkWidget *, gpointer);
-    gpointer destroy_data;
 };
 
 static GdkDisplay default_gdk_dpy;
@@ -66,9 +62,20 @@ Display *gdk_x11_display_get_xdisplay(GdkDisplay *display)
     return (display != NULL) ? display->xdisplay : NULL;
 }
 
+static void ensure_gtk_signals(void)
+{
+    static int done = 0;
+    if (done)
+        return;
+    done = 1;
+    g_signal_new("destroy", G_TYPE_OBJECT, 0, 0, NULL, NULL, NULL, G_TYPE_NONE, 0);
+    g_signal_new("clicked", G_TYPE_OBJECT, 0, 0, NULL, NULL, NULL, G_TYPE_NONE, 0);
+}
+
 static GtkWidget *alloc_widget(enum gtk_kind kind)
 {
     GtkWidget *w = (GtkWidget *)calloc(1, sizeof(GtkWidget));
+    ensure_gtk_signals();
     if (w != NULL)
         w->kind = kind;
     return w;
@@ -168,28 +175,6 @@ GtkWidget *gtk_button_new_with_label(const gchar *label)
     return w;
 }
 
-unsigned long g_signal_connect_data(gpointer instance,
-                                    const gchar *detailed_signal,
-                                    GCallback c_handler,
-                                    gpointer data,
-                                    gpointer destroy_data,
-                                    int connect_flags)
-{
-    GtkWidget *w = (GtkWidget *)instance;
-    (void)destroy_data;
-    (void)connect_flags;
-    if (w == NULL || detailed_signal == NULL || c_handler == NULL)
-        return 0UL;
-    if (strcmp(detailed_signal, "clicked") == 0) {
-        w->on_clicked = (void (*)(GtkWidget *, gpointer))c_handler;
-        w->clicked_data = data;
-    } else if (strcmp(detailed_signal, "destroy") == 0) {
-        w->on_destroy = (void (*)(GtkWidget *, gpointer))c_handler;
-        w->destroy_data = data;
-    }
-    return 1UL;
-}
-
 static void layout_and_draw(GtkWidget *w, cairo_t *cr, int x, int y, int avail_w)
 {
     int i;
@@ -278,8 +263,8 @@ void gtk_widget_destroy(GtkWidget *widget)
     int i;
     if (widget == NULL)
         return;
-    if (widget->on_destroy != NULL)
-        widget->on_destroy(widget, widget->destroy_data);
+    g_signal_emit_by_name(widget, "destroy");
+    g_signal_handlers_disconnect_all(widget);
     if (widget->kind == GTK_KIND_WINDOW && widget->xwin != None && dpy != NULL) {
         XDestroyWindow(dpy, widget->xwin);
         widget->xwin = None;
