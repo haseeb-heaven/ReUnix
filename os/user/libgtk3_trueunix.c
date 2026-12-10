@@ -825,3 +825,94 @@ GdkWindow *gtk_widget_get_window(GtkWidget *widget)
     fake.screen = gdk_screen_get_default();
     return &fake;
 }
+
+GdkFilterReturn gdk_window_add_filter(GdkWindow *window, GdkFilterFunc function, gpointer data)
+{
+    (void)window;
+    (void)function;
+    (void)data;
+    return GDK_FILTER_CONTINUE;
+}
+
+GdkFilterReturn gdk_window_remove_filter(GdkWindow *window, GdkFilterFunc function, gpointer data)
+{
+    (void)window;
+    (void)function;
+    (void)data;
+    return GDK_FILTER_CONTINUE;
+}
+
+guint gdk_window_get_events(GdkWindow *window)
+{
+    (void)window;
+    return 0;
+}
+
+void gdk_window_set_events(GdkWindow *window, guint event_mask)
+{
+    (void)window;
+    (void)event_mask;
+}
+
+void gtk_widget_get_allocation(GtkWidget *widget, GtkAllocation *allocation)
+{
+    if (allocation == NULL)
+        return;
+    allocation->x = widget != NULL ? widget->x : 0;
+    allocation->y = widget != NULL ? widget->y : 0;
+    allocation->width = widget != NULL ? widget->width : 0;
+    allocation->height = widget != NULL ? widget->height : 0;
+}
+
+GdkMonitor *gdk_display_get_monitor_at_point(GdkDisplay *display, gint x, gint y)
+{
+    (void)display;
+    (void)x;
+    (void)y;
+    return &default_monitor;
+}
+
+void gtk_window_move(GtkWindow *window, gint x, gint y)
+{
+    GtkWidget *widget = (GtkWidget *)window;
+    if (widget == NULL)
+        return;
+    widget->x = x;
+    widget->y = y;
+}
+
+void gtk_hsv_to_rgb(gdouble h, gdouble s, gdouble v, gdouble *r, gdouble *g, gdouble *b)
+{
+    gdouble i, f, p, q, t;
+    if (r == NULL || g == NULL || b == NULL)
+        return;
+    if (s == 0.0) {
+        *r = *g = *b = v;
+        return;
+    }
+    h = h * 6.0;
+    i = (gdouble)(int)h;
+    f = h - i;
+    p = v * (1.0 - s);
+    q = v * (1.0 - s * f);
+    t = v * (1.0 - s * (1.0 - f));
+    switch (((int)i) % 6) {
+    case 0: *r = v; *g = t; *b = p; break;
+    case 1: *r = q; *g = v; *b = p; break;
+    case 2: *r = p; *g = v; *b = t; break;
+    case 3: *r = p; *g = q; *b = v; break;
+    case 4: *r = t; *g = p; *b = v; break;
+    default: *r = v; *g = p; *b = q; break;
+    }
+}
+
+void gtk_label_set_markup(GtkWidget *label, const gchar *str)
+{
+    gtk_label_set_text(label, str);
+}
+
+void gtk_widget_set_app_paintable(GtkWidget *widget, gboolean app_paintable)
+{
+    (void)widget;
+    (void)app_paintable;
+}

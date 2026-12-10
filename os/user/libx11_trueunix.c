@@ -614,3 +614,10 @@ int XGetGeometry(Display *display, Drawable d, Window *root_return, int *x_retur
         *depth_return = 24;
     return 1;
 }
+
+Atom XInternAtom(Display *display, const char *atom_name, Bool only_if_exists)
+{
+    (void)display;
+    (void)only_if_exists;
+    return x_atom_hash(atom_name);
+}

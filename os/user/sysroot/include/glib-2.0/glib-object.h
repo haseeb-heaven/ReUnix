@@ -24,6 +24,7 @@ typedef struct _GObject      GObject;
 typedef struct _GObjectClass GObjectClass;
 typedef struct _GValue       GValue;
 typedef struct _GParamSpec   GParamSpec;
+struct _GObjectConstructParam;
 
 struct _GObject {
     GType g_type;
@@ -45,7 +46,7 @@ struct _GParamSpec {
 
 struct _GObjectClass {
     GType g_type;
-    GObject *(*constructor_fn)(GType type, guint n_params, void *params);
+    GObject *(*constructor)(GType type, guint n_params, struct _GObjectConstructParam *params);
     void (*finalize)(GObject *object);
     void (*dispose)(GObject *object);
     GParamSpec **properties;
@@ -53,6 +54,11 @@ struct _GObjectClass {
     void (*set_property)(GObject *object, guint property_id, const GValue *value, GParamSpec *pspec);
     void (*get_property)(GObject *object, guint property_id, GValue *value, GParamSpec *pspec);
 };
+
+typedef struct _GObjectConstructParam {
+    GParamSpec *pspec;
+    GValue *value;
+} GObjectConstructParam;
 
 struct _GValue {
     GType g_type;
@@ -72,6 +78,11 @@ typedef struct _GTypeInfo {
     void (*class_init)(gpointer klass);
     void (*instance_init)(gpointer instance);
 } GTypeInfo;
+
+typedef struct _GTypeInterface {
+    GType g_type;
+    GType g_instance_type;
+} GTypeInterface;
 
 /* object identity */
 GType g_object_get_type(void);
@@ -94,6 +105,8 @@ GType g_object_get_type(void);
 #define G_MAXINT  2147483647
 #define G_MININT  (-2147483647 - 1)
 #define G_MAXUINT 4294967295U
+#define G_MAXLONG 2147483647L
+#define G_MINLONG (-2147483647L - 1)
 
 #define G_PARAM_READABLE       1U
 #define G_PARAM_WRITABLE       2U
@@ -188,6 +201,9 @@ typedef void (*GCallback)(void);
 #define G_CALLBACK(f) ((GCallback)(f))
 #define G_SIGNAL_RUN_FIRST 1U
 #define G_SIGNAL_RUN_LAST  2U
+#define G_SIGNAL_NO_RECURSE 4U
+#define G_SIGNAL_NO_HOOKS   8U
+#define G_STRUCT_OFFSET(struct_type, member) ((gsize)__builtin_offsetof(struct_type, member))
 guint g_signal_new(const gchar *signal_name, GType itype, guint signal_flags,
                    guint class_offset, gpointer accumulator, gpointer accu_data,
                    gpointer c_marshaller, GType return_type, guint n_params, ...);
@@ -248,6 +264,53 @@ GType g_boxed_type_register_static(const gchar *name, gpointer boxed_copy, gpoin
             }; \
             type = g_type_register_static(T_PN, #TN, &info, 0); \
         } \
+        return type; \
+    }
+
+#define G_DEFINE_TYPE_WITH_CODE(TN, t_n, T_PN, ...) \
+    static gpointer t_n##_parent_class = NULL; \
+    static void t_n##_init(TN *self); \
+    static void t_n##_class_init(TN##Class *klass); \
+    static void t_n##_instance_init_wrapper(gpointer self) { t_n##_init((TN *)self); } \
+    static void t_n##_class_init_wrapper(gpointer klass) { \
+        t_n##_parent_class = g_type_class_ref(T_PN); \
+        t_n##_class_init((TN##Class *)klass); \
+    } \
+    static inline gpointer t_n##_get_instance_private(TN *self) \
+    { \
+        gpointer priv = g_object_get_data((GObject *)self, "priv-" #TN); \
+        if (priv == NULL) { \
+            priv = g_malloc0(512); \
+            g_object_set_data((GObject *)self, "priv-" #TN, priv); \
+        } \
+        return priv; \
+    } \
+    GType t_n##_get_type(void) { \
+        static GType type = 0; \
+        if (type == 0) { \
+            static const GTypeInfo info = { \
+                sizeof(TN), sizeof(TN##Class), 0, \
+                t_n##_class_init_wrapper, t_n##_instance_init_wrapper \
+            }; \
+            type = g_type_register_static(T_PN, #TN, &info, 0); \
+        } \
+        return type; \
+    } \
+    __VA_ARGS__
+
+#define G_ADD_PRIVATE(TypeName) \
+    typedef int TypeName##_private_fits_check[sizeof(TypeName##Private) <= 512 ? 1 : -1];
+
+#define G_IMPLEMENT_INTERFACE(TYPE, iface_init) \
+    static inline void g_iface_init_dummy_##iface_init(void) \
+    { if (0) { iface_init((gpointer)0); } }
+
+#define G_DEFINE_BOXED_TYPE(TypeName, type_name, copy_func, free_func) \
+    GType type_name##_get_type(void) { \
+        static GType type = 0; \
+        if (type == 0) \
+            type = g_boxed_type_register_static(#TypeName, (gpointer)copy_func, \
+                                                (gpointer)free_func); \
         return type; \
     }
 

@@ -22,7 +22,16 @@ typedef struct _GCancellable      GCancellable;
 typedef struct _GAsyncResult      GAsyncResult;
 typedef struct _GTask             GTask;
 typedef struct _GAppInfo          GAppInfo;
-typedef struct _GInitable         GInitable;
+typedef struct _GInitable GInitable;
+typedef struct _GInitableIface GInitableIface;
+
+struct _GInitableIface {
+    GTypeInterface g_iface;
+    gboolean (*init)(GInitable *initable, GCancellable *cancellable, GError **error);
+};
+
+#define G_TYPE_INITABLE ((GType)100)
+
 typedef struct _GDBusConnection   GDBusConnection;
 typedef struct _GAppLaunchContext GAppLaunchContext;
 

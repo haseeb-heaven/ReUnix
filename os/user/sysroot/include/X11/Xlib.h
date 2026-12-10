@@ -92,6 +92,17 @@ typedef struct {
     Bool override_redirect;
 } XConfigureEvent;
 
+typedef struct {
+    int type;
+    uint32_t serial;
+    Bool send_event;
+    Display *display;
+    Window window;
+    Atom atom;
+    Time time;
+    int state;
+} XPropertyEvent;
+
 typedef union _XEvent {
     int type;
     XAnyEvent xany;
@@ -100,6 +111,7 @@ typedef union _XEvent {
     XMotionEvent xmotion;
     XExposeEvent xexpose;
     XConfigureEvent xconfigure;
+    XPropertyEvent xproperty;
     int32_t pad[24];
 } XEvent;
 
@@ -151,6 +163,7 @@ int XPending(Display *display);
 int XNextEvent(Display *display, XEvent *event_return);
 int XFlush(Display *display);
 int XSync(Display *display, Bool discard);
+Atom XInternAtom(Display *display, const char *atom_name, Bool only_if_exists);
 KeySym XLookupKeysym(XKeyEvent *key_event, int index);
 int XLookupString(XKeyEvent *event_struct, char *buffer_return,
                   int bytes_buffer, KeySym *keysym_return, void *status_in_out);

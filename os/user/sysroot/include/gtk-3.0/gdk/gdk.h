@@ -99,6 +99,25 @@ struct _GdkDrawingContext {
 #define GDK_IS_DISPLAY(obj) ((obj) != NULL)
 #define GDK_IS_WINDOW(obj) ((obj) != NULL)
 
+typedef enum {
+    GDK_FILTER_CONTINUE,
+    GDK_FILTER_TRANSLATE,
+    GDK_FILTER_REMOVE
+} GdkFilterReturn;
+
+typedef GdkEvent GdkXEvent;
+typedef GdkFilterReturn (*GdkFilterFunc)(GdkXEvent *xevent, GdkEvent *event, gpointer data);
+
+GdkFilterReturn gdk_window_add_filter(GdkWindow *window, GdkFilterFunc function, gpointer data);
+GdkFilterReturn gdk_window_remove_filter(GdkWindow *window, GdkFilterFunc function, gpointer data);
+guint gdk_window_get_events(GdkWindow *window);
+void gdk_window_set_events(GdkWindow *window, guint event_mask);
+
+#define GDK_PROPERTY_CHANGE_MASK (1L << 22)
+#define GDK_ALL_EVENTS_MASK      0x3FFFFFL
+
+#define GDK_TYPE_SCREEN ((GType)200)
+
 GdkDisplay *gdk_display_get_default(void);
 GdkScreen *gdk_screen_get_default(void);
 GdkDisplay *gdk_screen_get_display(GdkScreen *screen);
