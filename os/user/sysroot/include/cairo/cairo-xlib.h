@@ -7,5 +7,6 @@
 
 cairo_surface_t *cairo_xlib_surface_create(Display *dpy, Drawable drawable,
                                            void *visual, int width, int height);
+Drawable cairo_xlib_surface_get_drawable(cairo_surface_t *surface);
 
 #endif

@@ -19,6 +19,8 @@ typedef struct _GdkFrameClock GdkFrameClock;
 typedef struct _GdkAppLaunchContext GdkAppLaunchContext;
 typedef gulong GdkAtom;
 
+typedef struct _GdkPixbuf GdkPixbuf;
+
 typedef struct {
     gdouble red;
     gdouble green;
@@ -70,6 +72,27 @@ typedef struct {
     guint keyval;
 } GdkEvent;
 
+struct _GdkWindow {
+    gulong xid;
+    gint width;
+    gint height;
+    GdkWindowType type;
+    GdkScreen *screen;
+};
+
+struct _GdkMonitor {
+    GdkDisplay *display;
+    GdkRectangle geometry;
+};
+
+struct _GdkVisual {
+    int unused;
+};
+
+struct _GdkDrawingContext {
+    cairo_t *cr;
+};
+
 #define GDK_CURRENT_TIME 0L
 
 #define GDK_IS_SCREEN(obj) ((obj) != NULL)
@@ -103,5 +126,20 @@ GdkScreen *gdk_window_get_screen(GdkWindow *window);
 GdkWindow *gdk_get_default_root_window(void);
 cairo_surface_t *gdk_window_create_similar_surface(GdkWindow *window, cairo_content_t content,
                                                    gint width, gint height);
+
+gint gdk_display_get_n_monitors(GdkDisplay *display);
+GdkMonitor *gdk_display_get_monitor(GdkDisplay *display, gint monitor_num);
+void gdk_monitor_get_geometry(GdkMonitor *monitor, GdkRectangle *geometry);
+void gdk_cairo_set_source_pixbuf(cairo_t *cr, const GdkPixbuf *pixbuf,
+                                gdouble pixbuf_x, gdouble pixbuf_y);
+GdkWindowType gdk_window_get_window_type(GdkWindow *window);
+GdkDisplay *gdk_window_get_display(GdkWindow *window);
+gint gdk_window_get_width(GdkWindow *window);
+gint gdk_window_get_height(GdkWindow *window);
+cairo_region_t *gdk_window_get_visible_region(GdkWindow *window);
+GdkDrawingContext *gdk_window_begin_draw_frame(GdkWindow *window,
+                                              const cairo_region_t *region);
+cairo_t *gdk_drawing_context_get_cairo_context(GdkDrawingContext *context);
+void gdk_window_end_draw_frame(GdkWindow *window, GdkDrawingContext *context);
 
 #endif

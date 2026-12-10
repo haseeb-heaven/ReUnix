@@ -243,3 +243,58 @@ void cairo_paint(cairo_t *cr)
 {
     (void)cr;
 }
+
+struct _cairo_region {
+    cairo_rectangle_int_t rect;
+    int has_rect;
+};
+
+void cairo_scale(cairo_t *cr, double sx, double sy)
+{
+    (void)cr;
+    (void)sx;
+    (void)sy;
+}
+
+void cairo_set_operator(cairo_t *cr, int op)
+{
+    (void)cr;
+    (void)op;
+}
+
+cairo_surface_type_t cairo_surface_get_type(cairo_surface_t *surface)
+{
+    (void)surface;
+    return CAIRO_SURFACE_TYPE_XLIB;
+}
+
+Drawable cairo_xlib_surface_get_drawable(cairo_surface_t *surface)
+{
+    return surface != NULL ? surface->drawable : 0;
+}
+
+cairo_region_t *cairo_region_create(void)
+{
+    return (cairo_region_t *)calloc(1, sizeof(cairo_region_t));
+}
+
+cairo_region_t *cairo_region_create_rectangle(const cairo_rectangle_int_t *rectangle)
+{
+    cairo_region_t *region = (cairo_region_t *)calloc(1, sizeof(cairo_region_t));
+    if (region != NULL && rectangle != NULL) {
+        region->rect = *rectangle;
+        region->has_rect = 1;
+    }
+    return region;
+}
+
+void cairo_region_destroy(cairo_region_t *region)
+{
+    free(region);
+}
+
+void cairo_paint_with_alpha(cairo_t *cr, double alpha)
+{
+    (void)cr;
+    (void)alpha;
+}

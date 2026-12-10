@@ -18,4 +18,5 @@ char *getenv(const char *name);
 
 long strtol(const char *text, char **end, int base);
 unsigned long strtoul(const char *text, char **end, int base);
+int abs(int value);
 #endif

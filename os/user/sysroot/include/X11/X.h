@@ -54,4 +54,17 @@ typedef int Bool;
 
 #define CopyFromParent 0L
 
+#define PropModeReplace 0
+#define PropModePrepend 1
+#define PropModeAppend  2
+
+#define AnyPropertyType 0L
+#define Success 0
+#define BadRequest 1
+
+#define RetainPermanent 1
+#define RetainTemporary 2
+
+#define PointerRoot 1L
+
 #endif

@@ -6,6 +6,7 @@
 
 #include <gtk/gtk.h>
 #include <gdk/gdkx.h>
+#include <gdk-pixbuf/gdk-pixbuf.h>
 #include <cairo-xlib.h>
 #include <X11/Xlib.h>
 #include <stdlib.h>
@@ -623,4 +624,204 @@ GdkScreen *gdk_window_get_screen(GdkWindow *window)
 {
     (void)window;
     return gdk_screen_get_default();
+}
+
+/* ---- GDK X11 / monitor / window subset ---- */
+
+static GdkMonitor default_monitor = { &default_gdk_dpy, { 0, 0, 1024, 768 } };
+
+Atom gdk_x11_get_xatom_by_name(const gchar *atom_name)
+{
+    Atom h = 5381U;
+    const gchar *p = atom_name;
+    while (p != NULL && *p != '\0')
+        h = (Atom)((h << 5) + h + (unsigned char)*p++);
+    return h;
+}
+
+int gdk_x11_screen_get_screen_number(GdkScreen *screen)
+{
+    (void)screen;
+    return 0;
+}
+
+Screen *gdk_x11_screen_get_xscreen(GdkScreen *screen)
+{
+    static Screen xscreen = { NULL, 1024, 768, 24 };
+    xscreen.display = gdk_x11_display_get_xdisplay(gdk_screen_get_display(screen));
+    return &xscreen;
+}
+
+int gdk_x11_display_error_trap_push(GdkDisplay *display)
+{
+    (void)display;
+    return 0;
+}
+
+int gdk_x11_display_error_trap_pop(GdkDisplay *display)
+{
+    (void)display;
+    return 0;
+}
+
+int gdk_x11_display_error_trap_pop_ignored(GdkDisplay *display)
+{
+    (void)display;
+    return 0;
+}
+
+void gdk_x11_display_grab(GdkDisplay *display)
+{
+    (void)display;
+}
+
+void gdk_x11_display_ungrab(GdkDisplay *display)
+{
+    (void)display;
+}
+
+guint32 gdk_x11_get_server_time(GdkWindow *window)
+{
+    (void)window;
+    return 0;
+}
+
+guint32 gdk_x11_display_get_user_time(GdkDisplay *display)
+{
+    (void)display;
+    return 0;
+}
+
+Window gdk_x11_window_get_xid(GdkWindow *window)
+{
+    return window != NULL ? (Window)window->xid : 0;
+}
+
+gint gdk_display_get_n_monitors(GdkDisplay *display)
+{
+    (void)display;
+    return 1;
+}
+
+GdkMonitor *gdk_display_get_monitor(GdkDisplay *display, gint monitor_num)
+{
+    (void)display;
+    (void)monitor_num;
+    return &default_monitor;
+}
+
+void gdk_monitor_get_geometry(GdkMonitor *monitor, GdkRectangle *geometry)
+{
+    if (geometry == NULL)
+        return;
+    *geometry = monitor != NULL ? monitor->geometry : default_monitor.geometry;
+}
+
+void gdk_cairo_set_source_pixbuf(cairo_t *cr, const GdkPixbuf *pixbuf,
+                                gdouble pixbuf_x, gdouble pixbuf_y)
+{
+    const guchar *pixels;
+    (void)pixbuf_x;
+    (void)pixbuf_y;
+    if (cr == NULL || pixbuf == NULL)
+        return;
+    pixels = gdk_pixbuf_get_pixels(pixbuf);
+    if (pixels == NULL || gdk_pixbuf_get_width(pixbuf) < 1 || gdk_pixbuf_get_height(pixbuf) < 1)
+        return;
+    if (gdk_pixbuf_get_has_alpha(pixbuf))
+        cairo_set_source_rgba(cr, pixels[0] / 255.0, pixels[1] / 255.0,
+                             pixels[2] / 255.0, pixels[3] / 255.0);
+    else
+        cairo_set_source_rgb(cr, pixels[0] / 255.0, pixels[1] / 255.0, pixels[2] / 255.0);
+}
+
+GdkWindowType gdk_window_get_window_type(GdkWindow *window)
+{
+    return window != NULL ? window->type : GDK_WINDOW_FOREIGN;
+}
+
+gint gdk_window_get_width(GdkWindow *window)
+{
+    return window != NULL ? window->width : 0;
+}
+
+gint gdk_window_get_height(GdkWindow *window)
+{
+    return window != NULL ? window->height : 0;
+}
+
+cairo_region_t *gdk_window_get_visible_region(GdkWindow *window)
+{
+    cairo_rectangle_int_t rect;
+    rect.x = 0;
+    rect.y = 0;
+    rect.width = window != NULL ? window->width : 1024;
+    rect.height = window != NULL ? window->height : 768;
+    return cairo_region_create_rectangle(&rect);
+}
+
+GdkDrawingContext *gdk_window_begin_draw_frame(GdkWindow *window,
+                                              const cairo_region_t *region)
+{
+    GdkDrawingContext *context = (GdkDrawingContext *)calloc(1, sizeof(GdkDrawingContext));
+    cairo_surface_t *surface;
+    (void)region;
+    if (context == NULL)
+        return NULL;
+    surface = cairo_surface_create_similar(NULL, CAIRO_CONTENT_COLOR_ALPHA,
+                                          window != NULL ? window->width : 1024,
+                                          window != NULL ? window->height : 768);
+    context->cr = cairo_create(surface);
+    return context;
+}
+
+cairo_t *gdk_drawing_context_get_cairo_context(GdkDrawingContext *context)
+{
+    return context != NULL ? context->cr : NULL;
+}
+
+void gdk_window_end_draw_frame(GdkWindow *window, GdkDrawingContext *context)
+{
+    (void)window;
+    if (context != NULL) {
+        if (context->cr != NULL)
+            cairo_destroy(context->cr);
+        free(context);
+    }
+}
+
+GtkSettings *gtk_settings_get_for_screen(GdkScreen *screen)
+{
+    static GtkSettings settings;
+    (void)screen;
+    return &settings;
+}
+
+void gtk_widget_queue_draw(GtkWidget *widget)
+{
+    (void)widget;
+}
+
+GdkDisplay *gdk_window_get_display(GdkWindow *window)
+{
+    (void)window;
+    return &default_gdk_dpy;
+}
+
+void gtk_widget_realize(GtkWidget *widget)
+{
+    (void)widget;
+}
+
+GdkWindow *gtk_widget_get_window(GtkWidget *widget)
+{
+    static GdkWindow fake;
+    if (widget == NULL)
+        return NULL;
+    fake.xid = (gulong)widget->xwin;
+    fake.width = widget->width;
+    fake.height = widget->height;
+    fake.type = GDK_WINDOW_TOPLEVEL;
+    fake.screen = gdk_screen_get_default();
+    return &fake;
 }

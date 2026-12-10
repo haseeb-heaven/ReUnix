@@ -212,7 +212,7 @@ static struct g_type_entry g_type_entries[G_MAX_TYPES];
 static GType g_next_type_id = 2;
 
 static GObjectClass g_object_base_class = {
-    G_TYPE_OBJECT, NULL, NULL, NULL, 0, NULL, NULL
+    G_TYPE_OBJECT, NULL, NULL, NULL, NULL, 0, NULL, NULL
 };
 
 static struct g_type_entry *type_entry(GType type)
@@ -4303,4 +4303,81 @@ GQuark g_markup_error_quark(void)
 
 void g_cclosure_marshal_VOID__OBJECT(void)
 {
+}
+
+gdouble g_strtod(const gchar *nptr, gchar **endptr)
+{
+    return g_ascii_strtod(nptr, endptr);
+}
+
+void g_cclosure_marshal_VOID__VOID(void)
+{
+}
+
+/* ---- GSource wrappers over the main-context source table ---- */
+
+struct _GSource {
+    guint id;
+};
+
+GSource *g_timeout_source_new(guint interval)
+{
+    GSource *source = (GSource *)calloc(1, sizeof(GSource));
+    if (source != NULL)
+        source->id = add_source(interval, NULL, NULL);
+    return source;
+}
+
+void g_source_set_callback(GSource *source, GSourceFunc func, gpointer data, GDestroyNotify notify)
+{
+    GMainContext *ctx = g_main_context_default();
+    int i;
+    (void)notify;
+    if (source == NULL)
+        return;
+    for (i = 0; i < MAX_GLIB_SOURCES; i++) {
+        if (ctx->sources[i].used && ctx->sources[i].id == source->id) {
+            ctx->sources[i].fn = func;
+            ctx->sources[i].data = data;
+            return;
+        }
+    }
+}
+
+guint g_source_attach(GSource *source, GMainContext *context)
+{
+    (void)context;
+    return source != NULL ? source->id : 0;
+}
+
+void g_source_unref(GSource *source)
+{
+    free(source);
+}
+
+void g_hash_table_iter_init(GHashTableIter *iter, GHashTable *hash_table)
+{
+    if (iter == NULL)
+        return;
+    iter->table = hash_table;
+    iter->bucket = 0;
+    iter->node = hash_table != NULL ? hash_table->buckets[0] : NULL;
+}
+
+gboolean g_hash_table_iter_next(GHashTableIter *iter, gpointer *key, gpointer *value)
+{
+    if (iter == NULL || iter->table == NULL)
+        return FALSE;
+    while (iter->node == NULL) {
+        iter->bucket++;
+        if (iter->bucket >= G_HASH_BUCKETS)
+            return FALSE;
+        iter->node = iter->table->buckets[iter->bucket];
+    }
+    if (key != NULL)
+        *key = iter->node->key;
+    if (value != NULL)
+        *value = iter->node->value;
+    iter->node = iter->node->next;
+    return TRUE;
 }

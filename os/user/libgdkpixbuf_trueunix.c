@@ -110,14 +110,37 @@ GdkPixbuf *gdk_pixbuf_new_from_data(const guchar *data, gint colorspace, gboolea
     return pixbuf;
 }
 
+static gint read_ppm_int(int fd, gboolean *ok)
+{
+    gchar c;
+    gint value = 0;
+    gboolean any = FALSE;
+
+    if (!*ok)
+        return 0;
+    while (read(fd, &c, 1) == 1) {
+        if (c >= '0' && c <= '9') {
+            value = value * 10 + (c - '0');
+            any = TRUE;
+        } else if (any) {
+            return value;
+        } else if (c == '#') {
+            while (read(fd, &c, 1) == 1 && c != '\n')
+                ;
+        }
+    }
+    *ok = FALSE;
+    return value;
+}
+
 static GdkPixbuf *pixbuf_load_ppm(const gchar *filename, GError **error)
 {
     int fd;
-    gchar header[64];
-    gsize got = 0;
-    gint width = 0;
-    gint height = 0;
-    gint maxval = 0;
+    gchar magic[2];
+    gboolean ok = TRUE;
+    gint width;
+    gint height;
+    gint maxval;
     GdkPixbuf *pixbuf;
     gsize total;
     gsize read_total = 0;
@@ -128,18 +151,13 @@ static GdkPixbuf *pixbuf_load_ppm(const gchar *filename, GError **error)
             g_set_error(error, GDK_PIXBUF_ERROR, 0, "Failed to open file \"%s\"", filename);
         return NULL;
     }
-    while (got < sizeof(header) - 1U) {
-        if (read(fd, &header[got], 1) != 1)
-            break;
-        got++;
-        if (got >= 9 && sscanf(header, "P6 %d %d %d", &width, &height, &maxval) == 3) {
-            gchar last = header[got - 1U];
-            if (last == ' ' || last == '\n' || last == '\r' || last == '\t')
-                break;
-        }
-    }
+    if (read(fd, magic, 2) != 2 || magic[0] != 'P' || magic[1] != '6')
+        ok = FALSE;
+    width = read_ppm_int(fd, &ok);
+    height = read_ppm_int(fd, &ok);
+    maxval = read_ppm_int(fd, &ok);
     (void)maxval;
-    if (width <= 0 || height <= 0) {
+    if (!ok || width <= 0 || height <= 0) {
         close(fd);
         if (error != NULL)
             g_set_error(error, GDK_PIXBUF_ERROR, 0, "Unsupported image format in \"%s\"", filename);

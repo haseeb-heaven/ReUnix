@@ -32,6 +32,7 @@ typedef struct _GAppLaunchContext GAppLaunchContext;
 #define G_SEEKABLE(o)        ((GSeekable *)(o))
 #define G_APP_LAUNCH_CONTEXT(o) ((GAppLaunchContext *)(o))
 #define G_APP_INFO_CREATE_NONE 0
+#define G_IS_SETTINGS(o) ((o) != NULL)
 
 typedef enum {
     G_FILE_TYPE_UNKNOWN = 0,

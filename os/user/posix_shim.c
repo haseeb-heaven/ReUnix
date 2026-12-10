@@ -810,3 +810,125 @@ char *nl_langinfo(int item)
     (void)item;
     return "ANSI_X3.4-1968";
 }
+
+/* ---- civil time conversion ---- */
+
+static void civil_from_days(long z, int *year, int *month, int *day)
+{
+    long era;
+    unsigned doe, yoe, doy, mp, y;
+    z += 719468;
+    era = (z >= 0 ? z : z - 146096) / 146097;
+    doe = (unsigned)(z - era * 146097);
+    yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    y = (unsigned)yoe + (unsigned)era * 400U;
+    doy = doe - (365U * yoe + yoe / 4U - yoe / 100U);
+    mp = (5U * doy + 2U) / 153U;
+    *day = (int)(doy - (153U * mp + 2U) / 5U + 1U);
+    *month = (int)(mp < 10U ? mp + 3U : mp - 9U);
+    *year = (int)(y + (*month <= 2));
+}
+
+struct tm *localtime(const time_t *timep)
+{
+    static struct tm out;
+    long t = (long)*timep;
+    long days = t / 86400L;
+    long secs = t % 86400L;
+    int y, m, d;
+
+    if (secs < 0) {
+        secs += 86400L;
+        days--;
+    }
+    civil_from_days(days, &y, &m, &d);
+    out.tm_hour = (int)(secs / 3600L);
+    secs %= 3600L;
+    out.tm_min = (int)(secs / 60L);
+    out.tm_sec = (int)(secs % 60L);
+    out.tm_year = y - 1900;
+    out.tm_mon = m - 1;
+    out.tm_mday = d;
+    out.tm_wday = (int)((days + 4) % 7);
+    if (out.tm_wday < 0)
+        out.tm_wday += 7;
+    out.tm_yday = 0;
+    out.tm_isdst = 0;
+    return &out;
+}
+
+struct tm *gmtime(const time_t *timep)
+{
+    return localtime(timep);
+}
+
+time_t mktime(struct tm *tm)
+{
+    long y = tm->tm_year + 1900L;
+    int m = tm->tm_mon + 1;
+    long era, yoe, doy, doe, days;
+
+    if (m <= 2)
+        y--;
+    era = (y >= 0 ? y : y - 399) / 400;
+    yoe = y - era * 400;
+    doy = (153L * (m + (m > 2 ? -3 : 9)) + 2) / 5 + tm->tm_mday - 1;
+    doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    days = era * 146097 + doe - 719468;
+    return (time_t)(days * 86400L + tm->tm_hour * 3600L + tm->tm_min * 60L + tm->tm_sec);
+}
+
+int abs(int value)
+{
+    return value < 0 ? -value : value;
+}
+
+int alphasort(const struct dirent **a, const struct dirent **b)
+{
+    return strcmp((*a)->d_name, (*b)->d_name);
+}
+
+int scandir(const char *dirp, struct dirent ***namelist,
+            int (*filter)(const struct dirent *),
+            int (*compar)(const struct dirent **, const struct dirent **))
+{
+    DIR *dir;
+    struct dirent *entry;
+    struct dirent **list = NULL;
+    int count = 0;
+    int cap = 0;
+
+    dir = opendir(dirp);
+    if (dir == NULL)
+        return -1;
+    while ((entry = readdir(dir)) != NULL) {
+        struct dirent *copy;
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+            continue;
+        if (filter != NULL && !filter(entry))
+            continue;
+        if (count == cap) {
+            struct dirent **grown;
+            cap = cap == 0 ? 16 : cap * 2;
+            grown = (struct dirent **)realloc(list, (size_t)cap * sizeof(*list));
+            if (grown == NULL) {
+                closedir(dir);
+                return -1;
+            }
+            list = grown;
+        }
+        copy = (struct dirent *)malloc(sizeof(*copy));
+        if (copy == NULL) {
+            closedir(dir);
+            return -1;
+        }
+        *copy = *entry;
+        list[count++] = copy;
+    }
+    closedir(dir);
+    if (compar != NULL && count > 1)
+        qsort(list, (size_t)count, sizeof(*list),
+              (int (*)(const void *, const void *))compar);
+    *namelist = list;
+    return count;
+}

@@ -47,6 +47,7 @@ struct _GObjectClass {
     GType g_type;
     GObject *(*constructor_fn)(GType type, guint n_params, void *params);
     void (*finalize)(GObject *object);
+    void (*dispose)(GObject *object);
     GParamSpec **properties;
     guint n_properties;
     void (*set_property)(GObject *object, guint property_id, const GValue *value, GParamSpec *pspec);
@@ -105,6 +106,7 @@ GType g_object_get_type(void);
 #define G_PARAM_STATIC_BLURB   G_PARAM_STATIC_STRINGS
 
 void g_cclosure_marshal_VOID__OBJECT(void);
+void g_cclosure_marshal_VOID__VOID(void);
 
 #define G_DECLARE_FINAL_TYPE(ModuleObjName, module_obj_name, MODULE, OBJ_NAME, ParentName) \
     typedef struct _##ModuleObjName ModuleObjName; \

@@ -6,6 +6,7 @@
 #include <stddef.h>
 
 typedef struct _XDisplay Display;
+typedef struct _XVisual Visual;
 typedef struct _XGC *GC;
 typedef uint32_t KeySym;
 typedef uint8_t KeyCode;
@@ -153,5 +154,40 @@ int XSync(Display *display, Bool discard);
 KeySym XLookupKeysym(XKeyEvent *key_event, int index);
 int XLookupString(XKeyEvent *event_struct, char *buffer_return,
                   int bytes_buffer, KeySym *keysym_return, void *status_in_out);
+
+typedef struct {
+    Display *display;
+    int width;
+    int height;
+    int depth;
+} Screen;
+
+#define DefaultScreen(dpy) XDefaultScreen(dpy)
+#define RootWindow(dpy, scr) XRootWindow(dpy, scr)
+#define DisplayString(dpy) "trueunix:0"
+#define DefaultDepth(dpy, scr) 24
+#define WidthOfScreen(s) ((s)->width)
+#define HeightOfScreen(s) ((s)->height)
+
+int XChangeProperty(Display *display, Window w, Atom property, Atom type,
+                    int format, int mode, const unsigned char *data, int nelements);
+int XGetWindowProperty(Display *display, Window w, Atom property,
+                       long long_offset, long long_length, Bool del, Atom req_type,
+                       Atom *actual_type_return, int *actual_format_return,
+                       unsigned long *nitems_return, unsigned long *bytes_after_return,
+                       unsigned char **prop_return);
+int XFree(void *data);
+int XInternAtoms(Display *display, char **names, int count, Bool only_if_exists,
+                 Atom *atoms_return);
+Pixmap XCreatePixmap(Display *display, Drawable d, unsigned int width,
+                    unsigned int height, unsigned int depth);
+int XSetCloseDownMode(Display *display, int close_mode);
+int XKillClient(Display *display, XID resource);
+int XGrabServer(Display *display);
+int XUngrabServer(Display *display);
+int XSetWindowBackgroundPixmap(Display *display, Window w, Pixmap pixmap);
+int XGetGeometry(Display *display, Drawable d, Window *root_return, int *x_return,
+                 int *y_return, unsigned int *width_return, unsigned int *height_return,
+                 unsigned int *border_width_return, unsigned int *depth_return);
 
 #endif

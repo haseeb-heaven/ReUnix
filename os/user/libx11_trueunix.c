@@ -478,3 +478,139 @@ int XLookupString(XKeyEvent *event_struct, char *buffer_return,
     }
     return 0;
 }
+
+/* ---- property / pixmap / server helpers ---- */
+
+static Atom x_atom_hash(const char *name)
+{
+    Atom h = 5381U;
+    const unsigned char *p = (const unsigned char *)name;
+    while (p != NULL && *p != '\0')
+        h = (Atom)((h << 5) + h + *p++);
+    return h;
+}
+
+int XChangeProperty(Display *display, Window w, Atom property, Atom type,
+                    int format, int mode, const unsigned char *data, int nelements)
+{
+    (void)display;
+    (void)w;
+    (void)property;
+    (void)type;
+    (void)format;
+    (void)mode;
+    (void)data;
+    (void)nelements;
+    return Success;
+}
+
+int XGetWindowProperty(Display *display, Window w, Atom property,
+                       long long_offset, long long_length, Bool del, Atom req_type,
+                       Atom *actual_type_return, int *actual_format_return,
+                       unsigned long *nitems_return, unsigned long *bytes_after_return,
+                       unsigned char **prop_return)
+{
+    (void)display;
+    (void)w;
+    (void)property;
+    (void)long_offset;
+    (void)long_length;
+    (void)del;
+    (void)req_type;
+    if (actual_type_return != NULL)
+        *actual_type_return = None;
+    if (actual_format_return != NULL)
+        *actual_format_return = 0;
+    if (nitems_return != NULL)
+        *nitems_return = 0;
+    if (bytes_after_return != NULL)
+        *bytes_after_return = 0;
+    if (prop_return != NULL)
+        *prop_return = NULL;
+    return Success;
+}
+
+int XFree(void *data)
+{
+    free(data);
+    return 1;
+}
+
+int XInternAtoms(Display *display, char **names, int count, Bool only_if_exists,
+                 Atom *atoms_return)
+{
+    int i;
+    (void)display;
+    (void)only_if_exists;
+    for (i = 0; i < count; i++)
+        atoms_return[i] = x_atom_hash(names[i]);
+    return 1;
+}
+
+Pixmap XCreatePixmap(Display *display, Drawable d, unsigned int width,
+                    unsigned int height, unsigned int depth)
+{
+    static XID next_pixmap = 100;
+    (void)display;
+    (void)d;
+    (void)width;
+    (void)height;
+    (void)depth;
+    return next_pixmap++;
+}
+
+int XSetCloseDownMode(Display *display, int close_mode)
+{
+    (void)display;
+    (void)close_mode;
+    return Success;
+}
+
+int XKillClient(Display *display, XID resource)
+{
+    (void)display;
+    (void)resource;
+    return 1;
+}
+
+int XGrabServer(Display *display)
+{
+    (void)display;
+    return 1;
+}
+
+int XUngrabServer(Display *display)
+{
+    (void)display;
+    return 1;
+}
+
+int XSetWindowBackgroundPixmap(Display *display, Window w, Pixmap pixmap)
+{
+    (void)display;
+    (void)w;
+    (void)pixmap;
+    return 1;
+}
+
+int XGetGeometry(Display *display, Drawable d, Window *root_return, int *x_return,
+                 int *y_return, unsigned int *width_return, unsigned int *height_return,
+                 unsigned int *border_width_return, unsigned int *depth_return)
+{
+    (void)d;
+    if (root_return != NULL)
+        *root_return = 1;
+    if (x_return != NULL)
+        *x_return = 0;
+    if (y_return != NULL)
+        *y_return = 0;
+    if (width_return != NULL)
+        *width_return = (unsigned int)(display != NULL ? display->width : 0);
+    if (height_return != NULL)
+        *height_return = (unsigned int)(display != NULL ? display->height : 0);
+    if (border_width_return != NULL)
+        *border_width_return = 0;
+    if (depth_return != NULL)
+        *depth_return = 24;
+    return 1;
+}

@@ -59,6 +59,8 @@ gboolean gtk_show_uri_on_window(GtkWindow *parent, const gchar *uri,
 
 void gtk_widget_show_all(GtkWidget *widget);
 void gtk_widget_destroy(GtkWidget *widget);
+void gtk_widget_realize(GtkWidget *widget);
+GdkWindow *gtk_widget_get_window(GtkWidget *widget);
 
 typedef struct _GtkIconTheme GtkIconTheme;
 typedef struct _GtkIconInfo GtkIconInfo;
@@ -107,5 +109,7 @@ void gtk_style_context_get(GtkStyleContext *context, GtkStateFlags state, ...);
 GdkScreen *gtk_widget_get_screen(GtkWidget *widget);
 GdkDisplay *gtk_widget_get_display(GtkWidget *widget);
 GtkSettings *gtk_widget_get_settings(GtkWidget *widget);
+GtkSettings *gtk_settings_get_for_screen(GdkScreen *screen);
+void gtk_widget_queue_draw(GtkWidget *widget);
 
 #endif

@@ -63,7 +63,7 @@ ${CC} ${SHIM_CFLAGS} -c "$ROOT/os/user/libx11_trueunix.c" -o "$OBJ/libx11_trueun
 ${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/glib-2.0" -c "$ROOT/os/user/libglib_trueunix.c" -o "$OBJ/libglib_trueunix.o"
 ${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/cairo" -c "$ROOT/os/user/libcairo_trueunix.c" -o "$OBJ/libcairo_trueunix.o"
 ${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/glib-2.0" -I"$SYSROOT/usr/include/cairo" -I"$SYSROOT/usr/include/pango-1.0" -c "$ROOT/os/user/libpango_trueunix.c" -o "$OBJ/libpango_trueunix.o"
-${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/glib-2.0" -I"$SYSROOT/usr/include/cairo" -I"$SYSROOT/usr/include/pango-1.0" -I"$SYSROOT/usr/include/gtk-3.0" -c "$ROOT/os/user/libgtk3_trueunix.c" -o "$OBJ/libgtk3_trueunix.o"
+${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/glib-2.0" -I"$SYSROOT/usr/include/cairo" -I"$SYSROOT/usr/include/pango-1.0" -I"$SYSROOT/usr/include/gtk-3.0" -I"$SYSROOT/usr/include/gdk-pixbuf-2.0" -c "$ROOT/os/user/libgtk3_trueunix.c" -o "$OBJ/libgtk3_trueunix.o"
 rm -f "$SYSROOT/usr/lib/libc.a" "$SYSROOT/usr/lib/libdl.a" "$SYSROOT/usr/lib/libpthread.a" "$SYSROOT/usr/lib/libdbus-1.a" "$SYSROOT/usr/lib/libdconf.a" "$SYSROOT/usr/lib/libgdk-pixbuf-2.0.a" "$SYSROOT/usr/lib/libX11.a" "$SYSROOT/usr/lib/libglib-2.0.a" "$SYSROOT/usr/lib/libcairo.a" "$SYSROOT/usr/lib/libpango-1.0.a" "$SYSROOT/usr/lib/libgtk-3.a"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libc.a" "$OBJ/v7_syscalls.o" "$OBJ/v7_libc.o" "$OBJ/posix_shim.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libdl.a" "$OBJ/v7_dl.o"
@@ -121,7 +121,7 @@ includedir=\${prefix}/include
 Name: GTK+
 Description: True Unix GTK+ 3 toolkit over X11/Cairo/Pango/GLib
 Version: 3.24.0-reunix
-Requires: gdk-3.0 gio-2.0 pangocairo cairo pango glib-2.0 x11
+Requires: gdk-3.0 gio-2.0 pangocairo cairo pango glib-2.0 x11 gdk-pixbuf-2.0
 Libs: -L\${libdir} -lgtk-3
 Cflags: -I\${includedir}/gtk-3.0
 PCEOF

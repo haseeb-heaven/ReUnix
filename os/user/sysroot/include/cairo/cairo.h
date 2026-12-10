@@ -43,6 +43,27 @@ void cairo_set_source_surface(cairo_t *cr, cairo_surface_t *surface, double x, d
 cairo_pattern_t *cairo_get_source(cairo_t *cr);
 void cairo_pattern_set_extend(cairo_pattern_t *pattern, int extend);
 void cairo_paint(cairo_t *cr);
+void cairo_paint_with_alpha(cairo_t *cr, double alpha);
+void cairo_scale(cairo_t *cr, double sx, double sy);
+void cairo_set_operator(cairo_t *cr, int op);
+
+typedef struct _cairo_region cairo_region_t;
+typedef struct _cairo_rectangle_int {
+    int x;
+    int y;
+    int width;
+    int height;
+} cairo_rectangle_int_t;
+typedef enum _cairo_surface_type {
+    CAIRO_SURFACE_TYPE_IMAGE,
+    CAIRO_SURFACE_TYPE_XLIB
+} cairo_surface_type_t;
+cairo_region_t *cairo_region_create(void);
+cairo_region_t *cairo_region_create_rectangle(const cairo_rectangle_int_t *rectangle);
+void cairo_region_destroy(cairo_region_t *region);
+cairo_surface_type_t cairo_surface_get_type(cairo_surface_t *surface);
+
+#define CAIRO_OPERATOR_OVER 2
 
 #define CAIRO_EXTEND_NONE    0
 #define CAIRO_EXTEND_REPEAT  1

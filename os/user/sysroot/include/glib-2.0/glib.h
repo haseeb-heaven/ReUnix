@@ -108,6 +108,7 @@ typedef int64_t        gint64;
 typedef uint64_t       guint64;
 
 typedef void (*GDestroyNotify)(gpointer data);
+typedef void (*GFreeFunc)(gpointer data);
 typedef void (*GFunc)(gpointer data, gpointer user_data);
 typedef void (*GHFunc)(gpointer key, gpointer value, gpointer user_data);
 typedef guint (*GHashFunc)(gconstpointer key);
@@ -124,6 +125,9 @@ typedef gint (*GCompareDataFunc)(gconstpointer a, gconstpointer b, gpointer user
 #ifndef G_N_ELEMENTS
 #define G_N_ELEMENTS(arr) (sizeof(arr) / sizeof((arr)[0]))
 #endif
+#ifndef CLAMP
+#define CLAMP(x, low, high) (((x) > (high)) ? (high) : (((x) < (low)) ? (low) : (x)))
+#endif
 
 #define g_new(struct_type, n_structs) \
     ((struct_type *)g_malloc(sizeof(struct_type) * (gsize)(n_structs)))
@@ -139,7 +143,20 @@ typedef gint (*GCompareDataFunc)(gconstpointer a, gconstpointer b, gpointer user
     do { if (*(pp) != NULL) { destroy(*(pp)); *(pp) = NULL; } } while (0)
 #define g_clear_object(pp) g_clear_pointer((pp), g_object_unref)
 #define g_steal_pointer(pp) ((pp) ? (*(pp) = NULL, *(pp)) : NULL)
+#define GINT_TO_POINTER(i) ((gpointer)(gssize)(i))
+#define GPOINTER_TO_INT(p) ((gint)(gssize)(p))
+#define GUINT_TO_POINTER(u) ((gpointer)(gsize)(u))
+#define GPOINTER_TO_UINT(p) ((guint)(gsize)(p))
+
+typedef gchar **GStrv;
 #define g_autofree __attribute__((cleanup(g_autofree_cleanup)))
+#define g_auto(Type) Type __attribute__((cleanup(g_auto_cleanup_##Type)))
+#define G_DEFINE_AUTO_CLEANUP_FUNC(TypeName, func) \
+    static inline void g_auto_cleanup_##TypeName(TypeName *p) \
+    { if (*p != NULL) { func(*p); *p = NULL; } }
+#define G_DEFINE_AUTO_CLEANUP_CLEAR_FUNC(TypeName, func) \
+    static inline void g_auto_cleanup_##TypeName(TypeName *p) \
+    { func(p); }
 #define g_autoptr(Type) Type *__attribute__((cleanup(g_autoptr_cleanup_##Type)))
 
 #define G_GNUC_CONST   __attribute__((const))
@@ -291,6 +308,15 @@ GList *g_hash_table_get_keys(GHashTable *hash_table);
 void g_hash_table_destroy(GHashTable *hash_table);
 typedef gboolean (*GHRFunc)(gpointer key, gpointer value, gpointer user_data);
 guint g_hash_table_foreach_remove(GHashTable *hash_table, GHRFunc func, gpointer user_data);
+
+typedef struct _GHashTableIter {
+    GHashTable *table;
+    guint bucket;
+    struct g_hash_node *node;
+} GHashTableIter;
+
+void g_hash_table_iter_init(GHashTableIter *iter, GHashTable *hash_table);
+gboolean g_hash_table_iter_next(GHashTableIter *iter, gpointer *key, gpointer *value);
 guint g_str_hash(gconstpointer v);
 gboolean g_str_equal(gconstpointer v1, gconstpointer v2);
 guint g_direct_hash(gconstpointer v);
@@ -324,6 +350,7 @@ gchar *g_strjoin(const gchar *separator, ...);
 gchar *g_strjoinv(const gchar *separator, gchar **str_array);
 gchar **g_strsplit(const gchar *string, const gchar *delimiter, gint max_tokens);
 void g_strfreev(gchar **str_array);
+G_DEFINE_AUTO_CLEANUP_FUNC(GStrv, g_strfreev)
 guint g_strv_length(gchar **str_array);
 gint g_strcmp0(const gchar *str1, const gchar *str2);
 gboolean g_str_has_prefix(const gchar *str, const gchar *prefix);
@@ -375,6 +402,12 @@ gboolean g_source_remove(guint tag);
 guint g_timeout_add_full(gint priority, guint interval, GSourceFunc function,
                          gpointer data, GDestroyNotify notify);
 guint g_timeout_add_seconds(guint interval, GSourceFunc function, gpointer data);
+
+typedef struct _GSource GSource;
+GSource *g_timeout_source_new(guint interval);
+void g_source_set_callback(GSource *source, GSourceFunc func, gpointer data, GDestroyNotify notify);
+guint g_source_attach(GSource *source, GMainContext *context);
+void g_source_unref(GSource *source);
 
 /* ---- memory / misc ---- */
 
@@ -446,6 +479,14 @@ void g_mutex_init(GMutex *mutex);
 void g_mutex_clear(GMutex *mutex);
 void g_mutex_lock(GMutex *mutex);
 void g_mutex_unlock(GMutex *mutex);
+
+#define G_LOCK_DEFINE(name)        GMutex g__lock_##name = { 0 }
+#define G_LOCK_DEFINE_STATIC(name) static GMutex g__lock_##name = { 0 }
+#define G_LOCK(name)              g_mutex_lock(&g__lock_##name)
+#define G_UNLOCK(name)            g_mutex_unlock(&g__lock_##name)
+#define G_LOCK_NAME(name)         g__lock_##name
+
+gdouble g_strtod(const gchar *nptr, gchar **endptr);
 
 /* ---- GKeyFile ---- */
 
@@ -536,5 +577,6 @@ gboolean g_markup_parse_context_parse(GMarkupParseContext *context, const gchar 
                                      gssize text_len, GError **error);
 gboolean g_markup_parse_context_end_parse(GMarkupParseContext *context, GError **error);
 void g_markup_parse_context_free(GMarkupParseContext *context);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(GMarkupParseContext, g_markup_parse_context_free)
 
 #endif

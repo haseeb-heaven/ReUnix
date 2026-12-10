@@ -3,6 +3,7 @@
 #define _TRUEUNIX_MATH_H
 
 double floor(double x);
+double fmod(double x, double y);
 double ceil(double x);
 double fabs(double x);
 double sqrt(double x);
