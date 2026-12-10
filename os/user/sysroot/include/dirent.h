@@ -1,0 +1,18 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+#ifndef _TRUEUNIX_DIRENT_H
+#define _TRUEUNIX_DIRENT_H
+
+#include <sys/types.h>
+
+typedef struct __trueunix_dir DIR;
+
+struct dirent {
+    ino_t d_ino;
+    char d_name[15];
+};
+
+DIR *opendir(const char *name);
+struct dirent *readdir(DIR *dirp);
+int closedir(DIR *dirp);
+
+#endif

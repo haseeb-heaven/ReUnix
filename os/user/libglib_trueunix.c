@@ -293,3 +293,1907 @@ void g_main_loop_unref(GMainLoop *loop)
 {
     free(loop);
 }
+
+/* ---- extended True Unix GLib subset ---- */
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+
+void g_assertion_failed(const gchar *expr)
+{
+    fprintf(stderr, "GLib assertion failed: %s\n", expr);
+    exit(1);
+}
+
+void g_autofree_cleanup(gchar **p)
+{
+    if (p != NULL && *p != NULL) {
+        free(*p);
+        *p = NULL;
+    }
+}
+
+/* ---- GList / GSList ---- */
+
+GList *g_list_prepend(GList *list, gpointer data)
+{
+    GList *node = (GList *)calloc(1, sizeof(GList));
+    if (node == NULL)
+        return list;
+    node->data = data;
+    node->next = list;
+    if (list != NULL)
+        list->prev = node;
+    return node;
+}
+
+GList *g_list_last(GList *list)
+{
+    if (list == NULL)
+        return NULL;
+    while (list->next != NULL)
+        list = list->next;
+    return list;
+}
+
+GList *g_list_copy(GList *list)
+{
+    GList *out = NULL;
+    for (; list != NULL; list = list->next)
+        out = g_list_append(out, list->data);
+    return out;
+}
+
+GList *g_list_reverse(GList *list)
+{
+    GList *cur = list;
+    GList *out = NULL;
+    while (cur != NULL) {
+        GList *next = cur->next;
+        cur->next = out;
+        cur->prev = NULL;
+        if (out != NULL)
+            out->prev = cur;
+        out = cur;
+        cur = next;
+    }
+    return out;
+}
+
+GList *g_list_remove(GList *list, gconstpointer data)
+{
+    GList *cur = list;
+    while (cur != NULL && cur->data != data)
+        cur = cur->next;
+    if (cur == NULL)
+        return list;
+    return g_list_delete_link(list, cur);
+}
+
+GList *g_list_delete_link(GList *list, GList *link_)
+{
+    if (link_ == NULL)
+        return list;
+    if (link_->prev != NULL)
+        link_->prev->next = link_->next;
+    else
+        list = link_->next;
+    if (link_->next != NULL)
+        link_->next->prev = link_->prev;
+    free(link_);
+    return list;
+}
+
+GList *g_list_find_custom(GList *list, gconstpointer data, GCompareFunc func)
+{
+    for (; list != NULL; list = list->next) {
+        if (func(list->data, data) == 0)
+            return list;
+    }
+    return NULL;
+}
+
+void g_list_free_full(GList *list, GDestroyNotify free_func)
+{
+    while (list != NULL) {
+        GList *next = list->next;
+        if (free_func != NULL)
+            free_func(list->data);
+        free(list);
+        list = next;
+    }
+}
+
+GSList *g_slist_append(GSList *list, gpointer data)
+{
+    GSList *node = (GSList *)calloc(1, sizeof(GSList));
+    GSList *cur;
+    if (node == NULL)
+        return list;
+    node->data = data;
+    if (list == NULL)
+        return node;
+    cur = list;
+    while (cur->next != NULL)
+        cur = cur->next;
+    cur->next = node;
+    return list;
+}
+
+GSList *g_slist_prepend(GSList *list, gpointer data)
+{
+    GSList *node = (GSList *)calloc(1, sizeof(GSList));
+    if (node == NULL)
+        return list;
+    node->data = data;
+    node->next = list;
+    return node;
+}
+
+GSList *g_slist_reverse(GSList *list)
+{
+    GSList *out = NULL;
+    while (list != NULL) {
+        GSList *next = list->next;
+        list->next = out;
+        out = list;
+        list = next;
+    }
+    return out;
+}
+
+GSList *g_slist_remove(GSList *list, gconstpointer data)
+{
+    GSList *cur = list;
+    GSList *prev = NULL;
+    while (cur != NULL && cur->data != data) {
+        prev = cur;
+        cur = cur->next;
+    }
+    if (cur == NULL)
+        return list;
+    if (prev != NULL)
+        prev->next = cur->next;
+    else
+        list = cur->next;
+    free(cur);
+    return list;
+}
+
+guint g_slist_length(GSList *list)
+{
+    guint n = 0;
+    while (list != NULL) {
+        n++;
+        list = list->next;
+    }
+    return n;
+}
+
+void g_slist_free(GSList *list)
+{
+    while (list != NULL) {
+        GSList *next = list->next;
+        free(list);
+        list = next;
+    }
+}
+
+void g_slist_free_full(GSList *list, GDestroyNotify free_func)
+{
+    while (list != NULL) {
+        GSList *next = list->next;
+        if (free_func != NULL)
+            free_func(list->data);
+        free(list);
+        list = next;
+    }
+}
+
+/* ---- GPtrArray ---- */
+
+GPtrArray *g_ptr_array_new(void)
+{
+    return g_ptr_array_new_with_free_func(NULL);
+}
+
+GPtrArray *g_ptr_array_new_with_free_func(GDestroyNotify element_free_func)
+{
+    GPtrArray *array = (GPtrArray *)calloc(1, sizeof(GPtrArray));
+    if (array == NULL)
+        return NULL;
+    array->capacity = 8U;
+    array->pdata = (gpointer *)calloc(array->capacity, sizeof(gpointer));
+    array->element_free_func = element_free_func;
+    if (array->pdata == NULL) {
+        free(array);
+        return NULL;
+    }
+    return array;
+}
+
+void g_ptr_array_add(GPtrArray *array, gpointer data)
+{
+    if (array == NULL)
+        return;
+    if (array->len == array->capacity) {
+        guint new_cap = array->capacity * 2U;
+        gpointer *grown = (gpointer *)realloc(array->pdata, new_cap * sizeof(gpointer));
+        if (grown == NULL)
+            return;
+        array->pdata = grown;
+        array->capacity = new_cap;
+    }
+    array->pdata[array->len++] = data;
+}
+
+gboolean g_ptr_array_remove(GPtrArray *array, gpointer data)
+{
+    guint i;
+    if (array == NULL)
+        return FALSE;
+    for (i = 0; i < array->len; i++) {
+        if (array->pdata[i] == data) {
+            if (array->element_free_func != NULL)
+                array->element_free_func(data);
+            memmove(&array->pdata[i], &array->pdata[i + 1],
+                    (array->len - i - 1U) * sizeof(gpointer));
+            array->len--;
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+gpointer g_ptr_array_free(GPtrArray *array, gboolean free_seg)
+{
+    gpointer *pdata = NULL;
+    guint i;
+    if (array == NULL)
+        return NULL;
+    if (free_seg) {
+        for (i = 0; i < array->len; i++) {
+            if (array->element_free_func != NULL)
+                array->element_free_func(array->pdata[i]);
+        }
+        free(array->pdata);
+    } else {
+        pdata = array->pdata;
+    }
+    free(array);
+    return pdata;
+}
+
+/* ---- GArray ---- */
+
+GArray *g_array_new(gboolean zero_terminated, gboolean clear, guint element_size)
+{
+    GArray *array = (GArray *)calloc(1, sizeof(GArray));
+    (void)zero_terminated;
+    (void)clear;
+    if (array == NULL)
+        return NULL;
+    array->elem_size = element_size;
+    return array;
+}
+
+GArray *g_array_append_vals(GArray *array, gconstpointer data, guint len)
+{
+    if (array == NULL || len == 0)
+        return array;
+    {
+        gchar *grown = (gchar *)realloc(array->data,
+                                        (gsize)(array->len + len) * array->elem_size);
+        if (grown == NULL)
+            return array;
+        array->data = grown;
+        memcpy(array->data + (gsize)array->len * array->elem_size, data,
+               (gsize)len * array->elem_size);
+        array->len += len;
+    }
+    return array;
+}
+
+GArray *g_array_set_size(GArray *array, guint length)
+{
+    gchar *grown;
+    if (array == NULL)
+        return array;
+    grown = (gchar *)realloc(array->data, (gsize)length * array->elem_size);
+    if (grown == NULL && length > 0)
+        return array;
+    if (length > array->len)
+        memset(grown + (gsize)array->len * array->elem_size, 0,
+               (gsize)(length - array->len) * array->elem_size);
+    array->data = grown;
+    array->len = length;
+    return array;
+}
+
+gchar *g_array_free(GArray *array, gboolean free_segment)
+{
+    gchar *ret;
+    if (array == NULL)
+        return NULL;
+    ret = array->data;
+    if (free_segment) {
+        free(ret);
+        ret = NULL;
+    }
+    free(array);
+    return ret;
+}
+
+/* ---- GQueue ---- */
+
+GQueue *g_queue_new(void)
+{
+    return (GQueue *)calloc(1, sizeof(GQueue));
+}
+
+void g_queue_push_tail(GQueue *queue, gpointer data)
+{
+    GList *node;
+    if (queue == NULL)
+        return;
+    node = (GList *)calloc(1, sizeof(GList));
+    if (node == NULL)
+        return;
+    node->data = data;
+    node->prev = queue->tail;
+    if (queue->tail != NULL)
+        queue->tail->next = node;
+    else
+        queue->head = node;
+    queue->tail = node;
+    queue->length++;
+}
+
+gpointer g_queue_pop_tail(GQueue *queue)
+{
+    GList *node;
+    gpointer data;
+    if (queue == NULL || queue->tail == NULL)
+        return NULL;
+    node = queue->tail;
+    data = node->data;
+    queue->tail = node->prev;
+    if (queue->tail != NULL)
+        queue->tail->next = NULL;
+    else
+        queue->head = NULL;
+    queue->length--;
+    free(node);
+    return data;
+}
+
+gpointer g_queue_peek_nth(GQueue *queue, guint n)
+{
+    GList *cur;
+    if (queue == NULL)
+        return NULL;
+    cur = queue->head;
+    while (cur != NULL && n > 0) {
+        cur = cur->next;
+        n--;
+    }
+    return cur != NULL ? cur->data : NULL;
+}
+
+guint g_queue_get_length(GQueue *queue)
+{
+    return queue != NULL ? queue->length : 0U;
+}
+
+void g_queue_free(GQueue *queue)
+{
+    if (queue == NULL)
+        return;
+    g_list_free(queue->head);
+    free(queue);
+}
+
+void g_queue_free_full(GQueue *queue, GDestroyNotify free_func)
+{
+    if (queue == NULL)
+        return;
+    g_list_free_full(queue->head, free_func);
+    free(queue);
+}
+
+/* ---- GHashTable ---- */
+
+#define G_HASH_BUCKETS 64
+
+struct g_hash_node {
+    gpointer key;
+    gpointer value;
+    struct g_hash_node *next;
+};
+
+struct _GHashTable {
+    struct g_hash_node *buckets[G_HASH_BUCKETS];
+    GHashFunc hash_func;
+    GEqualFunc key_equal_func;
+    GDestroyNotify key_destroy_func;
+    GDestroyNotify value_destroy_func;
+    guint size;
+};
+
+GHashTable *g_hash_table_new(GHashFunc hash_func, GEqualFunc key_equal_func)
+{
+    return g_hash_table_new_full(hash_func, key_equal_func, NULL, NULL);
+}
+
+GHashTable *g_hash_table_new_full(GHashFunc hash_func, GEqualFunc key_equal_func,
+                                  GDestroyNotify key_destroy_func,
+                                  GDestroyNotify value_destroy_func)
+{
+    GHashTable *table = (GHashTable *)calloc(1, sizeof(GHashTable));
+    if (table == NULL)
+        return NULL;
+    table->hash_func = hash_func != NULL ? hash_func : g_direct_hash;
+    table->key_equal_func = key_equal_func != NULL ? key_equal_func : g_direct_equal;
+    table->key_destroy_func = key_destroy_func;
+    table->value_destroy_func = value_destroy_func;
+    return table;
+}
+
+static guint hash_bucket(GHashTable *table, gconstpointer key)
+{
+    return table->hash_func(key) % G_HASH_BUCKETS;
+}
+
+gpointer g_hash_table_lookup(GHashTable *hash_table, gconstpointer key)
+{
+    struct g_hash_node *node;
+    if (hash_table == NULL)
+        return NULL;
+    node = hash_table->buckets[hash_bucket(hash_table, key)];
+    while (node != NULL) {
+        if (hash_table->key_equal_func(node->key, key))
+            return node->value;
+        node = node->next;
+    }
+    return NULL;
+}
+
+gboolean g_hash_table_contains(GHashTable *hash_table, gconstpointer key)
+{
+    struct g_hash_node *node;
+    if (hash_table == NULL)
+        return FALSE;
+    node = hash_table->buckets[hash_bucket(hash_table, key)];
+    while (node != NULL) {
+        if (hash_table->key_equal_func(node->key, key))
+            return TRUE;
+        node = node->next;
+    }
+    return FALSE;
+}
+
+void g_hash_table_insert(GHashTable *hash_table, gpointer key, gpointer value)
+{
+    guint bucket;
+    struct g_hash_node *node;
+    if (hash_table == NULL)
+        return;
+    bucket = hash_bucket(hash_table, key);
+    for (node = hash_table->buckets[bucket]; node != NULL; node = node->next) {
+        if (hash_table->key_equal_func(node->key, key)) {
+            if (hash_table->value_destroy_func != NULL)
+                hash_table->value_destroy_func(node->value);
+            node->value = value;
+            return;
+        }
+    }
+    node = (struct g_hash_node *)calloc(1, sizeof(*node));
+    if (node == NULL)
+        return;
+    node->key = key;
+    node->value = value;
+    node->next = hash_table->buckets[bucket];
+    hash_table->buckets[bucket] = node;
+    hash_table->size++;
+}
+
+void g_hash_table_replace(GHashTable *hash_table, gpointer key, gpointer value)
+{
+    g_hash_table_insert(hash_table, key, value);
+}
+
+gboolean g_hash_table_remove(GHashTable *hash_table, gconstpointer key)
+{
+    guint bucket;
+    struct g_hash_node *node;
+    struct g_hash_node *prev = NULL;
+    if (hash_table == NULL)
+        return FALSE;
+    bucket = hash_bucket(hash_table, key);
+    node = hash_table->buckets[bucket];
+    while (node != NULL) {
+        if (hash_table->key_equal_func(node->key, key)) {
+            if (prev != NULL)
+                prev->next = node->next;
+            else
+                hash_table->buckets[bucket] = node->next;
+            if (hash_table->key_destroy_func != NULL)
+                hash_table->key_destroy_func(node->key);
+            if (hash_table->value_destroy_func != NULL)
+                hash_table->value_destroy_func(node->value);
+            free(node);
+            hash_table->size--;
+            return TRUE;
+        }
+        prev = node;
+        node = node->next;
+    }
+    return FALSE;
+}
+
+void g_hash_table_foreach(GHashTable *hash_table, GHFunc func, gpointer user_data)
+{
+    guint i;
+    if (hash_table == NULL || func == NULL)
+        return;
+    for (i = 0; i < G_HASH_BUCKETS; i++) {
+        struct g_hash_node *node = hash_table->buckets[i];
+        while (node != NULL) {
+            func(node->key, node->value, user_data);
+            node = node->next;
+        }
+    }
+}
+
+GList *g_hash_table_get_keys(GHashTable *hash_table)
+{
+    GList *out = NULL;
+    guint i;
+    if (hash_table == NULL)
+        return NULL;
+    for (i = 0; i < G_HASH_BUCKETS; i++) {
+        struct g_hash_node *node = hash_table->buckets[i];
+        while (node != NULL) {
+            out = g_list_prepend(out, node->key);
+            node = node->next;
+        }
+    }
+    return out;
+}
+
+void g_hash_table_destroy(GHashTable *hash_table)
+{
+    guint i;
+    if (hash_table == NULL)
+        return;
+    for (i = 0; i < G_HASH_BUCKETS; i++) {
+        struct g_hash_node *node = hash_table->buckets[i];
+        while (node != NULL) {
+            struct g_hash_node *next = node->next;
+            if (hash_table->key_destroy_func != NULL)
+                hash_table->key_destroy_func(node->key);
+            if (hash_table->value_destroy_func != NULL)
+                hash_table->value_destroy_func(node->value);
+            free(node);
+            node = next;
+        }
+    }
+    free(hash_table);
+}
+
+guint g_str_hash(gconstpointer v)
+{
+    const gchar *s = (const gchar *)v;
+    guint h = 5381U;
+    while (s != NULL && *s != '\0')
+        h = ((h << 5) + h) + (guint)(unsigned char)*s++;
+    return h;
+}
+
+gboolean g_str_equal(gconstpointer v1, gconstpointer v2)
+{
+    return strcmp((const gchar *)v1, (const gchar *)v2) == 0;
+}
+
+guint g_direct_hash(gconstpointer v)
+{
+    return (guint)(uintptr_t)v;
+}
+
+gboolean g_direct_equal(gconstpointer v1, gconstpointer v2)
+{
+    return v1 == v2;
+}
+
+/* ---- GVariant ---- */
+
+struct _GVariant {
+    guint ref_count;
+    gchar type;
+    union {
+        gchar *s;
+        gint32 i32;
+        guint32 u32;
+        gboolean b;
+    } u;
+};
+
+static GVariant *variant_new(gchar type)
+{
+    GVariant *v = (GVariant *)calloc(1, sizeof(GVariant));
+    if (v != NULL) {
+        v->ref_count = 1U;
+        v->type = type;
+    }
+    return v;
+}
+
+GVariant *g_variant_new_string(const gchar *string)
+{
+    GVariant *v = variant_new('s');
+    if (v != NULL)
+        v->u.s = g_strdup(string);
+    return v;
+}
+
+GVariant *g_variant_new_int32(gint32 value)
+{
+    GVariant *v = variant_new('i');
+    if (v != NULL)
+        v->u.i32 = value;
+    return v;
+}
+
+GVariant *g_variant_new_uint32(guint32 value)
+{
+    GVariant *v = variant_new('u');
+    if (v != NULL)
+        v->u.u32 = value;
+    return v;
+}
+
+GVariant *g_variant_new_boolean(gboolean value)
+{
+    GVariant *v = variant_new('b');
+    if (v != NULL)
+        v->u.b = value;
+    return v;
+}
+
+GVariant *g_variant_ref(GVariant *value)
+{
+    if (value != NULL)
+        value->ref_count++;
+    return value;
+}
+
+void g_variant_unref(GVariant *value)
+{
+    if (value == NULL)
+        return;
+    if (value->ref_count > 1U) {
+        value->ref_count--;
+        return;
+    }
+    if (value->type == 's')
+        free(value->u.s);
+    free(value);
+}
+
+const gchar *g_variant_get_type_string(GVariant *value)
+{
+    if (value == NULL)
+        return "";
+    switch (value->type) {
+    case 's': return "s";
+    case 'i': return "i";
+    case 'u': return "u";
+    case 'b': return "b";
+    default:  return "?";
+    }
+}
+
+const gchar *g_variant_get_string(GVariant *value, gsize *length)
+{
+    const gchar *s = (value != NULL && value->type == 's' && value->u.s != NULL) ? value->u.s : "";
+    if (length != NULL)
+        *length = strlen(s);
+    return s;
+}
+
+gchar *g_variant_dup_string(GVariant *value, gsize *length)
+{
+    return g_strdup(g_variant_get_string(value, length));
+}
+
+gint32 g_variant_get_int32(GVariant *value)
+{
+    return (value != NULL && value->type == 'i') ? value->u.i32 : 0;
+}
+
+guint32 g_variant_get_uint32(GVariant *value)
+{
+    return (value != NULL && value->type == 'u') ? value->u.u32 : 0U;
+}
+
+gboolean g_variant_get_boolean(GVariant *value)
+{
+    return (value != NULL && value->type == 'b') ? value->u.b : FALSE;
+}
+
+/* ---- string utilities ---- */
+
+gsize g_strlcpy(gchar *dest, const gchar *src, gsize dest_size)
+{
+    gsize len = (src != NULL) ? strlen(src) : 0U;
+    if (dest_size > 0) {
+        gsize n = len < dest_size - 1U ? len : dest_size - 1U;
+        if (n > 0)
+            memcpy(dest, src, n);
+        dest[n] = '\0';
+    }
+    return len;
+}
+
+gsize g_strlcat(gchar *dest, const gchar *src, gsize dest_size)
+{
+    gsize dlen = strlen(dest);
+    gsize slen = (src != NULL) ? strlen(src) : 0U;
+    if (dlen < dest_size) {
+        gsize room = dest_size - dlen - 1U;
+        gsize n = slen < room ? slen : room;
+        if (n > 0)
+            memcpy(dest + dlen, src, n);
+        dest[dlen + n] = '\0';
+    }
+    return dlen + slen;
+}
+
+gchar *g_strdup_vprintf(const gchar *format, va_list args)
+{
+    va_list copy;
+    gchar stack_buf[512];
+    gchar *out;
+    int n;
+
+    va_copy(copy, args);
+    n = vsnprintf(stack_buf, sizeof(stack_buf), format, copy);
+    va_end(copy);
+    if (n < 0)
+        return g_strdup("");
+    if ((gsize)n < sizeof(stack_buf))
+        return g_strdup(stack_buf);
+    out = (gchar *)malloc((gsize)n + 1U);
+    if (out == NULL)
+        return NULL;
+    vsnprintf(out, (gsize)n + 1U, format, args);
+    return out;
+}
+
+gchar *g_strdup_printf(const gchar *format, ...)
+{
+    va_list args;
+    gchar *out;
+    va_start(args, format);
+    out = g_strdup_vprintf(format, args);
+    va_end(args);
+    return out;
+}
+
+gchar *g_strconcat(const gchar *string1, ...)
+{
+    va_list args;
+    const gchar *s;
+    GString *acc = g_string_new(string1);
+
+    va_start(args, string1);
+    while ((s = va_arg(args, const gchar *)) != NULL)
+        g_string_append(acc, s);
+    va_end(args);
+    return g_string_free(acc, FALSE);
+}
+
+gchar *g_strjoin(const gchar *separator, ...)
+{
+    va_list args;
+    const gchar *s;
+    GString *acc = g_string_new("");
+    int first = 1;
+
+    va_start(args, separator);
+    while ((s = va_arg(args, const gchar *)) != NULL) {
+        if (!first && separator != NULL)
+            g_string_append(acc, separator);
+        g_string_append(acc, s);
+        first = 0;
+    }
+    va_end(args);
+    return g_string_free(acc, FALSE);
+}
+
+gchar *g_strjoinv(const gchar *separator, gchar **str_array)
+{
+    GString *acc = g_string_new("");
+    guint i;
+    if (str_array == NULL)
+        return g_string_free(acc, FALSE);
+    for (i = 0; str_array[i] != NULL; i++) {
+        if (i > 0 && separator != NULL)
+            g_string_append(acc, separator);
+        g_string_append(acc, str_array[i]);
+    }
+    return g_string_free(acc, FALSE);
+}
+
+gchar **g_strsplit(const gchar *string, const gchar *delimiter, gint max_tokens)
+{
+    gchar **out;
+    guint count = 1;
+    guint idx = 0;
+    const gchar *cur;
+    gsize dlen;
+
+    if (string == NULL || delimiter == NULL)
+        return NULL;
+    dlen = strlen(delimiter);
+    if (dlen == 0)
+        return NULL;
+    for (cur = string; (cur = strstr(cur, delimiter)) != NULL; cur += dlen) {
+        if (max_tokens > 0 && (gint)count >= max_tokens)
+            break;
+        count++;
+    }
+    out = (gchar **)calloc(count + 1U, sizeof(gchar *));
+    if (out == NULL)
+        return NULL;
+    cur = string;
+    while (idx < count) {
+        const gchar *next = NULL;
+        if (idx + 1U < count)
+            next = strstr(cur, delimiter);
+        if (next != NULL) {
+            gsize len = (gsize)(next - cur);
+            out[idx] = (gchar *)malloc(len + 1U);
+            if (out[idx] != NULL) {
+                memcpy(out[idx], cur, len);
+                out[idx][len] = '\0';
+            }
+            cur = next + dlen;
+        } else {
+            out[idx] = g_strdup(cur);
+        }
+        idx++;
+    }
+    out[count] = NULL;
+    return out;
+}
+
+void g_strfreev(gchar **str_array)
+{
+    gchar **p;
+    if (str_array == NULL)
+        return;
+    for (p = str_array; *p != NULL; p++)
+        free(*p);
+    free(str_array);
+}
+
+guint g_strv_length(gchar **str_array)
+{
+    guint n = 0;
+    if (str_array == NULL)
+        return 0;
+    while (str_array[n] != NULL)
+        n++;
+    return n;
+}
+
+gint g_strcmp0(const gchar *str1, const gchar *str2)
+{
+    if (str1 == str2)
+        return 0;
+    if (str1 == NULL)
+        return -1;
+    if (str2 == NULL)
+        return 1;
+    return strcmp(str1, str2);
+}
+
+gboolean g_str_has_prefix(const gchar *str, const gchar *prefix)
+{
+    if (str == NULL || prefix == NULL)
+        return FALSE;
+    return strncmp(str, prefix, strlen(prefix)) == 0;
+}
+
+gboolean g_str_has_suffix(const gchar *str, const gchar *suffix)
+{
+    gsize slen, tlen;
+    if (str == NULL || suffix == NULL)
+        return FALSE;
+    slen = strlen(str);
+    tlen = strlen(suffix);
+    return slen >= tlen && strcmp(str + slen - tlen, suffix) == 0;
+}
+
+gchar *g_strstrip(gchar *string)
+{
+    gchar *start;
+    if (string == NULL)
+        return NULL;
+    start = string;
+    while (*start == ' ' || *start == '\t' || *start == '\n' || *start == '\r')
+        start++;
+    if (start != string)
+        memmove(string, start, strlen(start) + 1U);
+    return g_strchomp(string);
+}
+
+gchar *g_strchomp(gchar *string)
+{
+    gsize len;
+    if (string == NULL)
+        return NULL;
+    len = strlen(string);
+    while (len > 0 && (string[len - 1U] == ' ' || string[len - 1U] == '\t' ||
+                       string[len - 1U] == '\n' || string[len - 1U] == '\r'))
+        string[--len] = '\0';
+    return string;
+}
+
+gint g_ascii_isdigit(gchar c) { return c >= '0' && c <= '9'; }
+gint g_ascii_isalnum(gchar c) { return g_ascii_isdigit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+gint g_ascii_islower(gchar c) { return c >= 'a' && c <= 'z'; }
+gint g_ascii_isspace(gchar c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'; }
+gint g_ascii_tolower(gchar c) { return (c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c; }
+gint g_ascii_toupper(gchar c) { return (c >= 'a' && c <= 'z') ? c - 'a' + 'A' : c; }
+
+gint g_ascii_strcasecmp(const gchar *s1, const gchar *s2)
+{
+    while (*s1 && *s2) {
+        gint d = g_ascii_tolower(*s1) - g_ascii_tolower(*s2);
+        if (d != 0)
+            return d;
+        s1++;
+        s2++;
+    }
+    return g_ascii_tolower(*s1) - g_ascii_tolower(*s2);
+}
+
+gint g_ascii_strncasecmp(const gchar *s1, const gchar *s2, gsize n)
+{
+    gsize i;
+    for (i = 0; i < n; i++) {
+        gint d = g_ascii_tolower(s1[i]) - g_ascii_tolower(s2[i]);
+        if (d != 0 || s1[i] == '\0')
+            return d;
+    }
+    return 0;
+}
+
+gint64 g_ascii_strtoll(const gchar *nptr, gchar **endptr, guint base)
+{
+    const gchar *p = nptr;
+    gint64 value = 0;
+    int neg = 0;
+    int any = 0;
+
+    if (nptr == NULL)
+        return 0;
+    if (base == 0 || base == 1)
+        base = 10;
+    while (g_ascii_isspace(*p))
+        p++;
+    if (*p == '-') {
+        neg = 1;
+        p++;
+    } else if (*p == '+') {
+        p++;
+    }
+    if (base == 16 && p[0] == '0' && (p[1] == 'x' || p[1] == 'X'))
+        p += 2;
+    for (;;) {
+        gchar c = *p;
+        guint d;
+        if (c >= '0' && c <= '9')
+            d = (guint)(c - '0');
+        else if (c >= 'a' && c <= 'z')
+            d = (guint)(c - 'a' + 10);
+        else if (c >= 'A' && c <= 'Z')
+            d = (guint)(c - 'A' + 10);
+        else
+            break;
+        if (d >= base)
+            break;
+        value = value * (gint64)base + (gint64)d;
+        any = 1;
+        p++;
+    }
+    if (endptr != NULL)
+        *endptr = (gchar *)(any ? p : nptr);
+    return neg ? -value : value;
+}
+
+gdouble g_ascii_strtod(const gchar *nptr, gchar **endptr)
+{
+    gdouble value = 0.0;
+    gdouble scale = 1.0;
+    const gchar *p = nptr;
+    int neg = 0;
+    int seen_dot = 0;
+
+    while (g_ascii_isspace(*p))
+        p++;
+    if (*p == '-') { neg = 1; p++; } else if (*p == '+') { p++; }
+    while (g_ascii_isdigit(*p) || (*p == '.' && !seen_dot)) {
+        if (*p == '.') {
+            seen_dot = 1;
+        } else if (!seen_dot) {
+            value = value * 10.0 + (gdouble)(*p - '0');
+        } else {
+            scale /= 10.0;
+            value += (gdouble)(*p - '0') * scale;
+        }
+        p++;
+    }
+    if (endptr != NULL)
+        *endptr = (gchar *)p;
+    return neg ? -value : value;
+}
+
+gint g_vsnprintf(gchar *string, gulong n, const gchar *format, va_list args)
+{
+    return vsnprintf(string, (gsize)n, format, args);
+}
+
+gint g_snprintf(gchar *string, gulong n, const gchar *format, ...)
+{
+    va_list args;
+    int out;
+    va_start(args, format);
+    out = vsnprintf(string, (gsize)n, format, args);
+    va_end(args);
+    return out;
+}
+
+/* ---- paths / environment / time ---- */
+
+gchar *g_build_filename(const gchar *first_element, ...)
+{
+    va_list args;
+    const gchar *part;
+    GString *acc = g_string_new(first_element);
+
+    va_start(args, first_element);
+    while ((part = va_arg(args, const gchar *)) != NULL) {
+        gsize len = acc->len;
+        if (len > 0 && acc->str[len - 1U] != '/')
+            g_string_append(acc, "/");
+        while (*part == '/')
+            part++;
+        g_string_append(acc, part);
+    }
+    va_end(args);
+    return g_string_free(acc, FALSE);
+}
+
+gchar *g_path_get_basename(const gchar *file_name)
+{
+    const gchar *slash;
+    if (file_name == NULL)
+        return NULL;
+    slash = strrchr(file_name, '/');
+    return g_strdup(slash != NULL ? slash + 1 : file_name);
+}
+
+gchar *g_path_get_dirname(const gchar *file_name)
+{
+    const gchar *slash;
+    if (file_name == NULL)
+        return NULL;
+    slash = strrchr(file_name, '/');
+    if (slash == NULL)
+        return g_strdup(".");
+    if (slash == file_name)
+        return g_strdup("/");
+    return g_strndup(file_name, (gsize)(slash - file_name));
+}
+
+gboolean g_path_is_absolute(const gchar *file_name)
+{
+    return file_name != NULL && file_name[0] == '/';
+}
+
+const gchar *g_getenv(const gchar *variable)
+{
+    return getenv(variable);
+}
+
+const gchar *g_get_home_dir(void)
+{
+    const gchar *home = getenv("HOME");
+    return home != NULL ? home : "/";
+}
+
+static const gchar *home_subdir(const gchar *sub)
+{
+    static gchar cache_buf[256];
+    static gchar config_buf[256];
+    static gchar data_buf[256];
+    static gchar runtime_buf[256];
+    gchar *buf = cache_buf;
+
+    if (strcmp(sub, ".config") == 0)
+        buf = config_buf;
+    else if (strcmp(sub, ".local/share") == 0)
+        buf = data_buf;
+    else if (strcmp(sub, "tmp") == 0)
+        buf = runtime_buf;
+    snprintf(buf, 256, "%s/%s", g_get_home_dir(), sub);
+    return buf;
+}
+
+const gchar *g_get_user_cache_dir(void)   { return home_subdir(".cache"); }
+const gchar *g_get_user_config_dir(void)  { return home_subdir(".config"); }
+const gchar *g_get_user_data_dir(void)    { return home_subdir(".local/share"); }
+const gchar *g_get_user_runtime_dir(void) { return home_subdir("tmp"); }
+
+const gchar *const *g_get_system_data_dirs(void)
+{
+    static const gchar *dirs[] = { "/usr/share", "/usr/local/share", NULL };
+    return (const gchar *const *)dirs;
+}
+
+const gchar *const *g_get_language_names(void)
+{
+    static const gchar *names[] = { "C", "POSIX", NULL };
+    return (const gchar *const *)names;
+}
+
+static const gchar *application_name = "True Unix";
+
+const gchar *g_get_application_name(void)
+{
+    return application_name;
+}
+
+void g_set_application_name(const gchar *name)
+{
+    if (name != NULL)
+        application_name = name;
+}
+
+const gchar *g_get_prgname(void)
+{
+    return "trueunix";
+}
+
+void g_get_current_time(void *timeval)
+{
+    if (timeval != NULL) {
+        long *tv = (long *)timeval;
+        tv[0] = (long)time(NULL);
+        tv[1] = 0;
+    }
+}
+
+gint64 g_get_real_time(void)
+{
+    return (gint64)time(NULL) * 1000000;
+}
+
+/* ---- memory / misc ---- */
+
+gpointer g_memdup(gconstpointer mem, guint byte_size)
+{
+    return g_memdup2(mem, (gsize)byte_size);
+}
+
+gpointer g_memdup2(gconstpointer mem, gsize byte_size)
+{
+    gpointer out;
+    if (mem == NULL || byte_size == 0)
+        return NULL;
+    out = malloc(byte_size);
+    if (out != NULL)
+        memcpy(out, mem, byte_size);
+    return out;
+}
+
+gpointer g_realloc_n(gpointer mem, gsize n_blocks, gsize n_block_bytes)
+{
+    return realloc(mem, n_blocks * n_block_bytes);
+}
+
+gpointer g_slice_alloc(gsize block_size) { return malloc(block_size); }
+gpointer g_slice_alloc0(gsize block_size) { return calloc(1, block_size); }
+void g_slice_free1(gsize block_size, gpointer mem_ptr)
+{
+    (void)block_size;
+    free(mem_ptr);
+}
+
+guint g_random_int_range(guint begin, guint end)
+{
+    static guint state = 0x12345678U;
+    if (end <= begin)
+        return begin;
+    state = state * 1103515245U + 12345U;
+    return begin + (state >> 8) % (end - begin);
+}
+
+const gchar *g_intern_static_string(const gchar *string)
+{
+    return string;
+}
+
+guint32 g_quark_from_static_string(const gchar *string)
+{
+    static const gchar *quarks[64];
+    static guint32 next_quark = 1U;
+    guint32 i;
+    if (string == NULL)
+        return 0;
+    for (i = 0; i < next_quark - 1U && i < 64U; i++) {
+        if (quarks[i] == string || (quarks[i] != NULL && strcmp(quarks[i], string) == 0))
+            return i + 1U;
+    }
+    if (next_quark <= 64U)
+        quarks[next_quark - 1U] = string;
+    return next_quark++;
+}
+
+gboolean g_once(gboolean *already_called, gpointer data)
+{
+    (void)data;
+    if (already_called == NULL || *already_called)
+        return FALSE;
+    *already_called = TRUE;
+    return TRUE;
+}
+
+/* ---- errors ---- */
+
+void g_set_error(GError **err, guint32 domain, gint code, const gchar *format, ...)
+{
+    va_list args;
+    gchar *message;
+    if (err == NULL)
+        return;
+    va_start(args, format);
+    message = g_strdup_vprintf(format, args);
+    va_end(args);
+    if (*err != NULL)
+        g_error_free(*err);
+    *err = g_error_new_literal(domain, code, message);
+    free(message);
+}
+
+void g_set_error_literal(GError **err, guint32 domain, gint code, const gchar *message)
+{
+    if (err == NULL)
+        return;
+    if (*err != NULL)
+        g_error_free(*err);
+    *err = g_error_new_literal(domain, code, message);
+}
+
+gboolean g_error_matches(const GError *error, guint32 domain, gint code)
+{
+    return error != NULL && error->domain == domain && error->code == code;
+}
+
+void g_propagate_error(GError **dest, GError *src)
+{
+    if (dest == NULL) {
+        g_error_free(src);
+        return;
+    }
+    if (*dest != NULL)
+        g_error_free(*dest);
+    *dest = src;
+}
+
+/* ---- utf8 / charset ---- */
+
+gboolean g_utf8_validate(const gchar *str, gssize max_len, const gchar **end)
+{
+    const guchar *p = (const guchar *)str;
+    gssize remaining = max_len;
+
+    while ((remaining < 0 || remaining > 0) && *p != '\0') {
+        guchar c = *p;
+        guint len;
+        guint i;
+
+        if (c < 0x80)
+            len = 1;
+        else if ((c & 0xE0) == 0xC0)
+            len = 2;
+        else if ((c & 0xF0) == 0xE0)
+            len = 3;
+        else if ((c & 0xF8) == 0xF0)
+            len = 4;
+        else
+            goto invalid;
+        if (remaining > 0 && (gssize)len > remaining)
+            goto invalid;
+        for (i = 1; i < len; i++) {
+            if ((p[i] & 0xC0) != 0x80)
+                goto invalid;
+        }
+        p += len;
+        if (remaining > 0)
+            remaining -= (gssize)len;
+    }
+    if (end != NULL)
+        *end = (const gchar *)p;
+    return TRUE;
+
+invalid:
+    if (end != NULL)
+        *end = (const gchar *)p;
+    return FALSE;
+}
+
+gunichar g_utf8_get_char(const gchar *p)
+{
+    if (p == NULL)
+        return 0;
+    if (((unsigned char)p[0] & 0x80) == 0)
+        return (gunichar)(unsigned char)p[0];
+    if (((unsigned char)p[0] & 0xE0) == 0xC0)
+        return (gunichar)(((unsigned char)p[0] & 0x1F) << 6) |
+               ((unsigned char)p[1] & 0x3F);
+    if (((unsigned char)p[0] & 0xF0) == 0xE0)
+        return (gunichar)(((unsigned char)p[0] & 0x0F) << 12) |
+               (gunichar)(((unsigned char)p[1] & 0x3F) << 6) |
+               ((unsigned char)p[2] & 0x3F);
+    return (gunichar)(((unsigned char)p[0] & 0x07) << 18) |
+           (gunichar)(((unsigned char)p[1] & 0x3F) << 12) |
+           (gunichar)(((unsigned char)p[2] & 0x3F) << 6) |
+           ((unsigned char)p[3] & 0x3F);
+}
+
+gchar *g_utf8_offset_to_pointer(const gchar *str, glong offset)
+{
+    gchar *p = (gchar *)str;
+    while (*p != '\0' && offset > 0) {
+        p++;
+        while (((unsigned char)*p & 0xC0) == 0x80)
+            p++;
+        offset--;
+    }
+    return p;
+}
+
+gint g_unichar_to_utf8(gunichar c, gchar *outbuf)
+{
+    if (c < 0x80U) {
+        if (outbuf != NULL) outbuf[0] = (gchar)c;
+        return 1;
+    }
+    if (c < 0x800U) {
+        if (outbuf != NULL) {
+            outbuf[0] = (gchar)(0xC0U | (c >> 6));
+            outbuf[1] = (gchar)(0x80U | (c & 0x3FU));
+        }
+        return 2;
+    }
+    if (c < 0x10000U) {
+        if (outbuf != NULL) {
+            outbuf[0] = (gchar)(0xE0U | (c >> 12));
+            outbuf[1] = (gchar)(0x80U | ((c >> 6) & 0x3FU));
+            outbuf[2] = (gchar)(0x80U | (c & 0x3FU));
+        }
+        return 3;
+    }
+    if (outbuf != NULL) {
+        outbuf[0] = (gchar)(0xF0U | (c >> 18));
+        outbuf[1] = (gchar)(0x80U | ((c >> 12) & 0x3FU));
+        outbuf[2] = (gchar)(0x80U | ((c >> 6) & 0x3FU));
+        outbuf[3] = (gchar)(0x80U | (c & 0x3FU));
+    }
+    return 4;
+}
+
+gunichar g_unichar_totitle(gunichar c)
+{
+    if (c >= 'a' && c <= 'z')
+        return c - 'a' + 'A';
+    return c;
+}
+
+gchar *g_convert(const gchar *str, gssize len, const gchar *to_codeset,
+                 const gchar *from_codeset, gsize *bytes_read,
+                 gsize *bytes_written, GError **error)
+{
+    gchar *out;
+    gsize n = (len < 0) ? strlen(str) : (gsize)len;
+    (void)to_codeset;
+    (void)from_codeset;
+    (void)error;
+    out = (gchar *)malloc(n + 1U);
+    if (out == NULL)
+        return NULL;
+    memcpy(out, str, n);
+    out[n] = '\0';
+    if (bytes_read != NULL) *bytes_read = n;
+    if (bytes_written != NULL) *bytes_written = n;
+    return out;
+}
+
+void *g_iconv_open(const gchar *to_codeset, const gchar *from_codeset)
+{
+    (void)to_codeset; (void)from_codeset;
+    return (void *)1;
+}
+
+gsize g_iconv(void *converter, gchar **inbuf, gsize *inbytes_left,
+              gchar **outbuf, gsize *outbytes_left)
+{
+    gsize n;
+    (void)converter;
+    if (inbuf == NULL || outbuf == NULL)
+        return 0;
+    n = (*inbytes_left < *outbytes_left) ? *inbytes_left : *outbytes_left;
+    memcpy(*outbuf, *inbuf, n);
+    *inbuf += n; *inbytes_left -= n;
+    *outbuf += n; *outbytes_left -= n;
+    return 0;
+}
+
+gint g_iconv_close(void *converter)
+{
+    (void)converter;
+    return 0;
+}
+
+gchar *g_filename_from_utf8(const gchar *utf8string, gssize len, gsize *bytes_read,
+                           gsize *bytes_written, GError **error)
+{
+    gchar *out = g_strdup(utf8string);
+    gsize n = (len < 0) ? strlen(utf8string) : (gsize)len;
+    (void)error;
+    if (bytes_read != NULL) *bytes_read = n;
+    if (bytes_written != NULL) *bytes_written = n;
+    return out;
+}
+
+gchar *g_filename_to_uri(const gchar *filename, const gchar *hostname, GError **error)
+{
+    (void)hostname;
+    (void)error;
+    return g_strconcat("file://", filename, NULL);
+}
+
+gchar *g_filename_from_uri(const gchar *uri, gchar **hostname, GError **error)
+{
+    (void)error;
+    if (hostname != NULL)
+        *hostname = NULL;
+    if (uri == NULL)
+        return NULL;
+    if (g_str_has_prefix(uri, "file://"))
+        return g_strdup(uri + 7);
+    return g_strdup(uri);
+}
+
+gchar **g_uri_list_extract_uris(const gchar *uri_list)
+{
+    gchar **lines = g_strsplit(uri_list, "\n", 0);
+    guint total = g_strv_length(lines);
+    gchar **out = (gchar **)calloc(total + 1U, sizeof(gchar *));
+    guint i;
+    guint j = 0;
+    if (out == NULL) {
+        g_strfreev(lines);
+        return NULL;
+    }
+    for (i = 0; i < total; i++) {
+        gchar *line = g_strstrip(lines[i]);
+        if (*line == '\0' || *line == '#')
+            continue;
+        out[j++] = g_strdup(line);
+    }
+    g_strfreev(lines);
+    return out;
+}
+
+/* ---- mutex (single-threaded True Unix subset) ---- */
+
+void g_mutex_init(GMutex *mutex) { if (mutex) mutex->locked = 0; }
+void g_mutex_clear(GMutex *mutex) { if (mutex) mutex->locked = 0; }
+void g_mutex_lock(GMutex *mutex) { if (mutex) mutex->locked++; }
+void g_mutex_unlock(GMutex *mutex) { if (mutex && mutex->locked > 0) mutex->locked--; }
+
+/* ---- shell / spawn / file helpers ---- */
+
+extern char **environ;
+
+gboolean g_shell_parse_argv(const gchar *command_line, gint *argcp, gchar ***argvp, GError **error)
+{
+    GPtrArray *args;
+    const gchar *p = command_line;
+    GString *cur;
+
+    (void)error;
+    if (command_line == NULL || argvp == NULL)
+        return FALSE;
+    args = g_ptr_array_new_with_free_func(free);
+    cur = g_string_new("");
+    while (*p != '\0') {
+        if (g_ascii_isspace(*p)) {
+            if (cur->len > 0) {
+                g_ptr_array_add(args, g_strdup(cur->str));
+                g_string_assign(cur, "");
+            }
+            p++;
+            continue;
+        }
+        if (*p == '\'' || *p == '"') {
+            gchar quote = *p++;
+            while (*p != '\0' && *p != quote)
+                g_string_append_c(cur, *p++);
+            if (*p == quote)
+                p++;
+            continue;
+        }
+        if (*p == '\\' && p[1] != '\0') {
+            p++;
+            g_string_append_c(cur, *p++);
+            continue;
+        }
+        g_string_append_c(cur, *p++);
+    }
+    if (cur->len > 0)
+        g_ptr_array_add(args, g_strdup(cur->str));
+    g_string_free(cur, TRUE);
+    g_ptr_array_add(args, NULL);
+    if (argcp != NULL)
+        *argcp = (gint)(args->len - 1U);
+    *argvp = (gchar **)g_ptr_array_free(args, FALSE);
+    return TRUE;
+}
+
+gboolean g_spawn_async(const gchar *working_directory, gchar **argv, gchar **envp,
+                       gint flags, void *child_setup, gpointer user_data,
+                       gint *child_pid, GError **error)
+{
+    pid_t pid;
+    (void)flags;
+    (void)child_setup;
+    (void)user_data;
+    (void)error;
+    if (argv == NULL || argv[0] == NULL)
+        return FALSE;
+    pid = fork();
+    if (pid < 0)
+        return FALSE;
+    if (pid == 0) {
+        if (working_directory != NULL && chdir(working_directory) < 0)
+            _exit(127);
+        execve(argv[0], argv, envp != NULL ? envp : environ);
+        _exit(127);
+    }
+    if (child_pid != NULL)
+        *child_pid = (gint)pid;
+    return TRUE;
+}
+
+gboolean g_spawn_command_line_async(const gchar *command_line, GError **error)
+{
+    gchar **argv = NULL;
+    gboolean ok;
+    if (!g_shell_parse_argv(command_line, NULL, &argv, error))
+        return FALSE;
+    ok = g_spawn_async(NULL, argv, NULL, 0, NULL, NULL, NULL, error);
+    g_strfreev(argv);
+    return ok;
+}
+
+gboolean g_spawn_sync(const gchar *working_directory, gchar **argv, gchar **envp,
+                      gint flags, void *child_setup, gpointer user_data,
+                      gchar **standard_output, gchar **standard_error,
+                      gint *wait_status, GError **error)
+{
+    int out_pipe[2];
+    pid_t pid;
+    GString *out;
+    gchar buf[128];
+    int n;
+    int status = 0;
+
+    (void)flags;
+    (void)child_setup;
+    (void)user_data;
+    (void)error;
+    if (argv == NULL || argv[0] == NULL)
+        return FALSE;
+    if (standard_output != NULL && pipe(out_pipe) < 0)
+        return FALSE;
+    pid = fork();
+    if (pid < 0)
+        return FALSE;
+    if (pid == 0) {
+        if (standard_output != NULL) {
+            close(out_pipe[0]);
+            dup2(out_pipe[1], 1);
+            close(out_pipe[1]);
+        }
+        if (working_directory != NULL && chdir(working_directory) < 0)
+            _exit(127);
+        execve(argv[0], argv, envp != NULL ? envp : environ);
+        _exit(127);
+    }
+    out = g_string_new("");
+    if (standard_output != NULL) {
+        close(out_pipe[1]);
+        while ((n = (int)read(out_pipe[0], buf, sizeof(buf))) > 0)
+            g_string_append_len(out, buf, (gsize)n);
+        close(out_pipe[0]);
+    }
+    waitpid(pid, &status, 0);
+    if (wait_status != NULL)
+        *wait_status = status;
+    if (standard_output != NULL)
+        *standard_output = g_string_free(out, FALSE);
+    else
+        g_string_free(out, TRUE);
+    if (standard_error != NULL)
+        *standard_error = NULL;
+    return TRUE;
+}
+
+gboolean g_file_get_contents(const gchar *filename, gchar **contents,
+                             gsize *length, GError **error)
+{
+    int fd;
+    gsize cap = 4096U;
+    gsize len = 0;
+    gchar *buf = (gchar *)malloc(cap + 1U);
+
+    if (buf == NULL)
+        return FALSE;
+    fd = open(filename, O_RDONLY);
+    if (fd < 0) {
+        free(buf);
+        if (error != NULL)
+            g_set_error(error, 1U, 2, "Failed to open file \"%s\": cannot open", filename);
+        return FALSE;
+    }
+    for (;;) {
+        int n;
+        if (len == cap) {
+            gchar *grown;
+            cap *= 2U;
+            grown = (gchar *)realloc(buf, cap + 1U);
+            if (grown == NULL) {
+                free(buf);
+                close(fd);
+                return FALSE;
+            }
+            buf = grown;
+        }
+        n = (int)read(fd, buf + len, cap - len);
+        if (n < 0) {
+            free(buf);
+            close(fd);
+            return FALSE;
+        }
+        if (n == 0)
+            break;
+        len += (gsize)n;
+    }
+    close(fd);
+    buf[len] = '\0';
+    if (contents != NULL)
+        *contents = buf;
+    else
+        free(buf);
+    if (length != NULL)
+        *length = len;
+    return TRUE;
+}
+
+gboolean g_file_set_contents(const gchar *filename, const gchar *contents,
+                             gssize length, GError **error)
+{
+    int fd;
+    gsize len = length < 0 ? strlen(contents) : (gsize)length;
+    gsize done = 0;
+    (void)error;
+    fd = creat(filename, 0644);
+    if (fd < 0)
+        return FALSE;
+    while (done < len) {
+        int n = (int)write(fd, contents + done, len - done);
+        if (n <= 0) {
+            close(fd);
+            return FALSE;
+        }
+        done += (gsize)n;
+    }
+    close(fd);
+    return TRUE;
+}
+
+gboolean g_file_test(const gchar *filename, gint test)
+{
+    struct stat st;
+    if (filename == NULL)
+        return FALSE;
+    if (stat(filename, &st) < 0)
+        return FALSE;
+    if ((test & 8) != 0) /* G_FILE_TEST_EXISTS */
+        return TRUE;
+    if ((test & 1) != 0 && S_ISREG(st.st_mode))
+        return TRUE;
+    if ((test & 2) != 0 && S_ISDIR(st.st_mode))
+        return TRUE;
+    if ((test & 4) != 0 && (st.st_mode & 0111) != 0)
+        return TRUE;
+    return FALSE;
+}
+
+gchar *g_find_program_in_path(const gchar *program)
+{
+    const gchar *path = getenv("PATH");
+    gchar **dirs;
+    guint i;
+    gchar *found = NULL;
+    if (program == NULL)
+        return NULL;
+    if (strchr(program, '/') != NULL)
+        return g_file_test(program, 4) ? g_strdup(program) : NULL;
+    if (path == NULL)
+        path = "/usr/bin:/bin";
+    dirs = g_strsplit(path, ":", 0);
+    for (i = 0; dirs[i] != NULL; i++) {
+        gchar *cand = g_build_filename(dirs[i], program, NULL);
+        if (g_file_test(cand, 4) && !g_file_test(cand, 2))
+            found = cand;
+        else
+            free(cand);
+        if (found != NULL)
+            break;
+    }
+    g_strfreev(dirs);
+    return found;
+}
+
+gint g_mkstemp(gchar *tmpl)
+{
+    static guint counter = 0;
+    gsize len = strlen(tmpl);
+    int fd = -1;
+    guint attempt;
+    if (len < 6)
+        return -1;
+    for (attempt = 0; attempt < 100U; attempt++) {
+        guint value = (guint)getpid() * 1000U + counter++ + attempt;
+        int i;
+        for (i = 0; i < 6; i++) {
+            static const char charset[] = "abcdefghijklmnopqrstuvwxyz0123456789";
+            tmpl[len - 6U + (gsize)i] = charset[value % 36U];
+            value /= 36U;
+        }
+        fd = open(tmpl, O_CREAT | O_EXCL | O_RDWR, 0600);
+        if (fd >= 0)
+            break;
+    }
+    return fd;
+}
+
+gint g_mkdir_with_parents(const gchar *pathname, gint mode)
+{
+    gchar *path;
+    gsize i;
+    gsize len;
+    if (pathname == NULL)
+        return -1;
+    path = g_strdup(pathname);
+    len = strlen(path);
+    for (i = 1; i <= len; i++) {
+        if (path[i] == '/' || path[i] == '\0') {
+            gchar saved = path[i];
+            path[i] = '\0';
+            if (mkdir(path, (int)mode) < 0 && g_file_test(path, 2) == FALSE) {
+                path[i] = saved;
+                free(path);
+                return -1;
+            }
+            path[i] = saved;
+        }
+    }
+    free(path);
+    return g_file_test(pathname, 2) ? 0 : -1;
+}
+
+/* ---- GString extras ---- */
+
+GString *g_string_sized_new(gsize dfl_size)
+{
+    GString *s = (GString *)calloc(1, sizeof(GString));
+    if (s == NULL)
+        return NULL;
+    s->allocated_len = dfl_size + 1U;
+    s->str = (gchar *)calloc(1, s->allocated_len);
+    if (s->str == NULL) {
+        free(s);
+        return NULL;
+    }
+    return s;
+}
+
+GString *g_string_append_c(GString *string, gchar c)
+{
+    gchar tmp[2];
+    tmp[0] = c;
+    tmp[1] = '\0';
+    return g_string_append(string, tmp);
+}
+
+GString *g_string_append_len(GString *string, const gchar *val, gssize len)
+{
+    gssize i;
+    if (string == NULL || val == NULL)
+        return string;
+    for (i = 0; i < len && val[i] != '\0'; i++)
+        g_string_append_c(string, val[i]);
+    return string;
+}
+
+GString *g_string_append_printf(GString *string, const gchar *format, ...)
+{
+    va_list args;
+    gchar *tmp;
+    va_start(args, format);
+    tmp = g_strdup_vprintf(format, args);
+    va_end(args);
+    if (tmp != NULL) {
+        g_string_append(string, tmp);
+        free(tmp);
+    }
+    return string;
+}
+
+GString *g_string_assign(GString *string, const gchar *rval)
+{
+    if (string == NULL)
+        return NULL;
+    string->len = 0;
+    if (string->str != NULL)
+        string->str[0] = '\0';
+    return rval != NULL ? g_string_append(string, rval) : string;
+}
+
+/* ---- gstdio wrappers ---- */
+
+int g_access(const gchar *filename, int mode)
+{
+    struct stat st;
+    if (stat(filename, &st) < 0)
+        return -1;
+    if (mode == 0)
+        return 0;
+    if ((mode & 4) != 0 && (st.st_mode & 0444) == 0) return -1;
+    if ((mode & 2) != 0 && (st.st_mode & 0222) == 0) return -1;
+    if ((mode & 1) != 0 && (st.st_mode & 0111) == 0) return -1;
+    return 0;
+}
+
+int g_chmod(const gchar *filename, int mode) { return chmod(filename, (mode_t)mode); }
+int g_open(const gchar *filename, int flags, int mode) { return open(filename, flags, mode); }
+int g_rename(const gchar *oldname, const gchar *newname) { return rename(oldname, newname); }
+int g_mkdir(const gchar *dirname, int mode) { return mkdir(dirname, (mode_t)mode); }
+int g_stat(const gchar *filename, struct stat *buf) { return stat(filename, buf); }
+int g_unlink(const gchar *filename) { return unlink(filename); }
+int g_remove(const gchar *filename) { return unlink(filename); }
+int g_rmdir(const gchar *dirname) { (void)dirname; return -1; }
+FILE *g_fopen(const gchar *filename, const gchar *mode) { (void)filename; (void)mode; return NULL; }

@@ -24,6 +24,7 @@ int setuid(uid_t uid);
 int setgid(gid_t gid);
 int pipe(int pipefd[2]);
 int dup(int oldfd);
+int dup2(int oldfd, int newfd);
 int chdir(const char *path);
 int unlink(const char *pathname);
 int execve(const char *pathname, char *const argv[], char *const envp[]);

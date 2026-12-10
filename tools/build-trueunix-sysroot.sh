@@ -25,7 +25,7 @@ if [ -z "$AR_BIN" ]; then
     exit 1
 fi
 
-mkdir -p "$OBJ" "$SYSROOT/bin" "$SYSROOT/usr/include/sys" "$SYSROOT/usr/include/netinet" "$SYSROOT/usr/include/arpa" "$SYSROOT/usr/include/dbus" "$SYSROOT/usr/include/X11" "$SYSROOT/usr/include/glib-2.0/gio" "$SYSROOT/usr/include/cairo" "$SYSROOT/usr/include/pango-1.0/pango" "$SYSROOT/usr/include/gtk-3.0/gtk" "$SYSROOT/usr/include/gtk-3.0/gdk" "$SYSROOT/usr/lib/pkgconfig"
+mkdir -p "$OBJ" "$SYSROOT/bin" "$SYSROOT/usr/include/sys" "$SYSROOT/usr/include/netinet" "$SYSROOT/usr/include/arpa" "$SYSROOT/usr/include/dbus" "$SYSROOT/usr/include/X11" "$SYSROOT/usr/include/glib-2.0/gio" "$SYSROOT/usr/include/glib-2.0/glib" "$SYSROOT/usr/include/cairo" "$SYSROOT/usr/include/pango-1.0/pango" "$SYSROOT/usr/include/gtk-3.0/gtk" "$SYSROOT/usr/include/gtk-3.0/gdk" "$SYSROOT/usr/lib/pkgconfig"
 
 for hdr in ctype.h stdarg.h stdbool.h stddef.h stdint.h stdio.h stdlib.h string.h; do
     cp "$ROOT/os/user/include/$hdr" "$SYSROOT/usr/include/$hdr"
@@ -37,6 +37,7 @@ cp "$ROOT/os/user/sysroot/include/arpa/"*.h "$SYSROOT/usr/include/arpa/"
 cp "$ROOT/os/user/sysroot/include/dbus/"*.h "$SYSROOT/usr/include/dbus/"
 cp "$ROOT/os/user/sysroot/include/X11/"*.h "$SYSROOT/usr/include/X11/"
 cp "$ROOT/os/user/sysroot/include/glib-2.0/"*.h "$SYSROOT/usr/include/glib-2.0/"
+cp "$ROOT/os/user/sysroot/include/glib-2.0/glib/"*.h "$SYSROOT/usr/include/glib-2.0/glib/"
 cp "$ROOT/os/user/sysroot/include/glib-2.0/gio/"*.h "$SYSROOT/usr/include/glib-2.0/gio/"
 cp "$ROOT/os/user/sysroot/include/cairo/"*.h "$SYSROOT/usr/include/cairo/"
 cp "$ROOT/os/user/sysroot/include/pango-1.0/pango/"*.h "$SYSROOT/usr/include/pango-1.0/pango/"
@@ -55,16 +56,18 @@ ${CC} ${BASE_CFLAGS} -I"$ROOT/os/user/include" -c "$ROOT/os/user/v7_pthread.c" -
 ${CC} ${SHIM_CFLAGS} -c "$ROOT/os/user/posix_shim.c" -o "$OBJ/posix_shim.o"
 
 ${CC} ${SHIM_CFLAGS} -c "$ROOT/os/user/libdbus_trueunix.c" -o "$OBJ/libdbus_trueunix.o"
+${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/glib-2.0" -c "$ROOT/os/user/libdconf_trueunix.c" -o "$OBJ/libdconf_trueunix.o"
 ${CC} ${SHIM_CFLAGS} -c "$ROOT/os/user/libx11_trueunix.c" -o "$OBJ/libx11_trueunix.o"
 ${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/glib-2.0" -c "$ROOT/os/user/libglib_trueunix.c" -o "$OBJ/libglib_trueunix.o"
 ${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/cairo" -c "$ROOT/os/user/libcairo_trueunix.c" -o "$OBJ/libcairo_trueunix.o"
 ${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/glib-2.0" -I"$SYSROOT/usr/include/cairo" -I"$SYSROOT/usr/include/pango-1.0" -c "$ROOT/os/user/libpango_trueunix.c" -o "$OBJ/libpango_trueunix.o"
 ${CC} ${SHIM_CFLAGS} -I"$SYSROOT/usr/include/glib-2.0" -I"$SYSROOT/usr/include/cairo" -I"$SYSROOT/usr/include/pango-1.0" -I"$SYSROOT/usr/include/gtk-3.0" -c "$ROOT/os/user/libgtk3_trueunix.c" -o "$OBJ/libgtk3_trueunix.o"
-rm -f "$SYSROOT/usr/lib/libc.a" "$SYSROOT/usr/lib/libdl.a" "$SYSROOT/usr/lib/libpthread.a" "$SYSROOT/usr/lib/libdbus-1.a" "$SYSROOT/usr/lib/libX11.a" "$SYSROOT/usr/lib/libglib-2.0.a" "$SYSROOT/usr/lib/libcairo.a" "$SYSROOT/usr/lib/libpango-1.0.a" "$SYSROOT/usr/lib/libgtk-3.a"
+rm -f "$SYSROOT/usr/lib/libc.a" "$SYSROOT/usr/lib/libdl.a" "$SYSROOT/usr/lib/libpthread.a" "$SYSROOT/usr/lib/libdbus-1.a" "$SYSROOT/usr/lib/libdconf.a" "$SYSROOT/usr/lib/libX11.a" "$SYSROOT/usr/lib/libglib-2.0.a" "$SYSROOT/usr/lib/libcairo.a" "$SYSROOT/usr/lib/libpango-1.0.a" "$SYSROOT/usr/lib/libgtk-3.a"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libc.a" "$OBJ/v7_syscalls.o" "$OBJ/v7_libc.o" "$OBJ/posix_shim.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libdl.a" "$OBJ/v7_dl.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libpthread.a" "$OBJ/v7_pthread.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libdbus-1.a" "$OBJ/libdbus_trueunix.o"
+"$AR_BIN" rcs "$SYSROOT/usr/lib/libdconf.a" "$OBJ/libdconf_trueunix.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libX11.a" "$OBJ/libx11_trueunix.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libglib-2.0.a" "$OBJ/libglib_trueunix.o"
 "$AR_BIN" rcs "$SYSROOT/usr/lib/libcairo.a" "$OBJ/libcairo_trueunix.o"
@@ -118,6 +121,37 @@ Version: 3.24.0-reunix
 Requires: gdk-3.0 gio-2.0 pangocairo cairo pango glib-2.0 x11
 Libs: -L\${libdir} -lgtk-3
 Cflags: -I\${includedir}/gtk-3.0
+PCEOF
+cat > "$SYSROOT/usr/lib/pkgconfig/dconf.pc" <<PCEOF
+prefix=/usr
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: dconf
+Description: True Unix dconf configuration client
+Version: 0.40.0
+Requires: glib-2.0 gobject-2.0
+Libs: -L\${libdir} -ldconf
+Cflags: -I\${includedir}
+PCEOF
+cat > "$SYSROOT/usr/lib/pkgconfig/gdk-pixbuf-2.0.pc" <<PCEOF
+prefix=/usr
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: GdkPixbuf
+Description: True Unix GdkPixbuf image library
+Version: 2.42.0
+Requires: glib-2.0 gobject-2.0
+Libs: -L\${libdir} -lgdk-pixbuf-2.0
+Cflags: -I\${includedir}/gdk-pixbuf-2.0
+PCEOF
+cat > "$SYSROOT/usr/lib/pkgconfig/iso-codes.pc" <<PCEOF
+prefix=/usr/share/iso-codes
+
+Name: iso-codes
+Description: ISO country, language and script codes
+Version: 4.15.0
 PCEOF
 
 cat > "$SYSROOT/usr/lib/pkgconfig/glib-2.0.pc" <<PCEOF
@@ -217,6 +251,7 @@ SRCS=""
 OBJS=""
 LIBS=""
 EXTRA_CFLAGS=""
+ORIG_ARGS="\$@"
 
 while [ \$# -gt 0 ]; do
     case "\$1" in
@@ -234,6 +269,14 @@ while [ \$# -gt 0 ]; do
         -I*|-D*|-W*|-O*|-g*|-std=*)
             EXTRA_CFLAGS="\$EXTRA_CFLAGS \$1"
             shift
+            ;;
+        -MD|-MMD|-MP|-M|-MM)
+            EXTRA_CFLAGS="\$EXTRA_CFLAGS \$1"
+            shift
+            ;;
+        -MQ|-MT|-MF|-isystem|-include|-idirafter)
+            EXTRA_CFLAGS="\$EXTRA_CFLAGS \$1 \$2"
+            shift 2
             ;;
         -l*)
             LNAME="\${1#-l}"
@@ -262,6 +305,10 @@ done
 
 if [ "\$COMPILE_ONLY" -eq 1 ]; then
     exec \${CC_BIN} \${CFLAGS} \${EXTRA_CFLAGS} -c \${SRCS} -o "\$OUT_FILE"
+fi
+
+if [ -z "\$SRCS" ] && [ -z "\$OBJS" ]; then
+    exec \${CC_BIN} -target i386-unknown-none-elf -march=i386 -m32 \${ORIG_ARGS}
 fi
 
 TMP_DIR=\$(mktemp -d)

@@ -25,6 +25,9 @@
 #include <arpa/inet.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
+#include <dirent.h>
+#include <locale.h>
+#include <langinfo.h>
 #include <poll.h>
 #include <dlfcn.h>
 #include <pthread.h>
@@ -74,6 +77,14 @@ int open(const char *pathname, int flags, ...)
         va_start(ap, flags);
         mode = (mode_t)va_arg(ap, unsigned int);
         va_end(ap);
+        if (flags & O_EXCL) {
+            fd = v7_open(pathname, acc);
+            if (fd >= 0) {
+                v7_close(fd);
+                errno = EEXIST;
+                return -1;
+            }
+        }
         fd = v7_open(pathname, acc);
         if (fd < 0)
             fd = v7_creat(pathname, (int)mode);
@@ -685,4 +696,100 @@ time_t time(time_t *tloc)
     if (tloc != NULL)
         *tloc = (time_t)t;
     return (time_t)t;
+}
+
+int mkdir(const char *path, mode_t mode)
+{
+    return sync_err(v7_mknod(path, S_IFDIR | (int)mode, 0));
+}
+
+int dup2(int oldfd, int newfd)
+{
+    int fd;
+    if (oldfd == newfd)
+        return newfd;
+    v7_close(newfd);
+    fd = v7_dup(oldfd);
+    if (fd < 0)
+        return sync_err(fd);
+    if (fd != newfd) {
+        v7_close(fd);
+        return sync_err(-1);
+    }
+    return newfd;
+}
+
+int rename(const char *oldpath, const char *newpath)
+{
+    if (v7_link(oldpath, newpath) < 0)
+        return -1;
+    if (v7_unlink(oldpath) < 0)
+        return -1;
+    return 0;
+}
+
+/* ---- directory stream over V7 16-byte directory entries ---- */
+
+struct __trueunix_dir {
+    int fd;
+    struct dirent entry;
+};
+
+DIR *opendir(const char *name)
+{
+    int fd;
+    DIR *d;
+
+    fd = v7_open(name, O_RDONLY);
+    if (fd < 0)
+        return NULL;
+    d = (DIR *)calloc(1, sizeof(DIR));
+    if (d == NULL) {
+        v7_close(fd);
+        return NULL;
+    }
+    d->fd = fd;
+    return d;
+}
+
+struct dirent *readdir(DIR *dirp)
+{
+    struct v7_direct raw;
+    int n;
+
+    if (dirp == NULL)
+        return NULL;
+    while ((n = v7_read(dirp->fd, &raw, sizeof(raw))) == (int)sizeof(raw)) {
+        if (raw.d_ino == 0)
+            continue;
+        dirp->entry.d_ino = raw.d_ino;
+        memcpy(dirp->entry.d_name, raw.d_name, sizeof(raw.d_name));
+        dirp->entry.d_name[sizeof(raw.d_name)] = '\0';
+        return &dirp->entry;
+    }
+    return NULL;
+}
+
+int closedir(DIR *dirp)
+{
+    if (dirp == NULL)
+        return -1;
+    v7_close(dirp->fd);
+    free(dirp);
+    return 0;
+}
+
+/* ---- locale stubs ---- */
+
+char *setlocale(int category, const char *locale)
+{
+    (void)category;
+    (void)locale;
+    return "C";
+}
+
+char *nl_langinfo(int item)
+{
+    (void)item;
+    return "ANSI_X3.4-1968";
 }

@@ -48,4 +48,5 @@ int vsprintf(char *buffer, const char *format, va_list args);
 #define SEEK_END 2
 int fseek(FILE *stream, long offset, int whence);
 long ftell(FILE *stream);
+int rename(const char *oldpath, const char *newpath);
 #endif

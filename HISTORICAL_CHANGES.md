@@ -206,3 +206,9 @@ For every changed historical file, record:
 - Change: `op_socket()`/`op_socketpair()` accept `K_AF_INET` (`2`) alongside `K_AF_UNIX` (`1`); `posix_shim.c` translates loopback `sockaddr_in` (`127.0.0.1`/`0.0.0.0`) to the kernel's path-keyed endpoint encoding (`inet:<port>`) and back for `recvfrom()`; added `inet_addr()`, `netinet/in.h`, `arpa/inet.h`, and `AF_INET`/`PF_INET` constants. The `struct v7_sock_req` ABI is unchanged.
 - Limitation: loopback only; there is no TCP/IP protocol stack, NIC driver, or Ethernet. Non-loopback addresses return `EAFNOSUPPORT`.
 - Tests: QEMU i386 guest test (`tests/kernel/run-qemu-inet-test.sh`) compiles `os/user/cmd_inettest.c`, exercises `SOCK_STREAM` connect/accept/send/recv across `fork()` and `SOCK_DGRAM` sendto/recvfrom on `127.0.0.1`, and verifies `REUNIX_AF_INET_OK` (`PASS kernel-af-inet`).
+
+## Extended True Unix GLib Subset, dconf Adapter, and Directory Streams (`os/user/libglib_trueunix.c`, `os/user/libdconf_trueunix.c`, `os/user/posix_shim.c`)
+
+- Upstream: V7/x86 had no GLib, dconf, or `dirent` interfaces.
+- Change: Extended the True Unix GLib with `GArray`, `GPtrArray`, `GHashTable`, `GQueue`, `GSList`, a minimal `GVariant`, string/path/environment/filesystem helpers (`g_strsplit`, `g_build_filename`, `g_spawn_*`, `g_file_get_contents`, `g_mkstemp`, ...), `glib/gi18n*.h`, and `glib/gstdio.h`; added a dconf client adapter (`libdconf.a`, `dconf.pc`) over an in-memory key/value store, `dirent.h` over 16-byte V7 directory entries, and `math.h`/`locale.h`/`langinfo.h` stubs. The `i386-trueunix-cc` wrapper now handles dependency flags (`-MD`/`-MQ`/`-MF`) and linker probes (`-Wl,--version`) without prepending `crt0.o`.
+- Tests: `PASS kernel-glib-cairo` and `PASS kernel-gtk3` in QEMU (no regression); host CTest 16/16.
