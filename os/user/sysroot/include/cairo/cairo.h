@@ -13,6 +13,21 @@ typedef struct _cairo cairo_t;
 typedef struct _cairo_pattern cairo_pattern_t;
 typedef int cairo_content_t;
 
+typedef enum _cairo_format {
+    CAIRO_FORMAT_ARGB32,
+    CAIRO_FORMAT_RGB24,
+    CAIRO_FORMAT_A8,
+    CAIRO_FORMAT_A1
+} cairo_format_t;
+
+cairo_surface_t *cairo_image_surface_create_for_data(unsigned char *data,
+                                                    cairo_format_t format,
+                                                    int width, int height, int stride);
+int cairo_format_stride_for_width(cairo_format_t format, int width);
+void cairo_new_path(cairo_t *cr);
+void cairo_arc(cairo_t *cr, double xc, double yc, double radius,
+               double angle1, double angle2);
+
 #define CAIRO_CONTENT_COLOR       0x1000
 #define CAIRO_CONTENT_ALPHA       0x2000
 #define CAIRO_CONTENT_COLOR_ALPHA 0x3000

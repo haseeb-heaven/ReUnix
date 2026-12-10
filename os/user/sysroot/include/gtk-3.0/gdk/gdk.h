@@ -67,10 +67,20 @@ typedef struct {
     GdkWindow *window;
     gint x;
     gint y;
+    gint x_root;
+    gint y_root;
+    guint32 time;
     guint state;
     guint button;
     guint keyval;
 } GdkEvent;
+
+typedef GdkEvent GdkEventButton;
+typedef GdkEvent GdkEventKey;
+typedef GdkEvent GdkEventMotion;
+typedef GdkEvent GdkEventGrabBroken;
+
+#define GDK_BUTTON_PRIMARY 1
 
 struct _GdkWindow {
     gulong xid;
@@ -115,6 +125,25 @@ void gdk_window_set_events(GdkWindow *window, guint event_mask);
 
 #define GDK_PROPERTY_CHANGE_MASK (1L << 22)
 #define GDK_ALL_EVENTS_MASK      0x3FFFFFL
+#define GDK_BUTTON_PRESS_MASK    (1L << 8)
+#define GDK_BUTTON_RELEASE_MASK  (1L << 9)
+#define GDK_POINTER_MOTION_MASK  (1L << 6)
+#define GDK_ENTER_NOTIFY_MASK    (1L << 4)
+#define GDK_LEAVE_NOTIFY_MASK    (1L << 5)
+#define GDK_KEY_PRESS_MASK      (1L << 0)
+#define GDK_KEY_RELEASE_MASK    (1L << 1)
+#define GDK_EXPOSURE_MASK       (1L << 15)
+
+#define GDK_WA_X 2
+#define GDK_WA_Y 4
+
+#define GDK_TYPE_MONITOR ((GType)201)
+
+#define GDK_SEAT_CAPABILITY_ALL_POINTING 0
+#define GDK_INPUT_ONLY 2
+#define GDK_CROSSHAIR 34
+
+#include <gdk/gdkkeysyms.h>
 
 #define GDK_TYPE_SCREEN ((GType)200)
 
@@ -145,6 +174,23 @@ GdkScreen *gdk_window_get_screen(GdkWindow *window);
 GdkWindow *gdk_get_default_root_window(void);
 cairo_surface_t *gdk_window_create_similar_surface(GdkWindow *window, cairo_content_t content,
                                                    gint width, gint height);
+
+GdkDevice *gdk_event_get_device(const GdkEvent *event);
+GdkSeat *gdk_device_get_seat(GdkDevice *device);
+const gchar *gdk_monitor_get_model(GdkMonitor *monitor);
+const gchar *gdk_monitor_get_manufacturer(GdkMonitor *monitor);
+void gdk_window_set_user_data(GdkWindow *window, gpointer user_data);
+
+typedef struct {
+    gint x, y;
+    gint width, height;
+    gint class_;
+    gint visual;
+    gint event_mask;
+    gboolean override_redirect;
+    GdkWindowType window_type;
+} GdkWindowAttr;
+GdkWindow *gdk_window_new(GdkWindow *parent, GdkWindowAttr *attributes, gint attributes_mask);
 
 gint gdk_display_get_n_monitors(GdkDisplay *display);
 GdkMonitor *gdk_display_get_monitor(GdkDisplay *display, gint monitor_num);

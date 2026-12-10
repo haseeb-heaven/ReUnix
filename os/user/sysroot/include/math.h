@@ -4,6 +4,8 @@
 
 double floor(double x);
 double fmod(double x, double y);
+double atan2(double y, double x);
+#define G_PI 3.14159265358979323846
 double ceil(double x);
 double fabs(double x);
 double sqrt(double x);

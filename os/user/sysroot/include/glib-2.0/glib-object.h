@@ -19,6 +19,7 @@ typedef void (*GClosureNotify)(gpointer data, GClosure *closure);
 #define G_TYPE_POINTER  ((GType)6)
 #define G_TYPE_BOXED    ((GType)7)
 #define G_TYPE_DOUBLE   ((GType)8)
+#define G_TYPE_ENUM     ((GType)9)
 
 typedef struct _GObject      GObject;
 typedef struct _GObjectClass GObjectClass;
@@ -130,6 +131,8 @@ void g_cclosure_marshal_VOID__VOID(void);
     GType module_obj_name##_get_type(void); \
     static inline ModuleObjName *MODULE##_##OBJ_NAME(gpointer ptr) \
     { return ((ModuleObjName *)(ptr)); } \
+    static inline gboolean MODULE##_IS_##OBJ_NAME(gpointer ptr) \
+    { return ptr != NULL; } \
     G_DEFINE_AUTOPTR_CLEANUP_FUNC(ModuleObjName, g_object_unref)
 
 #define G_DECLARE_DERIVABLE_TYPE(ModuleObjName, module_obj_name, MODULE, OBJ_NAME, ParentName) \
@@ -205,6 +208,7 @@ typedef void (*GCallback)(void);
 #define G_SIGNAL_RUN_LAST  2U
 #define G_SIGNAL_NO_RECURSE 4U
 #define G_SIGNAL_NO_HOOKS   8U
+#define G_SIGNAL_ACTION     16U
 #define G_STRUCT_OFFSET(struct_type, member) ((gsize)__builtin_offsetof(struct_type, member))
 guint g_signal_new(const gchar *signal_name, GType itype, guint signal_flags,
                    guint class_offset, gpointer accumulator, gpointer accu_data,

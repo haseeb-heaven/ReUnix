@@ -24,6 +24,7 @@ typedef struct _GTask             GTask;
 typedef struct _GAppInfo          GAppInfo;
 typedef struct _GInitable GInitable;
 typedef struct _GInitableIface GInitableIface;
+typedef void (*GAsyncReadyCallback)(gpointer source_object, gpointer res, gpointer user_data);
 
 struct _GInitableIface {
     GTypeInterface g_iface;
@@ -232,6 +233,8 @@ gchar *g_content_type_guess(const gchar *filename, const guchar *data,
 
 gpointer g_initable_new(GType object_type, GCancellable *cancellable, GError **error,
                         const gchar *first_property_name, ...);
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(GTask, g_object_unref)
 
 G_END_DECLS
 

@@ -195,6 +195,7 @@ typedef struct _GtkStyleContext GtkStyleContext;
 typedef struct _GtkSettings GtkSettings;
 typedef struct _GtkCssProvider GtkCssProvider;
 typedef struct _GtkStyleProvider GtkStyleProvider;
+typedef struct _GtkBuildableIface GtkBuildableIface;
 
 #define GTK_STYLE_PROVIDER(o) ((GtkStyleProvider *)(o))
 #define GTK_STYLE_PROVIDER_PRIORITY_FALLBACK 1
@@ -247,5 +248,88 @@ GdkDisplay *gtk_widget_get_display(GtkWidget *widget);
 GtkSettings *gtk_widget_get_settings(GtkWidget *widget);
 GtkSettings *gtk_settings_get_for_screen(GdkScreen *screen);
 void gtk_widget_queue_draw(GtkWidget *widget);
+
+/* ---- extended GTK subset ---- */
+
+typedef GtkWidget GtkDialog;
+typedef GtkWidget GtkImage;
+typedef GtkWidget GtkButton;
+typedef GtkWidget GtkBuilder;
+typedef GtkWidget GtkBuildable;
+typedef GtkWidget GtkBindingSet;
+
+typedef enum {
+    GTK_RESPONSE_NONE = -1,
+    GTK_RESPONSE_REJECT = -2,
+    GTK_RESPONSE_ACCEPT = -3,
+    GTK_RESPONSE_DELETE_EVENT = -4,
+    GTK_RESPONSE_OK = -5,
+    GTK_RESPONSE_CANCEL = -6,
+    GTK_RESPONSE_CLOSE = -7,
+    GTK_RESPONSE_YES = -8,
+    GTK_RESPONSE_NO = -9,
+    GTK_RESPONSE_APPLY = -10,
+    GTK_RESPONSE_HELP = -11
+} GtkResponseType;
+
+typedef enum {
+    GTK_DIR_TAB_FORWARD,
+    GTK_DIR_TAB_BACKWARD,
+    GTK_DIR_UP,
+    GTK_DIR_DOWN,
+    GTK_DIR_LEFT,
+    GTK_DIR_RIGHT
+} GtkDirectionType;
+
+typedef enum {
+    GTK_ICON_SIZE_INVALID,
+    GTK_ICON_SIZE_MENU,
+    GTK_ICON_SIZE_SMALL_TOOLBAR,
+    GTK_ICON_SIZE_LARGE_TOOLBAR,
+    GTK_ICON_SIZE_BUTTON,
+    GTK_ICON_SIZE_DND,
+    GTK_ICON_SIZE_DIALOG
+} GtkIconSize;
+
+typedef struct _GtkDialogClass GtkDialogClass;
+typedef struct _GtkBoxClass GtkBoxClass;
+struct _GtkDialogClass { GtkWidgetClass parent_class; };
+struct _GtkBoxClass { GtkContainerClass parent_class; };
+struct _GtkBuildableIface { GTypeInterface g_iface; };
+
+GType gtk_dialog_get_type_base(void);
+GType gtk_box_get_type_base(void);
+#define GTK_TYPE_DIALOG         (gtk_dialog_get_type_base())
+#define GTK_TYPE_BOX            (gtk_box_get_type_base())
+#define GTK_TYPE_DIRECTION_TYPE ((GType)300)
+#define GTK_TYPE_BUILDABLE      ((GType)301)
+#define GTK_IS_DIALOG(o)        ((o) != NULL)
+#define GTK_DIALOG(o)           ((GtkDialog *)(o))
+#define GTK_BUTTON(o)           ((GtkButton *)(o))
+#define GTK_BUILDABLE(o)        ((GtkBuildable *)(o))
+
+GtkWidget *gtk_dialog_get_content_area(GtkDialog *dialog);
+gint gtk_dialog_run(GtkDialog *dialog);
+void gtk_dialog_add_action_widget(GtkDialog *dialog, GtkWidget *child, gint response_id);
+GtkWidget *gtk_button_new_with_mnemonic(const gchar *label);
+void gtk_button_set_image(GtkButton *button, GtkWidget *image);
+GtkWidget *gtk_image_new_from_icon_name(const gchar *icon_name, GtkIconSize size);
+gint gtk_widget_get_allocated_width(GtkWidget *widget);
+gint gtk_widget_get_allocated_height(GtkWidget *widget);
+void gtk_widget_grab_focus(GtkWidget *widget);
+void gtk_style_context_add_class(GtkStyleContext *context, const gchar *class_name);
+void gtk_render_focus(GtkStyleContext *context, cairo_t *cr, gdouble x, gdouble y,
+                     gdouble width, gdouble height);
+GtkBindingSet *gtk_binding_set_by_class(gpointer object_class);
+void gtk_binding_entry_add_signal(GtkBindingSet *binding_set, guint keyval, gint modifiers,
+                                 const gchar *signal_name, guint n_args, ...);
+void gtk_widget_show(GtkWidget *widget);
+void gtk_widget_set_window(GtkWidget *widget, GdkWindow *window);
+void gtk_widget_set_realized(GtkWidget *widget, gboolean realized);
+void gtk_widget_set_has_window(GtkWidget *widget, gboolean has_window);
+void gtk_widget_set_can_focus(GtkWidget *widget, gboolean can_focus);
+void gtk_widget_set_can_default(GtkWidget *widget, gboolean can_default);
+void gtk_widget_set_allocation(GtkWidget *widget, const GtkAllocation *allocation);
+void gtk_window_set_resizable(GtkWindow *window, gboolean resizable);
 
 #endif

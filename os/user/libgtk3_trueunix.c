@@ -1113,3 +1113,212 @@ void gtk_image_set_pixel_size(GtkWidget *image, gint pixel_size)
     (void)image;
     (void)pixel_size;
 }
+
+/* ---- extended GTK subset ---- */
+
+GType gtk_dialog_get_type_base(void)
+{
+    static GType type = 0;
+    if (type == 0) {
+        static const GTypeInfo info = {
+            sizeof(GtkWidget), sizeof(GtkDialogClass), 0,
+            gtk_widget_base_class_init, NULL
+        };
+        type = g_type_register_static(gtk_widget_get_type_base(), "GtkDialogBase", &info, 0);
+    }
+    return type;
+}
+
+GType gtk_box_get_type_base(void)
+{
+    static GType type = 0;
+    if (type == 0) {
+        static const GTypeInfo info = {
+            sizeof(GtkWidget), sizeof(GtkBoxClass), 0,
+            gtk_widget_base_class_init, NULL
+        };
+        type = g_type_register_static(gtk_container_get_type_base(), "GtkBoxBase", &info, 0);
+    }
+    return type;
+}
+
+GtkWidget *gtk_dialog_get_content_area(GtkDialog *dialog)
+{
+    return (GtkWidget *)dialog;
+}
+
+gint gtk_dialog_run(GtkDialog *dialog)
+{
+    (void)dialog;
+    return GTK_RESPONSE_OK;
+}
+
+void gtk_dialog_add_action_widget(GtkDialog *dialog, GtkWidget *child, gint response_id)
+{
+    (void)response_id;
+    gtk_container_add((GtkContainer *)dialog, child);
+}
+
+GtkWidget *gtk_button_new_with_mnemonic(const gchar *label)
+{
+    return gtk_button_new_with_label(label);
+}
+
+void gtk_button_set_image(GtkButton *button, GtkWidget *image)
+{
+    (void)button;
+    (void)image;
+}
+
+GtkWidget *gtk_image_new_from_icon_name(const gchar *icon_name, GtkIconSize size)
+{
+    GtkWidget *w = alloc_widget(GTK_KIND_LABEL);
+    (void)size;
+    if (w != NULL && icon_name != NULL) {
+        strncpy(w->text, icon_name, sizeof(w->text) - 1U);
+        w->text[sizeof(w->text) - 1U] = '\0';
+    }
+    return w;
+}
+
+gint gtk_widget_get_allocated_width(GtkWidget *widget)
+{
+    return widget != NULL ? widget->width : 0;
+}
+
+gint gtk_widget_get_allocated_height(GtkWidget *widget)
+{
+    return widget != NULL ? widget->height : 0;
+}
+
+void gtk_widget_grab_focus(GtkWidget *widget)
+{
+    (void)widget;
+}
+
+void gtk_style_context_add_class(GtkStyleContext *context, const gchar *class_name)
+{
+    (void)context;
+    (void)class_name;
+}
+
+void gtk_render_focus(GtkStyleContext *context, cairo_t *cr, gdouble x, gdouble y,
+                     gdouble width, gdouble height)
+{
+    (void)context;
+    (void)cr;
+    (void)x;
+    (void)y;
+    (void)width;
+    (void)height;
+}
+
+GtkBindingSet *gtk_binding_set_by_class(gpointer object_class)
+{
+    (void)object_class;
+    return NULL;
+}
+
+void gtk_binding_entry_add_signal(GtkBindingSet *binding_set, guint keyval, gint modifiers,
+                                 const gchar *signal_name, guint n_args, ...)
+{
+    (void)binding_set;
+    (void)keyval;
+    (void)modifiers;
+    (void)signal_name;
+    (void)n_args;
+}
+
+GdkDevice *gdk_event_get_device(const GdkEvent *event)
+{
+    (void)event;
+    return NULL;
+}
+
+GdkSeat *gdk_device_get_seat(GdkDevice *device)
+{
+    (void)device;
+    return NULL;
+}
+
+const gchar *gdk_monitor_get_model(GdkMonitor *monitor)
+{
+    (void)monitor;
+    return "True Unix Monitor";
+}
+
+const gchar *gdk_monitor_get_manufacturer(GdkMonitor *monitor)
+{
+    (void)monitor;
+    return "True Unix";
+}
+
+void gdk_window_set_user_data(GdkWindow *window, gpointer user_data)
+{
+    (void)window;
+    (void)user_data;
+}
+
+GdkWindow *gdk_window_new(GdkWindow *parent, GdkWindowAttr *attributes, gint attributes_mask)
+{
+    static GdkWindow window;
+    (void)parent;
+    (void)attributes_mask;
+    window.xid = 1;
+    window.type = attributes != NULL ? attributes->window_type : GDK_WINDOW_CHILD;
+    window.width = attributes != NULL ? attributes->width : 1024;
+    window.height = attributes != NULL ? attributes->height : 768;
+    window.screen = gdk_screen_get_default();
+    return &window;
+}
+
+void gtk_widget_show(GtkWidget *widget)
+{
+    (void)widget;
+}
+
+void gtk_widget_set_window(GtkWidget *widget, GdkWindow *window)
+{
+    if (widget != NULL && window != NULL)
+        widget->xwin = window->xid;
+}
+
+void gtk_widget_set_realized(GtkWidget *widget, gboolean realized)
+{
+    (void)widget;
+    (void)realized;
+}
+
+void gtk_widget_set_has_window(GtkWidget *widget, gboolean has_window)
+{
+    (void)widget;
+    (void)has_window;
+}
+
+void gtk_widget_set_can_focus(GtkWidget *widget, gboolean can_focus)
+{
+    (void)widget;
+    (void)can_focus;
+}
+
+void gtk_widget_set_can_default(GtkWidget *widget, gboolean can_default)
+{
+    (void)widget;
+    (void)can_default;
+}
+
+void gtk_widget_set_allocation(GtkWidget *widget, const GtkAllocation *allocation)
+{
+    if (widget == NULL || allocation == NULL)
+        return;
+    widget->x = allocation->x;
+    widget->y = allocation->y;
+    widget->width = allocation->width;
+    widget->height = allocation->height;
+}
+
+void gtk_window_set_resizable(GtkWindow *window, gboolean resizable)
+{
+    (void)window;
+    (void)resizable;
+}

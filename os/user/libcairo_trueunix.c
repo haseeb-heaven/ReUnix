@@ -298,3 +298,40 @@ void cairo_paint_with_alpha(cairo_t *cr, double alpha)
     (void)cr;
     (void)alpha;
 }
+
+cairo_surface_t *cairo_image_surface_create_for_data(unsigned char *data,
+                                                    cairo_format_t format,
+                                                    int width, int height, int stride)
+{
+    cairo_surface_t *surface = (cairo_surface_t *)calloc(1, sizeof(cairo_surface_t));
+    (void)data;
+    (void)format;
+    (void)stride;
+    if (surface != NULL) {
+        surface->width = width;
+        surface->height = height;
+    }
+    return surface;
+}
+
+int cairo_format_stride_for_width(cairo_format_t format, int width)
+{
+    (void)format;
+    return width * 4;
+}
+
+void cairo_new_path(cairo_t *cr)
+{
+    (void)cr;
+}
+
+void cairo_arc(cairo_t *cr, double xc, double yc, double radius,
+               double angle1, double angle2)
+{
+    (void)cr;
+    (void)xc;
+    (void)yc;
+    (void)radius;
+    (void)angle1;
+    (void)angle2;
+}

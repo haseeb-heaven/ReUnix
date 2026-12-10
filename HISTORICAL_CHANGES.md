@@ -248,3 +248,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 had no GTK widget hierarchy.
 - Change: `GtkWidget` is now a `GObject` instance defined in the public header with `GtkWidgetClass`, `GtkContainerClass`, and `GtkMenuItemClass` vtables; registered GTK base types (`GtkWidgetBase`, `GtkContainerBase`, `GtkMenuItemBase`, `GtkMenuBarBase`) with default vfuncs, and added widget allocation/preferred-size/parent/visibility helpers used by upstream mate-desktop.
 - Tests: `PASS kernel-gtk3` and `PASS kernel-glib-cairo` in QEMU; host CTest 16/16. `mate-image-menu-item.c` now compiles.
+
+## GTK Dialog/Image/Button Surface and GDK Event Types (`os/user/sysroot/include/gtk-3.0/gtk/gtk.h`, `os/user/sysroot/include/gtk-3.0/gdk/gdk.h`, `os/user/libgtk3_trueunix.c`)
+
+- Upstream: V7/x86 had no GTK dialog/image/button widgets or GDK event types.
+- Change: Added `GtkDialog`/`GtkImage`/`GtkButton`/`GtkBuilder`/`GtkBuildable`/`GtkBindingSet` aliases with `GtkDialogClass`/`GtkBoxClass` and registered `GtkDialogBase`/`GtkBoxBase` types; `GtkResponseType`, `GtkDirectionType`, `GtkIconSize`; dialog content/run/action helpers, `gtk_button_new_with_mnemonic`, `gtk_button_set_image`, `gtk_image_new_from_icon_name`, widget allocated-size/focus/show/window/realize/allocation setters, style-context class/focus render, binding-set helpers; GDK `GdkEventButton`/`GdkEventKey`/`GdkEventMotion`/`GdkEventGrabBroken` aliases, `GdkWindowAttr` + `gdk_window_new`, event masks, `GDK_WA_X/Y`, `GDK_TYPE_MONITOR`, cursor/keysym constants (`gdkkeysyms.h`), device/seat/monitor accessors; `atk/atk.h`; and gio sub-headers (`gsettings`, `gfile`, `gdbus`, ...).
+- Tests: `PASS kernel-gtk3` and `PASS kernel-glib-cairo` in QEMU; host CTest 16/16.
