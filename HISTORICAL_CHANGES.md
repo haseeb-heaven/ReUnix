@@ -199,3 +199,10 @@ For every changed historical file, record:
 - Upstream: V7/x86 had no Pango text layout or GTK+ 3 widget toolkit libraries.
 - Change: Added `os/user/sysroot/include/pango-1.0/pango/{pango,pangocairo}.h`, `os/user/sysroot/include/gtk-3.0/{gdk/gdk.h,gdk/gdkx.h,gtk/gtk.h}`, `os/user/libpango_trueunix.c`, `os/user/libgtk3_trueunix.c` (`GtkWindow`, `GtkBox`, `GtkLabel`, `GtkButton`, `g_signal_connect_data`, `gtk_main`, `gtk_widget_show_all` over Cairo/Pango/X11), and `.pc` manifests (`pango`, `pangocairo`, `gdk-3.0`, `gtk+-3.0`) in `tools/build-trueunix-sysroot.sh`.
 - Tests: QEMU i386 guest test (`tests/kernel/run-qemu-gtk3-test.sh`) verifies all 7 `pkg-config` dependencies (`glib-2.0 gio-unix-2.0 gtk+-3.0 x11 dbus-1 cairo pango`), compiles `os/user/cmd_gtk3test.c`, renders a GTK+ 3 window with label and button on `/usr/bin/Xorg`, and verifies `REUNIX_GTK3_OK` (`PASS kernel-gtk3`).
+
+## Kernel `AF_INET` Loopback Sockets (`os/kernel/sys/sys_socket.c`, `os/user/posix_shim.c`)
+
+- Upstream: V7/x86 had no `AF_INET` address family; `socket()`/`socketpair()` accepted only `AF_UNIX`, and `posix_shim.c` translated only `sockaddr_un`.
+- Change: `op_socket()`/`op_socketpair()` accept `K_AF_INET` (`2`) alongside `K_AF_UNIX` (`1`); `posix_shim.c` translates loopback `sockaddr_in` (`127.0.0.1`/`0.0.0.0`) to the kernel's path-keyed endpoint encoding (`inet:<port>`) and back for `recvfrom()`; added `inet_addr()`, `netinet/in.h`, `arpa/inet.h`, and `AF_INET`/`PF_INET` constants. The `struct v7_sock_req` ABI is unchanged.
+- Limitation: loopback only; there is no TCP/IP protocol stack, NIC driver, or Ethernet. Non-loopback addresses return `EAFNOSUPPORT`.
+- Tests: QEMU i386 guest test (`tests/kernel/run-qemu-inet-test.sh`) compiles `os/user/cmd_inettest.c`, exercises `SOCK_STREAM` connect/accept/send/recv across `fork()` and `SOCK_DGRAM` sendto/recvfrom on `127.0.0.1`, and verifies `REUNIX_AF_INET_OK` (`PASS kernel-af-inet`).

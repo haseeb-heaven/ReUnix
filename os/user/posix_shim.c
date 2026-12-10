@@ -11,6 +11,8 @@
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -19,6 +21,8 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #include <poll.h>
@@ -281,22 +285,73 @@ static void init_sock_req(struct v7_sock_req *req, int32_t op)
     req->op = op;
 }
 
-static void copy_un_path(struct v7_sock_req *req, const struct sockaddr *addr,
-                         socklen_t addrlen)
+static int copy_sockaddr_path(struct v7_sock_req *req, const struct sockaddr *addr,
+                              socklen_t addrlen)
 {
-    const struct sockaddr_un *un;
-    size_t max_copy;
-    size_t i;
+    if (addr == NULL || addrlen < sizeof(sa_family_t))
+        return 0;
+    if (addr->sa_family == AF_INET) {
+        const struct sockaddr_in *in;
+        uint32_t ip_h;
+        uint16_t port_h;
+        if (addrlen < sizeof(struct sockaddr_in)) {
+            errno = EINVAL;
+            return -1;
+        }
+        in = (const struct sockaddr_in *)addr;
+        ip_h = ntohl(in->sin_addr.s_addr);
+        if (ip_h != INADDR_ANY && ip_h != INADDR_LOOPBACK) {
+            errno = EAFNOSUPPORT;
+            return -1;
+        }
+        port_h = ntohs(in->sin_port);
+        snprintf(req->path, sizeof(req->path), "inet:%u", (unsigned int)port_h);
+        return 0;
+    }
+    if (addr->sa_family == AF_UNIX && addrlen > sizeof(sa_family_t)) {
+        const struct sockaddr_un *un = (const struct sockaddr_un *)addr;
+        size_t max_copy = addrlen - sizeof(sa_family_t);
+        size_t i;
+        if (max_copy > sizeof(req->path) - 1U)
+            max_copy = sizeof(req->path) - 1U;
+        for (i = 0; i < max_copy && un->sun_path[i] != '\0'; i++)
+            req->path[i] = un->sun_path[i];
+        req->path[i] = '\0';
+        return 0;
+    }
+    errno = EAFNOSUPPORT;
+    return -1;
+}
 
-    if (addr == NULL || addrlen <= sizeof(sa_family_t))
-        return;
-    un = (const struct sockaddr_un *)addr;
-    max_copy = addrlen - sizeof(sa_family_t);
-    if (max_copy > sizeof(req->path) - 1U)
-        max_copy = sizeof(req->path) - 1U;
-    for (i = 0; i < max_copy && un->sun_path[i] != '\0'; i++)
-        req->path[i] = un->sun_path[i];
-    req->path[i] = '\0';
+in_addr_t inet_addr(const char *cp)
+{
+    uint32_t octets[4];
+    int idx = 0;
+    uint32_t val = 0;
+    int has_digit = 0;
+    if (cp == NULL)
+        return (in_addr_t)-1;
+    while (*cp) {
+        if (*cp >= '0' && *cp <= '9') {
+            val = val * 10U + (uint32_t)(*cp - '0');
+            if (val > 255U)
+                return (in_addr_t)-1;
+            has_digit = 1;
+        } else if (*cp == '.') {
+            if (!has_digit || idx >= 3)
+                return (in_addr_t)-1;
+            octets[idx++] = val;
+            val = 0;
+            has_digit = 0;
+        } else {
+            return (in_addr_t)-1;
+        }
+        cp++;
+    }
+    if (!has_digit || idx != 3)
+        return (in_addr_t)-1;
+    octets[3] = val;
+    return htonl((octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3]);
 }
 
 int socket(int domain, int type, int protocol)
@@ -333,7 +388,8 @@ int bind(int sockfd, const struct sockaddr *addr, socklen_t addrlen)
     struct v7_sock_req req;
     init_sock_req(&req, V7_SOCKOP_BIND);
     req.a0 = sockfd;
-    copy_un_path(&req, addr, addrlen);
+    if (copy_sockaddr_path(&req, addr, addrlen) < 0)
+        return -1;
     return sync_err(v7_socketcall(&req));
 }
 
@@ -361,7 +417,8 @@ int connect(int sockfd, const struct sockaddr *addr, socklen_t addrlen)
     struct v7_sock_req req;
     init_sock_req(&req, V7_SOCKOP_CONNECT);
     req.a0 = sockfd;
-    copy_un_path(&req, addr, addrlen);
+    if (copy_sockaddr_path(&req, addr, addrlen) < 0)
+        return -1;
     return sync_err(v7_socketcall(&req));
 }
 
@@ -396,7 +453,8 @@ ssize_t sendto(int sockfd, const void *buf, size_t len, int flags,
     req.a1 = (int32_t)len;
     req.a2 = flags;
     req.buf = (void *)buf;
-    copy_un_path(&req, dest_addr, addrlen);
+    if (copy_sockaddr_path(&req, dest_addr, addrlen) < 0)
+        return -1;
     return (ssize_t)sync_err(v7_socketcall(&req));
 }
 
@@ -414,15 +472,24 @@ ssize_t recvfrom(int sockfd, void *buf, size_t len, int flags,
     r = sync_err(v7_socketcall(&req));
     if (r >= 0 && src_addr != NULL && addrlen != NULL &&
         *addrlen >= sizeof(sa_family_t)) {
-        struct sockaddr_un *un = (struct sockaddr_un *)src_addr;
-        size_t i;
-        un->sun_family = AF_UNIX;
-        for (i = 0; i < sizeof(req.path) && i + sizeof(sa_family_t) < *addrlen; i++) {
-            un->sun_path[i] = req.path[i];
-            if (req.path[i] == '\0')
-                break;
+        if (strncmp(req.path, "inet:", 5) == 0 && *addrlen >= sizeof(struct sockaddr_in)) {
+            struct sockaddr_in *in = (struct sockaddr_in *)src_addr;
+            memset(in, 0, sizeof(*in));
+            in->sin_family = AF_INET;
+            in->sin_port = htons((uint16_t)atoi(req.path + 5));
+            in->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            *addrlen = sizeof(struct sockaddr_in);
+        } else {
+            struct sockaddr_un *un = (struct sockaddr_un *)src_addr;
+            size_t i;
+            un->sun_family = AF_UNIX;
+            for (i = 0; i < sizeof(req.path) && i + sizeof(sa_family_t) < *addrlen; i++) {
+                un->sun_path[i] = req.path[i];
+                if (req.path[i] == '\0')
+                    break;
+            }
+            *addrlen = (socklen_t)(sizeof(sa_family_t) + i + 1U);
         }
-        *addrlen = (socklen_t)(sizeof(sa_family_t) + i + 1U);
     }
     return (ssize_t)r;
 }

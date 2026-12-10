@@ -25,13 +25,15 @@ if [ -z "$AR_BIN" ]; then
     exit 1
 fi
 
-mkdir -p "$OBJ" "$SYSROOT/bin" "$SYSROOT/usr/include/sys" "$SYSROOT/usr/include/dbus" "$SYSROOT/usr/include/X11" "$SYSROOT/usr/include/glib-2.0/gio" "$SYSROOT/usr/include/cairo" "$SYSROOT/usr/include/pango-1.0/pango" "$SYSROOT/usr/include/gtk-3.0/gtk" "$SYSROOT/usr/include/gtk-3.0/gdk" "$SYSROOT/usr/lib/pkgconfig"
+mkdir -p "$OBJ" "$SYSROOT/bin" "$SYSROOT/usr/include/sys" "$SYSROOT/usr/include/netinet" "$SYSROOT/usr/include/arpa" "$SYSROOT/usr/include/dbus" "$SYSROOT/usr/include/X11" "$SYSROOT/usr/include/glib-2.0/gio" "$SYSROOT/usr/include/cairo" "$SYSROOT/usr/include/pango-1.0/pango" "$SYSROOT/usr/include/gtk-3.0/gtk" "$SYSROOT/usr/include/gtk-3.0/gdk" "$SYSROOT/usr/lib/pkgconfig"
 
 for hdr in ctype.h stdarg.h stdbool.h stddef.h stdint.h stdio.h stdlib.h string.h; do
     cp "$ROOT/os/user/include/$hdr" "$SYSROOT/usr/include/$hdr"
 done
 cp "$ROOT/os/user/sysroot/include/"*.h "$SYSROOT/usr/include/"
 cp "$ROOT/os/user/sysroot/include/sys/"*.h "$SYSROOT/usr/include/sys/"
+cp "$ROOT/os/user/sysroot/include/netinet/"*.h "$SYSROOT/usr/include/netinet/"
+cp "$ROOT/os/user/sysroot/include/arpa/"*.h "$SYSROOT/usr/include/arpa/"
 cp "$ROOT/os/user/sysroot/include/dbus/"*.h "$SYSROOT/usr/include/dbus/"
 cp "$ROOT/os/user/sysroot/include/X11/"*.h "$SYSROOT/usr/include/X11/"
 cp "$ROOT/os/user/sysroot/include/glib-2.0/"*.h "$SYSROOT/usr/include/glib-2.0/"

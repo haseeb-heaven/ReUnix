@@ -12,6 +12,7 @@
 #include "../h/file.h"
 
 #define K_AF_UNIX       1
+#define K_AF_INET       2
 #define K_SOCK_STREAM   1
 #define K_SOCK_DGRAM    2
 
@@ -210,7 +211,7 @@ static void op_socket(const struct k_sock_req *req)
 	int sidx;
 	int fd;
 
-	if (req->a0 != K_AF_UNIX ||
+	if ((req->a0 != K_AF_UNIX && req->a0 != K_AF_INET) ||
 	    (req->a1 != K_SOCK_STREAM && req->a1 != K_SOCK_DGRAM)) {
 		u.u_error = EINVAL;
 		return;
@@ -366,8 +367,8 @@ static void op_socketpair(const struct k_sock_req *req)
 	int s1;
 	int fds[2];
 
-	if (req->a0 != K_AF_UNIX || req->a1 != K_SOCK_STREAM ||
-	    req->out_fds == NULL) {
+	if ((req->a0 != K_AF_UNIX && req->a0 != K_AF_INET) ||
+	    req->a1 != K_SOCK_STREAM || req->out_fds == NULL) {
 		u.u_error = EINVAL;
 		return;
 	}

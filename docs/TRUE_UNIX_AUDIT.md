@@ -64,7 +64,7 @@ into a single misleading number.
 | `poll()` multiplexing on sockets/pipes/fds | Implemented | `PASS kernel-poll` in QEMU |
 | Pseudo-terminals (`/dev/ptym0..3`, `/dev/ptys0..3`, `TIOCSWINSZ`/`TIOCGWINSZ`) | Implemented | `PASS kernel-pty` (`/bin/sh` over PTY) |
 | POSIX Threads / Sync (`MAP_SHARED`, `sys_futex`, mutex/cond/TLS) | Implemented (`fork`+`MAP_SHARED`) | `PASS kernel-thread-sync` in QEMU |
-| `AF_INET` / TCP/IP / Ethernet (Issue #53) | Missing | Kernel has no NIC or TCP/IP stack yet |
+| `AF_INET` loopback (`127.0.0.1`) `SOCK_STREAM` & `SOCK_DGRAM` (Issue #53) | Implemented (loopback only) | `PASS kernel-af-inet` in QEMU; no TCP/IP protocol stack, NIC driver, or Ethernet yet |
 | X11 Display Server (`/usr/bin/Xorg` on `/dev/fb0`) & `libX11.a` (`x11.pc`) | Implemented | `PASS kernel-x11-fb` in QEMU (`REUNIX_XORG_READY` + `REUNIX_X11_CLIENT_OK`) |
 | D-Bus offline daemon (`dbus-daemon` wire protocol over `AF_UNIX` + `SO_PEERCRED`) | Implemented | `PASS kernel-dbus-offline` (`-nic none`) |
 | True Unix `libdbus-1.a` & `dbus-1.pc` (`<dbus/dbus.h>`) | Implemented | `PASS kernel-libdbus` (`-nic none` against `dbus-daemon`) |
@@ -91,6 +91,7 @@ into a single misleading number.
   - `./tests/kernel/run-qemu-pty-test.sh`: `PASS kernel-pty`
   - `./tests/kernel/run-qemu-dlopen-test.sh`: `PASS kernel-elf-dlopen`
   - `./tests/kernel/run-qemu-thread-test.sh`: `PASS kernel-thread-sync`
+  - `./tests/kernel/run-qemu-inet-test.sh`: `PASS kernel-af-inet` (loopback `127.0.0.1`, `SOCK_STREAM` & `SOCK_DGRAM`)
   - `./tests/kernel/run-qemu-dbus-test.sh`: `PASS kernel-dbus-offline` (`-nic none`)
   - `./tests/kernel/run-qemu-security-tests.sh`: `PASS kernel-security-guard`
 - **Known ISO limitation:** Booting `-cdrom build-x86/reunix-0.0.4-x86.iso -boot d` without `-drive media=disk` panics at `iinit` (`err on dev 0/2`) because `rootdev` defaults to primary IDE ATA disk `hd0c`; booting with `make run-x86` succeeds.
@@ -115,7 +116,7 @@ into a single misleading number.
 | 6. Local IPC & PTY (`AF_UNIX` + `poll()` + `/dev/pty*`) | N/A (ReUnix) | 100% | 100% | 90% | 85% |
 | 7. ELF32 Dynamic Loader (`ET_DYN` `dlopen` / `ld.so.1`) | N/A (ReUnix) | 85% (`dlopen` + `PT_INTERP`) | 85% | 85% | 75% |
 | 8. Synchronization & TLS (`MAP_SHARED` + `futex` + mutex/cond) | N/A (ReUnix) | 75% | 75% | 75% | 75% |
-| 9. TCP/IP Networking (`AF_INET` / Issue #53) | 5% (reference) | 0% | 0% | 0% | 0% |
+| 9. TCP/IP Networking (`AF_INET` loopback only / Issue #53) | 5% (reference) | 40% (loopback) | 100% | 25% (no TCP/IP stack or NIC) | 30% |
 | 10. Offline Local D-Bus Daemon (`dbus-daemon` over `AF_UNIX`) | N/A (ReUnix) | 70% | 70% | 70% | 70% |
 | 11. X11 Server, Upstream `libdbus`, GLib, GTK 3 | 0% | 0% | 0% | 0% | 0% |
 | 12. Official Upstream MATE Desktop (18 repos) | 100% (pinned) | 15% (fetch + branding) | 0% | 0% | 0% |
