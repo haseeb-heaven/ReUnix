@@ -3,6 +3,7 @@
 #define _TRUEUNIX_GI18N_H
 
 #include <glib.h>
+#include <libintl.h>
 
 #define _(String) (String)
 #define N_(String) (String)

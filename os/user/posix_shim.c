@@ -703,6 +703,23 @@ int mkdir(const char *path, mode_t mode)
     return sync_err(v7_mknod(path, S_IFDIR | (int)mode, 0));
 }
 
+int access(const char *pathname, int mode)
+{
+    struct stat st;
+
+    if (stat(pathname, &st) < 0)
+        return -1;
+    if (mode == F_OK)
+        return 0;
+    if ((mode & R_OK) != 0 && (st.st_mode & 0444) == 0)
+        return -1;
+    if ((mode & W_OK) != 0 && (st.st_mode & 0222) == 0)
+        return -1;
+    if ((mode & X_OK) != 0 && (st.st_mode & 0111) == 0)
+        return -1;
+    return 0;
+}
+
 int dup2(int oldfd, int newfd)
 {
     int fd;

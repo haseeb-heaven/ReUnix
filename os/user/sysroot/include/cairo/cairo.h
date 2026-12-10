@@ -10,12 +10,19 @@ typedef enum _cairo_status {
 
 typedef struct _cairo_surface cairo_surface_t;
 typedef struct _cairo cairo_t;
+typedef struct _cairo_pattern cairo_pattern_t;
+typedef int cairo_content_t;
+
+#define CAIRO_CONTENT_COLOR       0x1000
+#define CAIRO_CONTENT_ALPHA       0x2000
+#define CAIRO_CONTENT_COLOR_ALPHA 0x3000
 
 cairo_t *cairo_create(cairo_surface_t *target);
 void cairo_destroy(cairo_t *cr);
 cairo_status_t cairo_status(cairo_t *cr);
 
 void cairo_set_source_rgb(cairo_t *cr, double red, double green, double blue);
+void cairo_set_source_rgba(cairo_t *cr, double red, double green, double blue, double alpha);
 void cairo_set_line_width(cairo_t *cr, double width);
 void cairo_rectangle(cairo_t *cr, double x, double y, double width, double height);
 void cairo_fill(cairo_t *cr);
@@ -26,5 +33,20 @@ void cairo_show_text(cairo_t *cr, const char *utf8);
 
 void cairo_surface_flush(cairo_surface_t *surface);
 void cairo_surface_destroy(cairo_surface_t *surface);
+cairo_surface_t *cairo_surface_create_similar(cairo_surface_t *other, cairo_content_t content,
+                                              int width, int height);
+cairo_content_t cairo_surface_get_content(cairo_surface_t *surface);
+cairo_pattern_t *cairo_pattern_create_for_surface(cairo_surface_t *surface);
+void cairo_pattern_destroy(cairo_pattern_t *pattern);
+void cairo_set_source(cairo_t *cr, cairo_pattern_t *source);
+void cairo_set_source_surface(cairo_t *cr, cairo_surface_t *surface, double x, double y);
+cairo_pattern_t *cairo_get_source(cairo_t *cr);
+void cairo_pattern_set_extend(cairo_pattern_t *pattern, int extend);
+void cairo_paint(cairo_t *cr);
+
+#define CAIRO_EXTEND_NONE    0
+#define CAIRO_EXTEND_REPEAT  1
+#define CAIRO_EXTEND_REFLECT 2
+#define CAIRO_EXTEND_PAD     3
 
 #endif

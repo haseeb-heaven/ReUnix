@@ -7,7 +7,6 @@
 G_BEGIN_DECLS
 
 typedef gsize GType;
-typedef guint32 GQuark;
 typedef struct _GClosure GClosure;
 typedef void (*GClosureNotify)(gpointer data, GClosure *closure);
 
@@ -82,13 +81,47 @@ GType g_object_get_type(void);
 #define G_TYPE_CHECK_CLASS_CAST(k, t, T)       ((T *)(k))
 #define G_TYPE_INSTANCE_CHECK_TYPE(o, t)       ((o) != NULL && G_OBJECT(o)->g_type == (t))
 #define G_TYPE_CLASS_CHECK_CLASS_TYPE(k, t)    ((k) != NULL && G_OBJECT_CLASS(k)->g_type == (t))
+#define G_TYPE_CHECK_INSTANCE_TYPE(o, t)       ((o) != NULL)
+#define G_TYPE_CHECK_CLASS_TYPE(k, t)          ((k) != NULL)
 #define G_TYPE_FROM_INSTANCE(o) G_OBJECT(o)->g_type
 #define G_TYPE_FROM_CLASS(k)   G_OBJECT_CLASS(k)->g_type
+#define G_OBJECT_CLASS_TYPE(k) (G_OBJECT_CLASS(k)->g_type)
 #define G_OBJECT_GET_CLASS(o)  g_type_class_ref(G_TYPE_FROM_INSTANCE(o))
+#define G_OBJECT_WARN_INVALID_PROPERTY_ID(object, property_id, pspec) \
+    do { (void)(object); (void)(property_id); (void)(pspec); } while (0)
+
+#define G_MAXINT  2147483647
+#define G_MININT  (-2147483647 - 1)
+#define G_MAXUINT 4294967295U
+
+#define G_PARAM_READABLE       1U
+#define G_PARAM_WRITABLE       2U
+#define G_PARAM_READWRITE      (G_PARAM_READABLE | G_PARAM_WRITABLE)
+#define G_PARAM_CONSTRUCT      4U
+#define G_PARAM_CONSTRUCT_ONLY 8U
+#define G_PARAM_STATIC_STRINGS 16U
+#define G_PARAM_STATIC_NAME    G_PARAM_STATIC_STRINGS
+#define G_PARAM_STATIC_NICK    G_PARAM_STATIC_STRINGS
+#define G_PARAM_STATIC_BLURB   G_PARAM_STATIC_STRINGS
+
+void g_cclosure_marshal_VOID__OBJECT(void);
+
+#define G_DECLARE_FINAL_TYPE(ModuleObjName, module_obj_name, MODULE, OBJ_NAME, ParentName) \
+    typedef struct _##ModuleObjName ModuleObjName; \
+    typedef struct _##ModuleObjName##Class ModuleObjName##Class; \
+    typedef struct _##ModuleObjName##Private ModuleObjName##Private; \
+    GType module_obj_name##_get_type(void); \
+    static inline ModuleObjName *MODULE##_##OBJ_NAME(gpointer ptr) \
+    { return ((ModuleObjName *)(ptr)); } \
+    G_DEFINE_AUTOPTR_CLEANUP_FUNC(ModuleObjName, g_object_unref)
+
+#define G_DECLARE_DERIVABLE_TYPE(ModuleObjName, module_obj_name, MODULE, OBJ_NAME, ParentName) \
+    G_DECLARE_FINAL_TYPE(ModuleObjName, module_obj_name, MODULE, OBJ_NAME, ParentName)
 
 gpointer g_object_ref(gpointer object);
 void g_object_unref(gpointer object);
 gpointer g_object_new(GType type, const gchar *first_property_name, ...);
+gpointer g_object_new_valist(GType type, const gchar *first_property_name, va_list var_args);
 void g_object_get(gpointer object, const gchar *first_property_name, ...);
 void g_object_set(gpointer object, const gchar *first_property_name, ...);
 void g_object_notify(GObject *object, const gchar *property_name);
@@ -169,6 +202,8 @@ void g_signal_handler_disconnect(gpointer instance, gulong handler_id);
 void g_signal_handlers_disconnect_all(gpointer instance);
 
 /* type definition macros */
+GType g_boxed_type_register_static(const gchar *name, gpointer boxed_copy, gpointer boxed_free);
+
 #define G_DEFINE_TYPE(TN, t_n, T_PN) \
     static gpointer t_n##_parent_class = NULL; \
     static void t_n##_init(TN *self); \

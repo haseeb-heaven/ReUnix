@@ -303,3 +303,324 @@ void gtk_main_quit(void)
 {
     gtk_running = 0;
 }
+
+/* ---- GDK screen / RGBA / geometry subset ---- */
+
+struct _GdkScreen {
+    GdkDisplay *display;
+    int width;
+    int height;
+};
+
+struct _GdkAppLaunchContext {
+    gsize g_type;
+    guint ref_count;
+};
+
+struct _GtkIconTheme { int unused; };
+struct _GtkIconInfo { gchar *filename; };
+struct _GtkStyleContext { int unused; };
+struct _GtkSettings { int unused; };
+
+static GdkScreen default_screen;
+
+GdkScreen *gdk_screen_get_default(void)
+{
+    if (default_screen.display == NULL) {
+        default_screen.display = &default_gdk_dpy;
+        default_screen.width = 1024;
+        default_screen.height = 768;
+    }
+    return &default_screen;
+}
+
+GdkDisplay *gdk_screen_get_display(GdkScreen *screen)
+{
+    return screen != NULL ? screen->display : &default_gdk_dpy;
+}
+
+gint gdk_screen_get_width(GdkScreen *screen)
+{
+    return screen != NULL ? screen->width : 1024;
+}
+
+gint gdk_screen_get_height(GdkScreen *screen)
+{
+    return screen != NULL ? screen->height : 768;
+}
+
+GdkWindow *gdk_screen_get_root_window(GdkScreen *screen)
+{
+    (void)screen;
+    return NULL;
+}
+
+GdkVisual *gdk_screen_get_system_visual(GdkScreen *screen)
+{
+    (void)screen;
+    return NULL;
+}
+
+gint gdk_screen_get_number(GdkScreen *screen)
+{
+    (void)screen;
+    return 0;
+}
+
+GdkScreen *gdk_display_get_default_screen(GdkDisplay *display)
+{
+    (void)display;
+    return gdk_screen_get_default();
+}
+
+GdkAppLaunchContext *gdk_display_get_app_launch_context(GdkDisplay *display)
+{
+    GdkAppLaunchContext *context = (GdkAppLaunchContext *)calloc(1, sizeof(GdkAppLaunchContext));
+    (void)display;
+    if (context != NULL) {
+        ((GObject *)context)->g_type = G_TYPE_OBJECT;
+        ((GObject *)context)->ref_count = 1U;
+    }
+    return context;
+}
+
+const gchar *gdk_display_get_name(GdkDisplay *display)
+{
+    (void)display;
+    return "trueunix:0";
+}
+
+void gdk_display_flush(GdkDisplay *display)
+{
+    if (display != NULL && display->xdisplay != NULL)
+        XFlush(display->xdisplay);
+}
+
+static gboolean parse_hex(const gchar *s, guint digits, guint *out)
+{
+    guint value = 0;
+    guint i;
+    for (i = 0; i < digits; i++) {
+        gchar c = s[i];
+        guint d;
+        if (c >= '0' && c <= '9') d = (guint)(c - '0');
+        else if (c >= 'a' && c <= 'f') d = (guint)(c - 'a' + 10);
+        else if (c >= 'A' && c <= 'F') d = (guint)(c - 'A' + 10);
+        else return FALSE;
+        value = value * 16U + d;
+    }
+    *out = value;
+    return TRUE;
+}
+
+gboolean gdk_rgba_parse(GdkRGBA *rgba, const gchar *spec)
+{
+    guint r, g, b;
+    if (rgba == NULL || spec == NULL)
+        return FALSE;
+    if (spec[0] == '#' && strlen(spec) == 7 && parse_hex(spec + 1, 2, &r) &&
+        parse_hex(spec + 3, 2, &g) && parse_hex(spec + 5, 2, &b)) {
+        rgba->red = r / 255.0; rgba->green = g / 255.0; rgba->blue = b / 255.0; rgba->alpha = 1.0;
+        return TRUE;
+    }
+    if (strcmp(spec, "white") == 0)      { rgba->red = rgba->green = rgba->blue = rgba->alpha = 1.0; return TRUE; }
+    if (strcmp(spec, "black") == 0)      { rgba->red = rgba->green = rgba->blue = 0.0; rgba->alpha = 1.0; return TRUE; }
+    if (strcmp(spec, "red") == 0)        { rgba->red = 1.0; rgba->green = rgba->blue = 0.0; rgba->alpha = 1.0; return TRUE; }
+    if (strcmp(spec, "green") == 0)      { rgba->red = rgba->blue = 0.0; rgba->green = 1.0; rgba->alpha = 1.0; return TRUE; }
+    if (strcmp(spec, "blue") == 0)       { rgba->red = rgba->green = 0.0; rgba->blue = 1.0; rgba->alpha = 1.0; return TRUE; }
+    if (strcmp(spec, "gray") == 0 || strcmp(spec, "grey") == 0) {
+        rgba->red = rgba->green = rgba->blue = 0.5; rgba->alpha = 1.0; return TRUE;
+    }
+    rgba->red = rgba->green = rgba->blue = rgba->alpha = 0.0;
+    return FALSE;
+}
+
+gchar *gdk_rgba_to_string(const GdkRGBA *rgba)
+{
+    gchar buf[64];
+    if (rgba == NULL)
+        return g_strdup("rgb(0,0,0)");
+    g_snprintf(buf, sizeof(buf), "rgb(%d,%d,%d)",
+               (int)(rgba->red * 255.0), (int)(rgba->green * 255.0), (int)(rgba->blue * 255.0));
+    return g_strdup(buf);
+}
+
+gboolean gdk_rgba_equal(gconstpointer p1, gconstpointer p2)
+{
+    const GdkRGBA *a = (const GdkRGBA *)p1;
+    const GdkRGBA *b = (const GdkRGBA *)p2;
+    return a != NULL && b != NULL &&
+           a->red == b->red && a->green == b->green &&
+           a->blue == b->blue && a->alpha == b->alpha;
+}
+
+gboolean gdk_rectangle_intersect(const GdkRectangle *src1, const GdkRectangle *src2,
+                                 GdkRectangle *dest)
+{
+    gint x1, y1, x2, y2;
+    GdkRectangle out;
+    if (src1 == NULL || src2 == NULL)
+        return FALSE;
+    x1 = MAX(src1->x, src2->x);
+    y1 = MAX(src1->y, src2->y);
+    x2 = MIN(src1->x + src1->width, src2->x + src2->width);
+    y2 = MIN(src1->y + src1->height, src2->y + src2->height);
+    if (x2 <= x1 || y2 <= y1)
+        return FALSE;
+    out.x = x1; out.y = y1;
+    out.width = x2 - x1; out.height = y2 - y1;
+    if (dest != NULL)
+        *dest = out;
+    return TRUE;
+}
+
+void gdk_cairo_set_source_rgba(cairo_t *cr, const GdkRGBA *rgba)
+{
+    if (cr == NULL || rgba == NULL)
+        return;
+    cairo_set_source_rgba(cr, rgba->red, rgba->green, rgba->blue, rgba->alpha);
+}
+
+GdkAtom gdk_atom_intern_static_string(const gchar *atom_name)
+{
+    return (GdkAtom)g_str_hash(atom_name);
+}
+
+/* ---- GTK subset ---- */
+
+GtkIconTheme *gtk_icon_theme_get_default(void)
+{
+    static GtkIconTheme theme;
+    return &theme;
+}
+
+GtkIconInfo *gtk_icon_theme_lookup_icon(GtkIconTheme *icon_theme, const gchar *icon_name,
+                                       gint size, gint flags)
+{
+    GtkIconInfo *info;
+    (void)icon_theme;
+    (void)size;
+    (void)flags;
+    info = (GtkIconInfo *)calloc(1, sizeof(GtkIconInfo));
+    if (info != NULL)
+        info->filename = g_strdup_printf("/usr/share/icons/%s.png", icon_name);
+    return info;
+}
+
+gchar *gtk_icon_info_get_filename(GtkIconInfo *icon_info)
+{
+    return icon_info != NULL ? icon_info->filename : NULL;
+}
+
+GtkStyleContext *gtk_widget_get_style_context(GtkWidget *widget)
+{
+    static GtkStyleContext context;
+    (void)widget;
+    return &context;
+}
+
+void gtk_style_context_get(GtkStyleContext *context, GtkStateFlags state, ...)
+{
+    va_list args;
+    const gchar *prop;
+    (void)context;
+    (void)state;
+    va_start(args, state);
+    prop = va_arg(args, const gchar *);
+    while (prop != NULL) {
+        if (strcmp(prop, "background-color") == 0) {
+            GdkRGBA *color = va_arg(args, GdkRGBA *);
+            if (color != NULL) {
+                color->red = 0.93; color->green = 0.93; color->blue = 0.93; color->alpha = 1.0;
+            }
+        } else {
+            (void)va_arg(args, gpointer);
+        }
+        prop = va_arg(args, const gchar *);
+    }
+    va_end(args);
+}
+
+GdkScreen *gtk_widget_get_screen(GtkWidget *widget)
+{
+    (void)widget;
+    return gdk_screen_get_default();
+}
+
+GdkDisplay *gtk_widget_get_display(GtkWidget *widget)
+{
+    (void)widget;
+    return &default_gdk_dpy;
+}
+
+GtkSettings *gtk_widget_get_settings(GtkWidget *widget)
+{
+    static GtkSettings settings;
+    (void)widget;
+    return &settings;
+}
+
+gboolean gtk_show_uri_on_window(GtkWindow *parent, const gchar *uri,
+                                guint32 timestamp, GError **error)
+{
+    (void)parent;
+    (void)uri;
+    (void)timestamp;
+    if (error != NULL)
+        g_set_error_literal(error, 1U, 4, "Cannot show URI: no handler available");
+    return FALSE;
+}
+
+GdkWindow *gdk_get_default_root_window(void)
+{
+    return NULL;
+}
+
+cairo_surface_t *gdk_window_create_similar_surface(GdkWindow *window, cairo_content_t content,
+                                                   gint width, gint height)
+{
+    (void)window;
+    return cairo_surface_create_similar(NULL, content, width, height);
+}
+
+struct _GtkCssProvider { int unused; };
+struct _GtkStyleProvider { int unused; };
+
+GtkCssProvider *gtk_css_provider_new(void)
+{
+    return (GtkCssProvider *)calloc(1, sizeof(GtkCssProvider));
+}
+
+void gtk_css_provider_load_from_data(GtkCssProvider *css_provider, const gchar *data,
+                                    gssize length, GError **error)
+{
+    (void)css_provider;
+    (void)data;
+    (void)length;
+    (void)error;
+}
+
+GtkStyleContext *gtk_style_context_new(void)
+{
+    return (GtkStyleContext *)calloc(1, sizeof(GtkStyleContext));
+}
+
+void gtk_style_context_add_provider(GtkStyleContext *context, GtkStyleProvider *provider,
+                                   guint priority)
+{
+    (void)context;
+    (void)provider;
+    (void)priority;
+}
+
+GdkDisplay *gdk_monitor_get_display(GdkMonitor *monitor)
+{
+    (void)monitor;
+    return &default_gdk_dpy;
+}
+
+GdkScreen *gdk_window_get_screen(GdkWindow *window)
+{
+    (void)window;
+    return gdk_screen_get_default();
+}

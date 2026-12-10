@@ -224,3 +224,9 @@ For every changed historical file, record:
 - Upstream: the True Unix `i386-trueunix-cc` wrapper always linked executables with `crt0.o` and `linker.ld`, so Meson/autotools library targets (`-shared`) could not be built through it.
 - Change: the wrapper now recognizes `-shared` and links ET_DYN shared objects with `ld.lld -shared` (no `crt0.o`, no executable linker script), and forwards `-Wl,` options to the linker as separate arguments.
 - Tests: rebuilt `libutest.so` through `i386-trueunix-cc -shared -Wl,-soname,libutest.so -Wl,--hash-style,sysv` and ran `tests/kernel/run-qemu-dlopen-test.sh`: `PASS kernel-elf-dlopen` in QEMU.
+
+## True Unix GIO, GKeyFile, GdkPixbuf, and GDK/GTK Type Extensions (`os/user/libglib_trueunix.c`, `os/user/libgdkpixbuf_trueunix.c`, `os/user/libgtk3_trueunix.c`)
+
+- Upstream: V7/x86 had no GIO, GdkPixbuf, or GTK+ type hierarchy.
+- Change: Added a GIO subset (`GFile`, `GFileInfo`, `GFileInputStream`/`GFileOutputStream`, `GFileMonitor`, `GSettings` + schema stubs, `GTask`, `GAppInfo`, `GInitable`), GLib `GKeyFile`, `GDir`, `GChecksum` (FNV-1a), no-match `GRegex` stubs, a minimal `GMarkup` parser, a GdkPixbuf bring-up library (`libgdk-pixbuf-2.0.a`, `gdk-pixbuf-2.0.pc`) with in-memory RGB/RGBA buffers, scaling, compositing, and a PPM (P6) loader, and GDK/GTK type extensions (`GdkScreen`, `GdkRGBA`, `GdkMonitor`, `GtkStyleContext`, `GtkStateFlags`, `GtkIconTheme`, `GtkCssProvider`, ...). Added `libintl.h`, `X11/Xatom.h`, `math.h`, `locale.h`, `langinfo.h`, `dirent.h` (over V7 directory entries), `access()`, `mkdir()`, and `rename()` to the True Unix libc, and `iso-codes.pc`.
+- Tests: `PASS kernel-glib-cairo` and `PASS kernel-gtk3` in QEMU (no regression); host CTest 16/16. `./tools/build-mate-upstream.sh --module mate-desktop` now passes Meson configure and compiles `mate-dconf.c`; remaining failures are in `mate-bg.c`/`mate-bg-crossfade.c` (GDK window, X11 property, and cairo region surfaces).

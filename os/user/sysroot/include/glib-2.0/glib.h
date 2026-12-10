@@ -18,6 +18,8 @@ typedef int32_t        gssize;
 typedef void          *gpointer;
 typedef const void    *gconstpointer;
 typedef uint32_t       gunichar;
+typedef guint32        GQuark;
+typedef gint           GPid;
 
 #ifndef TRUE
 #define TRUE 1
@@ -140,6 +142,58 @@ typedef gint (*GCompareDataFunc)(gconstpointer a, gconstpointer b, gpointer user
 #define g_autofree __attribute__((cleanup(g_autofree_cleanup)))
 #define g_autoptr(Type) Type *__attribute__((cleanup(g_autoptr_cleanup_##Type)))
 
+#define G_GNUC_CONST   __attribute__((const))
+#define G_GNUC_PRINTF(fmt_idx, arg_idx) __attribute__((format(printf, fmt_idx, arg_idx)))
+#define G_GNUC_UNUSED  __attribute__((unused))
+#define G_GNUC_NULL_TERMINATED
+
+#define G_GINT64_FORMAT  "%lld"
+#define G_GUINT64_FORMAT "%llu"
+#define G_GSIZE_FORMAT   "%u"
+#define G_GSSIZE_FORMAT  "%d"
+
+typedef gpointer GIConv;
+
+#define G_LIKELY(expr)   (expr)
+#define G_UNLIKELY(expr) (expr)
+
+#define G_SEEK_SET 0
+#define G_SEEK_CUR 1
+#define G_SEEK_END 2
+
+#define G_USEC_PER_SEC 1000000
+
+#define G_FILE_TEST_IS_REGULAR    1
+#define G_FILE_TEST_IS_DIR        2
+#define G_FILE_TEST_IS_EXECUTABLE 4
+#define G_FILE_TEST_EXISTS        8
+
+typedef gpointer (*GThreadFunc)(gpointer data);
+typedef struct _GOnce {
+    volatile gint status;
+    gpointer retval;
+} GOnce;
+#define G_ONCE_INIT { 0, NULL }
+gpointer g_once(GOnce *once, GThreadFunc func, gpointer arg);
+
+void g_warning(const gchar *format, ...);
+void g_debug(const gchar *format, ...);
+void g_print(const gchar *format, ...);
+
+#define g_alloca(size) __builtin_alloca(size)
+
+#define G_SPAWN_LEAVE_DESCRIPTORS_OPEN  (1 << 0)
+#define G_SPAWN_DO_NOT_REAP_CHILD       (1 << 1)
+#define G_SPAWN_SEARCH_PATH            (1 << 2)
+#define G_SPAWN_STDOUT_TO_DEV_NULL      (1 << 3)
+#define G_SPAWN_STDERR_TO_DEV_NULL      (1 << 4)
+#define G_SPAWN_CHILD_INHERITS_STDIN    (1 << 5)
+#define G_SPAWN_FILE_AND_ARGV_ZERO      (1 << 6)
+#define G_SPAWN_SEARCH_PATH_FROM_ENVP   (1 << 7)
+
+guint g_child_watch_add(GPid pid, void (*function)(GPid pid, gint status, gpointer data), gpointer data);
+gchar **g_listenv(void);
+
 void g_assertion_failed(const gchar *expr);
 void g_autofree_cleanup(gchar **p);
 #define G_DEFINE_AUTOPTR_CLEANUP_FUNC(TypeName, func) \
@@ -235,6 +289,8 @@ gboolean g_hash_table_remove(GHashTable *hash_table, gconstpointer key);
 void g_hash_table_foreach(GHashTable *hash_table, GHFunc func, gpointer user_data);
 GList *g_hash_table_get_keys(GHashTable *hash_table);
 void g_hash_table_destroy(GHashTable *hash_table);
+typedef gboolean (*GHRFunc)(gpointer key, gpointer value, gpointer user_data);
+guint g_hash_table_foreach_remove(GHashTable *hash_table, GHRFunc func, gpointer user_data);
 guint g_str_hash(gconstpointer v);
 gboolean g_str_equal(gconstpointer v1, gconstpointer v2);
 guint g_direct_hash(gconstpointer v);
@@ -307,6 +363,19 @@ const gchar *g_get_prgname(void);
 void g_get_current_time(void *timeval);
 gint64 g_get_real_time(void);
 
+typedef struct _GTimeVal {
+    glong tv_sec;
+    glong tv_usec;
+} GTimeVal;
+
+#define GLIB_CHECK_VERSION(major, minor, micro) \
+    ((major) < 2 || ((major) == 2 && (minor) <= 74))
+
+gboolean g_source_remove(guint tag);
+guint g_timeout_add_full(gint priority, guint interval, GSourceFunc function,
+                         gpointer data, GDestroyNotify notify);
+guint g_timeout_add_seconds(guint interval, GSourceFunc function, gpointer data);
+
 /* ---- memory / misc ---- */
 
 gpointer g_memdup(gconstpointer mem, guint byte_size);
@@ -320,7 +389,6 @@ void g_slice_free1(gsize block_size, gpointer mem_ptr);
 guint g_random_int_range(guint begin, guint end);
 const gchar *g_intern_static_string(const gchar *string);
 guint32 g_quark_from_static_string(const gchar *string);
-gboolean g_once(gboolean *already_called, gpointer data);
 #define g_atomic_int_inc(atomic) (++(*(atomic)))
 #define g_atomic_int_dec_and_test(atomic) (--(*(atomic)) == 0)
 
@@ -378,5 +446,95 @@ void g_mutex_init(GMutex *mutex);
 void g_mutex_clear(GMutex *mutex);
 void g_mutex_lock(GMutex *mutex);
 void g_mutex_unlock(GMutex *mutex);
+
+/* ---- GKeyFile ---- */
+
+typedef struct _GKeyFile GKeyFile;
+
+GKeyFile *g_key_file_new(void);
+void g_key_file_free(GKeyFile *key_file);
+gboolean g_key_file_load_from_file(GKeyFile *key_file, const gchar *file, gint flags, GError **error);
+gboolean g_key_file_has_group(GKeyFile *key_file, const gchar *group_name);
+gboolean g_key_file_has_key(GKeyFile *key_file, const gchar *group_name, const gchar *key, GError **error);
+gchar *g_key_file_get_string(GKeyFile *key_file, const gchar *group_name, const gchar *key, GError **error);
+gchar *g_key_file_get_value(GKeyFile *key_file, const gchar *group_name, const gchar *key, GError **error);
+gchar **g_key_file_get_string_list(GKeyFile *key_file, const gchar *group_name, const gchar *key, gsize *length, GError **error);
+gchar **g_key_file_get_groups(GKeyFile *key_file, gsize *length);
+gchar **g_key_file_get_keys(GKeyFile *key_file, const gchar *group_name, gsize *length, GError **error);
+void g_key_file_set_string(GKeyFile *key_file, const gchar *group_name, const gchar *key, const gchar *string);
+void g_key_file_set_string_list(GKeyFile *key_file, const gchar *group_name, const gchar *key, const gchar *const list[], gsize length);
+#define G_KEY_FILE_NONE 0
+
+/* ---- GDir ---- */
+
+typedef struct _GDir GDir;
+
+GDir *g_dir_open(const gchar *path, guint flags, GError **error);
+const gchar *g_dir_read_name(GDir *dir);
+void g_dir_close(GDir *dir);
+
+/* ---- GChecksum ---- */
+
+typedef struct _GChecksum GChecksum;
+
+#define G_CHECKSUM_MD5    0
+#define G_CHECKSUM_SHA1   1
+#define G_CHECKSUM_SHA256 2
+
+GChecksum *g_checksum_new(gint checksum_type);
+void g_checksum_update(GChecksum *checksum, const guchar *data, gssize length);
+const gchar *g_checksum_get_string(GChecksum *checksum);
+void g_checksum_get_digest(GChecksum *checksum, guint8 *buffer, gsize *digest_len);
+void g_checksum_free(GChecksum *checksum);
+gchar *g_compute_checksum_for_data(gint checksum_type, const guchar *data, gsize length);
+
+/* ---- regex ---- */
+
+typedef struct _GRegex GRegex;
+typedef struct _GMatchInfo GMatchInfo;
+
+GRegex *g_regex_new(const gchar *pattern, guint compile_options, guint match_options, GError **error);
+void g_regex_unref(GRegex *regex);
+gboolean g_regex_match(GRegex *regex, const gchar *string, guint match_options, GMatchInfo **match_info);
+gboolean g_match_info_matches(const GMatchInfo *match_info);
+gboolean g_match_info_is_partial_match(const GMatchInfo *match_info);
+gchar *g_match_info_fetch_named(const GMatchInfo *match_info, const gchar *name);
+void g_match_info_free(GMatchInfo *match_info);
+
+/* ---- markup ---- */
+
+typedef struct _GMarkupParseContext GMarkupParseContext;
+
+typedef enum {
+    G_MARKUP_ERROR_INVALID_CONTENT = 0,
+    G_MARKUP_ERROR_PARSE,
+    G_MARKUP_ERROR_UNKNOWN_ELEMENT,
+    G_MARKUP_ERROR_UNKNOWN_ATTRIBUTE,
+    G_MARKUP_ERROR_MISSING_ATTRIBUTE
+} GMarkupError;
+
+#define G_MARKUP_ERROR g_markup_error_quark()
+GQuark g_markup_error_quark(void);
+
+typedef struct _GMarkupParser {
+    void (*start_element)(GMarkupParseContext *context, const gchar *element_name,
+                          const gchar **attribute_names, const gchar **attribute_values,
+                          gpointer user_data, GError **error);
+    void (*end_element)(GMarkupParseContext *context, const gchar *element_name,
+                        gpointer user_data, GError **error);
+    void (*text)(GMarkupParseContext *context, const gchar *text, gsize text_len,
+                 gpointer user_data, GError **error);
+    void (*passthrough)(GMarkupParseContext *context, const gchar *passthrough_text,
+                        gsize text_len, gpointer user_data, GError **error);
+    void (*error)(GMarkupParseContext *context, GError *error, gpointer user_data);
+} GMarkupParser;
+
+GMarkupParseContext *g_markup_parse_context_new(const GMarkupParser *parser, guint flags,
+                                                gpointer user_data,
+                                                GDestroyNotify user_data_dnotify);
+gboolean g_markup_parse_context_parse(GMarkupParseContext *context, const gchar *text,
+                                     gssize text_len, GError **error);
+gboolean g_markup_parse_context_end_parse(GMarkupParseContext *context, GError **error);
+void g_markup_parse_context_free(GMarkupParseContext *context);
 
 #endif

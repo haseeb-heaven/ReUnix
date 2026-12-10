@@ -532,6 +532,17 @@ static void object_set_property_value(GObject *obj, GObjectClass *klass,
 
 gpointer g_object_new(GType type, const gchar *first_property_name, ...)
 {
+    gpointer object;
+    va_list args;
+
+    va_start(args, first_property_name);
+    object = g_object_new_valist(type, first_property_name, args);
+    va_end(args);
+    return object;
+}
+
+gpointer g_object_new_valist(GType type, const gchar *first_property_name, va_list var_args)
+{
     struct g_type_entry *e;
     GObject *obj;
     GObjectClass *klass;
@@ -560,7 +571,7 @@ gpointer g_object_new(GType type, const gchar *first_property_name, ...)
     if (first_property_name != NULL) {
         va_list args;
         const gchar *name = first_property_name;
-        va_start(args, first_property_name);
+        va_copy(args, var_args);
         while (name != NULL) {
             GParamSpec *pspec = class_find_property(klass, name);
             if (pspec != NULL) {
@@ -2235,10 +2246,36 @@ const gchar *g_get_prgname(void)
 void g_get_current_time(void *timeval)
 {
     if (timeval != NULL) {
-        long *tv = (long *)timeval;
-        tv[0] = (long)time(NULL);
-        tv[1] = 0;
+        GTimeVal *tv = (GTimeVal *)timeval;
+        tv->tv_sec = (glong)time(NULL);
+        tv->tv_usec = 0;
     }
+}
+
+gboolean g_source_remove(guint tag)
+{
+    GMainContext *ctx = g_main_context_default();
+    int i;
+    for (i = 0; i < MAX_GLIB_SOURCES; i++) {
+        if (ctx->sources[i].used && ctx->sources[i].id == tag) {
+            ctx->sources[i].used = 0;
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+guint g_timeout_add_full(gint priority, guint interval, GSourceFunc function,
+                         gpointer data, GDestroyNotify notify)
+{
+    (void)priority;
+    (void)notify;
+    return g_timeout_add(interval, function, data);
+}
+
+guint g_timeout_add_seconds(guint interval, GSourceFunc function, gpointer data)
+{
+    return g_timeout_add(interval * 1000U, function, data);
 }
 
 gint64 g_get_real_time(void)
@@ -2307,13 +2344,79 @@ guint32 g_quark_from_static_string(const gchar *string)
     return next_quark++;
 }
 
-gboolean g_once(gboolean *already_called, gpointer data)
+gpointer g_once(GOnce *once, GThreadFunc func, gpointer arg)
 {
-    (void)data;
-    if (already_called == NULL || *already_called)
-        return FALSE;
-    *already_called = TRUE;
-    return TRUE;
+    if (once->status == 0) {
+        once->status = 1;
+        once->retval = func(arg);
+        once->status = 2;
+    }
+    return once->retval;
+}
+
+guint g_hash_table_foreach_remove(GHashTable *hash_table, GHRFunc func, gpointer user_data)
+{
+    guint removed = 0;
+    guint i;
+    if (hash_table == NULL || func == NULL)
+        return 0;
+    for (i = 0; i < G_HASH_BUCKETS; i++) {
+        struct g_hash_node *node = hash_table->buckets[i];
+        struct g_hash_node *prev = NULL;
+        while (node != NULL) {
+            struct g_hash_node *next = node->next;
+            if (func(node->key, node->value, user_data)) {
+                if (prev != NULL)
+                    prev->next = next;
+                else
+                    hash_table->buckets[i] = next;
+                if (hash_table->key_destroy_func != NULL)
+                    hash_table->key_destroy_func(node->key);
+                if (hash_table->value_destroy_func != NULL)
+                    hash_table->value_destroy_func(node->value);
+                free(node);
+                hash_table->size--;
+                removed++;
+            } else {
+                prev = node;
+            }
+            node = next;
+        }
+    }
+    return removed;
+}
+
+void g_warning(const gchar *format, ...)
+{
+    va_list args;
+    gchar buf[512];
+    va_start(args, format);
+    vsnprintf(buf, sizeof(buf), format, args);
+    va_end(args);
+    fputs("** WARNING **: ", stderr);
+    fputs(buf, stderr);
+    fputs("\n", stderr);
+}
+
+void g_debug(const gchar *format, ...)
+{
+    va_list args;
+    gchar buf[512];
+    va_start(args, format);
+    vsnprintf(buf, sizeof(buf), format, args);
+    va_end(args);
+    fputs(buf, stderr);
+    fputs("\n", stderr);
+}
+
+void g_print(const gchar *format, ...)
+{
+    va_list args;
+    gchar buf[512];
+    va_start(args, format);
+    vsnprintf(buf, sizeof(buf), format, args);
+    va_end(args);
+    fputs(buf, stdout);
 }
 
 /* ---- errors ---- */
@@ -2956,3 +3059,1248 @@ int g_unlink(const gchar *filename) { return unlink(filename); }
 int g_remove(const gchar *filename) { return unlink(filename); }
 int g_rmdir(const gchar *dirname) { (void)dirname; return -1; }
 FILE *g_fopen(const gchar *filename, const gchar *mode) { (void)filename; (void)mode; return NULL; }
+
+/* ---- GKeyFile ---- */
+
+#include <dirent.h>
+
+struct g_key_entry {
+    gchar *key;
+    gchar *value;
+};
+
+struct g_key_group {
+    gchar *name;
+    struct g_key_entry *entries;
+    guint n_entries;
+};
+
+struct _GKeyFile {
+    struct g_key_group *groups;
+    guint n_groups;
+};
+
+GKeyFile *g_key_file_new(void)
+{
+    return (GKeyFile *)calloc(1, sizeof(GKeyFile));
+}
+
+static struct g_key_group *key_file_find_group(GKeyFile *kf, const gchar *name)
+{
+    guint i;
+    if (kf == NULL || name == NULL)
+        return NULL;
+    for (i = 0; i < kf->n_groups; i++) {
+        if (strcmp(kf->groups[i].name, name) == 0)
+            return &kf->groups[i];
+    }
+    return NULL;
+}
+
+static struct g_key_group *key_file_add_group(GKeyFile *kf, const gchar *name)
+{
+    struct g_key_group *grown = (struct g_key_group *)realloc(
+        kf->groups, (kf->n_groups + 1U) * sizeof(struct g_key_group));
+    if (grown == NULL)
+        return NULL;
+    kf->groups = grown;
+    memset(&kf->groups[kf->n_groups], 0, sizeof(struct g_key_group));
+    kf->groups[kf->n_groups].name = g_strdup(name);
+    return &kf->groups[kf->n_groups++];
+}
+
+static struct g_key_entry *key_group_find(struct g_key_group *group, const gchar *key)
+{
+    guint i;
+    if (group == NULL)
+        return NULL;
+    for (i = 0; i < group->n_entries; i++) {
+        if (strcmp(group->entries[i].key, key) == 0)
+            return &group->entries[i];
+    }
+    return NULL;
+}
+
+static void key_group_set(struct g_key_group *group, const gchar *key, const gchar *value)
+{
+    struct g_key_entry *entry = key_group_find(group, key);
+    if (entry != NULL) {
+        free(entry->value);
+        entry->value = g_strdup(value);
+        return;
+    }
+    {
+        struct g_key_entry *grown = (struct g_key_entry *)realloc(
+            group->entries, (group->n_entries + 1U) * sizeof(struct g_key_entry));
+        if (grown == NULL)
+            return;
+        group->entries = grown;
+        group->entries[group->n_entries].key = g_strdup(key);
+        group->entries[group->n_entries].value = g_strdup(value);
+        group->n_entries++;
+    }
+}
+
+void g_key_file_free(GKeyFile *key_file)
+{
+    guint i, j;
+    if (key_file == NULL)
+        return;
+    for (i = 0; i < key_file->n_groups; i++) {
+        for (j = 0; j < key_file->groups[i].n_entries; j++) {
+            free(key_file->groups[i].entries[j].key);
+            free(key_file->groups[i].entries[j].value);
+        }
+        free(key_file->groups[i].entries);
+        free(key_file->groups[i].name);
+    }
+    free(key_file->groups);
+    free(key_file);
+}
+
+gboolean g_key_file_load_from_file(GKeyFile *key_file, const gchar *file, gint flags, GError **error)
+{
+    gchar *contents = NULL;
+    gchar *line;
+    struct g_key_group *current = NULL;
+
+    (void)flags;
+    if (!g_file_get_contents(file, &contents, NULL, error))
+        return FALSE;
+    line = contents;
+    while (*line != '\0') {
+        gchar *end = strchr(line, '\n');
+        gchar *stripped;
+        if (end != NULL)
+            *end = '\0';
+        stripped = g_strstrip(line);
+        if (*stripped != '\0' && *stripped != '#') {
+            if (*stripped == '[') {
+                gchar *close = strchr(stripped, ']');
+                if (close != NULL) {
+                    *close = '\0';
+                    current = key_file_add_group(key_file, stripped + 1);
+                }
+            } else if (current != NULL) {
+                gchar *eq = strchr(stripped, '=');
+                if (eq != NULL) {
+                    *eq = '\0';
+                    key_group_set(current, g_strstrip(stripped), g_strstrip(eq + 1));
+                }
+            }
+        }
+        if (end == NULL)
+            break;
+        line = end + 1;
+    }
+    free(contents);
+    return TRUE;
+}
+
+gboolean g_key_file_has_group(GKeyFile *key_file, const gchar *group_name)
+{
+    return key_file_find_group(key_file, group_name) != NULL;
+}
+
+gboolean g_key_file_has_key(GKeyFile *key_file, const gchar *group_name,
+                            const gchar *key, GError **error)
+{
+    struct g_key_group *group = key_file_find_group(key_file, group_name);
+    gboolean found = key_group_find(group, key) != NULL;
+    if (!found && error != NULL)
+        g_set_error_literal(error, 1U, 5, "Key file does not have key");
+    return found;
+}
+
+gchar *g_key_file_get_string(GKeyFile *key_file, const gchar *group_name,
+                             const gchar *key, GError **error)
+{
+    struct g_key_group *group = key_file_find_group(key_file, group_name);
+    struct g_key_entry *entry = key_group_find(group, key);
+    if (entry == NULL) {
+        if (error != NULL)
+            g_set_error_literal(error, 1U, 5, "Key file does not have key");
+        return NULL;
+    }
+    return g_strdup(entry->value);
+}
+
+gchar *g_key_file_get_value(GKeyFile *key_file, const gchar *group_name,
+                            const gchar *key, GError **error)
+{
+    return g_key_file_get_string(key_file, group_name, key, error);
+}
+
+gchar **g_key_file_get_string_list(GKeyFile *key_file, const gchar *group_name,
+                                   const gchar *key, gsize *length, GError **error)
+{
+    gchar *value = g_key_file_get_string(key_file, group_name, key, error);
+    gchar **list;
+    guint n;
+    if (value == NULL)
+        return NULL;
+    list = g_strsplit(value, ";", 0);
+    free(value);
+    n = g_strv_length(list);
+    if (n > 0 && list[n - 1U][0] == '\0') {
+        free(list[n - 1U]);
+        list[n - 1U] = NULL;
+        n--;
+    }
+    if (length != NULL)
+        *length = n;
+    return list;
+}
+
+gchar **g_key_file_get_groups(GKeyFile *key_file, gsize *length)
+{
+    gchar **out;
+    guint i;
+    if (key_file == NULL)
+        return NULL;
+    out = (gchar **)calloc(key_file->n_groups + 1U, sizeof(gchar *));
+    if (out == NULL)
+        return NULL;
+    for (i = 0; i < key_file->n_groups; i++)
+        out[i] = g_strdup(key_file->groups[i].name);
+    if (length != NULL)
+        *length = key_file->n_groups;
+    return out;
+}
+
+gchar **g_key_file_get_keys(GKeyFile *key_file, const gchar *group_name,
+                            gsize *length, GError **error)
+{
+    struct g_key_group *group = key_file_find_group(key_file, group_name);
+    gchar **out;
+    guint i;
+    if (group == NULL) {
+        if (error != NULL)
+            g_set_error_literal(error, 1U, 5, "Group not found");
+        return NULL;
+    }
+    out = (gchar **)calloc(group->n_entries + 1U, sizeof(gchar *));
+    if (out == NULL)
+        return NULL;
+    for (i = 0; i < group->n_entries; i++)
+        out[i] = g_strdup(group->entries[i].key);
+    if (length != NULL)
+        *length = group->n_entries;
+    return out;
+}
+
+void g_key_file_set_string(GKeyFile *key_file, const gchar *group_name,
+                           const gchar *key, const gchar *string)
+{
+    struct g_key_group *group = key_file_find_group(key_file, group_name);
+    if (group == NULL)
+        group = key_file_add_group(key_file, group_name);
+    if (group != NULL)
+        key_group_set(group, key, string);
+}
+
+void g_key_file_set_string_list(GKeyFile *key_file, const gchar *group_name,
+                                const gchar *key, const gchar *const list[], gsize length)
+{
+    GString *joined = g_string_new("");
+    gsize i;
+    for (i = 0; i < length; i++) {
+        g_string_append(joined, list[i]);
+        g_string_append_c(joined, ';');
+    }
+    g_key_file_set_string(key_file, group_name, key, joined->str);
+    g_string_free(joined, TRUE);
+}
+
+/* ---- GDir ---- */
+
+struct _GDir {
+    DIR *dir;
+    gchar name[15];
+};
+
+GDir *g_dir_open(const gchar *path, guint flags, GError **error)
+{
+    DIR *d;
+    GDir *dir;
+
+    (void)flags;
+    d = opendir(path);
+    if (d == NULL) {
+        if (error != NULL)
+            g_set_error(error, 1U, 4, "Error opening directory '%s'", path);
+        return NULL;
+    }
+    dir = (GDir *)calloc(1, sizeof(GDir));
+    if (dir == NULL) {
+        closedir(d);
+        return NULL;
+    }
+    dir->dir = d;
+    return dir;
+}
+
+const gchar *g_dir_read_name(GDir *dir)
+{
+    struct dirent *entry;
+    if (dir == NULL)
+        return NULL;
+    entry = readdir(dir->dir);
+    if (entry == NULL)
+        return NULL;
+    g_strlcpy(dir->name, entry->d_name, sizeof(dir->name));
+    return dir->name;
+}
+
+void g_dir_close(GDir *dir)
+{
+    if (dir == NULL)
+        return;
+    closedir(dir->dir);
+    free(dir);
+}
+
+/* ---- GChecksum ---- */
+
+struct _GChecksum {
+    guint32 state;
+    guint8 digest[4];
+    gchar hex[9];
+    gint type;
+    gboolean finished;
+};
+
+GChecksum *g_checksum_new(gint checksum_type)
+{
+    GChecksum *sum = (GChecksum *)calloc(1, sizeof(GChecksum));
+    if (sum != NULL) {
+        sum->state = 2166136261U;
+        sum->type = checksum_type;
+    }
+    return sum;
+}
+
+void g_checksum_update(GChecksum *checksum, const guchar *data, gssize length)
+{
+    gssize i;
+    if (checksum == NULL || data == NULL)
+        return;
+    for (i = 0; i < length; i++) {
+        checksum->state ^= (guint32)data[i];
+        checksum->state *= 16777619U;
+    }
+    checksum->finished = FALSE;
+}
+
+const gchar *g_checksum_get_string(GChecksum *checksum)
+{
+    static const char hexdigits[] = "0123456789abcdef";
+    guint32 v;
+    int i;
+
+    if (checksum == NULL)
+        return NULL;
+    if (!checksum->finished) {
+        v = checksum->state;
+        for (i = 3; i >= 0; i--) {
+            checksum->digest[i] = (guint8)(v & 0xFFU);
+            v >>= 8;
+        }
+        for (i = 0; i < 4; i++) {
+            checksum->hex[i * 2] = hexdigits[(checksum->digest[i] >> 4) & 0xFU];
+            checksum->hex[i * 2 + 1] = hexdigits[checksum->digest[i] & 0xFU];
+        }
+        checksum->hex[8] = '\0';
+        checksum->finished = TRUE;
+    }
+    return checksum->hex;
+}
+
+void g_checksum_get_digest(GChecksum *checksum, guint8 *buffer, gsize *digest_len)
+{
+    if (checksum == NULL || buffer == NULL)
+        return;
+    g_checksum_get_string(checksum);
+    memcpy(buffer, checksum->digest, 4);
+    if (digest_len != NULL)
+        *digest_len = 4;
+}
+
+void g_checksum_free(GChecksum *checksum)
+{
+    free(checksum);
+}
+
+gchar *g_compute_checksum_for_data(gint checksum_type, const guchar *data, gsize length)
+{
+    GChecksum *sum = g_checksum_new(checksum_type);
+    gchar *out;
+    g_checksum_update(sum, data, (gssize)length);
+    out = g_strdup(g_checksum_get_string(sum));
+    g_checksum_free(sum);
+    return out;
+}
+
+/* ---- regex (bring-up stub: never matches) ---- */
+
+struct _GRegex {
+    gchar *pattern;
+};
+
+GRegex *g_regex_new(const gchar *pattern, guint compile_options, guint match_options, GError **error)
+{
+    GRegex *regex = (GRegex *)calloc(1, sizeof(GRegex));
+    (void)compile_options;
+    (void)match_options;
+    (void)error;
+    if (regex != NULL)
+        regex->pattern = g_strdup(pattern);
+    return regex;
+}
+
+void g_regex_unref(GRegex *regex)
+{
+    if (regex == NULL)
+        return;
+    free(regex->pattern);
+    free(regex);
+}
+
+gboolean g_regex_match(GRegex *regex, const gchar *string, guint match_options, GMatchInfo **match_info)
+{
+    (void)regex;
+    (void)string;
+    (void)match_options;
+    if (match_info != NULL)
+        *match_info = NULL;
+    return FALSE;
+}
+
+gboolean g_match_info_matches(const GMatchInfo *match_info)
+{
+    (void)match_info;
+    return FALSE;
+}
+
+gboolean g_match_info_is_partial_match(const GMatchInfo *match_info)
+{
+    (void)match_info;
+    return FALSE;
+}
+
+gchar *g_match_info_fetch_named(const GMatchInfo *match_info, const gchar *name)
+{
+    (void)match_info;
+    (void)name;
+    return NULL;
+}
+
+void g_match_info_free(GMatchInfo *match_info)
+{
+    (void)match_info;
+}
+
+/* ---- GMarkup ---- */
+
+struct _GMarkupParseContext {
+    const GMarkupParser *parser;
+    gpointer user_data;
+    GDestroyNotify user_data_dnotify;
+};
+
+GMarkupParseContext *g_markup_parse_context_new(const GMarkupParser *parser, guint flags,
+                                                gpointer user_data,
+                                                GDestroyNotify user_data_dnotify)
+{
+    GMarkupParseContext *ctx = (GMarkupParseContext *)calloc(1, sizeof(GMarkupParseContext));
+    (void)flags;
+    if (ctx != NULL) {
+        ctx->parser = parser;
+        ctx->user_data = user_data;
+        ctx->user_data_dnotify = user_data_dnotify;
+    }
+    return ctx;
+}
+
+gboolean g_markup_parse_context_parse(GMarkupParseContext *context, const gchar *text,
+                                     gssize text_len, GError **error)
+{
+    const gchar *p = text;
+    const gchar *end;
+
+    if (context == NULL || text == NULL)
+        return FALSE;
+    end = text + (text_len < 0 ? strlen(text) : (gsize)text_len);
+    while (p < end) {
+        if (*p == '<') {
+            const gchar *close = p + 1;
+            while (close < end && *close != '>')
+                close++;
+            if (close >= end)
+                break;
+            if (p + 1 < close && p[1] == '/') {
+                gchar name[64];
+                gsize len = (gsize)(close - (p + 2));
+                if (len >= sizeof(name))
+                    len = sizeof(name) - 1U;
+                memcpy(name, p + 2, len);
+                name[len] = '\0';
+                g_strchomp(name);
+                g_strstrip(name);
+                if (context->parser->end_element != NULL)
+                    context->parser->end_element(context, name, context->user_data, error);
+            } else if (p + 1 < close && p[1] != '!' && p[1] != '?') {
+                gchar name[64];
+                const gchar *q = p + 1;
+                const gchar *sp = q;
+                const gchar *attr_names[16];
+                const gchar *attr_values[16];
+                gchar attr_name_buf[16][32];
+                gchar attr_value_buf[16][64];
+                guint n_attrs = 0;
+                while (sp < close && *sp != ' ' && *sp != '\t')
+                    sp++;
+                {
+                    gsize len = (gsize)(sp - q);
+                    if (len >= sizeof(name))
+                        len = sizeof(name) - 1U;
+                    memcpy(name, q, len);
+                    name[len] = '\0';
+                }
+                while (sp < close && n_attrs < 16) {
+                    const gchar *ns;
+                    const gchar *eq;
+                    const gchar *vs;
+                    gsize len;
+                    while (sp < close && (*sp == ' ' || *sp == '\t'))
+                        sp++;
+                    if (sp >= close || *sp == '/')
+                        break;
+                    ns = sp;
+                    while (sp < close && *sp != '=' && *sp != ' ' && *sp != '\t')
+                        sp++;
+                    eq = sp;
+                    while (eq < close && *eq != '"' && *eq != '\'')
+                        eq++;
+                    if (eq >= close)
+                        break;
+                    {
+                        gchar quote = *eq;
+                        vs = eq + 1;
+                        while (sp < close && *sp != quote)
+                            sp++;
+                    }
+                    len = (gsize)(eq - ns);
+                    if (len == 0)
+                        break;
+                    if (len >= sizeof(attr_name_buf[0]))
+                        len = sizeof(attr_name_buf[0]) - 1U;
+                    memcpy(attr_name_buf[n_attrs], ns, len);
+                    attr_name_buf[n_attrs][len] = '\0';
+                    len = (gsize)(sp - vs);
+                    if (len >= sizeof(attr_value_buf[0]))
+                        len = sizeof(attr_value_buf[0]) - 1U;
+                    memcpy(attr_value_buf[n_attrs], vs, len);
+                    attr_value_buf[n_attrs][len] = '\0';
+                    attr_names[n_attrs] = attr_name_buf[n_attrs];
+                    attr_values[n_attrs] = attr_value_buf[n_attrs];
+                    n_attrs++;
+                    sp++;
+                }
+                attr_names[n_attrs] = NULL;
+                attr_values[n_attrs] = NULL;
+                if (context->parser->start_element != NULL)
+                    context->parser->start_element(context, name, attr_names, attr_values,
+                                                   context->user_data, error);
+            }
+            p = close + 1;
+        } else {
+            const gchar *lt = p;
+            while (lt < end && *lt != '<')
+                lt++;
+            if (lt > p && context->parser->text != NULL)
+                context->parser->text(context, p, (gsize)(lt - p), context->user_data, error);
+            p = lt;
+        }
+    }
+    return TRUE;
+}
+
+gboolean g_markup_parse_context_end_parse(GMarkupParseContext *context, GError **error)
+{
+    (void)context;
+    (void)error;
+    return TRUE;
+}
+
+void g_markup_parse_context_free(GMarkupParseContext *context)
+{
+    if (context == NULL)
+        return;
+    if (context->user_data_dnotify != NULL)
+        context->user_data_dnotify(context->user_data);
+    free(context);
+}
+
+/* ---- GIO subset ---- */
+
+#include <gio/gio.h>
+
+struct _GFile { gsize g_type; guint ref_count; gchar *path; };
+struct _GFileInfo { gsize g_type; guint ref_count; GFileType type; guint64 size; gchar *name; gpointer object; };
+struct _GInputStream { gsize g_type; guint ref_count; gint fd; };
+struct _GFileInputStream { gsize g_type; guint ref_count; gint fd; };
+struct _GOutputStream { gsize g_type; guint ref_count; gint fd; };
+struct _GFileOutputStream { gsize g_type; guint ref_count; gint fd; };
+struct _GFileMonitor { gsize g_type; guint ref_count; };
+struct _GSettings { gsize g_type; guint ref_count; gchar *schema; gchar *path; GHashTable *values; };
+struct _GSettingsSchema { gsize g_type; guint ref_count; gchar *id; };
+struct _GSettingsSchemaSource { gsize g_type; guint ref_count; };
+struct _GCancellable { gsize g_type; guint ref_count; };
+struct _GAppLaunchContext { gsize g_type; guint ref_count; };
+struct _GTask {
+    gsize g_type;
+    guint ref_count;
+    gpointer source_object;
+    gpointer task_data;
+    GDestroyNotify task_data_destroy;
+    GCancellable *cancellable;
+    gboolean has_error;
+    gboolean bool_result;
+    GError *error;
+};
+struct _GAppInfo { gsize g_type; guint ref_count; gchar *commandline; gchar *name; };
+
+static gpointer gio_object_new(gsize size)
+{
+    gpointer obj = calloc(1, size);
+    if (obj != NULL) {
+        ((GObject *)obj)->g_type = G_TYPE_OBJECT;
+        ((GObject *)obj)->ref_count = 1;
+    }
+    return obj;
+}
+
+GQuark g_io_error_quark(void)
+{
+    return g_quark_from_static_string("g-io-error-quark");
+}
+
+/* ---- GFile ---- */
+
+GFile *g_file_new_for_path(const gchar *path)
+{
+    GFile *file = (GFile *)gio_object_new(sizeof(GFile));
+    if (file != NULL)
+        file->path = g_strdup(path);
+    return file;
+}
+
+GFile *g_file_new_for_uri(const gchar *uri)
+{
+    if (uri != NULL && g_str_has_prefix(uri, "file://"))
+        return g_file_new_for_path(uri + 7);
+    return g_file_new_for_path(uri);
+}
+
+GFile *g_file_new_for_commandline_arg(const gchar *arg)
+{
+    return g_file_new_for_path(arg);
+}
+
+GFile *g_file_dup(GFile *file)
+{
+    if (file == NULL)
+        return NULL;
+    file->ref_count++;
+    return file;
+}
+
+GFile *g_file_get_child(GFile *file, const gchar *name)
+{
+    return g_file_new_for_path(g_build_filename(file->path, name, NULL));
+}
+
+GFile *g_file_get_parent(GFile *file)
+{
+    gchar *dir;
+    GFile *parent;
+    if (file == NULL)
+        return NULL;
+    dir = g_path_get_dirname(file->path);
+    parent = g_file_new_for_path(dir);
+    free(dir);
+    return parent;
+}
+
+gchar *g_file_get_path(GFile *file)
+{
+    return file != NULL ? g_strdup(file->path) : NULL;
+}
+
+gchar *g_file_get_uri(GFile *file)
+{
+    return file != NULL ? g_strconcat("file://", file->path, NULL) : NULL;
+}
+
+gchar *g_file_get_basename(GFile *file)
+{
+    return file != NULL ? g_path_get_basename(file->path) : NULL;
+}
+
+GFileInfo *g_file_query_info(GFile *file, const gchar *attributes,
+                             GFileQueryInfoFlags flags, GCancellable *cancellable,
+                             GError **error)
+{
+    struct stat st;
+    GFileInfo *info;
+    (void)attributes;
+    (void)flags;
+    (void)cancellable;
+    if (file == NULL || stat(file->path, &st) < 0) {
+        if (error != NULL)
+            g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND,
+                        "Error when getting information for file \"%s\"",
+                        file != NULL ? file->path : "(null)");
+        return NULL;
+    }
+    info = (GFileInfo *)gio_object_new(sizeof(GFileInfo));
+    if (info == NULL)
+        return NULL;
+    info->type = S_ISDIR(st.st_mode) ? G_FILE_TYPE_DIRECTORY :
+                 S_ISREG(st.st_mode) ? G_FILE_TYPE_REGULAR : G_FILE_TYPE_SPECIAL;
+    info->size = (guint64)st.st_size;
+    info->name = g_path_get_basename(file->path);
+    return info;
+}
+
+GFileInputStream *g_file_read(GFile *file, GCancellable *cancellable, GError **error)
+{
+    GFileInputStream *stream;
+    int fd;
+    (void)cancellable;
+    if (file == NULL)
+        return NULL;
+    fd = open(file->path, O_RDONLY);
+    if (fd < 0) {
+        if (error != NULL)
+            g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND,
+                        "Error opening file \"%s\"", file->path);
+        return NULL;
+    }
+    stream = (GFileInputStream *)gio_object_new(sizeof(GFileInputStream));
+    if (stream == NULL) {
+        close(fd);
+        return NULL;
+    }
+    stream->fd = fd;
+    return stream;
+}
+
+GFileOutputStream *g_file_replace(GFile *file, const gchar *etag, gboolean make_backup,
+                                  GFileCreateFlags flags, GCancellable *cancellable,
+                                  GError **error)
+{
+    GFileOutputStream *stream;
+    int fd;
+    (void)etag;
+    (void)make_backup;
+    (void)flags;
+    (void)cancellable;
+    if (file == NULL)
+        return NULL;
+    fd = creat(file->path, 0644);
+    if (fd < 0) {
+        if (error != NULL)
+            g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED,
+                        "Error creating file \"%s\"", file->path);
+        return NULL;
+    }
+    stream = (GFileOutputStream *)gio_object_new(sizeof(GFileOutputStream));
+    if (stream == NULL) {
+        close(fd);
+        return NULL;
+    }
+    stream->fd = fd;
+    return stream;
+}
+
+gboolean g_file_load_contents(GFile *file, GCancellable *cancellable,
+                              gchar **contents, gsize *length,
+                              gchar **etag_out, GError **error)
+{
+    (void)cancellable;
+    if (etag_out != NULL)
+        *etag_out = NULL;
+    return g_file_get_contents(file->path, contents, length, error);
+}
+
+gint g_file_open_tmp(const gchar *tmpl, gchar **name_used, GError **error)
+{
+    gchar *path = g_strdup(tmpl != NULL ? tmpl : "/tmp/gio-XXXXXX");
+    gint fd = g_mkstemp(path);
+    if (fd < 0) {
+        if (error != NULL)
+            g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "Failed to open temporary file");
+        free(path);
+        return -1;
+    }
+    if (name_used != NULL)
+        *name_used = path;
+    else
+        free(path);
+    return fd;
+}
+
+GFileMonitor *g_file_monitor_file(GFile *file, gint flags, GCancellable *cancellable,
+                                  GError **error)
+{
+    (void)file; (void)flags; (void)cancellable; (void)error;
+    return (GFileMonitor *)gio_object_new(sizeof(GFileMonitor));
+}
+
+GFileMonitor *g_file_monitor_directory(GFile *file, gint flags, GCancellable *cancellable,
+                                      GError **error)
+{
+    (void)file; (void)flags; (void)cancellable; (void)error;
+    return (GFileMonitor *)gio_object_new(sizeof(GFileMonitor));
+}
+
+/* ---- GFileInfo ---- */
+
+GFileType g_file_info_get_file_type(GFileInfo *info)
+{
+    return info != NULL ? info->type : G_FILE_TYPE_UNKNOWN;
+}
+
+guint64 g_file_info_get_attribute_uint64(GFileInfo *info, const gchar *attribute)
+{
+    if (info == NULL || attribute == NULL)
+        return 0;
+    if (strcmp(attribute, G_FILE_ATTRIBUTE_STANDARD_SIZE) == 0)
+        return info->size;
+    return 0;
+}
+
+gpointer g_file_info_get_attribute_object(GFileInfo *info, const gchar *attribute)
+{
+    (void)attribute;
+    return info != NULL ? info->object : NULL;
+}
+
+gboolean g_file_info_has_attribute(GFileInfo *info, const gchar *attribute)
+{
+    if (info == NULL || attribute == NULL)
+        return FALSE;
+    return strcmp(attribute, G_FILE_ATTRIBUTE_STANDARD_TYPE) == 0 ||
+           strcmp(attribute, G_FILE_ATTRIBUTE_STANDARD_NAME) == 0 ||
+           strcmp(attribute, G_FILE_ATTRIBUTE_STANDARD_SIZE) == 0;
+}
+
+const gchar *g_file_info_get_attribute_string(GFileInfo *info, const gchar *attribute)
+{
+    if (info == NULL || attribute == NULL)
+        return NULL;
+    if (strcmp(attribute, G_FILE_ATTRIBUTE_STANDARD_NAME) == 0)
+        return info->name;
+    return NULL;
+}
+
+void g_file_info_set_file_type(GFileInfo *info, GFileType type)
+{
+    if (info != NULL)
+        info->type = type;
+}
+
+void g_file_info_set_attribute_uint64(GFileInfo *info, const gchar *attribute, guint64 value)
+{
+    if (info != NULL && attribute != NULL && strcmp(attribute, G_FILE_ATTRIBUTE_STANDARD_SIZE) == 0)
+        info->size = value;
+}
+
+/* ---- streams ---- */
+
+gssize g_input_stream_read(GInputStream *stream, void *buffer, gsize count,
+                           GCancellable *cancellable, GError **error)
+{
+    (void)cancellable;
+    (void)error;
+    if (stream == NULL || buffer == NULL)
+        return -1;
+    return (gssize)read(stream->fd, buffer, count);
+}
+
+gssize g_output_stream_write(GOutputStream *stream, const void *buffer, gsize count,
+                             GCancellable *cancellable, GError **error)
+{
+    (void)cancellable;
+    (void)error;
+    if (stream == NULL || buffer == NULL)
+        return -1;
+    return (gssize)write(stream->fd, buffer, count);
+}
+
+gboolean g_seekable_seek(GSeekable *seekable, gint64 offset, gint type,
+                         GCancellable *cancellable, GError **error)
+{
+    (void)cancellable;
+    (void)error;
+    if (seekable == NULL)
+        return FALSE;
+    return lseek(((GInputStream *)seekable)->fd, (off_t)offset, (int)type) >= 0;
+}
+
+/* ---- GSettings ---- */
+
+GSettings *g_settings_new(const gchar *schema)
+{
+    GSettings *settings = (GSettings *)gio_object_new(sizeof(GSettings));
+    if (settings != NULL) {
+        settings->schema = g_strdup(schema);
+        settings->values = g_hash_table_new_full(g_str_hash, g_str_equal, free, free);
+    }
+    return settings;
+}
+
+GSettings *g_settings_new_full(GSettingsSchema *schema, gpointer backend, const gchar *path)
+{
+    GSettings *settings;
+    (void)backend;
+    settings = g_settings_new(schema != NULL ? schema->id : "");
+    if (settings != NULL && path != NULL) {
+        free(settings->path);
+        settings->path = g_strdup(path);
+    }
+    return settings;
+}
+
+GSettings *g_settings_new_with_path(const gchar *schema, const gchar *path)
+{
+    GSettings *settings = g_settings_new(schema);
+    if (settings != NULL) {
+        free(settings->path);
+        settings->path = g_strdup(path);
+    }
+    return settings;
+}
+
+gboolean g_settings_get_boolean(GSettings *settings, const gchar *key)
+{
+    const gchar *v = settings != NULL ? g_hash_table_lookup(settings->values, key) : NULL;
+    return v != NULL && (strcmp(v, "true") == 0 || strcmp(v, "1") == 0);
+}
+
+gchar *g_settings_get_string(GSettings *settings, const gchar *key)
+{
+    const gchar *v = settings != NULL ? g_hash_table_lookup(settings->values, key) : NULL;
+    return g_strdup(v != NULL ? v : "");
+}
+
+gint g_settings_get_enum(GSettings *settings, const gchar *key)
+{
+    const gchar *v = settings != NULL ? g_hash_table_lookup(settings->values, key) : NULL;
+    return v != NULL ? (gint)g_ascii_strtoll(v, NULL, 10) : 0;
+}
+
+gchar **g_settings_get_strv(GSettings *settings, const gchar *key)
+{
+    const gchar *v = settings != NULL ? g_hash_table_lookup(settings->values, key) : NULL;
+    gchar **out;
+    if (v == NULL || *v == '\0') {
+        out = (gchar **)calloc(1, sizeof(gchar *));
+        return out;
+    }
+    return g_strsplit(v, ";", 0);
+}
+
+GVariant *g_settings_get_default_value(GSettings *settings, const gchar *key)
+{
+    (void)settings;
+    (void)key;
+    return g_variant_new_string("");
+}
+
+GVariant *g_settings_get_user_value(GSettings *settings, const gchar *key)
+{
+    const gchar *v = settings != NULL ? g_hash_table_lookup(settings->values, key) : NULL;
+    return v != NULL ? g_variant_new_string(v) : NULL;
+}
+
+gboolean g_settings_set_boolean(GSettings *settings, const gchar *key, gboolean value)
+{
+    if (settings == NULL)
+        return FALSE;
+    g_hash_table_insert(settings->values, g_strdup(key), g_strdup(value ? "true" : "false"));
+    return TRUE;
+}
+
+gboolean g_settings_set_string(GSettings *settings, const gchar *key, const gchar *value)
+{
+    if (settings == NULL)
+        return FALSE;
+    g_hash_table_insert(settings->values, g_strdup(key), g_strdup(value));
+    return TRUE;
+}
+
+gboolean g_settings_set_enum(GSettings *settings, const gchar *key, gint value)
+{
+    gchar buf[16];
+    g_snprintf(buf, sizeof(buf), "%d", value);
+    return g_settings_set_string(settings, key, buf);
+}
+
+gboolean g_settings_set_strv(GSettings *settings, const gchar *key, const gchar *const *value)
+{
+    gchar *joined = g_strjoinv(";", (gchar **)value);
+    gboolean ok = g_settings_set_string(settings, key, joined);
+    free(joined);
+    return ok;
+}
+
+void g_settings_reset(GSettings *settings, const gchar *key)
+{
+    if (settings != NULL)
+        g_hash_table_remove(settings->values, key);
+}
+
+void g_settings_revert(GSettings *settings) { (void)settings; }
+void g_settings_delay(GSettings *settings) { (void)settings; }
+void g_settings_apply(GSettings *settings) { (void)settings; }
+
+static GSettingsSchemaSource default_schema_source = { G_TYPE_OBJECT, 1U };
+
+GSettingsSchemaSource *g_settings_schema_source_get_default(void)
+{
+    return &default_schema_source;
+}
+
+GSettingsSchema *g_settings_schema_source_lookup(GSettingsSchemaSource *source,
+                                                const gchar *schema_id,
+                                                gboolean recursive)
+{
+    GSettingsSchema *schema;
+    (void)source;
+    (void)recursive;
+    schema = (GSettingsSchema *)gio_object_new(sizeof(GSettingsSchema));
+    if (schema != NULL)
+        schema->id = g_strdup(schema_id);
+    return schema;
+}
+
+void g_settings_schema_unref(GSettingsSchema *schema)
+{
+    if (schema == NULL)
+        return;
+    free(schema->id);
+    free(schema);
+}
+
+gchar **g_settings_schema_list_keys(GSettingsSchema *schema)
+{
+    (void)schema;
+    return (gchar **)calloc(1, sizeof(gchar *));
+}
+
+/* ---- GTask ---- */
+
+GTask *g_task_new(gpointer source_object, GCancellable *cancellable,
+                  GCallback callback, gpointer callback_data)
+{
+    GTask *task = (GTask *)gio_object_new(sizeof(GTask));
+    (void)callback;
+    (void)callback_data;
+    if (task != NULL) {
+        task->source_object = source_object;
+        task->cancellable = cancellable;
+    }
+    return task;
+}
+
+gpointer g_task_get_task_data(GTask *task)
+{
+    return task != NULL ? task->task_data : NULL;
+}
+
+void g_task_set_task_data(GTask *task, gpointer task_data, GDestroyNotify task_data_destroy)
+{
+    if (task == NULL)
+        return;
+    if (task->task_data_destroy != NULL && task->task_data != NULL)
+        task->task_data_destroy(task->task_data);
+    task->task_data = task_data;
+    task->task_data_destroy = task_data_destroy;
+}
+
+GCancellable *g_task_get_cancellable(GTask *task)
+{
+    return task != NULL ? task->cancellable : NULL;
+}
+
+void g_task_return_boolean(GTask *task, gboolean result)
+{
+    if (task != NULL)
+        task->bool_result = result;
+}
+
+void g_task_return_error(GTask *task, GError *error)
+{
+    if (task == NULL) {
+        g_error_free(error);
+        return;
+    }
+    if (task->error != NULL)
+        g_error_free(task->error);
+    task->error = error;
+    task->has_error = TRUE;
+}
+
+void g_task_return_new_error(GTask *task, GQuark domain, gint code, const gchar *format, ...)
+{
+    va_list args;
+    gchar *message;
+    va_start(args, format);
+    message = g_strdup_vprintf(format, args);
+    va_end(args);
+    g_task_return_error(task, g_error_new_literal(domain, code, message));
+    free(message);
+}
+
+gboolean g_task_propagate_boolean(GTask *task, GError **error)
+{
+    if (task == NULL)
+        return FALSE;
+    if (task->has_error) {
+        if (error != NULL)
+            *error = task->error;
+        else
+            g_error_free(task->error);
+        task->error = NULL;
+        return FALSE;
+    }
+    return task->bool_result;
+}
+
+/* ---- application / misc ---- */
+
+gint g_application_run(GApplication *application, int argc, char **argv)
+{
+    (void)application;
+    (void)argc;
+    (void)argv;
+    return 0;
+}
+
+GAppInfo *g_app_info_create_from_commandline(const gchar *commandline,
+                                             const gchar *application_name,
+                                             gint flags, GError **error)
+{
+    GAppInfo *info;
+    (void)flags;
+    (void)error;
+    info = (GAppInfo *)gio_object_new(sizeof(GAppInfo));
+    if (info != NULL) {
+        info->commandline = g_strdup(commandline);
+        info->name = g_strdup(application_name);
+    }
+    return info;
+}
+
+gboolean g_app_info_launch(GAppInfo *appinfo, gpointer files,
+                           GAppLaunchContext *context, GError **error)
+{
+    (void)files;
+    (void)context;
+    if (appinfo == NULL || appinfo->commandline == NULL)
+        return FALSE;
+    return g_spawn_command_line_async(appinfo->commandline, error);
+}
+
+gchar *g_content_type_guess(const gchar *filename, const guchar *data,
+                            gsize data_size, gboolean *result_uncertain)
+{
+    (void)data;
+    (void)data_size;
+    if (result_uncertain != NULL)
+        *result_uncertain = TRUE;
+    if (filename != NULL) {
+        if (g_str_has_suffix(filename, ".desktop")) return g_strdup("application/x-desktop");
+        if (g_str_has_suffix(filename, ".png")) return g_strdup("image/png");
+        if (g_str_has_suffix(filename, ".jpg") || g_str_has_suffix(filename, ".jpeg")) return g_strdup("image/jpeg");
+        if (g_str_has_suffix(filename, ".txt")) return g_strdup("text/plain");
+        if (g_str_has_suffix(filename, ".xml")) return g_strdup("application/xml");
+    }
+    return g_strdup("application/octet-stream");
+}
+
+gpointer g_initable_new(GType object_type, GCancellable *cancellable, GError **error,
+                        const gchar *first_property_name, ...)
+{
+    gpointer object;
+    va_list args;
+    (void)cancellable;
+    (void)error;
+    va_start(args, first_property_name);
+    object = g_object_new_valist(object_type, first_property_name, args);
+    va_end(args);
+    return object;
+}
+
+guint g_child_watch_add(GPid pid, void (*function)(GPid pid, gint status, gpointer data), gpointer data)
+{
+    (void)pid;
+    (void)function;
+    (void)data;
+    return 0;
+}
+
+gchar **g_listenv(void)
+{
+    guint count = 0;
+    guint i;
+    gchar **out;
+    if (environ == NULL)
+        return (gchar **)calloc(1, sizeof(gchar *));
+    while (environ[count] != NULL)
+        count++;
+    out = (gchar **)calloc(count + 1U, sizeof(gchar *));
+    if (out == NULL)
+        return NULL;
+    for (i = 0; i < count; i++) {
+        const gchar *eq = strchr(environ[i], '=');
+        out[i] = eq != NULL ? g_strndup(environ[i], (gsize)(eq - environ[i]))
+                            : g_strdup(environ[i]);
+    }
+    return out;
+}
+
+GType g_boxed_type_register_static(const gchar *name, gpointer boxed_copy, gpointer boxed_free)
+{
+    (void)name;
+    (void)boxed_copy;
+    (void)boxed_free;
+    return G_TYPE_BOXED;
+}
+
+GInputStream *g_loadable_icon_load(GLoadableIcon *icon, gint size,
+                                  gchar **type, GCancellable *cancellable,
+                                  GError **error)
+{
+    (void)icon;
+    (void)size;
+    (void)cancellable;
+    if (type != NULL)
+        *type = NULL;
+    if (error != NULL)
+        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
+                            "Icon loading not supported");
+    return NULL;
+}
+
+GQuark g_markup_error_quark(void)
+{
+    return g_quark_from_static_string("g-markup-error-quark");
+}
+
+void g_cclosure_marshal_VOID__OBJECT(void)
+{
+}

@@ -171,3 +171,75 @@ void cairo_surface_destroy(cairo_surface_t *surface)
         XFreeGC(surface->dpy, surface->gc);
     free(surface);
 }
+
+void cairo_set_source_rgba(cairo_t *cr, double red, double green, double blue, double alpha)
+{
+    (void)alpha;
+    cairo_set_source_rgb(cr, red, green, blue);
+}
+
+struct _cairo_pattern {
+    cairo_surface_t *surface;
+};
+
+cairo_surface_t *cairo_surface_create_similar(cairo_surface_t *other, cairo_content_t content,
+                                              int width, int height)
+{
+    cairo_surface_t *surface = (cairo_surface_t *)calloc(1, sizeof(cairo_surface_t));
+    (void)other;
+    (void)content;
+    if (surface != NULL) {
+        surface->width = width;
+        surface->height = height;
+    }
+    return surface;
+}
+
+cairo_content_t cairo_surface_get_content(cairo_surface_t *surface)
+{
+    (void)surface;
+    return CAIRO_CONTENT_COLOR_ALPHA;
+}
+
+cairo_pattern_t *cairo_pattern_create_for_surface(cairo_surface_t *surface)
+{
+    cairo_pattern_t *pattern = (cairo_pattern_t *)calloc(1, sizeof(cairo_pattern_t));
+    if (pattern != NULL)
+        pattern->surface = surface;
+    return pattern;
+}
+
+void cairo_pattern_destroy(cairo_pattern_t *pattern)
+{
+    free(pattern);
+}
+
+void cairo_set_source(cairo_t *cr, cairo_pattern_t *source)
+{
+    (void)cr;
+    (void)source;
+}
+
+void cairo_set_source_surface(cairo_t *cr, cairo_surface_t *surface, double x, double y)
+{
+    (void)cr;
+    (void)surface;
+    (void)x;
+    (void)y;
+}
+
+cairo_pattern_t *cairo_get_source(cairo_t *cr)
+{
+    return cairo_pattern_create_for_surface(cr != NULL ? cr->surface : NULL);
+}
+
+void cairo_pattern_set_extend(cairo_pattern_t *pattern, int extend)
+{
+    (void)pattern;
+    (void)extend;
+}
+
+void cairo_paint(cairo_t *cr)
+{
+    (void)cr;
+}
