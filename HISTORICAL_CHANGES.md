@@ -242,3 +242,9 @@ For every changed historical file, record:
 - Upstream: V7/x86 had no GObject type definition macros, GDK filter/event API, or Xlib atom interning.
 - Change: added `G_DEFINE_TYPE_WITH_CODE`, `G_ADD_PRIVATE` (bounded 512-byte private block), `G_IMPLEMENT_INTERFACE`, `G_DEFINE_BOXED_TYPE`, `GObjectConstructParam`, and GObject `constructor`/`dispose` members; GDK `GdkFilterReturn`/`GdkXEvent`, window filter and event-mask functions, `XPropertyEvent`, `XInternAtom`, and `X11/Xproto.h`; GTK `GtkAllocation`/`GtkRequisition`/`GtkBorder`/`GtkPackDirection`/`GtkTextDirection`, allocation, HSV conversion, and label markup helpers; `GHashTableIter`, `GOnce`, `GSource` wrappers, `GStrv` cleanup, and `scandir` in the True Unix libc.
 - Tests: `PASS kernel-gtk3` and `PASS kernel-glib-cairo` in QEMU; host CTest 16/16. `mate-desktop` now compiles every library source except `mate-image-menu-item.c`.
+
+## GObject-Based GTK Widget Hierarchy (`os/user/sysroot/include/gtk-3.0/gtk/gtk.h`, `os/user/libgtk3_trueunix.c`)
+
+- Upstream: V7/x86 had no GTK widget hierarchy.
+- Change: `GtkWidget` is now a `GObject` instance defined in the public header with `GtkWidgetClass`, `GtkContainerClass`, and `GtkMenuItemClass` vtables; registered GTK base types (`GtkWidgetBase`, `GtkContainerBase`, `GtkMenuItemBase`, `GtkMenuBarBase`) with default vfuncs, and added widget allocation/preferred-size/parent/visibility helpers used by upstream mate-desktop.
+- Tests: `PASS kernel-gtk3` and `PASS kernel-glib-cairo` in QEMU; host CTest 16/16. `mate-image-menu-item.c` now compiles.

@@ -12,38 +12,112 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define GTK_MAX_CHILDREN 16
-
-enum gtk_kind {
-    GTK_KIND_WINDOW = 1,
-    GTK_KIND_BOX    = 2,
-    GTK_KIND_LABEL  = 3,
-    GTK_KIND_BUTTON = 4
-};
-
 struct _GdkDisplay {
     Display *xdisplay;
-};
-
-struct _GtkWidget {
-    enum gtk_kind kind;
-    int width;
-    int height;
-    int x;
-    int y;
-    int orientation;
-    int spacing;
-    int border_width;
-    char text[64];
-    Window xwin;
-    GtkWidget *children[GTK_MAX_CHILDREN];
-    int nchildren;
 };
 
 static GdkDisplay default_gdk_dpy;
 static GtkWidget *active_windows[8];
 static int nactive_windows = 0;
 static int gtk_running = 0;
+
+/* ---- GTK base type hierarchy ---- */
+
+static void gtk_widget_default_destroy(GtkWidget *widget)
+{
+    (void)widget;
+}
+
+static void gtk_widget_default_get_preferred_width(GtkWidget *widget, gint *minimum, gint *natural)
+{
+    if (minimum != NULL) *minimum = widget != NULL ? widget->width : 0;
+    if (natural != NULL) *natural = widget != NULL ? widget->width : 0;
+}
+
+static void gtk_widget_default_get_preferred_height(GtkWidget *widget, gint *minimum, gint *natural)
+{
+    if (minimum != NULL) *minimum = widget != NULL ? widget->height : 0;
+    if (natural != NULL) *natural = widget != NULL ? widget->height : 0;
+}
+
+static void gtk_widget_default_get_preferred_height_for_width(GtkWidget *widget, gint width,
+                                                              gint *minimum, gint *natural)
+{
+    (void)width;
+    gtk_widget_default_get_preferred_height(widget, minimum, natural);
+}
+
+static void gtk_widget_default_size_allocate(GtkWidget *widget, GtkAllocation *allocation)
+{
+    if (widget == NULL || allocation == NULL)
+        return;
+    widget->x = allocation->x;
+    widget->y = allocation->y;
+    widget->width = allocation->width;
+    widget->height = allocation->height;
+}
+
+static void gtk_widget_base_class_init(gpointer klass)
+{
+    GtkWidgetClass *widget_class = (GtkWidgetClass *)klass;
+    widget_class->destroy = gtk_widget_default_destroy;
+    widget_class->get_preferred_width = gtk_widget_default_get_preferred_width;
+    widget_class->get_preferred_height = gtk_widget_default_get_preferred_height;
+    widget_class->get_preferred_height_for_width = gtk_widget_default_get_preferred_height_for_width;
+    widget_class->size_allocate = gtk_widget_default_size_allocate;
+}
+
+GType gtk_widget_get_type_base(void)
+{
+    static GType type = 0;
+    if (type == 0) {
+        static const GTypeInfo info = {
+            sizeof(GtkWidget), sizeof(GtkWidgetClass), 0,
+            gtk_widget_base_class_init, NULL
+        };
+        type = g_type_register_static(G_TYPE_OBJECT, "GtkWidgetBase", &info, 0);
+    }
+    return type;
+}
+
+GType gtk_container_get_type_base(void)
+{
+    static GType type = 0;
+    if (type == 0) {
+        static const GTypeInfo info = {
+            sizeof(GtkWidget), sizeof(GtkContainerClass), 0,
+            gtk_widget_base_class_init, NULL
+        };
+        type = g_type_register_static(gtk_widget_get_type_base(), "GtkContainerBase", &info, 0);
+    }
+    return type;
+}
+
+GType gtk_menu_item_get_type_base(void)
+{
+    static GType type = 0;
+    if (type == 0) {
+        static const GTypeInfo info = {
+            sizeof(GtkWidget), sizeof(GtkMenuItemClass), 0,
+            gtk_widget_base_class_init, NULL
+        };
+        type = g_type_register_static(gtk_container_get_type_base(), "GtkMenuItemBase", &info, 0);
+    }
+    return type;
+}
+
+GType gtk_menu_bar_get_type_base(void)
+{
+    static GType type = 0;
+    if (type == 0) {
+        static const GTypeInfo info = {
+            sizeof(GtkWidget), sizeof(GtkContainerClass), 0,
+            gtk_widget_base_class_init, NULL
+        };
+        type = g_type_register_static(gtk_container_get_type_base(), "GtkMenuBarBase", &info, 0);
+    }
+    return type;
+}
 
 void gtk_init(int *argc, char ***argv)
 {
@@ -73,7 +147,7 @@ static void ensure_gtk_signals(void)
     g_signal_new("clicked", G_TYPE_OBJECT, 0, 0, NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
-static GtkWidget *alloc_widget(enum gtk_kind kind)
+static GtkWidget *alloc_widget(GtkWidgetKind kind)
 {
     GtkWidget *w = (GtkWidget *)calloc(1, sizeof(GtkWidget));
     ensure_gtk_signals();
@@ -915,4 +989,127 @@ void gtk_widget_set_app_paintable(GtkWidget *widget, gboolean app_paintable)
 {
     (void)widget;
     (void)app_paintable;
+}
+
+gboolean gtk_widget_get_visible(GtkWidget *widget)
+{
+    return widget != NULL;
+}
+
+GtkWidget *gtk_widget_get_parent(GtkWidget *widget)
+{
+    (void)widget;
+    return NULL;
+}
+
+void gtk_widget_set_parent(GtkWidget *widget, GtkWidget *parent)
+{
+    if (widget == NULL || parent == NULL)
+        return;
+    if (parent->nchildren < GTK_MAX_CHILDREN)
+        parent->children[parent->nchildren++] = widget;
+}
+
+void gtk_widget_unparent(GtkWidget *widget)
+{
+    (void)widget;
+}
+
+void gtk_widget_get_preferred_size(GtkWidget *widget, GtkRequisition *minimum_size,
+                                   GtkRequisition *natural_size)
+{
+    if (minimum_size != NULL) {
+        minimum_size->width = widget != NULL ? widget->width : 0;
+        minimum_size->height = widget != NULL ? widget->height : 0;
+    }
+    if (natural_size != NULL) {
+        natural_size->width = widget != NULL ? widget->width : 0;
+        natural_size->height = widget != NULL ? widget->height : 0;
+    }
+}
+
+void gtk_widget_get_preferred_width(GtkWidget *widget, gint *minimum, gint *natural)
+{
+    GtkWidgetClass *klass = (GtkWidgetClass *)g_type_class_ref(GTK_TYPE_WIDGET);
+    if (klass != NULL && klass->get_preferred_width != NULL)
+        klass->get_preferred_width(widget, minimum, natural);
+}
+
+void gtk_widget_size_allocate(GtkWidget *widget, GtkAllocation *allocation)
+{
+    GtkWidgetClass *klass = (GtkWidgetClass *)g_type_class_ref(GTK_TYPE_WIDGET);
+    if (klass != NULL && klass->size_allocate != NULL)
+        klass->size_allocate(widget, allocation);
+}
+
+void gtk_widget_queue_resize(GtkWidget *widget)
+{
+    (void)widget;
+}
+
+GtkTextDirection gtk_widget_get_direction(GtkWidget *widget)
+{
+    (void)widget;
+    return GTK_TEXT_DIR_LTR;
+}
+
+void gtk_widget_style_get(GtkWidget *widget, const gchar *first_property_name, ...)
+{
+    (void)widget;
+    (void)first_property_name;
+}
+
+void gtk_container_remove(GtkContainer *container, GtkWidget *widget)
+{
+    GtkWidget *w = (GtkWidget *)container;
+    int i;
+    if (w == NULL || widget == NULL)
+        return;
+    for (i = 0; i < w->nchildren; i++) {
+        if (w->children[i] == widget) {
+            int j;
+            for (j = i; j + 1 < w->nchildren; j++)
+                w->children[j] = w->children[j + 1];
+            w->nchildren--;
+            return;
+        }
+    }
+}
+
+GtkPackDirection gtk_menu_bar_get_child_pack_direction(GtkMenuBar *menu_bar)
+{
+    (void)menu_bar;
+    return GTK_PACK_DIRECTION_LTR;
+}
+
+void gtk_menu_item_toggle_size_request(GtkMenuItem *menu_item, gint *request)
+{
+    (void)menu_item;
+    if (request != NULL)
+        *request = 0;
+}
+
+GtkStateFlags gtk_style_context_get_state(GtkStyleContext *context)
+{
+    (void)context;
+    return GTK_STATE_FLAG_NORMAL;
+}
+
+void gtk_style_context_get_padding(GtkStyleContext *context, GtkStateFlags state,
+                                  GtkBorder *padding)
+{
+    (void)context;
+    (void)state;
+    if (padding != NULL) {
+        padding->left = 0;
+        padding->right = 0;
+        padding->top = 0;
+        padding->bottom = 0;
+    }
+}
+
+void gtk_image_set_pixel_size(GtkWidget *image, gint pixel_size)
+{
+    (void)image;
+    (void)pixel_size;
 }

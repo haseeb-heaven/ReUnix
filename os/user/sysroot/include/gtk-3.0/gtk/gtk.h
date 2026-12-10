@@ -20,16 +20,108 @@ typedef enum {
 } GtkOrientation;
 
 typedef struct _GtkWidget GtkWidget;
-typedef struct _GtkWindow GtkWindow;
-typedef struct _GtkContainer GtkContainer;
-typedef struct _GtkBox GtkBox;
+typedef struct _GtkWidgetClass GtkWidgetClass;
+typedef struct _GtkContainerClass GtkContainerClass;
+typedef struct _GtkMenuItemClass GtkMenuItemClass;
 
 typedef void (*GCallback)(void);
+typedef void (*GtkCallback)(GtkWidget *widget, gpointer data);
 
-#define GTK_WINDOW(w)    ((GtkWindow *)(w))
-#define GTK_CONTAINER(w) ((GtkContainer *)(w))
-#define GTK_BOX(w)       ((GtkBox *)(w))
-#define G_CALLBACK(f)    ((GCallback)(f))
+typedef struct {
+    gint x;
+    gint y;
+    gint width;
+    gint height;
+} GtkAllocation;
+
+typedef struct {
+    gint width;
+    gint height;
+} GtkRequisition;
+
+typedef struct {
+    gint left;
+    gint right;
+    gint top;
+    gint bottom;
+} GtkBorder;
+
+typedef enum {
+    GTK_KIND_WINDOW = 1,
+    GTK_KIND_BOX = 2,
+    GTK_KIND_LABEL = 3,
+    GTK_KIND_BUTTON = 4
+} GtkWidgetKind;
+
+#define GTK_MAX_CHILDREN 16
+
+struct _GtkWidget {
+    GObject parent_instance;
+    GtkWidgetKind kind;
+    int width;
+    int height;
+    int x;
+    int y;
+    int orientation;
+    int spacing;
+    int border_width;
+    char text[64];
+    gulong xwin;
+    GtkWidget *children[GTK_MAX_CHILDREN];
+    int nchildren;
+};
+
+typedef GtkWidget GtkMenuItem;
+typedef GtkWidget GtkMenuBar;
+typedef GtkWidget GtkWindow;
+typedef GtkWidget GtkBox;
+typedef GtkWidget GtkContainer;
+
+struct _GtkWidgetClass {
+    GObjectClass parent_class;
+    void (*destroy)(GtkWidget *widget);
+    void (*get_preferred_width)(GtkWidget *widget, gint *minimum, gint *natural);
+    void (*get_preferred_height)(GtkWidget *widget, gint *minimum, gint *natural);
+    void (*get_preferred_height_for_width)(GtkWidget *widget, gint width,
+                                          gint *minimum, gint *natural);
+    void (*size_allocate)(GtkWidget *widget, GtkAllocation *allocation);
+};
+
+struct _GtkContainerClass {
+    GtkWidgetClass parent_class;
+    void (*add)(GtkContainer *container, GtkWidget *widget);
+    void (*remove)(GtkContainer *container, GtkWidget *widget);
+    void (*forall)(GtkContainer *container, gboolean include_internals,
+                   GtkCallback callback, gpointer callback_data);
+};
+
+struct _GtkMenuItemClass {
+    GtkContainerClass parent_class;
+    void (*toggle_size_request)(GtkMenuItem *menu_item, gint *request);
+};
+
+GType gtk_widget_get_type_base(void);
+GType gtk_container_get_type_base(void);
+GType gtk_menu_item_get_type_base(void);
+GType gtk_menu_bar_get_type_base(void);
+
+#define GTK_TYPE_WIDGET    (gtk_widget_get_type_base())
+#define GTK_TYPE_CONTAINER (gtk_container_get_type_base())
+#define GTK_TYPE_MENU_ITEM (gtk_menu_item_get_type_base())
+#define GTK_TYPE_MENU_BAR  (gtk_menu_bar_get_type_base())
+
+#define GTK_WIDGET(w)          ((GtkWidget *)(w))
+#define GTK_WINDOW(w)          ((GtkWindow *)(w))
+#define GTK_CONTAINER(w)       ((GtkContainer *)(w))
+#define GTK_BOX(w)             ((GtkBox *)(w))
+#define GTK_MENU_ITEM(w)       ((GtkMenuItem *)(w))
+#define GTK_MENU_BAR(w)        ((GtkMenuBar *)(w))
+#define GTK_WIDGET_CLASS(k)    ((GtkWidgetClass *)(k))
+#define GTK_CONTAINER_CLASS(k) ((GtkContainerClass *)(k))
+#define GTK_MENU_ITEM_CLASS(k) ((GtkMenuItemClass *)(k))
+#define GTK_IS_MENU_ITEM(o)    ((o) != NULL)
+#define GTK_IS_MENU_BAR(o)     ((o) != NULL)
+#define G_CALLBACK(f)          ((GCallback)(f))
 
 void gtk_init(int *argc, char ***argv);
 void gtk_main(void);
@@ -51,6 +143,7 @@ void gtk_label_set_markup(GtkWidget *label, const gchar *str);
 GtkWidget *gtk_button_new_with_label(const gchar *label);
 void gtk_widget_set_app_paintable(GtkWidget *widget, gboolean app_paintable);
 #define GTK_LABEL(obj) ((GtkWidget *)(obj))
+#define GTK_IMAGE(obj) ((GtkWidget *)(obj))
 
 #define GTK_IS_WIDGET(obj)     ((obj) != NULL)
 #define GTK_IS_WINDOW(obj)     ((obj) != NULL)
@@ -78,26 +171,22 @@ typedef enum {
     GTK_TEXT_DIR_RTL
 } GtkTextDirection;
 
-typedef struct {
-    gint x;
-    gint y;
-    gint width;
-    gint height;
-} GtkAllocation;
-
-typedef struct {
-    gint width;
-    gint height;
-} GtkRequisition;
-
-typedef struct {
-    gint left;
-    gint right;
-    gint top;
-    gint bottom;
-} GtkBorder;
-
 void gtk_widget_get_allocation(GtkWidget *widget, GtkAllocation *allocation);
+gboolean gtk_widget_get_visible(GtkWidget *widget);
+GtkWidget *gtk_widget_get_parent(GtkWidget *widget);
+void gtk_widget_set_parent(GtkWidget *widget, GtkWidget *parent);
+void gtk_widget_unparent(GtkWidget *widget);
+void gtk_widget_get_preferred_size(GtkWidget *widget, GtkRequisition *minimum_size,
+                                   GtkRequisition *natural_size);
+void gtk_widget_get_preferred_width(GtkWidget *widget, gint *minimum, gint *natural);
+void gtk_widget_size_allocate(GtkWidget *widget, GtkAllocation *allocation);
+void gtk_widget_queue_resize(GtkWidget *widget);
+GtkTextDirection gtk_widget_get_direction(GtkWidget *widget);
+void gtk_widget_style_get(GtkWidget *widget, const gchar *first_property_name, ...);
+void gtk_container_remove(GtkContainer *container, GtkWidget *widget);
+GtkPackDirection gtk_menu_bar_get_child_pack_direction(GtkMenuBar *menu_bar);
+void gtk_menu_item_toggle_size_request(GtkMenuItem *menu_item, gint *request);
+void gtk_image_set_pixel_size(GtkWidget *image, gint pixel_size);
 void gtk_hsv_to_rgb(gdouble h, gdouble s, gdouble v, gdouble *r, gdouble *g, gdouble *b);
 GdkMonitor *gdk_display_get_monitor_at_point(GdkDisplay *display, gint x, gint y);
 void gtk_window_move(GtkWindow *window, gint x, gint y);
@@ -142,6 +231,10 @@ typedef struct _GtkIconTheme GtkIconTheme;
 typedef struct _GtkIconInfo GtkIconInfo;
 typedef struct _GtkStyleContext GtkStyleContext;
 typedef struct _GtkSettings GtkSettings;
+
+GtkStateFlags gtk_style_context_get_state(GtkStyleContext *context);
+void gtk_style_context_get_padding(GtkStyleContext *context, GtkStateFlags state,
+                                  GtkBorder *padding);
 
 GtkIconTheme *gtk_icon_theme_get_default(void);
 GtkIconInfo *gtk_icon_theme_lookup_icon(GtkIconTheme *icon_theme, const gchar *icon_name,
