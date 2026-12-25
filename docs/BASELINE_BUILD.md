@@ -32,6 +32,8 @@ Coverage is opt-in and uses LLVM source-based instrumentation:
 ```sh
 cmake -S . -B build-cov -DREUNIX_ENABLE_COVERAGE=ON
 cmake --build build-cov --target coverage
+# or, from the repo root (writes tests/reports/coverage-<sha>.txt|json):
+sh tests/coverage.sh
 ```
 
 ## Original V7/x86 source

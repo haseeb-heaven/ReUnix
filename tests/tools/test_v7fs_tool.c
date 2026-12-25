@@ -303,6 +303,86 @@ static void run_large_image_tests(void)
     free(small);
 }
 
+
+static void test_cli_errors(void)
+{
+    char img[1024];
+    char empty[1024];
+    char out[1024];
+    char command[4096];
+    FILE *file;
+
+    snprintf(img, sizeof(img), "%s/errors.img", REUNIX_TEST_OUTPUT_DIR);
+    snprintf(empty, sizeof(empty), "%s/empty_input.bin", REUNIX_TEST_OUTPUT_DIR);
+    snprintf(out, sizeof(out), "%s/errors_out.txt", REUNIX_TEST_OUTPUT_DIR);
+    create_synthetic_v7_image(img);
+    file = fopen(empty, "wb");
+    UDE_CHECK(file != NULL);
+    if (file != NULL) {
+        fclose(file);
+    }
+
+    snprintf(command, sizeof(command), "\"%s\" >/dev/null 2>&1", REUNIX_V7FS_TOOL_BIN);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" bogus \"%s\" a >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" ls \"%s\" a >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" ls \"%s\" a /missing >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" ls \"%s\" z / >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" cat \"%s\" a /missing >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" cat \"%s\" z /x >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" put \"%s\" a \"%s/missing\" /x 0644 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img, REUNIX_TEST_OUTPUT_DIR);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" put \"%s\" a \"%s\" relative 0644 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img, empty);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" put \"%s\" a \"%s\" /trailing/ 0644 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img, empty);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" put \"%s\" a \"%s\" /this-name-is-too-long 0644 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img, empty);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" put \"%s\" a \"%s\" /missing/child 0644 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img, empty);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" put \"%s\" a \"%s\" /empty 0644",
+             REUNIX_V7FS_TOOL_BIN, img, empty);
+    UDE_CHECK_EQUAL_INT(0, system(command));
+    snprintf(command, sizeof(command), "\"%s\" cat \"%s\" a /empty > \"%s\"",
+             REUNIX_V7FS_TOOL_BIN, img, out);
+    UDE_CHECK_EQUAL_INT(0, system(command));
+    snprintf(command, sizeof(command), "\"%s\" mknod \"%s\" a relative 020666 1 0 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" mknod \"%s\" a /dev0 020666 1 0",
+             REUNIX_V7FS_TOOL_BIN, img);
+    UDE_CHECK_EQUAL_INT(0, system(command));
+    snprintf(command, sizeof(command), "\"%s\" mknod \"%s\" a /dev0 020666 2 3",
+             REUNIX_V7FS_TOOL_BIN, img);
+    UDE_CHECK_EQUAL_INT(0, system(command));
+    snprintf(command, sizeof(command), "\"%s\" ls \"%s\" a /dev0 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" ls \"%s\" a / > \"%s\" 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img, out);
+    UDE_CHECK_EQUAL_INT(0, system(command));
+    snprintf(command, sizeof(command), "\"%s\" check \"%s\" a >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, out);
+    UDE_CHECK(system(command) != 0);
+}
+
 int main(void)
 {
     char img_path[1024];
@@ -351,6 +431,7 @@ int main(void)
     }
 
     run_large_image_tests();
+    test_cli_errors();
 
     return ude_test_finish("v7fs_tool");
 }

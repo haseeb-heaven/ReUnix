@@ -1,0 +1,55 @@
+# UnixWare 1.0 guest: GTK+ 1.2 / Xfce 3.8.18 build evidence (2026-12-25)
+
+## configure/build results (guest /work/cde logs)
+glib-1.2.10 configure tail:
+  creating gmodule/Makefile
+  creating gthread/Makefile
+  creating config.h
+  creating glibconfig.h
+glib-1.2.10 make: exit 0; gmake install: exit 0 (/usr/local/bin/glib-config, /usr/local/lib/libglib.a)
+
+gtk+-1.2.10 configure tail:
+  creating gdk.pc
+  creating gtk+.pc
+  creating config.h
+gtk+-1.2.10 make: exit 0; gmake install: exit 0
+  /usr/local/lib/libgdk.a   3323448 bytes
+  /usr/local/lib/libgtk.a  15056002 bytes
+  /usr/local/bin/gtk-config
+
+libXpm-3.5.10 configure/build: exit 0 (configure required XPM_CFLAGS/XPM_LIBS;
+  configure WARNING: unrecognized options: --with-x)
+xfce-3.8.18 configure: exit 0 (GTK 1.2.6+, GLIB 1.2.6+, libXpm found after 3.5.10 install)
+xfce-3.8.18 make: exit 0
+  gmake[2]: Leaving directory `/work/cde/xfce-3.8.18'
+  gmake[1]: Leaving directory `/work/cde/xfce-3.8.18'
+
+## runtime versions
+$ uname -a
+UNIX_SV uxw 4.2 1 i386 386/AT
+$ glib-config --version
+1.2.10
+$ gtk-config --version
+1.2.10
+$ xfwm -version
+Xfwm Version 3.8.18 compiled on Dec 25 2026 at 14:18:19
+  Build options
+  =============
+  Xft support........: disabled
+  Xinerama support...: disabled
+  XSM support........: disabled
+  Imlib support......: disabled
+  gdk-pixbuf support.: disabled
+  Audiofile support..: disabled
+  aRts support.......: disabled
+  Old style..........: disabled
+  Debugging info.....: disabled
+  Stash event time...: enabled
+
+## session process list (from guest ps -ef)
+root  9608  1  /usr/local/bin/xfce
+root  9603  1  /usr/local/bin/xfwm
+root  9605  9603  /usr/local/bin/xfce 7 4 /usr/local/etc/xfce/xfwmrc 0 10 XFwm
+root  9625  1  xterm -geometry 80x22+80+70 -T ReUnix - Xfce 3.8 (GTK 1.2)
+root  9629  1  xftree
+root  9599  9581  /usr/X/bin/X :0 -xnetaccess on

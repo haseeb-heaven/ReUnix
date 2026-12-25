@@ -135,10 +135,146 @@ static void test_accounts(void)
     (void)rmdir(root);
 }
 
+static void write_text(const char *path, const char *text)
+{
+    FILE *fp = fopen(path, "w");
+    if (fp != NULL) {
+        fputs(text, fp);
+        fclose(fp);
+    }
+    expect(fp != NULL, "write test file");
+}
+
+static void test_hash_edges(void)
+{
+    const unsigned char salt[REUNIX_AUTH_SALT_BYTES] = {
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05,
+        0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b
+    };
+    char hash[160];
+    char small[8];
+
+    expect(reunix_make_password_hash("hello", salt, hash, sizeof(hash)) == 0,
+           "edge make hash");
+    expect(reunix_make_password_hash("hello", salt, small, sizeof(small)) != 0,
+           "short output rejected");
+    expect(reunix_password_locked(NULL) == 1, "locked NULL");
+    expect(reunix_verify_password(NULL, hash) == 0, "verify NULL password");
+    expect(reunix_verify_password("hello", NULL) == 0, "verify NULL hash");
+    expect(reunix_verify_password("hello", "!locked") == 0, "verify locked");
+    expect(reunix_verify_password("hello", "plain") == 0, "verify plain");
+    expect(reunix_verify_password("hello", "$r1$5000$000102030405060708090a0b") == 0,
+           "verify missing hash part");
+    expect(reunix_verify_password("hello", "$r1$5000") == 0, "verify malformed");
+    expect(reunix_verify_password("hello", "$r1$abc$000102030405060708090a0b$00") == 0,
+           "verify non-numeric rounds");
+    expect(reunix_verify_password("hello", "$r1$0$000102030405060708090a0b$00") == 0,
+           "verify zero rounds");
+    expect(reunix_verify_password("hello", "$r1$1000001$000102030405060708090a0b$00") == 0,
+           "verify excessive rounds");
+    expect(reunix_verify_password("hello", "$r1$5000$000102030405060708090a0b$") == 0,
+           "verify empty hash");
+    expect(reunix_verify_password("hello", "$r1$5000$zz0102030405060708090a0b$00") == 0,
+           "verify bad hex salt");
+    expect(reunix_verify_password("hello", "$r1$5000$000102030405060708090a0b$00") == 0,
+           "verify short hash");
+    expect(reunix_verify_password("hello", "$r1$5000$000102030405060708090a0b$c08b713dfbe4f78295012b865562c0cf31d0cc1eebdd5d748e61f8ce75f1a776") == 1,
+           "verify known hash");
+    expect(reunix_verify_password("hello", "$r1$5000$000102030405060708090a0bz$c08b713dfbe4f78295012b865562c0cf31d0cc1eebdd5d748e61f8ce75f1a776") == 0,
+           "verify odd salt hex length");
+}
+
+static void test_account_edges(void)
+{
+    char root[256];
+    char passwd[300];
+    char shadow[300];
+    char stored[256];
+    struct reunix_account account;
+
+    snprintf(root, sizeof(root), "/tmp/reunix-auth-edge-%ld", (long)getpid());
+    (void)rmdir(root);
+    expect(mkdir(root, 0700) == 0, "mkdir edge root");
+    snprintf(passwd, sizeof(passwd), "%s/passwd", root);
+    snprintf(shadow, sizeof(shadow), "%s/shadow", root);
+    setenv("REUNIX_ETC", root, 1);
+
+    expect(reunix_find_account("alice", &account) == 0, "missing passwd file");
+    expect(reunix_find_account_uid(0, &account) == 0, "missing passwd uid");
+    expect(reunix_find_account(NULL, &account) == 0, "NULL account name");
+    expect(reunix_find_account("", &account) == 0, "empty account name");
+    expect(reunix_get_shadow_hash("alice", stored, sizeof(stored)) == 0, "missing shadow");
+    expect(reunix_get_shadow_hash(NULL, stored, sizeof(stored)) == 0, "NULL shadow name");
+    expect(reunix_get_shadow_hash("alice", stored, 0) == 0, "zero shadow capacity");
+    expect(reunix_remove_shadow_entry("alice") == 0, "remove missing shadow");
+    expect(reunix_remove_shadow_entry(NULL) == -1, "remove NULL shadow");
+    expect(reunix_set_shadow_hash(NULL, "x") == -1, "set NULL shadow name");
+    expect(reunix_set_shadow_hash("alice", NULL) == -1, "set NULL shadow hash");
+
+    write_text(passwd,
+               "# comment line\n"
+               "\n"
+               "malformed:x:notnum:1000:B:M:/:/bin/sh\n"
+               "negative:x:-1:1000:Neg:/:/bin/sh\n"
+               "short:x:10:10\n"
+               "emptyhome:x:1000:1000::/:/bin/sh\n");
+    expect(reunix_find_account("malformed", &account) == 0, "malformed uid rejected");
+    expect(reunix_find_account("negative", &account) == 0, "negative uid rejected");
+    expect(reunix_find_account("short", &account) == 0, "short passwd line rejected");
+    expect(reunix_find_account("comment line", &account) == 0, "comment skipped");
+    expect(reunix_find_account("emptyhome", &account) == 1, "empty home account");
+    expect(strcmp(account.home, "/") == 0 && strcmp(account.shell, "/bin/sh") == 0,
+           "empty home/shell defaults");
+    expect(reunix_find_account_uid(1000, &account) == 1, "find uid 1000 edge");
+    expect(reunix_find_account_uid(4242, &account) == 0, "missing uid");
+    expect(reunix_check_login("emptyhome", "x") == 0, "plain password rejected");
+
+    write_text(passwd,
+               "shadowed:x:1201:1201:Shadow:/:/bin/sh\n"
+               "plain:plaintext:1202:1202:Plain:/:/bin/sh\n");
+    expect(reunix_check_login("plain", "plaintext") == 0, "plaintext password rejected");
+    expect(reunix_check_login("shadowed", "pw") == 0, "shadow missing entry");
+    expect(reunix_check_login("nobody", "pw") == 0, "missing account login");
+
+    write_text(shadow,
+               "# shadow comment\n"
+               "\n"
+               "malformedline\n"
+               "shadowed:!locked:0:0:99999:7:::\n");
+    expect(reunix_get_shadow_hash("shadowed", stored, sizeof(stored)) == 1, "get shadow hash");
+    expect(strcmp(stored, "!locked") == 0, "shadow hash value");
+    expect(reunix_check_login("shadowed", "pw") == 0, "locked shadow login");
+    expect(reunix_remove_shadow_entry("noentry") == 0, "remove absent entry");
+    expect(reunix_set_shadow_hash("shadowed", "replaced") == 0, "update shadow entry");
+    expect(reunix_get_shadow_hash("shadowed", stored, sizeof(stored)) == 1 &&
+           strcmp(stored, "replaced") == 0, "updated shadow value");
+
+    /* set_shadow_hash when the shadow file does not exist creates it. */
+    (void)unlink(shadow);
+    expect(reunix_set_shadow_hash("fresh", "hash") == 0, "create shadow file");
+    expect(reunix_get_shadow_hash("fresh", stored, sizeof(stored)) == 1 &&
+           strcmp(stored, "hash") == 0, "fresh shadow entry");
+
+    /* Write failure: shadow path points to a missing directory. */
+    {
+        char missing[320];
+        snprintf(missing, sizeof(missing), "%s/no-such-dir", root);
+        setenv("REUNIX_ETC", missing, 1);
+        expect(reunix_set_shadow_hash("x", "y") == -1, "set shadow write failure");
+        setenv("REUNIX_ETC", root, 1);
+    }
+
+    (void)unlink(shadow);
+    (void)unlink(passwd);
+    (void)rmdir(root);
+}
+
 int main(void)
 {
     test_hash();
+    test_hash_edges();
     test_accounts();
+    test_account_edges();
     if (failures != 0) {
         fprintf(stderr, "FAIL auth tests: %d failures\n", failures);
         return 1;

@@ -1,0 +1,58 @@
+# MATE-first attempt on UnixWare 1.0 (SVR4.2): recorded blockers (2026-12-25)
+
+Guest: UnixWare 1.0 Personal Edition (uname -a: UNIX_SV uxw 4.2 1 i386 386/AT), gcc 2.95.3,
+X11R5 libs/headers (X11R5 Xaw/Xmu/Xpm added by Stage 3).
+
+## 1. MATE source requirements (earliest public MATE tag = 1.2.0; there is no 1.0 tag in mate-desktop)
+
+mate-desktop 1.2.0 configure.ac:
+  GTK_REQUIRED=2.18.0
+  GLIB_REQUIRED=2.19.1
+  PKG_CHECK_MODULES(MATE_DESKTOP, gdk-pixbuf-2.0 >= $GDK_PIXBUF_REQUIRED gtk+-2.0 >= $GTK_REQUIRED
+    glib-2.0 >= $GLIB_REQUIRED gio-2.0 >= $GLIB_REQUIRED mateconf-2.0 >= $MATECONF_REQUIRED
+    $STARTUP_NOTIFICATION_PACKAGE $RANDR_PACKAGE)
+
+mate-panel 1.2.0 configure.ac:
+  GLIB_REQUIRED=2.25.12
+  GTK_REQUIRED=2.19.7
+  PKG_CHECK_MODULES(PANEL, gdk-pixbuf-2.0 pango gtk+-2.0 >= $GTK_REQUIRED glib-2.0 >= $GLIB_REQUIRED
+    gio-2.0 gio-unix-2.0 mate-desktop-2.0 mateconf-2.0 libmate-menu libcanberra-gtk dbus-glib-1)
+  PKG_CHECK_MODULES(FISH, gtk+-2.0 cairo)
+  PKG_CHECK_MODULES(XRANDR, xrandr >= 1.2.0, ...)
+
+## 2. GTK+ 2 dependency floor (gtk+-2.6.10 configure.in, the oldest GTK 2 in this evaluation)
+
+  glib-2.0 >= 2.6.0   atk >= 1.0.1   pango >= 1.8.0
+  X11R6 checks: XConvertCase, XInternAtoms; optional Xrandr/Xrender
+  pango requires Xft2/fontconfig for the X backend.
+
+Host ABI/library probe results in the guest (see requirements-unixware10.txt):
+  - /usr/include/pthread.h, /usr/include/thread.h: absent
+  - /usr/lib/libpthread*, /usr/lib/libthread*: absent
+  - iconv_open: undefined at link (no iconv in libc, no libiconv)
+  - X11 extensions present in /usr/X/include/X11/extensions: XShm.h, shape.h only
+    (Xft.h, Xrandr.h, Xrender.h absent)
+
+## 3. glib 2.6.6 configure attempt (real log, /work/cde/glib2-conf.log in the scratch guest)
+
+First run (no pkg-config in the guest):
+  checking for pkg-config... no
+  configure: error: *** pkg-config not found. See http://www.freedesktop.org/software/pkgconfig/
+
+Second run with a minimal pkg-config stub:
+  checking for pkg-config... /tmp/pkg-config
+  checking for iconv_open... no
+  checking for libiconv_open in -liconv... no
+  checking for iconv_open in -liconv... no
+  configure: error: *** No iconv() implementation found in C library or libiconv
+
+Note: glib 2.6.6's configure does offer --disable-threads, so threads alone are not the first
+hard stop; the missing iconv and the missing X11R6-era libraries (Xft/Xrender/Xrandr, cairo,
+pango, atk, gio, mateconf) for GTK+ 2.18 / GLib 2.19 are.
+
+## 4. Verdict
+
+MATE 1.2 cannot be built on the UnixWare 1.0 base with gcc 2.95.3 as-is: its required GTK+ 2.18 /
+GLib 2.19 stack cannot be satisfied by the X11R5 + SVR4.2 libc environment (no iconv, no
+Xft/Xrender/Xrandr, no pkg-config, no pthreads). Fallback: GTK 1.2 + Xfce 3.8.18 (built and run,
+see docs/C_DESKTOP_EVALUATION.md).

@@ -330,6 +330,30 @@ Acceptance evidence for every milestone = exact command, exit code, raw output, 
   [SYSV_REBUILD_PATH.md](SYSV_REBUILD_PATH.md).
 
 ---
+
+## Stage 6 — C-DE alternative track: GTK 1.2 + Xfce 3.8.18 (2026-12-25)
+
+**Outcome:** the pure-C desktop alternative to the C++ KDE 1.1.2 stack is proven on the same
+UnixWare 1.0 (SVR4.2) guest. MATE-first was attempted and **blocked** (earliest MATE 1.2 needs
+GTK+ ≥ 2.18 / GLib ≥ 2.19 plus GIO/mateconf/cairo/XRandR; glib 2.6.6 configure stops at missing
+`iconv`; X11R5 has no Xft/Xrender/Xrandr). The fallback **glib 1.2.10 + GTK+ 1.2.10 +
+libXpm 3.5.10 + Xfce 3.8.18** built and ran: Xfwm window manager, Xfce panel, Xftree, xterm, in QEMU.
+
+- Ceiling on this base: GTK+ 1.2-era Xfce 3.8.18 (last Xfce 3.x, 2002). MATE/LXDE/Xfce 4 need GTK 2.
+- New libc shims for Xfce (in `libcompat.so`): `setitimer`/`getitimer`, `getdtablesize`,
+  `glob`/`globfree`, `environ`; Xfce needs Xpm ≥ 3.4 API (`XpmReadFileToXpmImage`), so libXpm 3.5.10
+  is built into `/usr/X`.
+- Scripts: `tools/sysv/stage6-fetch.sh`, `stage6-guest-cde.sh`, `stage6-compat6.c`,
+  `stage6-cde-session.sh`, `run-cde-session.sh`.
+- Evidence: [unixware10-xfce38-gtk12-desktop.png](evidence/sysv-cde-eval/unixware10-xfce38-gtk12-desktop.png),
+  [requirements-unixware10.txt](evidence/sysv-cde-eval/requirements-unixware10.txt),
+  [mate-first-blockers.txt](evidence/sysv-cde-eval/mate-first-blockers.txt),
+  [xfce-build-versions.txt](evidence/sysv-cde-eval/xfce-build-versions.txt).
+- Full evaluation: [C_DESKTOP_EVALUATION.md](C_DESKTOP_EVALUATION.md).
+
+No USL/AT&T source or binaries were committed; the desktop is third-party pure-C upstream code
+built inside the scratch guest.
+
 ---
 
 ## Stage 5 — KDE 2.x / 3.x ceiling on UnixWare 1.0 (2026-12-25)
