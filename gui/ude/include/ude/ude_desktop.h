@@ -33,7 +33,6 @@
 
 typedef struct ude_user_account {
     char username[32];
-    char password[32];
     bool is_admin;
 } ude_user_account;
 
@@ -110,7 +109,9 @@ typedef struct ude_desktop {
     int user_count;
     char active_username[32];
     char login_error[64];
-    bool credentials_changed;
+    int auto_lock_minutes;
+    uint64_t last_activity_ms;
+    bool logout_requested;
 
     ude_settings settings;
     ude_notification_center notifications;
@@ -134,9 +135,7 @@ typedef struct ude_desktop {
     bool lock_active;
     char lock_password[32];
     char lock_error[48];
-    int lock_active_field;
     bool lock_submit_requested;
-    bool lock_cancel_requested;
     char search_query[64];
     ude_search_state search_results;
     ude_krunner_state krunner;

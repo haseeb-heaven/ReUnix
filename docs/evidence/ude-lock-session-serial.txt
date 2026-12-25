@@ -1,0 +1,23 @@
+Thompson-Ritchie Kernel -- ReUnix
+mem = 31832 KiB (detected=32252 KiB, usable=31832 KiB, reserved=420 KiB)
+REUNIX_RTC_OK utc=1798225100
+REUNIX_ROOTFS_OK
+REUNIX_INIT_OK
+ReUnix login: root
+Password: 
+ReUnix 0.0.4 (AT&T / Bell Labs True Unix Lineage â IA-32)
+Strictly AT&T / Bell Labs Unix (Research Unix V1-V10, System III, System V) â not Linux.
+Primary Desktop: UDE (Unix Desktop Environment, native C11).
+# ude
+REUNIX_FB_OK 1280x720x32 phys=0xFD000000
+REUNIX_UDE_READY 1280x720x32
+REUNIX_SESSION_LOGIN user=root
+REUNIX_SESSION_LOCKED user=root
+REUNIX_SESSION_UNLOCK_DENIED user=root
+REUNIX_SESSION_UNLOCKED user=root
+REUNIX_SESSION_LOGOUT user=root
+# echo REUNIX_LOGOUT_RETURNED_TO_SESSION_SHELL
+REUNIX_LOGOUT_RETURNED_TO_SESSION_SHELL
+# echo REUNIX_LOCK_E2E_DONE
+REUNIX_LOCK_E2E_DONE
+# 

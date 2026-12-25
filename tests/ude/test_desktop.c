@@ -89,11 +89,13 @@ void ude_test_desktop(void)
     light_checksum = ude_fb_checksum(&framebuffer);
     UDE_CHECK(dark_checksum != light_checksum);
 
-    /* Verify root (default root/root) + user account setup and sign-in. */
+    /* First-run setup writes real passwd/shadow accounts through the platform. */
+    ude_test_reset_accounts();
     ude_desktop_begin_login(&desktop, true);
     UDE_CHECK(desktop.login_active);
     UDE_CHECK(desktop.login_setup_mode);
-    UDE_CHECK(strcmp(desktop.setup_root_password, "root") == 0);
+    UDE_CHECK(desktop.setup_root_password[0] == '\0');
+    send_text_keys(&desktop, "root");
     event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_TAB, '\t', 0);
     UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
     send_text_keys(&desktop, "haseeb");
@@ -103,14 +105,30 @@ void ude_test_desktop(void)
     event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\r', 0);
     UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
     UDE_CHECK(!desktop.login_active);
-    UDE_CHECK(desktop.credentials_changed);
     UDE_CHECK_EQUAL_INT(2, desktop.user_count);
     UDE_CHECK(strcmp(desktop.active_username, "haseeb") == 0);
+    UDE_CHECK(ude_platform_authenticate("root", "root"));
+    UDE_CHECK(ude_platform_authenticate("haseeb", "unix"));
+    UDE_CHECK(!ude_platform_authenticate("haseeb", "wrong"));
 
-    /* Sign out and verify root/root login works. */
+    /* Log Out terminates the desktop session instead of silently re-showing it. */
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_SIGN_OUT));
+    UDE_CHECK(desktop.exit_requested);
+    UDE_CHECK(desktop.logout_requested);
+    UDE_CHECK(!desktop.login_active);
+    UDE_CHECK_EQUAL_INT(0, ude_wm_visible_window_count(&desktop.window_manager));
+
+    /* A fresh login verifies through passwd/shadow. */
+    desktop.exit_requested = false;
+    ude_desktop_begin_login(&desktop, false);
+    send_text_keys(&desktop, "haseeb");
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_TAB, '\t', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    send_text_keys(&desktop, "wrong");
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\r', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
     UDE_CHECK(desktop.login_active);
-    UDE_CHECK(!desktop.login_setup_mode);
+    ude_desktop_begin_login(&desktop, false);
     send_text_keys(&desktop, "root");
     event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_TAB, '\t', 0);
     UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
@@ -121,6 +139,7 @@ void ude_test_desktop(void)
     UDE_CHECK(strcmp(desktop.active_username, "root") == 0);
 
     /* Exit action sets exit_requested flag. */
+    desktop.exit_requested = false;
     UDE_CHECK(!desktop.exit_requested);
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_EXIT));
     UDE_CHECK(desktop.exit_requested);

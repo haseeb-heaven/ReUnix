@@ -359,7 +359,17 @@ static void test_desktop_kde_integration(void)
         UDE_CHECK(!desktop.start_menu_open);
         UDE_CHECK(desktop.lock_active);
     }
+    ude_test_reset_accounts();
+    UDE_CHECK(ude_test_add_account("root", "root", 1));
     event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ESCAPE, ' ', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    UDE_CHECK(desktop.lock_active);
+    kde_type_text(&desktop, "wrong");
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\r', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    UDE_CHECK(desktop.lock_active);
+    kde_type_text(&desktop, "root");
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\r', 0);
     UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
     UDE_CHECK(!desktop.lock_active);
 

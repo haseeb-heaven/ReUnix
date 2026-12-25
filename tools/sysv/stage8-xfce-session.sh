@@ -12,6 +12,26 @@ LD_LIBRARY_PATH=/usr/X/lib:/usr/local/lib:/usr/lib
 DISPLAY=:0
 export PATH HOME LD_LIBRARY_PATH DISPLAY
 
+# Session lock and logout helpers using the original UnixWare hooks
+# (/usr/X/bin/xlock with /etc/shadow auth, /usr/X/bin/xdm for the login prompt).
+cat > /usr/local/bin/reunix-lock <<'EOF'
+#!/bin/sh
+# ORIGINAL X11R5 xlock shipped with AT&T System V Release 4.2 (UnixWare 1.0).
+DISPLAY=:0 exec /usr/X/bin/xlock "$@"
+EOF
+cat > /usr/local/bin/reunix-logout <<'EOF'
+#!/bin/sh
+# End the Xfce 3.8 session and hand display :0 to the AT&T System V xdm login prompt.
+for p in `ps -ef | awk '$8 == "xfwm" || $8 == "xfce" || $8 == "xftree" || $8 == "xterm" {print $2}'`; do
+    kill $p 2>/dev/null
+done
+sleep 1
+if ! ps -ef | grep xdm | grep -v grep >/dev/null 2>&1; then
+    /usr/X/bin/xdm > /work/xdm-logout.log 2>&1 &
+fi
+EOF
+chmod 755 /usr/local/bin/reunix-lock /usr/local/bin/reunix-logout
+
 # Stop stock login/X or a previous Xfce session so our X server owns the display.
 for pat in xdm dtsession olwm xfwm xfce; do
     for p in `ps -ef | grep "$pat" | grep -v grep | awk '{print $2}'`; do kill "$p" 2>/dev/null; done

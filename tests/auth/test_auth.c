@@ -269,12 +269,62 @@ static void test_account_edges(void)
     (void)rmdir(root);
 }
 
+
+static void test_account_management(void)
+{
+    char root[256];
+    char passwd[300];
+    char shadow[300];
+    struct reunix_account accounts[8];
+    struct reunix_account account;
+
+    snprintf(root, sizeof(root), "/tmp/reunix-auth-manage-%ld", (long)getpid());
+    (void)rmdir(root);
+    expect(mkdir(root, 0700) == 0, "mkdir manage root");
+    snprintf(passwd, sizeof(passwd), "%s/passwd", root);
+    snprintf(shadow, sizeof(shadow), "%s/shadow", root);
+    setenv("REUNIX_ETC", root, 1);
+
+    expect(reunix_add_account("bob", 1000, 1000, "/home/bob", "/bin/sh") == 0,
+           "add bob account");
+    expect(reunix_find_account("bob", &account) == 1, "find added bob");
+    expect(account.uid == 1000 && account.gid == 1000, "bob ids");
+    expect(strcmp(account.home, "/home/bob") == 0, "bob home");
+    expect(strcmp(account.shell, "/bin/sh") == 0, "bob shell");
+    expect(reunix_check_login("bob", "anything") == 0, "new account is locked");
+    expect(reunix_add_account("bob", 1001, 1001, "/home/bob2", "/bin/sh") == 0,
+           "add existing account is a no-op");
+    expect(reunix_find_account("bob", &account) == 1 && account.uid == 1000,
+           "existing account unchanged");
+    expect(reunix_add_account(NULL, 1, 1, "/", "/bin/sh") == -1, "add NULL account");
+    expect(reunix_add_account("", 1, 1, "/", "/bin/sh") == -1, "add empty account");
+
+    expect(reunix_set_password("bob", "") == -1, "empty password rejected");
+    expect(reunix_set_password("bob", "bobpw") == 0, "set bob password");
+    expect(reunix_check_login("bob", "bobpw") == 1, "bob login after set");
+    expect(reunix_check_login("bob", "wrong") == 0, "bob wrong password");
+    expect(reunix_set_password("bob", "bobpw2") == 0, "reset bob password");
+    expect(reunix_check_login("bob", "bobpw") == 0, "old bob password rejected");
+    expect(reunix_check_login("bob", "bobpw2") == 1, "new bob password accepted");
+
+    expect(reunix_list_accounts(accounts, 8) == 1, "list one account");
+    expect(strcmp(accounts[0].name, "bob") == 0 && accounts[0].uid == 1000,
+           "listed account fields");
+    expect(reunix_list_accounts(accounts, 0) == 0, "list zero accounts");
+    expect(reunix_list_accounts(NULL, 8) == 0, "list NULL output");
+
+    (void)unlink(shadow);
+    (void)unlink(passwd);
+    (void)rmdir(root);
+}
+
 int main(void)
 {
     test_hash();
     test_hash_edges();
     test_accounts();
     test_account_edges();
+    test_account_management();
     if (failures != 0) {
         fprintf(stderr, "FAIL auth tests: %d failures\n", failures);
         return 1;
