@@ -5342,7 +5342,11 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
 
 void ude_desktop_tick(ude_desktop *desktop)
 {
-    uint64_t now = ude_platform_ticks_milliseconds();
+    ude_desktop_tick_at(desktop, ude_platform_ticks_milliseconds());
+}
+
+void ude_desktop_tick_at(ude_desktop *desktop, uint64_t now)
+{
     if (!desktop->lock_active && !desktop->login_active &&
         desktop->auto_lock_minutes > 0) {
         uint64_t timeout_ms = (uint64_t)desktop->auto_lock_minutes * 60000ULL;
@@ -5352,7 +5356,6 @@ void ude_desktop_tick(ude_desktop *desktop)
             fprintf(stderr, "REUNIX_SESSION_AUTOLOCK user=%s minutes=%d\n",
                     desktop->active_username, desktop->auto_lock_minutes);
             ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_LOCK_SESSION);
-            now = ude_platform_ticks_milliseconds();
         }
     }
     if (umonitor_tick_window(now)) {

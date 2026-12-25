@@ -168,6 +168,7 @@ void ude_desktop_set_wallpaper(ude_desktop *desktop, int index);
 const char *ude_desktop_wallpaper_name(int index);
 bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event);
 void ude_desktop_tick(ude_desktop *desktop);
+void ude_desktop_tick_at(ude_desktop *desktop, uint64_t now_ms);
 void ude_desktop_render(ude_desktop *desktop);
 bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action);
 

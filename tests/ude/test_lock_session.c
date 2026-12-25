@@ -238,24 +238,24 @@ static void test_auto_lock_timeout(void)
 {
     ude_framebuffer framebuffer;
     ude_desktop desktop;
-    uint64_t now;
+    const uint64_t base = 10000000ULL;
 
     ude_test_reset_accounts();
     UDE_CHECK(ude_test_add_account("root", "secret", 1));
     UDE_CHECK(ude_fb_create(&framebuffer, 1024, 768, UDE_PIXEL_FORMAT_RGB888));
     ude_desktop_init(&desktop, &framebuffer, ".");
+    desktop.last_activity_ms = base;
 
     /* Auto-lock disabled: long idle does not lock. */
     desktop.auto_lock_minutes = 0;
-    desktop.last_activity_ms = ude_platform_ticks_milliseconds() - 24U * 3600U * 1000U;
-    ude_desktop_tick(&desktop);
+    ude_desktop_tick_at(&desktop, base + 24ULL * 3600ULL * 1000ULL);
     UDE_CHECK(!desktop.lock_active);
 
-    /* Auto-lock enabled: idle beyond the configured timeout locks the session. */
+    /* Auto-lock enabled: idle below the timeout stays unlocked, at it locks. */
     desktop.auto_lock_minutes = 5;
-    now = ude_platform_ticks_milliseconds();
-    desktop.last_activity_ms = now > 6U * 60U * 1000U ? now - 6U * 60U * 1000U : 0;
-    ude_desktop_tick(&desktop);
+    ude_desktop_tick_at(&desktop, base + 5ULL * 60ULL * 1000ULL - 1ULL);
+    UDE_CHECK(!desktop.lock_active);
+    ude_desktop_tick_at(&desktop, base + 5ULL * 60ULL * 1000ULL);
     UDE_CHECK(desktop.lock_active);
     UDE_CHECK(desktop.session.locked);
     UDE_CHECK(strcmp(desktop.session.locked_user, "root") == 0);
@@ -265,11 +265,10 @@ static void test_auto_lock_timeout(void)
     press_key(&desktop, UDE_KEY_ENTER, '\r');
     UDE_CHECK(!desktop.lock_active);
     desktop.auto_lock_minutes = 1;
-    desktop.last_activity_ms = ude_platform_ticks_milliseconds();
-    ude_desktop_tick(&desktop);
+    desktop.last_activity_ms = base;
+    ude_desktop_tick_at(&desktop, base + 60ULL * 1000ULL - 1ULL);
     UDE_CHECK(!desktop.lock_active);
-    desktop.last_activity_ms = now > 65U * 1000U ? desktop.last_activity_ms - 65U * 1000U : 0;
-    ude_desktop_tick(&desktop);
+    ude_desktop_tick_at(&desktop, base + 60ULL * 1000ULL);
     UDE_CHECK(desktop.lock_active);
 
     ude_apps_reset();
