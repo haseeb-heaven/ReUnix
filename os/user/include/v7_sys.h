@@ -99,8 +99,10 @@ int v7_munmap(uint32_t addr, uint32_t len);
 int v7_mprotect(uint32_t addr, uint32_t len, int32_t prot);
 
 #define V7_AF_UNIX           1
+#define V7_AF_INET           2
 #define V7_SOCK_STREAM       1
 #define V7_SOCK_DGRAM        2
+#define V7_SOCK_RAW          3
 #define V7_SOCKOP_SOCKET      1
 #define V7_SOCKOP_BIND        2
 #define V7_SOCKOP_LISTEN      3
@@ -113,6 +115,48 @@ int v7_mprotect(uint32_t addr, uint32_t len, int32_t prot);
 #define V7_SOCKOP_SENDTO      10
 #define V7_SOCKOP_RECVFROM    11
 #define V7_SOCKOP_GETPEERCRED 12
+#define V7_SOCKOP_NETCONF     13
+#define V7_SOCKOP_NETSTATS    14
+#define V7_SOCKOP_NETARP      15
+#define V7_SOCKOP_NETROUTE    16
+
+struct v7_netconf {
+    uint8_t ip[4];
+    uint8_t mask[4];
+    uint8_t gw[4];
+    uint8_t mac[8];
+    int32_t up;
+};
+
+struct v7_netstats {
+    uint32_t rx_frames;
+    uint32_t tx_frames;
+    uint32_t rx_drop;
+    uint32_t arp_req_tx;
+    uint32_t arp_rep_tx;
+    uint32_t ip_rx;
+    uint32_t ip_tx;
+    uint32_t ip_drop;
+    uint32_t icmp_tx;
+    uint32_t udp_tx;
+    uint32_t udp_rx;
+    uint32_t tcp_tx;
+    uint32_t tcp_rx;
+    uint32_t tcp_retrans;
+};
+
+struct v7_arpentry {
+    uint8_t ip[4];
+    uint8_t mac[8];
+    int32_t valid;
+};
+
+struct v7_routeentry {
+    uint8_t dst[4];
+    uint8_t mask[4];
+    uint8_t gw[4];
+    int32_t valid;
+};
 
 #define V7_SHUT_RD   0
 #define V7_SHUT_WR   1

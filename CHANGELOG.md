@@ -1,6 +1,125 @@
 # Changelog
 
-## 0.0.2-alpha — 2026-12-08
+All notable changes to ReUnix are documented in this file. The format follows
+[Keep a Changelog](https://keepachangelog.com/), and release tags use the
+`v<VERSION>` scheme (for example `v0.0.4-alpha`).
+
+## [0.0.4-alpha] — 2026-12-25
+
+First integrated ReUnix V7/x86 release that boots to an authenticated login on
+a reproducible IA-32 disk image, runs the native C11 UDE desktop, and carries
+the System V KDE 1.1.2 evaluation evidence.
+
+### Added
+
+- **Bootable V7/x86 image and ISO packaging**
+  - Reproducible `tools/build-kernel.sh`, `tools/build-reunix-image.sh` and
+    `tools/build-reunix-iso.sh` pipeline producing
+    `build-x86/reunix-0.0.4-x86.img` and `build-x86/reunix-0.0.4-x86.iso`.
+  - Seedless-boot hands-free loader patch, `/etc/motd`, `/etc/rc`, `/.profile`,
+    device nodes, and an installed `/usr` partition.
+  - Scripted headless boot test (`tools/test-boot.sh`, `tests/boot/`) asserting
+    kernel, RTC, root filesystem, init and shell markers over COM1.
+- **Authentication and sessions**
+  - C11 `getty`, `login`, `passwd` (setuid) and `logout` commands installed in
+    the image.
+  - Salted SHA-256 `/etc/shadow` password storage, `/etc/passwd` and
+    `/etc/group` accounts (`root`, `reunix`, `guest`), and per-user home
+    directories with restricted permissions.
+  - Default image boots to the `ReUnix login:` prompt; root/reunix/guest
+    accounts are provisioned with documented default passwords.
+- **Security enforcement**
+  - Protected root and system path/inode checks in `unlink`, `chmod`, `chown`
+    and `link`; sticky-directory unlink semantics; device and `mknod`
+    restrictions; root-only `mount`/`umount`; `kill` and `setprio` guards.
+- **Memory management and kernel core**
+  - IA-32 user virtual address space expanded to 64 MiB; page-table-backed
+    `mmap`/`munmap`/`mprotect` with `MAP_SHARED` refcounting and `futex`.
+  - Hardened memory discovery and coremap allocator with host invariant tests.
+  - Byte-exact user copies, panic halt cleanup and init checks.
+- **Process model, filesystem and drivers**
+  - Native IA-32 ELF32 `ET_EXEC` loader, `PT_INTERP`, shared-library
+    `dlopen`/`dlsym` loader and pthread-style threads.
+  - Process fixes: caught-handler reset on `exec`, wider file-refcount
+    handling and scripted QEMU process-model suite.
+  - Filesystem fixes: directory-removal bookkeeping, bounded empty-directory
+    link counts, `v7fs_tool check`, free-list edge cases and QEMU filesystem
+    suite.
+  - Drivers: framebuffer `/dev/fb0`, PS/2 mouse and keyboard devices,
+    pseudo-terminal pairs (`/dev/ptym0..3`, `/dev/ptys0..3`) and headless QEMU
+    driver tests; PTY reads return `EIO` when the peer is not open.
+- **Networking**
+  - `AF_UNIX` stream/dgram sockets, `socketpair`, `SO_PEERCRED`, `poll()`,
+    `AF_INET` loopback stream/dgram sockets, and an offline local
+    `dbus-daemon` built on the socket/poll layer (no TCP/IP NIC stack yet).
+- **Userland**
+  - 26 C11 V10-style commands (`cut`, `paste`, `head`, `tail`, `fold`,
+    `expand`, `unexpand`, `fmt`, `xargs`, `dirname`, `printenv`, `strings`,
+    `seq`, `printf`, `id`, `groups`, `vmstat`, `renice`, `ps`, `mk`,
+    `useradd`, `userdel`, `hoc`, `cpio`, `compress`, `tput`), `libcurses` and
+    `libtermlib`, plus shell/V7-command/libc audit tests.
+- **UDE desktop (native C11)**
+  - Restored IA-32 UDE desktop: framebuffer, compositor, window manager,
+    Breeze-dark theme, bottom panel, Kickoff launcher, KRunner overlay, desktop
+    icons, Terminal, Files, Editor and service applications.
+  - First-run Account Setup and Sign In overlays; verified QEMU screenshots for
+    boot/login, shell and the logged-in desktop.
+- **System V + real KDE 1.1.2 track (separate evaluation branch work)**
+  - AT&T SVR4.0 v2.1 and UnixWare 1.0 (SVR4.2-derived) boot hosts in QEMU.
+  - Bootstrapped g++ 2.95.3, built Qt 1.44 and KDE 1.1.2 (`kwm`, `kpanel`,
+    `krootwm`, `kstart`, `kwmcom`) inside UnixWare 1.0; desktop screenshot
+    recorded.
+- **Tooling and release engineering**
+  - `tools/release.sh` builds and verifies the release, writes `dist/SHA256SUMS`
+    and creates or updates the GitHub release.
+  - `docs/RELEASE_PROCESS.md` defines the release gate, artifact list and
+    checksum verification.
+  - `docs/screenshots/` now records verified QEMU screenshots with SHA-256
+    checksums, source commands and dates.
+
+### Fixed
+
+- Linux/GCC `-Werror` portability issues across UDE and host tools.
+- PTY `EIO` return on unopened peer; PTY winsize and poll behavior.
+- Directory removal and free-list edge cases in the V7 filesystem.
+- Process signal handlers surviving `exec`; file refcount truncation.
+- Serial TX reliability and byte-exact `copyin`/`copyout`.
+- Provenance scan boundary for tracked V10 userland sources.
+
+### Verified in this release
+
+- `cmake -S . -B build && cmake --build build --parallel`: exit 0.
+- `ctest --test-dir build --output-on-failure`: 38/38 tests passed.
+- `./tools/verify-provenance.sh`: 1265 historical files verified.
+- `./tools/verify-materials.sh`: materials OK.
+- `./tools/build-reunix-image.sh`: `reunix-0.0.4-x86.img` built.
+- `./tools/build-reunix-iso.sh`: `reunix-0.0.4-x86.iso` built.
+- `./tools/test-boot.sh`: PASS, all serial markers found.
+- ISO content check: the disk image embedded in the ISO boots the same
+  headless boot test.
+
+### Known limitations
+
+- The network stack is loopback-only (`AF_UNIX` plus `AF_INET` loopback); there
+  is no NIC driver or TCP/IP stack.
+- `reunix-0.0.4-x86.iso` packages the bootable disk image; the V7 kernel roots
+  from the IDE disk (`hd0`), so boot the `.img` directly in QEMU (see
+  `docs/RELEASE_PROCESS.md`).
+- The System V / UnixWare 1.0 + KDE 1.1.2 track is an evaluation in a scratch
+  guest; no System V product image is shipped in this release. KDE 1.1.2 core
+  desktop (`kwm`/`kpanel`/`krootwm`) works; `kfm`, `kedit` and `kcalc` are not
+  complete.
+- The native UDE is a KDE-style C11 desktop, not real KDE; hybrid KDE-front-end
+  apps are not part of this release.
+
+## [0.0.3-mwm-alpha] — 2026-12-09
+
+- Archive release of the Microwindows-based UDE (`reunix-0.0.3-mwm-alpha.iso`):
+  KDE-style panel, launcher, desktop widgets and in-process desktop apps on
+  the IA-32 V7/x86 foundation.
+- Superseded on `develop` by the restored native C11 UDE desktop.
+
+## [0.0.2-alpha] — 2026-12-08
 
 - Imported the pristine original Research Unix V7 source tree into the
   repository root: `kernel/`, `userland/`, `utils/`, and `shell/` with
@@ -10,7 +129,7 @@
 - Added the C `vendor-v7-sources` integrity test.
 - Added the UDE end-to-end desktop session test and screenshot evidence.
 
-## 0.0.1-alpha — 2026-12-08
+## [0.0.1-alpha] — 2026-12-08
 
 - Created the pure-C11 ReUnix repository foundation on the Unix V7 lineage.
 - Added initial build and smoke test.
@@ -22,10 +141,48 @@
 - Added version metadata with a drift guard test.
 - Recorded the upstream V7/x86 boot probe result; no UDE image exists yet.
 
-## Unreleased
+## Release process
 
-- Created the pure-C11 ReUnix repository foundation on the Unix V7 lineage.
-- Added initial build and smoke test.
-- Added historical attribution and preservation policy.
-- Added project governance and contribution documentation.
+ReUnix releases are cut from `develop`. The complete procedure, including the
+definition of "fully working", is in [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md);
+the short version:
 
+1. **Version bump and changelog**
+   - Update `VERSION` (for example `0.0.5-alpha`).
+   - Update `CHANGELOG.md` with the release date and changes.
+   - Update `docs/RELEASE_PROCESS.md` or this changelog when the artifact list
+     changes.
+   - Commit on a `feature/*` branch and merge through a pull request into
+     `develop`.
+2. **Verify the release (verify-all) on `develop`**
+   ```sh
+   export REUNIX_MATERIALS=/absolute/path/to/reunix-materials
+   cmake -S . -B build
+   cmake --build build --parallel
+   ctest --test-dir build --output-on-failure
+   ./tools/verify-provenance.sh
+   ./tools/verify-materials.sh
+   ./tools/build-kernel.sh
+   ./tools/build-reunix-image.sh
+   ./tools/build-reunix-iso.sh
+   ./tools/test-boot.sh
+   ```
+   A release is "fully working" only when every command above succeeds, CTest
+   reports 100% passing, `test-boot.sh` prints `PASS` (never `SKIP`), and the
+   disk image extracted from the ISO passes the same boot test.
+3. **Build artifacts, checksums and the GitHub release**
+   ```sh
+   export GH_TOKEN=$(gh auth token --user haseeb-heaven)
+   ./tools/release.sh
+   ```
+   `tools/release.sh` runs the verify-all gate, stages
+   `dist/reunix-<version>-x86.img`, `dist/reunix-<version>-x86.iso`,
+   `dist/CHANGELOG.md`, the boot log and `dist/SHA256SUMS`, tags `v<VERSION>`,
+   and creates or updates the GitHub release. It creates a **draft** release
+   whenever any verify-all step fails or is skipped; it publishes a release
+   only when the whole gate is green. Large artifacts stay in `dist/` (ignored
+   by git) and are attached to the GitHub release only.
+4. **Tag and checksum verification**
+   - Release tag: `v<VERSION>` on the verified commit.
+   - Verify a download with `sha256sum -c SHA256SUMS` (Linux) or
+     `shasum -a 256 -c SHA256SUMS` (macOS).

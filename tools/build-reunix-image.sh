@@ -91,6 +91,12 @@ done
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/passwd" /bin/passwd 04755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/logout" /bin/logout 0755
 
+for tool in ifconfig ping netstat arp route nettest; do
+    if [ -x "${OUT_DIR}/${tool}" ]; then
+        "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/${tool}" "/bin/${tool}" 0755
+    fi
+done
+
 # Write ReUnix /etc/motd, /.profile (auto-launch UDE on single-user boot), and /etc/rc.
 MOTD_TMP="${OUT_DIR}/motd.tmp"
 PROFILE_TMP="${OUT_DIR}/profile.tmp"

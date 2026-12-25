@@ -10,11 +10,13 @@
 #include "../h/user.h"
 #include "../h/proc.h"
 #include "../h/file.h"
+#include "../h/net.h"
 
 #define K_AF_UNIX       1
 #define K_AF_INET       2
 #define K_SOCK_STREAM   1
 #define K_SOCK_DGRAM    2
+#define K_SOCK_RAW      3
 
 #define K_SOCKOP_SOCKET      1
 #define K_SOCKOP_BIND        2
@@ -28,6 +30,10 @@
 #define K_SOCKOP_SENDTO      10
 #define K_SOCKOP_RECVFROM    11
 #define K_SOCKOP_GETPEERCRED 12
+#define K_SOCKOP_NETCONF     13
+#define K_SOCKOP_NETSTATS    14
+#define K_SOCKOP_NETARP      15
+#define K_SOCKOP_NETROUTE    16
 
 #define K_SHUT_RD   0
 #define K_SHUT_WR   1
@@ -86,6 +92,10 @@ struct k_sock {
 	int pending[K_SOCK_BACKLOG];
 	int pending_count;
 	char path[K_SOCK_PATHMAX];
+	int family;
+	int proto;
+	int is_net;
+	int net_id;
 };
 
 static struct k_sock socks[K_MAX_SOCKS];
@@ -175,6 +185,10 @@ static int sock_alloc_slot(int type)
 			socks[i].dgram_count = 0;
 			socks[i].pending_count = 0;
 			socks[i].path[0] = '\0';
+			socks[i].family = 0;
+			socks[i].proto = 0;
+			socks[i].is_net = 0;
+			socks[i].net_id = -1;
 			return i;
 		}
 	}
@@ -192,6 +206,23 @@ static int sock_from_fd(int fd)
 		return -1;
 	}
 	return (int)fp->f_un.f_offset;
+}
+
+static int ensure_net_sock(int sidx)
+{
+	struct k_sock *s = &socks[sidx];
+	int nid;
+
+	if (s->is_net)
+		return s->net_id;
+	nid = net_inet_create(s->type, s->proto);
+	if (nid < 0) {
+		u.u_error = ENFILE;
+		return -1;
+	}
+	s->is_net = 1;
+	s->net_id = nid;
+	return nid;
 }
 
 static int alloc_sock_fd(int sidx)
@@ -212,7 +243,8 @@ static void op_socket(const struct k_sock_req *req)
 	int fd;
 
 	if ((req->a0 != K_AF_UNIX && req->a0 != K_AF_INET) ||
-	    (req->a1 != K_SOCK_STREAM && req->a1 != K_SOCK_DGRAM)) {
+	    (req->a1 != K_SOCK_STREAM && req->a1 != K_SOCK_DGRAM &&
+	     !(req->a1 == K_SOCK_RAW && req->a0 == K_AF_INET))) {
 		u.u_error = EINVAL;
 		return;
 	}
@@ -221,6 +253,8 @@ static void op_socket(const struct k_sock_req *req)
 		u.u_error = ENFILE;
 		return;
 	}
+	socks[sidx].family = req->a0;
+	socks[sidx].proto = req->a2;
 	fd = alloc_sock_fd(sidx);
 	if (fd < 0) {
 		socks[sidx].state = ST_FREE;
@@ -236,6 +270,20 @@ static void op_bind(const struct k_sock_req *req)
 
 	if (sidx < 0)
 		return;
+	if (socks[sidx].family == K_AF_INET &&
+	    net_inet_is_netpath(req->path)) {
+		int nid = ensure_net_sock(sidx);
+
+		if (nid < 0)
+			return;
+		if (net_inet_bind(nid, req->path) < 0) {
+			u.u_error = EINVAL;
+			return;
+		}
+		socks[sidx].state = ST_BOUND;
+		u.u_r.r_val1 = 0;
+		return;
+	}
 	if (socks[sidx].state != ST_UNBOUND || req->path[0] == '\0') {
 		u.u_error = EINVAL;
 		return;
@@ -262,6 +310,15 @@ static void op_listen(const struct k_sock_req *req)
 
 	if (sidx < 0)
 		return;
+	if (socks[sidx].is_net) {
+		if (net_inet_listen(socks[sidx].net_id) < 0) {
+			u.u_error = EINVAL;
+			return;
+		}
+		socks[sidx].state = ST_LISTENING;
+		u.u_r.r_val1 = 0;
+		return;
+	}
 	if (socks[sidx].type != K_SOCK_STREAM || socks[sidx].state != ST_BOUND) {
 		u.u_error = EINVAL;
 		return;
@@ -279,6 +336,32 @@ static void op_accept(const struct k_sock_req *req)
 
 	if (sidx < 0)
 		return;
+	if (socks[sidx].is_net) {
+		int nid = net_inet_accept(socks[sidx].net_id);
+		int slot;
+		int nfd;
+
+		if (nid < 0)
+			return;
+		slot = sock_alloc_slot(K_SOCK_STREAM);
+		if (slot < 0) {
+			net_inet_close(nid);
+			u.u_error = ENFILE;
+			return;
+		}
+		socks[slot].family = K_AF_INET;
+		socks[slot].is_net = 1;
+		socks[slot].net_id = nid;
+		socks[slot].state = ST_CONNECTED;
+		nfd = alloc_sock_fd(slot);
+		if (nfd < 0) {
+			net_inet_close(nid);
+			socks[slot].state = ST_FREE;
+			return;
+		}
+		u.u_r.r_val1 = nfd;
+		return;
+	}
 	if (socks[sidx].type != K_SOCK_STREAM || socks[sidx].state != ST_LISTENING) {
 		u.u_error = EINVAL;
 		return;
@@ -312,6 +395,21 @@ static void op_connect(const struct k_sock_req *req)
 
 	if (cli_idx < 0)
 		return;
+	if (socks[cli_idx].family == K_AF_INET &&
+	    net_inet_is_netpath(req->path)) {
+		int nid = ensure_net_sock(cli_idx);
+
+		if (nid < 0)
+			return;
+		if (net_inet_connect(nid, req->path) < 0) {
+			if (u.u_error == 0)
+				u.u_error = EINVAL;
+			return;
+		}
+		socks[cli_idx].state = ST_CONNECTED;
+		u.u_r.r_val1 = 0;
+		return;
+	}
 	if (socks[cli_idx].type != K_SOCK_STREAM ||
 	    (socks[cli_idx].state != ST_UNBOUND &&
 	     socks[cli_idx].state != ST_BOUND) ||
@@ -428,6 +526,16 @@ static void op_shutdown(const struct k_sock_req *req)
 		return;
 	}
 	s = &socks[sidx];
+	if (s->is_net) {
+		if (net_inet_shutdown(s->net_id, how) < 0) {
+			u.u_error = EINVAL;
+			return;
+		}
+		s->shut_rd = (how != K_SHUT_WR);
+		s->shut_wr = (how != K_SHUT_RD);
+		u.u_r.r_val1 = 0;
+		return;
+	}
 	if (how == K_SHUT_RD || how == K_SHUT_RDWR) {
 		s->shut_rd = 1;
 		wakeup((caddr_t)&s->rx_len);
@@ -452,6 +560,19 @@ static void op_send(const struct k_sock_req *req)
 		u.u_error = EINVAL;
 		return;
 	}
+	{
+		int sidx = (int)fp->f_un.f_offset;
+
+		if (sidx >= 0 && sidx < K_MAX_SOCKS && socks[sidx].is_net) {
+			int r = net_inet_send(socks[sidx].net_id,
+			    (caddr_t)req->buf, req->a1);
+
+			if (r < 0)
+				return;
+			u.u_r.r_val1 = r;
+			return;
+		}
+	}
 	u.u_base = (caddr_t)req->buf;
 	u.u_count = (unsigned int)req->a1;
 	u.u_segflg = 0;
@@ -469,6 +590,19 @@ static void op_recv(const struct k_sock_req *req)
 	if ((fp->f_flag & FSOCK) == 0 || req->buf == NULL || req->a1 < 0) {
 		u.u_error = EINVAL;
 		return;
+	}
+	{
+		int sidx = (int)fp->f_un.f_offset;
+
+		if (sidx >= 0 && sidx < K_MAX_SOCKS && socks[sidx].is_net) {
+			int r = net_inet_recv(socks[sidx].net_id,
+			    (caddr_t)req->buf, req->a1);
+
+			if (r < 0)
+				return;
+			u.u_r.r_val1 = r;
+			return;
+		}
 	}
 	u.u_base = (caddr_t)req->buf;
 	u.u_count = (unsigned int)req->a1;
@@ -488,6 +622,26 @@ static void op_sendto(const struct k_sock_req *req)
 
 	if (sidx < 0)
 		return;
+	if (socks[sidx].family == K_AF_INET &&
+	    (net_inet_is_netpath(req->path) || socks[sidx].is_net)) {
+		int nid = ensure_net_sock(sidx);
+		int r;
+
+		if (nid < 0)
+			return;
+		if (req->buf == NULL || len < 0) {
+			u.u_error = EINVAL;
+			return;
+		}
+		r = net_inet_sendto(nid, (caddr_t)req->buf, len, req->path);
+		if (r < 0) {
+			if (u.u_error == 0)
+				u.u_error = EINVAL;
+			return;
+		}
+		u.u_r.r_val1 = r;
+		return;
+	}
 	if (socks[sidx].type != K_SOCK_DGRAM || req->buf == NULL ||
 	    len < 0 || len > K_DGRAM_MAXSZ || req->path[0] == '\0') {
 		u.u_error = EINVAL;
@@ -536,6 +690,30 @@ static void op_recvfrom(const struct k_sock_req *req, struct k_sock_req *u_req)
 	if (sidx < 0)
 		return;
 	s = &socks[sidx];
+	if (s->is_net || (s->family == K_AF_INET &&
+	    (s->type == K_SOCK_RAW || s->type == K_SOCK_DGRAM) &&
+	    s->path[0] == '\0')) {
+		int nid;
+		int r;
+
+		if (!s->is_net) {
+			nid = ensure_net_sock(sidx);
+			if (nid < 0)
+				return;
+		} else {
+			nid = s->net_id;
+		}
+		if (req->buf == NULL || req->a1 <= 0) {
+			u.u_error = EINVAL;
+			return;
+		}
+		r = net_inet_recvfrom(nid, (caddr_t)req->buf, req->a1,
+		    (char *)u_req->path, K_SOCK_PATHMAX);
+		if (r < 0)
+			return;
+		u.u_r.r_val1 = r;
+		return;
+	}
 	if (s->type != K_SOCK_DGRAM || req->buf == NULL || req->a1 <= 0) {
 		u.u_error = EINVAL;
 		return;
@@ -633,6 +811,99 @@ void sys_socketcall(void)
 	case K_SOCKOP_GETPEERCRED:
 		op_getpeercred(&req);
 		break;
+	case K_SOCKOP_NETCONF: {
+		struct k_netconf c;
+
+		if (req.buf == NULL || req.a1 < (int)sizeof(c)) {
+			u.u_error = EINVAL;
+			break;
+		}
+		if (req.a0 == 0) {
+			if (copyin((caddr_t)req.buf, (caddr_t)&c,
+			    sizeof(c))) {
+				u.u_error = EFAULT;
+				break;
+			}
+		}
+		net_kernel_conf(&c, req.a0 != 0);
+		if (copyout((caddr_t)&c, (caddr_t)req.buf, sizeof(c))) {
+			u.u_error = EFAULT;
+			break;
+		}
+		u.u_r.r_val1 = 0;
+		break;
+	}
+	case K_SOCKOP_NETSTATS: {
+		struct k_netstats st;
+
+		if (req.buf == NULL || req.a1 < (int)sizeof(st)) {
+			u.u_error = EINVAL;
+			break;
+		}
+		net_kernel_stats(&st);
+		if (copyout((caddr_t)&st, (caddr_t)req.buf, sizeof(st))) {
+			u.u_error = EFAULT;
+			break;
+		}
+		u.u_r.r_val1 = 0;
+		break;
+	}
+	case K_SOCKOP_NETARP: {
+		struct k_arpentry arr[NET_ARP_TABLE];
+		int max = req.a1;
+		int n;
+
+		if (max <= 0 || max > NET_ARP_TABLE) {
+			u.u_error = EINVAL;
+			break;
+		}
+		if (req.buf == NULL) {
+			u.u_error = EINVAL;
+			break;
+		}
+		n = net_kernel_arp_dump(arr, max);
+		if (n > 0 && copyout((caddr_t)arr, (caddr_t)req.buf,
+		    n * (int)sizeof(arr[0]))) {
+			u.u_error = EFAULT;
+			break;
+		}
+		u.u_r.r_val1 = n;
+		break;
+	}
+	case K_SOCKOP_NETROUTE: {
+		struct k_routeentry ent;
+
+		if (req.buf == NULL || req.a1 < (int)sizeof(ent)) {
+			u.u_error = EINVAL;
+			break;
+		}
+		if (req.a0 == 1) {
+			if (copyin((caddr_t)req.buf, (caddr_t)&ent,
+			    sizeof(ent))) {
+				u.u_error = EFAULT;
+				break;
+			}
+			net_kernel_route_add(&ent);
+			u.u_r.r_val1 = 0;
+			break;
+		}
+		{
+			struct k_routeentry arr[NET_ROUTES];
+			int max = req.a1 / (int)sizeof(ent);
+			int n;
+
+			if (max > NET_ROUTES)
+				max = NET_ROUTES;
+			n = net_kernel_route_dump(arr, max);
+			if (n > 0 && copyout((caddr_t)arr, (caddr_t)req.buf,
+			    n * (int)sizeof(arr[0]))) {
+				u.u_error = EFAULT;
+				break;
+			}
+			u.u_r.r_val1 = n;
+		}
+		break;
+	}
 	default:
 		u.u_error = EINVAL;
 		break;
@@ -649,6 +920,16 @@ void sock_read(struct file *fp)
 		return;
 	}
 	s = &socks[sidx];
+	if (s->is_net) {
+		int r = net_inet_recv(s->net_id, u.u_base, (int)u.u_count);
+
+		if (r < 0)
+			return;
+		u.u_count -= (unsigned int)r;
+		u.u_base += r;
+		u.u_r.r_val1 = r;
+		return;
+	}
 	while (s->rx_len == 0) {
 		if (s->shut_rd || s->state != ST_CONNECTED)
 			return;
@@ -676,6 +957,16 @@ void sock_write(struct file *fp)
 		return;
 	}
 	s = &socks[sidx];
+	if (s->is_net) {
+		int r = net_inet_send(s->net_id, u.u_base, (int)u.u_count);
+
+		if (r < 0)
+			return;
+		u.u_count -= (unsigned int)r;
+		u.u_base += r;
+		u.u_r.r_val1 = r;
+		return;
+	}
 	if (s->shut_wr || s->state != ST_CONNECTED || s->peer < 0) {
 		u.u_error = EPIPE;
 		psignal(u.u_procp, SIGPIPE);
@@ -717,6 +1008,11 @@ void sock_close(int sidx)
 	if (sidx < 0 || sidx >= K_MAX_SOCKS)
 		return;
 	s = &socks[sidx];
+	if (s->is_net) {
+		net_inet_close(s->net_id);
+		s->is_net = 0;
+		s->net_id = -1;
+	}
 	if (s->peer >= 0 && s->peer < K_MAX_SOCKS) {
 		int p = s->peer;
 		socks[p].state = ST_PEER_CLOSED;
@@ -754,6 +1050,8 @@ int sock_poll_ready(struct file *fp, short events)
 	s = &socks[sidx];
 	if (s->state == ST_FREE)
 		return 0x0020;
+	if (s->is_net)
+		return net_inet_poll_ready(s->net_id, events);
 
 	if (events & 0x0001) { /* POLLIN */
 		if (s->type == K_SOCK_DGRAM) {

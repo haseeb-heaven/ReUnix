@@ -169,6 +169,30 @@ run_qemu_tier() {
         fi
     done
 
+    for script in "${ROOT_DIR}"/tests/networking/run-qemu-*.sh; do
+        [ -f "${script}" ] || continue
+        name="$(basename "${script}" .sh)"
+        name="${name#run-qemu-}"
+        name="${name%-test}"
+        if [ "${have_qemu}" -eq 0 ]; then
+            record BLOCKED "networking-${name}" "qemu-system-i386 not installed"
+        elif [ ! -f "${image}" ]; then
+            record BLOCKED "networking-${name}" "image not built: build-x86/reunix-${version_num}-x86.img"
+        else
+            log="${LOG_DIR}/qemu-net-${name}.log"
+            sh "${script}" >"${log}" 2>&1
+            rc=$?
+            if [ "${rc}" -eq 0 ]; then
+                record PASS "networking-${name}" "QEMU"
+            elif [ "${rc}" -eq 2 ]; then
+                record BLOCKED "networking-${name}" "$(tail -1 "${log}" | tr '\n' ' ')"
+            else
+                record FAIL "networking-${name}" "QEMU; $(tail -1 "${log}" | tr '\n' ' ')"
+            fi
+        fi
+    done
+
+
     for script in "${ROOT_DIR}"/tests/filesystem/run-qemu-*.sh; do
         [ -f "${script}" ] || continue
         name="$(basename "${script}" .sh)"

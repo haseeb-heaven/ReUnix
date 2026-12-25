@@ -311,8 +311,25 @@ Acceptance evidence for every milestone = exact command, exit code, raw output, 
 - Stage 2 media (outside repo): `~/.capy/work/sysv/svr4v21/` (base_01..10.img), `~/.capy/work/sysv/vm/svr4.qcow2` (installed SVR4.0 v2.1 disk), `~/.capy/work/sysv/unixware10/unixware10x86-lemu/` (UnixWare 1.0 LEMU kit and qcow2).
 - Stage 2 QEMU helpers (committed): `tools/sysv/run-svr4v21.sh`, `tools/sysv/run-unixware10.sh`, `tools/sysv/monitor.sh`, `tools/sysv/README.md` (media URLs + SHA-256 manifest).
 - Stage 2 evidence: `docs/evidence/sysv-kde-eval/*.png` and `docs/evidence/sysv-kde-eval/unixware10-toolchain.txt`. The Stage 1 helper `~/.capy/work/sysv/qemu_boot_test.py` remains only as scratch.
-- No SVR4 source or USL media was committed; evidence under `docs/evidence/sysv-kde-eval/` contains only screenshots and text transcripts of QEMU captures.
+- No SVR4 source or USL media was committed in Stages 1–3; evidence under `docs/evidence/sysv-kde-eval/` contains only screenshots and text transcripts of QEMU captures. Stage 4 adds only the `vendor/sysv/usl-svr42` submodule pointer (`fe51183e`) and text documentation; no USL source file is copied into ReUnix history.
 
+---
+
+## Stage 4 — SVR4.2 source integration (2026-12-25)
+
+- The fork `haseeb-heaven/usl-svr42` is integrated as the git submodule
+  `vendor/sysv/usl-svr42` pinned at `fe51183e3855ff974c1d0ecd38b8e9e00896ca36`; the USL/AT&T
+  licensing caveat is recorded in [SYSV_SOURCE_MANIFEST.md](SYSV_SOURCE_MANIFEST.md).
+- The directory map and the module-level buildability probe are in
+  [SYSV_SOURCE_MAP.md](SYSV_SOURCE_MAP.md) and
+  [sysv-source-build-probe.txt](evidence/sysv-kde-eval/sysv-source-build-probe.txt):
+  libc modules and kernel modules compile in the UnixWare 1.0 guest with gcc 2.95.3
+  (kernel requires `-D__STDC__=0`) or USL `cc -Xt`; the tree's own `unix.mk` stops at
+  `i386make: Not found` because the SVR4.2 `i386`-prefixed cross-toolchain is not in the image.
+- The path to a source-rebuilt SVR4.2 kernel and the first milestone R1 are defined in
+  [SYSV_REBUILD_PATH.md](SYSV_REBUILD_PATH.md).
+
+---
 ---
 
 ## Stage 5 — KDE 2.x / 3.x ceiling on UnixWare 1.0 (2026-12-25)

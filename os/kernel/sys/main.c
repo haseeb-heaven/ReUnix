@@ -14,6 +14,7 @@
 #include "../h/seg.h"
 #include "../h/conf.h"
 #include "../h/buf.h"
+#include "../h/net.h"
 
 extern int kend;
 
@@ -69,6 +70,7 @@ int main(void)
 	u.u_rdir = NULL;
 	reunix_protect_init();
 	printf("REUNIX_ROOTFS_OK\n");
+	net_kernel_init();
 
 	/*
 	 * make init process

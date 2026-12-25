@@ -30,4 +30,16 @@ extern int errno;
 #define EPIPE 32
 #define ENOSYS 78
 
+#ifndef ETIMEDOUT
+#define ETIMEDOUT 110
+#endif
+#ifndef ECONNREFUSED
+#define ECONNREFUSED 111
+#endif
+#ifndef ENOTCONN
+#define ENOTCONN 107
+#endif
+#ifndef EDESTADDRREQ
+#define EDESTADDRREQ 89
+#endif
 #endif
