@@ -1,0 +1,17 @@
+CHECK PASS guest-root-login - telnet user/user then su - root
+CHECK PASS guest-is-unixware-svr4.2 - __E2E_BEGIN__ UNIX_SV uxw 4.2 1 i386 386/AT __E2E_RC__0 #
+CHECK PASS xfwm-3.8-version - __E2E_BEGIN__ Xfwm Version 3.8.18 compiled on Dec 25 2026 at 14:18:19 Build options ============= Xft support........: d
+CHECK PASS gtk12-glib12-stack - glib/gtk 1.2.10 pure-C stack
+CHECK PASS pre-session-screendump
+CHECK PASS xfce-session-script-completed
+CHECK PASS xsetroot-client-ok
+CHECK PASS x-server-on-display-0
+CHECK PASS xfce-xfwm-running
+CHECK PASS xfce-panel-running
+CHECK PASS xfce-xftree-running
+CHECK PASS xfce-xterm-running
+CHECK PASS x-client-ran-shell-inside-guest - xterm launched /bin/sh and wrote uname -a to /work/e2e-xterm.txt
+CHECK PASS session-screendump
+CHECK PASS screen-not-blank - size=1280x1024 nonblack=0.976 colors=33
+CHECK PASS screen-left-login-screen - changed=0.238 of pixels vs pre-session
+E2E_XFCE_RESULT=PASS total=16 failed=0

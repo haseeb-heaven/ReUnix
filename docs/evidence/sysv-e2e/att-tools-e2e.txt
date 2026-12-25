@@ -1,0 +1,42 @@
+CHECK PASS guest-root-login - telnet user/user then su - root
+CHECK PASS guest-is-unixware-svr4.2 - __E2E_BEGIN__ UNIX_SV uxw 4.2 1 i386 386/AT __E2E_RC__0 #
+> > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > # ED_RC=0
+ED_MARKER_ADDED
+one
+EX_RC=0
+alpha bar
+SED_RC=0
+hello unix
+AWK_RC=0
+7
+SH_RC=0
+sh_ok
+TAR_RC=0
+tar.d/f.txt
+CPIO_RC=0
+16 blocks
+cpio.txt
+COMPRESS_RC=0
+UNCOMPRESS_RC=0
+compress me now
+-r-xr-xr-x   5 root     root       95000 Jan  1  1980 /bin/sh
+-r-xr-xr-x   2 bin      bin        58484 Nov  2  1992 /usr/bin/awk
+-r-xr-xr-x   3 bin      bin        13656 Nov  2  1992 /usr/bin/compress
+-r-xr-xr-x   1 bin      bin       110180 Nov  2  1992 /usr/bin/cpio
+-r-xr-xr-x   2 bin      bin        34464 Nov  2  1992 /usr/bin/ed
+-r-xr-xr-x   1 bin      bin        54712 Nov  2  1992 /usr/bin/sed
+-r-xr-xr-x   5 bin      bin       161260 Nov  2  1992 /usr/bin/vi
+-r-xr-xr-x   1 bin      bin        96436 Nov  2  1992 /usr/sbin/tar
+__E2E_RC__0
+# 
+CHECK PASS ed-edits-file - /usr/bin/ed appended a line and kept the original
+CHECK PASS ex-vi-edits-file - /usr/bin/ex (vi binary) substituted on disk
+CHECK PASS sed-filters - /usr/bin/sed
+CHECK PASS awk-computes - /usr/bin/awk
+CHECK PASS sh-runs-script - /bin/sh
+CHECK PASS tar-archives-lists - /usr/sbin/tar
+CHECK PASS cpio-archives-lists - /usr/bin/cpio
+CHECK PASS compress-roundtrip - /usr/bin/compress + /usr/bin/uncompress
+CHECK PASS vi-opens-in-terminal - /usr/bin/vi mapped on the telnet pty
+CHECK PASS vi-edits-file-on-disk - /usr/bin/vi wrote the substitution to disk
+ATT_TOOLS_RESULT=PASS total=12 failed=0

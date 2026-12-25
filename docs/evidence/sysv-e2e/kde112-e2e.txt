@@ -1,0 +1,36 @@
+CHECK PASS guest-root-login - telnet user/user then su - root
+CHECK PASS guest-is-unixware-svr4.2 - __E2E_BEGIN__ UNIX_SV uxw 4.2 1 i386 386/AT __E2E_RC__0 #
+CHECK PASS pre-session-screendump
+> > > > > > > > > > > > > > > > > > > > > > > # UX:mkdir: ERROR: Cannot create directory "/work/reunix/src": File exists
+UX:mkdir: ERROR: Cannot create directory "/work/reunix/bin": File exists
+tftp> tftp> Received 17109 bytes in 0.1 seconds
+tftp> Received 12258 bytes in 0.0 seconds
+tftp> Received 9682 bytes in 0.1 seconds
+tftp> Received 6883 bytes in 0.0 seconds
+tftp> Received 9374 bytes in 0.0 seconds
+tftp> ED_BUILD=0
+FM_BUILD=0
+-rwxr-xr-x   1 root     sys        32556 Dec 25 21:16 /work/reunix/bin/reunix-ed
+-rwxr-xr-x   1 root     sys        31101 Dec 25 21:16 /work/reunix/bin/reunix-fm
+__E2E_RC__0
+# 
+CHECK PASS hybrid-c11-sources-build-in-guest - gcc 2.95.3 built reunix-ed and reunix-fm against X11R5 Xlib
+STEP start KDE 1.1.2 session (kill stock xdm/X, start X :0 + kwm/kpanel/kfm/krootwm)
+STEP KDE session script returned ok=True
+CHECK PASS kde-session-script-completed
+CHECK PASS x-server-on-display-0
+CHECK PASS kde-kwm-running
+CHECK PASS kde-kpanel-running
+CHECK PASS kde-kfm-running
+CHECK PASS kde-krootwm-running
+CHECK PASS desktop-screendump
+CHECK PASS screen-not-blank - size=1280x1024 nonblack=0.078 colors=35
+CHECK PASS screen-left-login-screen - changed=0.439 of pixels vs pre-session
+CHECK PASS reunix-ed-launched
+CHECK PASS hybrid-ed-uses-real-ed-and-file-changed-on-disk - real /usr/bin/ed rewrote the file; original line retained
+CHECK PASS hybrid-ed-window-mapped - changed=0.346 vs desktop
+CHECK PASS reunix-fm-launched-with-ls-listing
+CHECK PASS session-screendump
+CHECK PASS hybrid-files-window-mapped - changed=0.375 vs editor shot
+CHECK PASS final-screen-not-blank - size=1280x1024 nonblack=0.749 colors=27
+E2E_KDE_RESULT=PASS total=20 failed=0
