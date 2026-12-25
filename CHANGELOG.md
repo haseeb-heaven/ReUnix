@@ -4,6 +4,89 @@ All notable changes to ReUnix are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and release tags use the
 `v<VERSION>` scheme (for example `v0.0.4-alpha`).
 
+## [0.1.0-sysv-uw] — 2026-12-25
+
+System V track prerelease: the pristine **UnixWare 1.0 Personal Edition**
+(UNIX System V Release 4.2) disk image from the LEMU kit, published as
+`reunix-sysv-unixware10-base.img` (bootable qcow2) and
+`reunix-sysv-unixware10-base.iso` (ISO-9660 archive carrier with launcher,
+README and image checksum). Tag `v0.1.0-sysv-uw`, marked prerelease.
+
+### Added
+
+- `tools/sysv/release-sysv.sh` — deterministic System V artifact build: stages
+  the qcow2 `.img`, builds a byte-reproducible ISO carrier (fixed
+  timestamps/ownership), verifies the extracted image matches, runs the
+  headless boot test, writes `RELEASE_NOTES.md` and `SHA256SUMS`, and creates
+  or updates the GitHub prerelease.
+- `tools/sysv/release-boot-test.sh` — headless LEMU QEMU validation: boots a
+  temporary copy, logs in over guest telnet, asserts `UNIX_SV uxw 4.2`, asserts
+  the expected session processes (KDE/Xfce) or the stock graphical login
+  (base), and captures a screendump that must not be blank.
+- Base image boots to the stock Univel graphical login; `boot-test.log` and
+  `boot-screen.png` are attached to the release.
+- Documented in [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md) and
+  `tools/sysv/README.md`.
+
+### Notes
+
+- The `.iso` is an archive-style carrier, not a bootable El Torito disc; the
+  image boots under the LEMU QEMU fork (standard QEMU lacks the UnixWare 1.0
+  IDE quirk and the WD8003 NIC).
+- USL/AT&T UnixWare 1.0 binaries are included for historical preservation and
+  hobby testing.
+
+## [0.1.0-kde112] — 2026-12-25
+
+System V track prerelease: **AT&T UnixWare 1.0 (SVR4.2) + Qt 1.44 + KDE 1.1.2**
+with the ReUnix hybrid C11 apps, published as `reunix-sysv-kde112.img`
+(bootable qcow2, starts the desktop automatically at boot) and
+`reunix-sysv-kde112.iso` (ISO-9660 archive carrier). Tag `v0.1.0-kde112`,
+marked prerelease.
+
+### Added
+
+- KDE 1.1.2 session image: `kwm`, `kpanel`, `kfm`, `krootwm`, `kvt` (AT&T
+  Bourne shell), `kedit`, `kcalc`, `kfind` and desktop entries labelled
+  ORIGINAL / MODERN / HYBRID; hybrid C11 `reunix-ed` and `reunix-fm` wrappers.
+- Headless boot validation passes on the released image: telnet login,
+  `UNIX_SV uxw 4.2`, `kwm` + `kpanel` running, non-blank 1280x1024 screendump.
+- Built and published with the new `tools/sysv/release-sysv.sh` pipeline;
+  `boot-test.log`, `boot-screen.png` and `SHA256SUMS` attached to the release.
+
+### Notes
+
+- Known limits: WD8003E NIC behind QEMU user-mode NAT only (no default route or
+  DNS); 128 MiB RAM / 486 MiB disk; KDE 2.x/3.x and Plasma cannot build on this
+  base (see `docs/KDE_CEILING.md`).
+- USL/AT&T UnixWare 1.0 binaries and third-party KDE/Qt are included for
+  historical preservation and hobby testing.
+
+## [0.1.0-xfce38] — 2026-12-25
+
+System V track prerelease: **AT&T UnixWare 1.0 (SVR4.2) + glib 1.2.10 +
+GTK+ 1.2.10 + Xfce 3.8.18** (pure-C desktop), published as
+`reunix-sysv-xfce38.img` (bootable qcow2, starts the desktop automatically at
+boot) and `reunix-sysv-xfce38.iso` (ISO-9660 archive carrier). Tag
+`v0.1.0-xfce38`, marked prerelease.
+
+### Added
+
+- Xfce 3.8.18 session image: `xfwm`, `xfce` panel, `xftree` and `xterm` on the
+  solid desktop, started at boot via `/etc/rc2.d/S99reunix-desktop`.
+- Headless boot validation passes on the released image: telnet login,
+  `UNIX_SV uxw 4.2`, `xfwm` + `xfce` running, non-blank 1280x1024 screendump.
+- Built and published with the new `tools/sysv/release-sysv.sh` pipeline;
+  `boot-test.log`, `boot-screen.png` and `SHA256SUMS` attached to the release.
+
+### Notes
+
+- Known limits: WD8003E NIC behind QEMU user-mode NAT only; GTK+ 1.2-era
+  desktop ceiling on X11R5 + gcc 2.95.3 (MATE/LXDE/Xfce 4 need GTK 2, see
+  `docs/C_DESKTOP_EVALUATION.md`); 128 MiB RAM / 486 MiB disk.
+- USL/AT&T UnixWare 1.0 binaries and third-party glib/GTK+/Xfce are included
+  for historical preservation and hobby testing.
+
 ## [0.0.4-alpha] — 2026-12-25
 
 First integrated ReUnix V7/x86 release that boots to an authenticated login on
