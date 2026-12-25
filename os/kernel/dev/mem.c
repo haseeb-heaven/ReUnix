@@ -25,6 +25,9 @@ int mmread(dev_t dev)
 
 	if (minor(dev) == 2)
 		return 0;
+	/* ReUnix: /dev/mem and /dev/kmem are root-only regardless of node mode. */
+	if (!suser())
+		return 0;
 	k = minor(dev) == 1;
 	do
 		if (mmvaloff(k))
@@ -41,6 +44,9 @@ int mmwrite(dev_t dev)
 		u.u_count = 0;
 		return 0;
 	}
+	/* ReUnix: /dev/mem and /dev/kmem are root-only regardless of node mode. */
+	if (!suser())
+		return 0;
 	k = minor(dev) == 1;
 	while (u.u_error == 0 && (c = cpass()) >= 0)
 		if (mmvaloff(k))

@@ -255,6 +255,48 @@ For every changed historical file, record:
 - Change: Added `GtkDialog`/`GtkImage`/`GtkButton`/`GtkBuilder`/`GtkBuildable`/`GtkBindingSet` aliases with `GtkDialogClass`/`GtkBoxClass` and registered `GtkDialogBase`/`GtkBoxBase` types; `GtkResponseType`, `GtkDirectionType`, `GtkIconSize`; dialog content/run/action helpers, `gtk_button_new_with_mnemonic`, `gtk_button_set_image`, `gtk_image_new_from_icon_name`, widget allocated-size/focus/show/window/realize/allocation setters, style-context class/focus render, binding-set helpers; GDK `GdkEventButton`/`GdkEventKey`/`GdkEventMotion`/`GdkEventGrabBroken` aliases, `GdkWindowAttr` + `gdk_window_new`, event masks, `GDK_WA_X/Y`, `GDK_TYPE_MONITOR`, cursor/keysym constants (`gdkkeysyms.h`), device/seat/monitor accessors; `atk/atk.h`; and gio sub-headers (`gsettings`, `gfile`, `gdbus`, ...).
 - Tests: `PASS kernel-gtk3` and `PASS kernel-glib-cairo` in QEMU; host CTest 16/16.
 
+## Path validation: trailing slash and chroot confinement (`os/kernel/sys/nami.c`) — issue #54
+
+- Upstream: V7 `namei()` treated `a/file/` like `a/file` and allowed `..` to climb out of a `chroot()` root through the underlying directory's parent.
+- Change: `namei()` now records whether the path ended with a slash and returns `ENOTDIR` unless the resolved inode is a directory (also refusing creation through a trailing slash and unlink of a non-directory with a trailing slash). When the component `..` is matched in the process root (`u_rdir` when set, otherwise `rootdir`), resolution stays at that root instead of following the parent entry.
+- Tests: `tests/security/run-qemu-security-acceptance.sh` in QEMU i386 — `open("/etc/passwd/")` and `creat("/tmp/sec_newslash/")` return `ENOTDIR`; a chrooted UID 1050 process gets `ENOENT` for `/../etc/passwd`, `../etc/passwd`, `/../../etc/passwd`, `../../etc/passwd`, while `/marker` inside the jail is readable.
+
+## `mknod` requires super-user (`os/kernel/sys/sys2.c`) — issue #54
+
+- Upstream: V7 `mknod()` wrapped only `namei()` in `if(suser())`, so a non-root caller skipped lookup and still called `maknode()` using the stale `u.u_pdir`.
+- Change: `mknod()` returns `EPERM` via `suser()` before any lookup or inode creation.
+- Tests: QEMU guest acceptance — UID 1050 `mknod("/tmp/sec_evil_node", 020666, 0)` returns `EPERM` and creates no file.
+
+## Raw block devices are root-only (`os/kernel/sys/fio.c`) — issue #54
+
+- Upstream: V7 `openi()` opened block devices solely on the device node's mode bits, and the reference image's `/dev/hd*` nodes are world-readable/writable.
+- Change: `openi()` requires `suser()` for `IFBLK`/`IFMPB`, so raw-disk access cannot bypass filesystem permissions.
+- Tests: QEMU guest acceptance — UID 1050 `open("/dev/hd0a")` and `open("/dev/hd0e")` return `EPERM`.
+
+## `/dev/mem` and `/dev/kmem` are root-only (`os/kernel/dev/mem.c`) — issue #54
+
+- Upstream: V7 `mmread()`/`mmwrite()` checked only the device node permissions for physical/kernel memory; the reference image has `0664` nodes.
+- Change: with the node mode changed to `0666` as a test fixture, both routines still require `suser()` for minor 0/1 and leave minor 2 (`/dev/null`) usable by all.
+- Tests: QEMU guest acceptance — UID 1050 opens `/dev/mem` and `/dev/kmem` (after root chmod 0666) and gets `EPERM` on read/write.
+
+## V7 `chroot` syscall wrapper (`os/user/v7_syscalls.S`, `os/user/include/v7_sys.h`)
+
+- Upstream: the ReUnix V7 runtime exposed `v7_mount`/`v7_umount` but no `v7_chroot` wrapper.
+- Change: added `v7_chroot` (syscall 61) for the security acceptance tests. No other ABI changes.
+- Tests: linked and exercised by `tests/security/sec_acceptance.c` in QEMU.
+## Memory Management Hardening and Measurement (`os/kernel/sys/{machdep,malloc,utab,sys_mmap}.c`, `include/reunix/mem_discovery.h`, `user/commands/vmstat.c`, `system-monitor/backends/memory_backend.c`)
+
+- Upstream: V7/x86 had a fixed `malloc`/`mfree` extent map with no bounds checking, no E820 discovery, no `mmap`, and no memory telemetry; the ReUnix V7 baseline reported memory in truncated MiB.
+- Change:
+  - `include/reunix/mem_discovery.h`: reserve spans are clipped in 64-bit arithmetic, adjacent usable spans are merged, and `usable_pages` only counts pages that are actually stored as regions (so usable accounting always equals the sum of the regions handed to `coremap`).
+  - `os/kernel/sys/machdep.c`: boot banner now prints exact KiB (`detected=`, `usable=`, `reserved=`) instead of floor-truncated MiB; the kernel panics when E820 yields no usable pages.
+  - `os/kernel/sys/malloc.c`: `malloc`/`mfree` bound their walks to `CMAPSIZ`/`SMAPSIZ` and reject zero/overflowing free ranges; insertion fails safely if a map is full instead of overwriting past the map.
+  - `os/kernel/sys/utab.c`: `physaddr()` checks that the page-directory and page-table present bits are set; added `extra_pt_ensure()` so `mmap()` pre-allocates the extra page tables it needs and returns `ENOMEM` instead of installing an unmapped mapping.
+  - `os/kernel/sys/sys_mmap.c`: calls `extra_pt_ensure()` before allocating mapping pages.
+  - `user/commands/vmstat.c`: reports `detected`, `reserved`, `usable`, `free` and `allocated` from `REUNIX_FB_IOCTL_GET_MEM_INFO` instead of treating detected RAM as total.
+  - `system-monitor/backends/memory_backend.c`: total/used/free now come from the kernel's usable/free/used_pages fields (matching `vmstat` and UDE); detected-minus-usable is reported as kernel/reserved.
+- Tests: host CTest `reunix-allocator-invariants` and `reunix-mem-discovery-invariants`; QEMU `tests/memory/run-qemu-memory-matrix.sh` (16, 32, 128, 512, 1024, 4096 MiB); `tools/test-boot.sh` and `tests/kernel/run-qemu-mmap-test.sh` still pass.
+
 ## Directory removal bookkeeping with protected dot entries (`os/kernel/sys/sys4.c`, `os/kernel/sys/sys2.c`)
 
 - Upstream: `unlink()` in V7 `sys4.c` and `link()` in V7 `sys2.c`; pristine `kernel/` untouched.

@@ -51,6 +51,119 @@ static void ude_compositor_draw_dot(ude_framebuffer *framebuffer, ude_rect area,
     ude_fb_fill_rect(framebuffer, ude_rect_make(center_x - 2, center_y - 2, 5, 5), color);
 }
 
+static int ude_compositor_isqrt(int value)
+{
+    int result = 0;
+
+    while (result * result <= value)
+        result++;
+    return result > 0 ? result - 1 : 0;
+}
+
+static void ude_compositor_draw_circle(ude_framebuffer *framebuffer, int center_x, int center_y,
+                                       int radius, ude_color color)
+{
+    for (int dy = -radius; dy <= radius; dy++) {
+        int span = ude_compositor_isqrt(radius * radius - dy * dy);
+
+        ude_fb_fill_rect(framebuffer, ude_rect_make(center_x - span, center_y + dy, span * 2 + 1, 1),
+                         color);
+    }
+}
+
+/* Breeze-style round title bar buttons: 0 = close (X), 1 = minimise (-), 2 = maximise (square). */
+static void ude_compositor_draw_breeze_button(ude_framebuffer *framebuffer, ude_rect area,
+                                              ude_color background, ude_color glyph, int kind)
+{
+    int size = area.width < area.height ? area.width : area.height;
+    int radius = size / 2;
+    int half;
+    int center_x = area.x + area.width / 2;
+    int center_y = area.y + area.height / 2;
+
+    if (radius < 3)
+        radius = 3;
+    ude_compositor_draw_circle(framebuffer, center_x, center_y, radius, background);
+    half = radius / 2;
+    if (kind == 0) {
+        for (int offset = -half; offset <= half; offset++) {
+            ude_fb_put_pixel(framebuffer, center_x + offset, center_y + offset, glyph);
+            ude_fb_put_pixel(framebuffer, center_x + offset, center_y - offset, glyph);
+        }
+    } else if (kind == 1) {
+        ude_fb_fill_rect(framebuffer, ude_rect_make(center_x - half, center_y, half * 2 + 1, 1),
+                         glyph);
+    } else {
+        ude_rect box = ude_rect_make(center_x - half, center_y - half, half * 2 + 1,
+                                     half * 2 + 1);
+        ude_fb_draw_outline(framebuffer, box, 1, glyph);
+    }
+}
+
+#define UDE_COMPOSITOR_MAX_RADIUS 8
+
+typedef struct ude_compositor_corner_backup {
+    int radius;
+    int origin_x[4];
+    int origin_y[4];
+    ude_color pixels[4][UDE_COMPOSITOR_MAX_RADIUS][UDE_COMPOSITOR_MAX_RADIUS];
+} ude_compositor_corner_backup;
+
+static void ude_compositor_capture_corners(ude_framebuffer *framebuffer, ude_rect frame,
+                                           int radius, ude_compositor_corner_backup *backup)
+{
+    memset(backup, 0, sizeof(*backup));
+    if (radius <= 0)
+        return;
+    if (radius > UDE_COMPOSITOR_MAX_RADIUS)
+        radius = UDE_COMPOSITOR_MAX_RADIUS;
+    backup->radius = radius;
+    backup->origin_x[0] = frame.x;
+    backup->origin_y[0] = frame.y;
+    backup->origin_x[1] = frame.x + frame.width - radius;
+    backup->origin_y[1] = frame.y;
+    backup->origin_x[2] = frame.x;
+    backup->origin_y[2] = frame.y + frame.height - radius;
+    backup->origin_x[3] = frame.x + frame.width - radius;
+    backup->origin_y[3] = frame.y + frame.height - radius;
+    for (int corner = 0; corner < 4; corner++) {
+        for (int row = 0; row < radius; row++) {
+            for (int col = 0; col < radius; col++) {
+                ude_color color = {0, 0, 0};
+
+                (void)ude_fb_get_pixel(framebuffer, backup->origin_x[corner] + col,
+                                       backup->origin_y[corner] + row, &color);
+                backup->pixels[corner][row][col] = color;
+            }
+        }
+    }
+}
+
+static void ude_compositor_restore_rounded_corners(ude_framebuffer *framebuffer,
+                                                   const ude_compositor_corner_backup *backup)
+{
+    int radius = backup->radius;
+    int limit = 4 * radius * radius;
+
+    if (radius <= 0)
+        return;
+    for (int corner = 0; corner < 4; corner++) {
+        for (int row = 0; row < radius; row++) {
+            for (int col = 0; col < radius; col++) {
+                int xd = (corner == 1 || corner == 3) ? radius - 1 - col : col;
+                int yd = (corner >= 2) ? radius - 1 - row : row;
+                int dx = 2 * xd + 1 - 2 * radius;
+                int dy = 2 * yd + 1 - 2 * radius;
+
+                if (dx * dx + dy * dy > limit)
+                    ude_fb_put_pixel(framebuffer, backup->origin_x[corner] + col,
+                                     backup->origin_y[corner] + row,
+                                     backup->pixels[corner][row][col]);
+            }
+        }
+    }
+}
+
 static void ude_compositor_draw_resize_corner(ude_framebuffer *framebuffer, ude_window *window,
                                               ude_color color)
 {
@@ -165,6 +278,7 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
     ude_rect close_area;
     ude_rect minimize_area;
     ude_rect maximize_area;
+    ude_compositor_corner_backup corner_backup;
     int title_scale = 1;
 
     if (compositor == NULL || compositor->framebuffer == NULL || window == NULL ||
@@ -186,6 +300,8 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
                       : compositor->theme->title_background_inactive;
     title_text_color = compositor->theme->title_text;
 
+    ude_compositor_capture_corners(framebuffer, window->frame, compositor->theme->corner_radius,
+                                   &corner_backup);
     ude_compositor_draw_window_shadow(framebuffer, window);
 
     ude_fb_fill_rect(framebuffer,
@@ -249,12 +365,31 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
     maximize_area = ude_wm_maximize_button_area(window);
     minimize_area = ude_wm_minimize_button_area(window);
 
-    ude_compositor_draw_dot(framebuffer, minimize_area,
-                            is_active ? (ude_color){245, 158, 11} : (ude_color){120, 128, 138});
-    ude_compositor_draw_dot(framebuffer, maximize_area,
-                            is_active ? (ude_color){34, 197, 94} : (ude_color){120, 128, 138});
-    ude_compositor_draw_dot(framebuffer, close_area,
-                            is_active ? (ude_color){239, 68, 68} : (ude_color){120, 128, 138});
+    if (compositor->theme->corner_radius > 0) {
+        ude_color neutral = is_active ? compositor->theme->button
+                                      : compositor->theme->title_background_inactive;
+        ude_color glyph = is_active ? compositor->theme->text
+                                    : compositor->theme->text_muted;
+        ude_color close_background = is_active ? (ude_color){218, 68, 83}
+                                               : compositor->theme->title_background_inactive;
+        ude_color close_glyph = is_active ? (ude_color){252, 252, 252}
+                                          : compositor->theme->text_muted;
+
+        ude_compositor_draw_breeze_button(framebuffer, minimize_area, neutral, glyph, 1);
+        ude_compositor_draw_breeze_button(framebuffer, maximize_area, neutral, glyph, 2);
+        ude_compositor_draw_breeze_button(framebuffer, close_area, close_background, close_glyph,
+                                          0);
+    } else {
+        ude_compositor_draw_dot(framebuffer, minimize_area,
+                                is_active ? (ude_color){245, 158, 11}
+                                          : (ude_color){120, 128, 138});
+        ude_compositor_draw_dot(framebuffer, maximize_area,
+                                is_active ? (ude_color){34, 197, 94}
+                                          : (ude_color){120, 128, 138});
+        ude_compositor_draw_dot(framebuffer, close_area,
+                                is_active ? (ude_color){239, 68, 68}
+                                          : (ude_color){120, 128, 138});
+    }
 
     content_area = ude_wm_window_content_area(window);
     ude_fb_fill_rect(framebuffer, content_area, compositor->theme->window_background);
@@ -302,6 +437,7 @@ void ude_compositor_draw_window_frame(ude_compositor *compositor, ude_window *wi
     }
 
     ude_compositor_draw_resize_corner(framebuffer, window, compositor->theme->text_muted);
+    ude_compositor_restore_rounded_corners(framebuffer, &corner_backup);
 }
 
 void ude_compositor_render(ude_compositor *compositor)

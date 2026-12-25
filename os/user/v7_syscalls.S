@@ -44,6 +44,7 @@ V7_SYSCALL v7_kill, 37
 V7_SYSCALL v7_dup, 41
 V7_SYSCALL v7_mount, 21
 V7_SYSCALL v7_umount, 22
+V7_SYSCALL v7_chroot, 61
 V7_SYSCALL v7_execve, 59
 V7_SYSCALL v7_setprio, 62
 V7_SYSCALL v7_mmap_raw, 49

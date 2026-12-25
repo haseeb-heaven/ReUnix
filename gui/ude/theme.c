@@ -99,6 +99,7 @@ static const ude_theme built_in_themes[] = {
         .panel_height = 28,
         .title_height = 24,
         .border_width = 1,
+        .corner_radius = 4,
     },
     {
         .name = "Breeze Dark",
@@ -129,6 +130,7 @@ static const ude_theme built_in_themes[] = {
         .panel_height = 28,
         .title_height = 24,
         .border_width = 1,
+        .corner_radius = 4,
     },
     {
         .name = "Nord",
@@ -316,4 +318,20 @@ const ude_theme *ude_theme_dark(void)
 const ude_theme *ude_theme_light(void)
 {
     return &built_in_themes[1];
+}
+
+const ude_theme *ude_theme_breeze_dark(void)
+{
+    return ude_theme_by_name("Breeze Dark");
+}
+
+const ude_theme *ude_theme_breeze_light(void)
+{
+    return ude_theme_by_name("Breeze");
+}
+
+ude_color ude_theme_breeze_accent(void)
+{
+    ude_color accent = {61, 174, 233};
+    return accent;
 }

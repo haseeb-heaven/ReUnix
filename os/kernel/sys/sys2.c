@@ -284,12 +284,14 @@ void mknod(void)
 	} *uap;
 
 	uap = (struct a *)u.u_ap;
-	if(suser()) {
-		ip = namei(uchar, 1);
-		if(ip != NULL) {
-			u.u_error = EEXIST;
-			goto out;
-		}
+	/* ReUnix: mknod is privileged; previously a non-root caller skipped
+	 * namei() and called maknode() with a stale parent inode (#54). */
+	if (!suser())
+		return;
+	ip = namei(uchar, 1);
+	if(ip != NULL) {
+		u.u_error = EEXIST;
+		goto out;
 	}
 	if(u.u_error)
 		return;

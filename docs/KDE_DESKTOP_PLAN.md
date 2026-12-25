@@ -1,8 +1,8 @@
 # ReUnix KDE Desktop Plan
 
-- **Status:** Proposed — pending owner decision (ADR-005).
+- **Status:** Accepted — owner decision (ADR-005): **Path A, "KDE-styled UDE now"**. Real KDE/System V (Path B) is not pursued; no Qt/C++, KDE or X11 code enters the tree.
 - **Full analysis:** [KDE_FEASIBILITY.md](KDE_FEASIBILITY.md).
-- **Constraint:** No product code changes in this evaluation; no KDE port is started.
+- **Implemented in:** `gui/ude/` on `feat/kde-style-ude` (Breeze default theme, Kickoff launcher, KRunner search, task manager, tray, docs/screenshots evidence).
 
 ## Summary
 

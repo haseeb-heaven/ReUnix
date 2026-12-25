@@ -46,7 +46,7 @@ Milestones reached and observed with raw serial output and a VGA
 1. Boot loader: `BOOT [hd(0,0)unix]:` with hands-free autoboot.
 2. Kernel entry and memory init:
    `Thompson-Ritchie Kernel -- ReUnix`,
-   `mem = 31832 KiB (detected=31 MiB, usable=31 MiB, reserved=0 MiB)`.
+   `mem = 31832 KiB (detected=32252 KiB, usable=31832 KiB, reserved=420 KiB)`.
 3. Clock/RTC init: `REUNIX_RTC_OK utc=...`.
 4. Root filesystem and `init`: `/etc/init` starts a single-user root shell
    (`#`) on the console.
@@ -86,7 +86,7 @@ Captured serial excerpt from the passing run:
 
 ```text
 Thompson-Ritchie Kernel -- ReUnix
-mem = 31832 KiB (detected=31 MiB, usable=31 MiB, reserved=0 MiB)
+mem = 31832 KiB (detected=32252 KiB, usable=31832 KiB, reserved=420 KiB)
 REUNIX_RTC_OK utc=1798161643
 # echo REUNIX_BOOT_OK
 REUNIX_BOOT_OK
