@@ -368,3 +368,17 @@ For every changed historical file, record:
 - Upstream: V7/x86 had no driver-level regression tests.
 - Change: Added `tests/drivers/` with guest tests and headless QEMU runners for `/dev/fb0` (geometry, blit, 32-bit pixel format via QMP screendump, pointer validation, tick timing), `/dev/kbd` (QMP `send-key` scancode/ASCII/modifier decoding), `/dev/mouse` (QMP motion, buttons, IntelliMouse wheel), RTC (fixed-date boot epoch), serial/ATA disk errors (`/dev/rmd0`, `/dev/hd0`, `/dev/rhd0a`), console separation (`/dev/console` VGA text buffer vs `/dev/sr0` serial), and PTY (ioctls, data flow, EOF, peer-closed EIO). `tests/run-tests.sh` qemu tier now also discovers `tests/drivers/run-qemu-*.sh`.
 - Tests: `sh tests/drivers/run-driver-tests.sh` → `PASS=7 FAIL=0 BLOCKED=0`; host CTest 37/37. Driver status is recorded in `docs/DRIVER_SUPPORT.md`.
+## Networking clock hook and linker layout (`os/kernel/sys/{clock,main}.c`, `os/kernel/linker.ld`)
+
+- Upstream: V7/x86 had no network stack, no millisecond clock source for
+  retransmission timers, and the linker placed `mch.o` data after all C text.
+- Change: `clock()` now calls `net_clock_tick()` on every tick to advance the
+  networking millisecond counter (issue #53); `main()` calls `net_kernel_init()`
+  after `reunix_protect_init()`; `os/kernel/linker.ld` places `mch.o` sections
+  first so the V7/x86 real-mode PC16 relocations stay in range as kernel text
+  grows. V7 scheduler, clock interrupt semantics, and callout handling are
+  otherwise unchanged.
+- Tests: host CTest `reunix-net-protocol-test`; QEMU
+  `tests/networking/run-qemu-net-nic-test.sh` and
+  `tests/networking/run-qemu-net-inbound-test.sh`; `tests/kernel/run-qemu-inet-test.sh`;
+  full `ctest` 38/38.

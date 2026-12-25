@@ -13,6 +13,7 @@
 
 #define SOCK_STREAM  1
 #define SOCK_DGRAM   2
+#define SOCK_RAW     3
 
 #define SHUT_RD      0
 #define SHUT_WR      1

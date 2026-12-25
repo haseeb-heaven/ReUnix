@@ -9,6 +9,7 @@
 #include "../h/user.h"
 #include "../h/file.h"
 #include "../h/inode.h"
+#include "../h/net.h"
 
 #define K_POLLIN   0x0001
 #define K_POLLOUT  0x0004
@@ -36,6 +37,7 @@ static int scan_pollfds(struct k_pollfd *fds, unsigned int nfds)
 	unsigned int i;
 	int ready = 0;
 
+	net_kernel_poll();
 	for (i = 0; i < nfds; i++) {
 		struct file *fp;
 		short rev = 0;
@@ -109,14 +111,20 @@ void sys_poll(void)
 	ready = scan_pollfds(kfdrs, uap->nfds);
 	if (ready == 0 && uap->timeout_ms != 0) {
 		infinite = (uap->timeout_ms < 0);
-		deadline = lbolt + (time_t)((uap->timeout_ms * HZ + 999) / 1000);
+		deadline = (time_t)((uap->timeout_ms * HZ + 999) / 1000);
 		while (ready == 0) {
-			if (!infinite && lbolt >= deadline)
+			if (!infinite && deadline <= 0)
 				break;
+			net_kernel_poll();
 			spl6();
 			timeout(poll_wakeup, (caddr_t)&poll_chan, 2);
 			sleep((caddr_t)&poll_chan, PPIPE);
 			spl0();
+			if (!infinite) {
+				deadline -= 2;
+				if (deadline < 0)
+					deadline = 0;
+			}
 			ready = scan_pollfds(kfdrs, uap->nfds);
 		}
 	}

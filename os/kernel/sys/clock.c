@@ -10,6 +10,7 @@
 #include "../h/user.h"
 #include "../h/proc.h"
 #include "../h/reg.h"
+#include "../h/net.h"
 
 #define	SCHMAG	8/10
 
@@ -33,6 +34,8 @@ void clock(struct trap tr)
 	register struct proc *pp;
 	int a;
 	extern caddr_t waitloc;
+
+	net_clock_tick();
 
 	/*
 	 * callouts
