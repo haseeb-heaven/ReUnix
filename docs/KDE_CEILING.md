@@ -202,3 +202,28 @@ Evidence: `docs/evidence/sysv-kde-eval/unixware10-stage7-qt2.txt`,
 `unixware10-stage7-kdelibs2.txt`, `unixware10-stage7-qt3.txt`.
 Scripts: `tools/sysv/stage7-fetch.sh`, `stage7-guest-qt2.sh`,
 `stage7-guest-kdelibs2.sh`, `stage7-guest-qt3.sh`.
+
+## Bounded memory-ceiling pass (QEMU -m 256 / -m 512, 2026-12-25)
+
+After Stage 7, a bounded check tested whether the ~25 MB per-process user-memory
+ceiling was only a QEMU RAM size / paging artifact:
+
+| Guest RAM (-m) | idtune SVMMLIM | MAXUMEM | MAXPMEM | malloc probe (touch 1 MiB pages) |
+|---|---|---|---|---|
+| 128 MiB | 0x7FFFFFFF | 32768 | 16384 | max = 25 MB |
+| 256 MiB | 0x7FFFFFFF | 32768 | 16384 | max = 25 MB |
+| 512 MiB | 0x7FFFFFFF | 32768 | 16384 | max = 25 MB |
+
+- `idtune -g MAXPMEM` prints `16384 0 0 16384` — the fourth field is the tunable
+  maximum, i.e. the UnixWare 1.0 kernel caps physical memory at **16384 pages
+  (64 MiB)**; adding QEMU RAM does not raise it.
+- No swap utility is installed on the UnixWare 1.0 base image: `/sbin/swap`,
+  `/usr/sbin/swap`, `/usr/bin/swap`, `/usr/etc/swap` and `/etc/init.d/swap*` do not
+  exist (`/dev/swap` device node 47,2 exists but there is no tool to activate it).
+- `kextsock.cpp` at `-O0` as a single-TU build exits 1 with only signedness warnings
+  and no object file at both 256 MiB and 512 MiB (same failure as at 128 MiB).
+
+**Conclusion:** the ~25 MiB usable-memory ceiling is a hard UnixWare 1.0 kernel limit
+(64 MiB physical-memory cap + no swap), not a QEMU RAM setting. KDE 2 exploration
+stops here: no KDE 2 desktop is reachable on this base; the newest KDE that builds
+and runs on AT&T Unix remains KDE 1.1.2.
