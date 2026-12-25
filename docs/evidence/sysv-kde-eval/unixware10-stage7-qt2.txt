@@ -1,0 +1,51 @@
+Stage 7 — Qt 2.3.1 on the SVMMLIM-fixed UnixWare 1.0 guest (SVR4.2, i386, QEMU 128 MiB)
+===========================================================================================
+
+Guest: private copy of the working Stage 4 image (g++ 2.95.3, Qt 1.44, KDE 1.1.2,
+and the Stage 4 kernel with SVMMLIM/HVMMLIM = 0x7FFFFFFF, MAXUMEM 32768,
+MAXPMEM 16384, ARG_MAX 51200).
+Workdir: ~/.capy/work/sysv/stage7/uxdir/unixware10.qcow2 (QEMU -m 128).
+
+Kernel limits verified in guest
+-------------------------------
+$ uname -a
+UNIX_SV uxw 4.2 1 i386 386/AT
+$ /etc/conf/bin/idtune -g SVMMLIM
+0x7FFFFFFF      0x1000000       0x1000000       0x7FFFFFFF
+$ /etc/conf/bin/idtune -g MAXUMEM
+32768   2560    2560    32768
+$ /etc/conf/bin/idtune -g MAXPMEM
+16384   0       0       16384
+
+A malloc probe (touch 1 MiB blocks) still tops out at 25 MB with `ulimit -d unlimited;
+ulimit -v unlimited`, so the guest keeps a ~25 MB user-memory ceiling even at QEMU -m 128.
+
+Qt 2.3.1 build (tools/sysv/stage7-guest-qt2.sh)
+----------------------------------------------
+Sources fetched over TFTP (qt-x11-2.3.1.tar.gz, SHA-256 5837a653...a391a).
+Configure:
+  echo yes | ./configure -platform unixware-g++ -shared -gif -no-opengl \
+      -no-thread -no-xft -system-jpeg -qt-zlib -qt-libpng -no-network
+Same guest-side patches as Stage 5:
+  - nine CJK/legacy codec sources stubbed and compiled with -DQT_NO_CODECS;
+  - qfont_x11.cpp QT_NO_CODECS guards; qapplication_x11.cpp gets <sys/filio.h>;
+  - qdns.cpp _UNIXWARE guard; jconfig.h config.h include removed;
+  - strcasecmp/strncasecmp prototypes supplied via -include proto.h.
+New in Stage 7:
+  - QJpUnicodeConv (src/tools/qjpunicode.cpp) restored from the tarball and compiled
+    (qfont_x11.cpp and qpsprinter.cpp reference it even with QT_NO_CODECS);
+  - the shared library is linked from a GNU ar archive, avoiding SVR4's command-line
+    limit. Stage 5 failed this step with
+      /opt/gcc295/bin/ld: failed to set dynamic section sizes: Memory exhausted
+    because the 16 MiB SVMMLIM limit was still in force; with the Stage 4 kernel the
+    identical archive link completes.
+
+Result:
+  $ ls -l lib/libqt.so.2.3.1
+  -rwxr-xr-x  1 root sys 8700426 ... libqt.so.2.3.1
+  $ ls -l bin/uic
+  -rwxr-xr-x  1 root sys  329855 ... uic        (linked against libqt.so, -O0)
+  $ ls -l bin/moc
+  -rwxr-xr-x  1 root sys  534386 ... moc
+  QT2_LINK_RC=0
+  QT2_BUILD_RC=1 (gmake's own link step hits "Arg list too long"; archive link is used)

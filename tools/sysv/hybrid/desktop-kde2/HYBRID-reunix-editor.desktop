@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Exec=/work/reunix/bin/reunix-ed /work/reunix/demo.txt
+Name=HYBRID - ReUnix Editor (C Xlib + /usr/bin/ed)
+Comment=HYBRID: ReUnix C Xlib window driving the original AT&T System V /usr/bin/ed
+Icon=kedit
+Terminal=0

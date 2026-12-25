@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Exec=/work/reunix/bin/reunix-fm /work/reunix
+Name=HYBRID - ReUnix Files (C Xlib + ls/cp/mv/tar)
+Comment=HYBRID: ReUnix C Xlib window driving the original AT&T System V ls/cp/mv/tar/compress
+Icon=kfm
+Terminal=0
