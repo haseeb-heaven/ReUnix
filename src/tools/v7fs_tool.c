@@ -851,12 +851,14 @@ static int cmd_check(const char *image_path, const char *part)
         }
         if (nfree <= 0) {
             uint8_t chain[V7_BSIZE];
+            int16_t chain_nfree;
             if (read_block(&fs, (uint32_t)bno, chain) != 0) {
                 fprintf(stderr, "check: cannot read free-list block %d\n", (int)bno);
                 ctx.errors++;
                 break;
             }
-            memcpy(&nfree, chain, sizeof(int16_t));
+            memcpy(&chain_nfree, chain, sizeof(chain_nfree));
+            nfree = chain_nfree;
             memcpy(free_list, chain + 4, sizeof(free_list));
             if (nfree < 0 || nfree > (int16_t)V7_NICFREE) {
                 fprintf(stderr, "check: bad free-list chain count %d in block %d\n",
