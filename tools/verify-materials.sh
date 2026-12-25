@@ -58,6 +58,13 @@ fail() {
     exit 1
 }
 
+is_valid() {
+    file="$1"
+    want="$2"
+    [ -f "$file" ] || return 1
+    [ "$(sha_file "$file")" = "$want" ]
+}
+
 check_file() {
     file="$1"
     want="$2"
@@ -80,7 +87,8 @@ fetch_archive() {
     dest="$2"
     want="$3"
     label="$4"
-    if check_file "$dest" "$want" "$label"; then
+    if is_valid "$dest" "$want"; then
+        echo "OK $label $(sha_file "$dest")"
         return 0
     fi
     [ "$FETCH" -eq 1 ] || return 1
@@ -104,13 +112,13 @@ if [ "$FETCH" -eq 1 ]; then
     fetch_archive "$VM_ZIP_URL" "$VM_ZIP" "$VM_ZIP_SHA" "upstream/v7x86-0.8a-vm.zip"
     fetch_archive "$ALL_TAR_URL" "$ALL_TAR" "$ALL_TAR_SHA" "upstream/v7x86-0.8a-all.tar.xz"
 
-    if ! check_file "$HD0" "$HD0_SHA" "extracted hd0.img" >/dev/null 2>&1; then
+    if ! is_valid "$HD0" "$HD0_SHA"; then
         command -v unzip >/dev/null 2>&1 || fail "unzip is required for --fetch"
         mkdir -p "$(dirname "$HD0")"
         unzip -p "$VM_ZIP" v7x86-0.8a-vm/hd0.img > "$HD0.part" || fail "cannot extract hd0.img"
         mv -f "$HD0.part" "$HD0"
     fi
-    if ! check_file "$BOOT" "$BOOT_SHA" "extracted boot" >/dev/null 2>&1; then
+    if ! is_valid "$BOOT" "$BOOT_SHA"; then
         mkdir -p "$(dirname "$BOOT")"
         tar -xJf "$ALL_TAR" -O v7x86-0.8a-all/releases/v7x86-0.8a.tar.bz2 2>/dev/null \
             | tar -xjf - -O boot > "$BOOT.part" || fail "cannot extract boot"
