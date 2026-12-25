@@ -8,6 +8,9 @@ SECTIONS
     . = 0x7fc00000;
 
     .text : {
+        *mch.o(.text*)
+        *mch.o(.rodata*)
+        *mch.o(.data*)
         *(.text*)
         *(.rodata*)
     }

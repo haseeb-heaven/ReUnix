@@ -38,4 +38,16 @@ extern int errno;
 #define EADDRINUSE   98
 #define ECONNREFUSED 111
 
+#ifndef ETIMEDOUT
+#define ETIMEDOUT 110
+#endif
+#ifndef ECONNREFUSED
+#define ECONNREFUSED 111
+#endif
+#ifndef ENOTCONN
+#define ENOTCONN 107
+#endif
+#ifndef EDESTADDRREQ
+#define EDESTADDRREQ 89
+#endif
 #endif

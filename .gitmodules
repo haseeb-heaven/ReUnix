@@ -1,0 +1,3 @@
+[submodule "vendor/sysv/usl-svr42"]
+	path = vendor/sysv/usl-svr42
+	url = https://github.com/haseeb-heaven/usl-svr42.git

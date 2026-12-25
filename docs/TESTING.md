@@ -131,7 +131,15 @@ branches may remain uncovered on one host.
 <!-- STATUS_MATRIX_START -->
 Measured by `sh tools/verify-all.sh` on 2026-12-25 against commit
 `e161830` (branch `feat/verification-pipeline`, 39 min, artifact image sha256
-`d6b34ec9...`). Full report: `tests/reports/verify-e1618303eb1c3b6ddb5af97273b51bea51cd72ae/summary.md`.
+`d6b34ec9...`), before merging develop's later networking PR. Full report:
+`tests/reports/verify-e1618303eb1c3b6ddb5af97273b51bea51cd72ae/summary.md`.
+
+After merging develop (which added `tests/networking/run-qemu-net-*.sh` and a
+host network-stack CTest test) the manifest holds **46 entries** and host CTest
+holds **41 tests**. Targeted run on the merged tree: `networking-inbound`
+PASS (58 s), `networking-ne2000` FAIL (ifconfig reports wrong address octets,
+no ICMP/TCP/UDP traffic). Filed as an issue; the clean 44-suite run below did
+not include these two suites.
 
 | Facet | PASS | FAIL | SKIP | UNSUPPORTED | BLOCKED | NOT_RUN |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -153,7 +161,7 @@ Measured by `sh tools/verify-all.sh` on 2026-12-25 against commit
 | sysv | 3 | 0 | 0 | 0 | 0 | 0 |
 | **TOTAL** | 43 | 1 | 0 | 0 | 0 | 0 |
 
-- `host` = 5 suites: build, CTest (40 host tests), make test, provenance, manifest check.
+- `host` = 5 suites: build, CTest (40 host tests at the time of the run), make test, provenance, manifest check.
 - One FAIL: `kernel-dbus` timed out internally after `DBUS_OWNER_REG_OK`
   (a targeted retry of the same suite passed in 90 s). See Known failures.
 - Coverage (host, product code excluding tests/ and vendor/): regions 61.43%,

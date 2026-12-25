@@ -1,0 +1,8 @@
+# ReUnix hybrid application entry
+[KDE Desktop Entry]
+Type=Application
+Exec=/work/reunix/bin/reunix-editor.sh
+Name=HYBRID - ReUnix Editor (AT&T ed)
+Comment=HYBRID: C11 Xlib front-end driving original AT&T System V /usr/bin/ed
+MiniIcon=kvt.xpm
+Terminal=0

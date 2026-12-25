@@ -51,6 +51,8 @@ kernel-x11-fb|desktop|qemu|180|sh @ROOT@/tests/kernel/run-qemu-x11-test.sh|PASS 
 
 networking-af-inet|networking|qemu|180|sh @ROOT@/tests/kernel/run-qemu-inet-test.sh|PASS kernel-af-inet|qemu;image;host-tools;clang;ld.lld
 networking-af-unix|networking|qemu|150|sh @ROOT@/tests/kernel/run-qemu-socket-test.sh|PASS kernel-af-unix|qemu;image;host-tools
+networking-ne2000|networking|qemu|240|sh @ROOT@/tests/networking/run-qemu-net-nic-test.sh|PASS kernel-net-nic|qemu;image;host-tools;clang;ld.lld
+networking-inbound|networking|qemu|240|sh @ROOT@/tests/networking/run-qemu-net-inbound-test.sh|PASS kernel-net-inbound|qemu;image;host-tools;clang;ld.lld
 
 memory-matrix|memory|qemu|900|sh @ROOT@/tests/memory/run-qemu-memory-matrix.sh|PASS memory-matrix|qemu;image;host-tools
 
