@@ -16,20 +16,37 @@
  * is 512 bytes.
  * Algorithm is first-fit.
  */
+static int map_capacity(struct map *mp)
+{
+	if (mp == coremap)
+		return CMAPSIZ;
+	if (mp == swapmap)
+		return SMAPSIZ;
+	return 0;
+}
+
 int malloc(struct map *mp, int size)
 {
 	register unsigned int a;
 	register struct map *bp;
+	struct map *end;
+	unsigned int usize;
 
-	if (size <= 0)
+	if (size <= 0 || mp == NULL)
 		return(0);
-	for (bp=mp; bp->m_size; bp++) {
-		if (bp->m_size >= (unsigned int)size) {
+	end = mp + map_capacity(mp);
+	if (end == mp)
+		return(0);
+	usize = (unsigned int)size;
+	for (bp=mp; bp < end && bp->m_size; bp++) {
+		if (bp->m_size >= usize) {
 			a = bp->m_addr;
-			bp->m_addr += (unsigned int)size;
-			if ((bp->m_size -= (unsigned int)size) == 0) {
+			bp->m_addr += usize;
+			if ((bp->m_size -= usize) == 0) {
 				do {
 					bp++;
+					if (bp >= end)
+						return(0);
 					(bp-1)->m_addr = bp->m_addr;
 				} while (((bp-1)->m_size = bp->m_size));
 			}
@@ -48,25 +65,34 @@ int malloc(struct map *mp, int size)
 void mfree(struct map *mp, int size, register int a)
 {
 	register struct map *bp;
-	register unsigned int t;
+	register struct map *end;
+	register struct map *scan;
 	register unsigned int ua = (unsigned int)a;
 	register unsigned int usize = (unsigned int)size;
 
-	if (size <= 0)
+	if (size <= 0 || mp == NULL || ua + usize < ua)
 		return;
 	if ((bp = mp)==coremap && runin) {
 		runin = 0;
 		wakeup((caddr_t)&runin);	/* Wake scheduler when freeing core */
 	}
-	for (; bp->m_addr<=ua && bp->m_size!=0; bp++);
+	end = mp + map_capacity(mp);
+	if (end == mp)
+		return;
+	for (; bp < end && bp->m_size!=0 && bp->m_addr<=ua; bp++);
+	if (bp >= end)
+		return;
 	if (bp>mp && (bp-1)->m_addr+(bp-1)->m_size == ua) {
 		(bp-1)->m_size += usize;
 		if (ua+usize == bp->m_addr) {
 			(bp-1)->m_size += bp->m_size;
-			while (bp->m_size) {
-				bp++;
-				(bp-1)->m_addr = bp->m_addr;
-				(bp-1)->m_size = bp->m_size;
+			scan = bp;
+			while (scan->m_size) {
+				scan++;
+				if (scan >= end)
+					return;
+				(scan-1)->m_addr = scan->m_addr;
+				(scan-1)->m_size = scan->m_size;
 			}
 		}
 	} else {
@@ -74,14 +100,15 @@ void mfree(struct map *mp, int size, register int a)
 			bp->m_addr -= usize;
 			bp->m_size += usize;
 		} else if (usize) {
-			do {
-				t = bp->m_addr;
-				bp->m_addr = ua;
-				ua = t;
-				t = bp->m_size;
-				bp->m_size = usize;
-				bp++;
-			} while ((usize = t));
+			struct map *last = bp;
+			while (last < end && last->m_size != 0)
+				last++;
+			if (last >= end - 1)
+				return;
+			for (scan = last; scan > bp; scan--)
+				scan[0] = scan[-1];
+			bp->m_addr = ua;
+			bp->m_size = usize;
 		}
 	}
 }

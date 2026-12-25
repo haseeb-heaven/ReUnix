@@ -115,6 +115,26 @@ err:
 	return (-1);
 }
 
+int extra_pt_ensure(unsigned int vpage, unsigned int npages)
+{
+	unsigned int pd = vpage >> 10;
+	unsigned int last_pd = (vpage + npages - 1U) >> 10;
+
+	if (npages == 0U || last_pd < pd || last_pd >= EXTRA_PD_MAX)
+		return -1;
+	for (; pd <= last_pd; pd++) {
+		if (pd == 0)
+			continue;
+		if (extra_pt_pa[pd] == 0) {
+			extra_pt_pa[pd] = malloc(coremap, 1);
+			if (extra_pt_pa[pd] == 0)
+				return -1;
+			clearseg(extra_pt_pa[pd]);
+		}
+	}
+	return 0;
+}
+
 void clearseg(int d)
 {
 	unsigned xd;
@@ -144,10 +164,12 @@ unsigned physaddr(unsigned addr)
 	o = addr & 4095;
 	x = 0;
 	z = 0;
+	if ((pdir[d] & 1U) == 0U)
+		return 0;
 	pt = (unsigned *)((PHY + pdir[d]) & ~4095U);
-	if (pt != NULL) {
-		x = pt[t] & ~4095;
-		z = x + o;
-	}
+	x = pt[t] & ~4095;
+	if ((pt[t] & 1U) == 0U)
+		return 0;
+	z = x + o;
 	return z;
 }
