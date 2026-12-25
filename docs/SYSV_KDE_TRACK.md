@@ -1,9 +1,98 @@
-# System V + real KDE track — Stage 1 evaluation
+# System V + real KDE track — Stages 1–2
 
-- **Status:** Stage 1 research complete; track proposed in ADR-006. No product code, kernel, or desktop change.
+- **Status:** Stage 1 research complete; Stage 2 (2026-12-25) booted both an installed AT&T SVR4.0 v2.1 system and a UnixWare 1.0 (SVR4.2-derived) system in QEMU, and verified a C/C++ toolchain and Xlib build inside the guest. Track proposed in ADR-006. No product code, kernel, or desktop change.
 - **Scope:** Establish whether an AT&T System V base can be booted and whether historical KDE 1.x / Qt 1.4x can run on it. This track is separate from the Research Unix V7 / IA-32 track and must not touch `os/kernel`, `gui/ude`, or any V7 branch.
 - **Date:** 2026-12-25
 - **Evidence basis:** Local inspection of shallow clones of the two source repositories, source inspection of Qt 1.44 and KDE 1.1.2, and QEMU boot attempts on the host (macOS arm64, QEMU installed, `qemu-system-i386` from Homebrew). All cloned/downloaded material lives outside the repository in `~/.capy/work/sysv/`. No restricted source was copied into this repository.
+
+## Stage 2 — SVR4 build host in QEMU (2026-12-25)
+
+**Outcome:** M0 is PASS on both bases. A full AT&T SVR4.0 v2.1 installation from ten 1.44 MB floppies boots to a login shell (`uname -a` = `svr4 svr4 4.0 2.1 i386 386/AT`); its Base System Package has no compiler or make. A SVR4.2-derived UnixWare 1.0 Personal Edition image (Univel 1992) boots to its X graphical login and a telnet shell, and provides USL `cc` (CCS 3.0), USL `make`, `gcc`/`g++` 2.5.8, GNU make 3.70 and X11R5/Xlib headers. M1 is PASS on UnixWare 1.0; M2 is PARTIAL: g++ 2.5.8 compiles templates + multiple inheritance and shared libraries, but is older than the g++ 2.95.3-class target, and missing libc shims/Xaw headers remain. Details and raw evidence below.
+
+### 2.1 Base A — AT&T SVR4.0 v2.1 floppy installation in QEMU
+
+- Host: macOS arm64 (Haseeb's MacBook Pro), QEMU 11.2.0 (`qemu-system-i386`), headless (`-display none -vga std`).
+- Media: the ten raw base floppy images from archive.org item `att-unix-sysv-386-r4.0v2.1` (all outside the repo; hashes in `tools/sysv/README.md`).
+- Disk: 496 MB qcow2. RAM: 64 MB (SVR4 boot probe caps at 64 MB).
+- Automation: QEMU monitor over a Unix socket; floppies swapped with `change floppy0 <path>`, keyboard driven with `sendkey`, and screen read with `screendump` + OCR.
+- Installer flow actually observed:
+  1. Boot `base_01.img` → "Please insert the UNIX System Base System Package Floppy Disk 2 and then strike ENTER."
+  2. Insert `base_02.img` → Enter → install-to-hard-disk warning (`y`) → new-installation confirmation (`y`) → default partitioning (`y`) → root file system `ufs` (Enter) → no optional slices (`n`) → layout confirmation (`y`) → surface analysis and mkfs → default slice sizes (`y`) → first-stage filesystem creation.
+  3. Reset the VM (floppy ejected). The boot filesystem on the hard disk asks for the installation medium: `F` (floppy diskette). Insert `base_03.img` … `base_10.img`, pressing Enter after each swap. The installer shows "Installation is in progress -- do not remove the floppy disk." and then the next "Floppy Disk N of 10" prompt.
+  4. After `base_10.img` it sets a root/install/service password (this scratch guest uses `root`), asks for a system name, rebuilds the kernel (`The UNIX Kernel has been rebuilt.`), and reports "The UNIX System installation process is now complete."
+  5. Eject the floppy, reset/reboot, and the installed system reaches `Console Login:`. Login as `root` → `uname -a` prints `svr4 svr4 4.0 2.1 i386 386/AT`.
+- Toolchain probe on the installed base:
+  - `ls /usr/ccs` → `bin`; `ls /usr/ccs/bin` → empty.
+  - `ls /usr/bin/cc /usr/bin/make /usr/ccs/bin/cc` → `No such file or directory` for all three.
+  - **Conclusion:** the 2.1 base package alone is a working OS/boot host, but the C compiler and make are in the separate Standard C Development Environment (SCDE) package, which is not in the `att-unix-sysv-386-r4.0v2.1` item. The Intel SVR4 2.0 archive item (`https://archive.org/details/intel-unix-sv-r4-v2`) does list an `scde` floppy set and is the next place to get SCDE if the pure-AT&T base path is preferred.
+
+Evidence: [installer partition prompt](evidence/sysv-kde-eval/svr4v21-installer-partition.png), [installer filesystem creation](evidence/sysv-kde-eval/svr4v21-installer-filesystems.png), [installer completion](evidence/sysv-kde-eval/svr4v21-installer-complete.png), [login shell](evidence/sysv-kde-eval/svr4v21-login.png), [uname](evidence/sysv-kde-eval/svr4v21-uname.png), [no compiler/make](evidence/sysv-kde-eval/svr4v21-no-compiler.png).
+
+### 2.2 Base B — UnixWare 1.0 (SVR4.2-derived) build host
+
+- Source: Tenox's portable UnixWare 1.0 image and LEMU fork, linked from https://virtuallyfun.com/2026/12/03/unixware-1-0-on-qemu-w-apps/ and hosted at https://files.42718.net/mirror/tenox/os/unixware/virt/unixware10x86-lemu.tar.lz (74 MB; SHA-256 `8ea39ed5fea30f0d9e3669fd9da95947c952114cbddf95813330ff721f2d6aab`). LEMU source: https://github.com/tenox7/lemu.
+- Unpacked script's environment: `-M pc-i440fx-11.2 -cpu pentium -m 32`, 1280x1024 Bochs VBE VGA, WD8003E Ethernet, IDE disk (`cmd-during-drq=on`; LEMU extension required by the UnixWare 1.0 IDE driver). The disk image (`unixware10.qcow2`) is 189 MB, SHA-256 `fb44eabfb88eabdc245b761e25c6856ddb24b6ed35d75abf7db4e84cd34afc36`. It is a scratch download under `~/.capy/work/sysv/unixware10/` and is not in this repository.
+- Boot result: boots to the UnixWare X desktop login ("Welcome to uxw. Please enter your Login ID and Password."), headless screendump recorded. The image also runs telnetd on the WD8003E interface; QEMU user networking forwards host `127.0.0.1:25023` to guest `192.168.1.112:23`, giving a text shell (`user`/`user`, then `su -` with `root`/`root`).
+- `uname -a` → `UNIX_SV uxw 4.2 1 i386 386/AT`.
+- Pre-installed toolchain: USL `cc` = Optimizing C Compilation System (CCS) 3.0 02/14/95, USL `make`, `gcc`/`g++` 2.5.8 (`/opt/bin`, from the Walnut Creek "Sys V r4" CD per the kit README), GNU make 3.70 (`gmake`), gdb 4.11, bison, flex, perl 4.036, Emacs 19.22.
+- X11: `/usr/X/include/X11` has 45 entries including `Xlib.h`, `Xutil.h`, `Xatom.h`, `Xlocale.h`, `Intrinsic.h`, `Shell.h`, `StringDefs.h`, `Xdmcp.h`, `Xcms.h` (X11 headers from the UnixWare 2.0 SDK per the kit README). `/usr/X/lib` contains `libX11.so`, `libXt.so`, `libXaw.so`, `libXext.so`, `libXol.so`, `libXmu.so`, `libDt.so` and the VGA256 server driver.
+
+### 2.3 Compiler and library probes (raw results)
+
+Full transcript: [unixware10-toolchain.txt](evidence/sysv-kde-eval/unixware10-toolchain.txt).
+
+| Probe | Command | Result |
+|---|---|---|
+| C, USL CCS | `/usr/ccs/bin/cc -o /tmp/h_cc /tmp/hello.c && /tmp/h_cc` | `hello from AT&T Unix C`; rc 0 |
+| C, gcc 2.5.8 | `gcc -o /tmp/h_gcc /tmp/hello.c && /tmp/h_gcc` | `hello from AT&T Unix C`; rc 0 |
+| C++, templates + multiple inheritance | `g++ -o /tmp/h_cpp /tmp/hello.cc && /tmp/h_cpp` | `hello from C++ templates+MI: max=7 sum=6`; rc 0 |
+| C++ shared library | `g++ -fPIC -shared -o /tmp/libfoo.so.1 /tmp/foo.cc`; `gcc ... -L/tmp -lfoo`; `LD_LIBRARY_PATH=/tmp /tmp/use` | builds, links and runs: `shared: add2(4,5)=9` |
+| Xlib compile/link | `/usr/ccs/bin/cc -I/usr/X/include -o /tmp/xprobe /tmp/xprobe.c -L/usr/X/lib -lX11 -lnsl -lsocket` | rc 0; runs: `Xlib header ok, XProtocolVersion=11` |
+| libc `snprintf` / `setenv` | compile+link probe | **FAIL**: `Undefined symbol snprintf` and `setenv` from both USL `cc` and `gcc` |
+| `X11/Xaw` headers | `ls /usr/X/include/X11/Xaw` | **Absent**; `/usr/X/lib/libXaw.so` is present. `X11/Xm` is also absent. |
+| `libdl` / `dlopen` dev library | `ls /usr/lib/libdl*`; `gcc /tmp/dl.c -ldl` | **Absent** (`libdl.so` not found; link fails on `dlopen`/`dlsym`/`dlerror`) |
+
+**What is missing for C++/Qt 1.44:**
+1. A **g++ 2.95.3-class compiler** — g++ 2.5.8 (1993) compiles the basic templates/MI probe and shared libraries, but Qt 1.44's era expects gcc 2.7.2–2.95.3. GCC 2.95.3 source has been fetched for the Stage 3 bootstrap: `https://gcc.gnu.org/pub/gcc/releases/gcc-2.95.3/gcc-2.95.3.tar.gz`, SHA-256 `2a950e220c2f64c4abf781be3bb6d4c472ef8b3685873e77061788df85c6d5da` (kept outside the repo). A bootstrap attempt using the in-guest gcc 2.5.8 is the next step.
+2. **libc shims** for `snprintf`/`vsnprintf` and `setenv`/`unsetenv` (Stage 1 already predicted both from the SVR4.2 source tree; the live UnixWare 1.0 libc confirms it). Prior art for these shims exists in the OpenCSW Solaris porting FAQ (https://wiki.opencsw.org/porting-faq) and in Qt/KDE's own configure checks.
+3. **Xaw headers** (`X11/Xaw/...`) — `libXaw.so` exists but the headers are absent; they can be taken from the X11R5 source tree in `usl-svr42/common/X11R5` (text files only, kept outside the repo) or from an X11R5 source release. Xt, Xlib and the X11R5 libraries themselves are present.
+4. **`dlopen` development support** — no `libdl.so`; determine whether UnixWare 1.0's dynamic loader exports `dlopen` from libc or whether a small `libdl`/`dlfcn` shim is needed before Qt/KDE shared-library plugins are attempted.
+5. X11R5 itself is **verified present and buildable** for a basic Xlib client; the full vga16/vga256 server run under QEMU is still untested (it uses the kit's custom Bochs-VBE VGA256 driver and was seen only as the graphical login, which proves the X server starts).
+
+### 2.4 Milestone status after Stage 2
+
+| Milestone | Status | Evidence / caveat |
+|---|---|---|
+| **M0 — SVR4 boot** | **PASS** (both bases) | SVR4.0 v2.1 floppy install → login → `uname -a`; UnixWare 1.0 boots to graphical login and telnet shell. |
+| **M1 — C compiler on SVR4** | **PASS on UnixWare 1.0**; BLOCKED on pure SVR4.0 base | `cc hello.c && ./a.out` prints the marker with USL CCS 3.0 and with gcc 2.5.8. Pure SVR4.0 v2.1 base lacks SCDE (`/usr/ccs/bin` empty). |
+| **M2 — C++ toolchain** | **PARTIAL** | g++ 2.5.8 builds templates + multiple inheritance and a shared library; g++ 2.95.3-class compiler, libc shims, Xaw headers and dlopen support are still missing. |
+| **M3 — X11R5 server** | **NOT STARTED** (X server visibly starts for the UnixWare login, but no X client run under it yet) | Xlib compile/link PASS; need to run `xclock`/`xdpyinfo` and capture a screendump. |
+| **M4–M7** | NOT STARTED | Planned in Stage 1. |
+
+**Next blocking item:** Stage 3 bootstrap of g++ 2.95.3-class inside the UnixWare 1.0 guest (starting from gcc 2.5.8) plus the libc shims and Xaw headers. If the g++ bootstrap fails after the two-attempt budget, fall back to evaluating the SCO Skunkware prebuilt Qt 1.44 / KDE 1.1.2 packages (http://skunkware.dev/skunkware/kde/, OSR5 and UnixWare 7 flavours) for feasibility evidence.
+
+### 2.5 Stage 2 web research leads (verified URLs; media kept outside repo)
+
+- Tenox UnixWare 1.0 on QEMU/LEMU: https://virtuallyfun.com/2026/12/03/unixware-1-0-on-qemu-w-apps/ and https://github.com/tenox7/lemu — gave us the working SVR4.2-host image with gcc/g++ 2.5.8.
+- Self-hosting SVR4 i386 notes (floppy install technique, 496 MB qcow2, memory limit, source transfer via floppy `dd`): https://lisp-machine.org/self-hosting-unix-system-v-release-4-i386/.
+- Qt 1.44 sources and platform support: https://github.com/KDE/qt1 — the release ships `configs/unixware-g++-shared` / `unixware-g++-static` (also visible in Slackware's qt_1_44 package file list, e.g. https://mirror1.sox.rs/slackware/slackware-4.0/contents/qt_1_44), confirming UnixWare g++ was a supported Qt 1.44 target.
+- KDE 1.x/Qt on Solaris 2.6 with GCC 2.95.3: https://www.csc.kth.se/hacks/kde2solaris2-6.html (prior art for the gcc-2.95.3-era stack and non-Linux configure flags).
+- SCO Skunkware prebuilt KDE 1.1.2/Qt 1.44: http://skunkware.dev/skunkware/kde/, http://skunkware.dev/skunkware/osr5/x11/winman/kde/, http://skunkware.dev/skunkware/uw7/x11/winman/kde/ (download fallback / binary evidence).
+- setenv/unsetenv and snprintf portability shims: https://wiki.opencsw.org/porting-faq and the KDE configure notes at https://mail.kde.org/pipermail/kde-core-devel/2002-December/007286.html.
+- Intel SVR4 2.0 archive with an SCDE floppy set: https://archive.org/details/intel-unix-sv-r4-v2.
+
+### 2.6 Stage 2 media manifest (all outside repo)
+
+Full SHA-256 list for the ten base floppies and the UnixWare kit is in [tools/sysv/README.md](../tools/sysv/README.md). Primary URLs:
+
+- SVR4.0 v2.1 base floppies: `https://archive.org/download/att-unix-sysv-386-r4.0v2.1/RawImages/UNIX_SYSVr4v21_XX_base_XXof10.img` (base_01 SHA-256 `68d1a89e…9ffb3`; all ten hashes in `tools/sysv/README.md`).
+- UnixWare 1.0 LEMU kit: `https://files.42718.net/mirror/tenox/os/unixware/virt/unixware10x86-lemu.tar.lz` SHA-256 `8ea39ed5fea30f0d9e3669fd9da95947c952114cbddf95813330ff721f2d6aab`; embedded `unixware10.qcow2` SHA-256 `fb44eabfb88eabdc245b761e25c6856ddb24b6ed35d75abf7db4e84cd34afc36`.
+- GCC 2.95.3 source (Stage 3): `https://gcc.gnu.org/pub/gcc/releases/gcc-2.95.3/gcc-2.95.3.tar.gz` SHA-256 `2a950e220c2f64c4abf781be3bb6d4c472ef8b3685873e77061788df85c6d5da`.
+- Qt 1.44 source already staged: `qt-1.44.tar.gz` SHA-256 `fb5851098a0ab0d6b1d2c18ef834453943bebda7169b583f0cdd4c41d139ff4d`.
+
+No USL/AT&T media, source, or binaries are committed to this repository. The expired media server can be replaced without changing the protocol: place the files under `~/.capy/work/sysv/` and pass `REUNIX_SYSV_WORKDIR` to the helper scripts.
+
+---
 
 ## 1. Source candidates from issue #62
 
@@ -176,7 +265,8 @@ Acceptance evidence for every milestone = exact command, exit code, raw output, 
 1. **Owner decision on licensing**: SVR4.2 source is USL/AT&T proprietary with no repository licence. Confirm that evaluation use and any later redistribution or modification are acceptable, or keep this track strictly reference-only. No USL source has been copied into the repo.
 2. **One of**:
    - SVR4.2 binary installation media (pure AT&T SVR4.2, e.g. "UNIX System V Release 4.2" floppies/CD), or
-   - approval to proceed with the SVR4.0 v2.1 + SCDE bootstrap path as the staging host, and the Base + SCDE floppies from `att-unix-sysv-386-r4.0v2.1`.
+   - approval to proceed with the SVR4.0 v2.1 + SCDE bootstrap path as the staging host; the `att-unix-sysv-386-r4.0v2.1` item has no SCDE floppies, so SCDE would come from the Intel SVR4 2.0 item (`https://archive.org/details/intel-unix-sv-r4-v2`) or be built from the `usl-svr42` source tree.
+   - The Stage 2 base actually used for toolchain work is the UnixWare 1.0 image (SVR4.2-derived) from Tenox's LEMU kit; it already includes USL cc, gcc/g++ 2.5.8 and X11R5.
 3. Optional: a Linux machine for faster source staging and cross-checks once the SVR4 guest is installed.
 
 ## Appendix — commands and paths
@@ -184,5 +274,7 @@ Acceptance evidence for every milestone = exact command, exit code, raw output, 
 - Source clones (outside repo): `~/.capy/work/sysv/usl-svr42`, `~/.capy/work/sysv/svr4-src`.
 - Qt 1.44 and KDE 1.1.2 analysis copies (outside repo): `~/.capy/work/sysv/qt144`, `~/.capy/work/sysv/kde1-kdebase`, `~/.capy/work/sysv/kde1-kdelibs`.
 - Boot media and screenshots (outside repo): `~/.capy/work/sysv/boot/`.
-- QEMU helper: `~/.capy/work/sysv/qemu_boot_test.py` (fresh qcow2, `-m 64 -vga std`, screendump at 10/18/26 s).
-- No SVR4 source was committed; evidence under `docs/evidence/sysv-kde-eval/` contains only screenshots of QEMU captures.
+- Stage 2 media (outside repo): `~/.capy/work/sysv/svr4v21/` (base_01..10.img), `~/.capy/work/sysv/vm/svr4.qcow2` (installed SVR4.0 v2.1 disk), `~/.capy/work/sysv/unixware10/unixware10x86-lemu/` (UnixWare 1.0 LEMU kit and qcow2).
+- Stage 2 QEMU helpers (committed): `tools/sysv/run-svr4v21.sh`, `tools/sysv/run-unixware10.sh`, `tools/sysv/monitor.sh`, `tools/sysv/README.md` (media URLs + SHA-256 manifest).
+- Stage 2 evidence: `docs/evidence/sysv-kde-eval/*.png` and `docs/evidence/sysv-kde-eval/unixware10-toolchain.txt`. The Stage 1 helper `~/.capy/work/sysv/qemu_boot_test.py` remains only as scratch.
+- No SVR4 source or USL media was committed; evidence under `docs/evidence/sysv-kde-eval/` contains only screenshots and text transcripts of QEMU captures.

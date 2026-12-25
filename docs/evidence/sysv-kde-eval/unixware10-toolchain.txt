@@ -1,0 +1,36 @@
+> > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > $ 
+== uname -a ==
+UNIX_SV uxw 4.2 1 i386 386/AT
+== USL CCS cc ==
+UX:cc: INFO: Optimizing C Compilation System  (CCS) 3.0  02/14/95 (e10)
+UX:cc: TO FIX: Usage: cc [ -A:B:Ccd:D:e:EgGh:HI:K:l:L:o:OpPq:Q:Su:U:vVW:X:Y:z:#Z: ] files ...
+hello from AT&T Unix C
+cc_rc=0
+== USL make ==
+UX:make: ERROR: Illegal option -- v
+UX:make: TO FIX: Usage: make [-f makefile] [-B] [-e] [-i] [-k] [-n]
+== gcc ==
+2.5.8
+hello from AT&T Unix C
+gcc_rc=0
+== g++ templates + multiple inheritance ==
+2.5.8
+hello from C++ templates+MI: max=7 sum=6
+gpp_rc=0
+== shared library ==
+shlib_build_rc=0
+UX:ln: ERROR: Cannot create /tmp/libfoo.so: File exists
+shlib_link_rc=0
+shared: add2(4,5)=9
+== Xlib header + link ==
+xprobe_build_rc=0
+Xlib header ok, XProtocolVersion=11
+== GNU make ==
+GNU Make version 3.70, by Richard Stallman and Roland McGrath.
+Copyright (C) 1988, 89, 90, 91, 92, 93 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.
+There is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE.
+
+__RC=0__
+$ 
