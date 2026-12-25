@@ -2,62 +2,64 @@
 
 Every image here was captured from a running QEMU guest or a host UDE test
 binary; no mock-ups or unverified images are included. All captures are dated
-**2026-12-25** unless noted.
+**2026-12-25** unless noted. Originals remain under `docs/evidence/` where
+noted; the copies here use showcase-oriented names.
 
-## V7/x86 image — `reunix-0.0.4-x86.img`
+| File | System | Desktop | How it was captured | Date | Evidence source |
+|---|---|---|---|---|---|
+| `v7-boot-login.png` | Research Unix V7 on IA-32 (`reunix-0.0.4-x86.img`) | None (console) | QEMU 11.2.0 `screendump` after ~6 s boot: V7/x86 boot loader, ReUnix kernel messages (RTC, rootfs, init) and the `ReUnix login:` prompt. | 2026-12-25 | In-repo QEMU capture; base image SHA-256 `d6b34ec940a39cbc38b4efb2a73b2b2004a09e5c398ba4739651aa694c22c0d3`. |
+| `v7-login-shell.png` | Research Unix V7 on IA-32 (`reunix-0.0.4-x86.img`) | None (console) | QEMU monitor `sendkey` (`root` + Return twice), then `screendump`: authenticated login, ReUnix 0.0.4 banner and the V7 `#` shell prompt. | 2026-12-25 | In-repo QEMU capture, same image. |
+| `ude-account-setup.png` | Research Unix V7 on IA-32 (`reunix-0.0.4-x86.img`) | Native C11 UDE (Breeze Dark) | At the `#` prompt sent `ude` + Return, waited ~6 s, `screendump` (1280×720×32): first-run Account Setup overlay. | 2026-12-25 | In-repo QEMU capture, same image; UDE binary installed by `tools/build-reunix-image.sh`. |
+| `ude-desktop.png` | Research Unix V7 on IA-32 (`reunix-0.0.4-x86.img`) | Native C11 UDE (Breeze Dark) | From Account Setup chose Sign In, entered `root`/`root`, waited ~5 s, `screendump`: logged-in UDE session with top panel, desktop icons, Files and Terminal windows, system monitor and bottom dock. | 2026-12-25 | In-repo QEMU capture, same image. |
+| `kde-ude-qemu-desktop.png` | Research Unix V7 on IA-32 (earlier image family) | KDE-style UDE (`feat/kde-style-ude`) | QEMU 11.2.0 `screendump` of the booted disk image after Account Setup: Breeze Dark, panel, Kickoff, task list, clock. | 2026-12-25 | In-repo QEMU capture; see UDE desktop branch history. |
+| `kde-ude-qemu-setup.png` | Research Unix V7 on IA-32 (earlier image family) | KDE-style UDE (`feat/kde-style-ude`) | QEMU 11.2.0 `screendump` of the booted disk image on first boot: Account Setup overlay. | 2026-12-25 | In-repo QEMU capture. |
+| `kde-ude-kickoff-host.png` | V7x86 UDE host test | KDE-style UDE (`feat/kde-style-ude`) | Host-rendered Kickoff launcher (categories, search, app list, Leave buttons) written by `ude-tests kde-style` as `ude_kde_kickoff.ppm`, converted to PNG. | 2026-12-25 | In-repo host test (`ude-tests kde-style`), not a QEMU capture. |
+| `kde-ude-krunner-host.png` | V7x86 UDE host test | KDE-style UDE (`feat/kde-style-ude`) | Host-rendered KRunner overlay (Alt+Space) with ranked results written by `ude-tests kde-style` as `ude_kde_krunner.ppm`, converted to PNG. | 2026-12-25 | In-repo host test (`ude-tests kde-style`), not a QEMU capture. |
+| `sysv-kde112-desktop.png` | AT&T UnixWare 1.0 (SVR4.2-derived), `UNIX_SV uxw 4.2 1 i386 386/AT`, QEMU | Real KDE 1.1.2 (`kwm` + `kpanel` + `krootwm`) + Qt 1.44 widget test | QEMU `screendump` of the Stage 3 session started by `tools/sysv/stage3-guest-kde.sh`; shows the KDE panel and the Qt 1.44 test window. | 2026-12-25 | Copy of `docs/evidence/sysv-kde-eval/unixware10-kde112-desktop.png`; see `docs/SYSV_KDE_TRACK.md` §3. |
+| `sysv-kde112-session.png` | AT&T UnixWare 1.0 (SVR4.2-derived), `UNIX_SV uxw 4.2 1 i386 386/AT`, QEMU | Real KDE 1.1.2 (`kwm`, `kpanel`, `kfm`, `krootwm`, `kvt`, `kedit`, `kcalc`, `kfind`) | QEMU `screendump` of the Stage 4 session produced by `tools/sysv/kde-desktop.sh`: kpanel, kfm desktop icons, two kfm windows, kcalc, kedit editing `WELCOME.txt`, and kvt showing `uname -a` and the AT&T Bourne shell. | 2026-12-25 | Copy of `docs/evidence/sysv-kde-eval/unixware10-kde112-stage4-session.png`; see `docs/SYSV_KDE_TRACK.md` §4. |
+| `sysv-hybrid-editor.png` | AT&T UnixWare 1.0 (SVR4.2-derived), QEMU | KDE 1.1.2 session + HYBRID C11/Xlib editor | QEMU `screendump` during `tools/sysv/hybrid-acceptance.sh`: `[HYBRID] ReUnix Editor` C11/Xlib window driving original `/usr/bin/ed`, showing the saved file and verified status. | 2026-12-25 | Copy of `docs/evidence/sysv-kde-eval/hybrid-acceptance-editor.png`; transcript in `hybrid-acceptance.txt` (PASS), see `docs/HYBRID_APPS.md`. |
+| `sysv-hybrid-launcher.png` | AT&T UnixWare 1.0 (SVR4.2-derived), QEMU | KDE 1.1.2 session + HYBRID C11/Xlib launcher | QEMU `screendump` of the C11/Xlib provenance launcher listing ORIGINAL (AT&T System V), MODERN (KDE 1.1.2) and HYBRID entries. | 2026-12-25 | Copy of `docs/evidence/sysv-kde-eval/hybrid-launcher.png`; see `docs/HYBRID_APPS.md`. |
+| `sysv-hybrid-files.png` | AT&T UnixWare 1.0 (SVR4.2-derived), QEMU | KDE 1.1.2 session + HYBRID C11/Xlib file utility | QEMU `screendump` of the C11/Xlib file utility showing live `/usr/bin/ls -la /work/reunix` output from the original System V tool. | 2026-12-25 | Copy of `docs/evidence/sysv-kde-eval/hybrid-files.png`; see `docs/HYBRID_APPS.md`. |
+| `sysv-xfce38-gtk12-desktop.png` | AT&T UnixWare 1.0 (SVR4.2-derived), `UNIX_SV uxw 4.2 1 i386 386/AT`, QEMU | Xfce 3.8.18 pure-C desktop on GTK+ 1.2.10 / GLib 1.2.10 | QEMU `screendump` of the Stage 6 session: Xfwm, Xfce panel, Xftree and xterm on X11R5. | 2026-12-25 | Copy of `docs/evidence/sysv-cde-eval/unixware10-xfce38-gtk12-desktop.png`; see `docs/C_DESKTOP_EVALUATION.md`. |
 
-Image used for the V7/QEMU captures:
+## Capture environment
 
-```text
-sha256 d6b34ec940a39cbc38b4efb2a73b2b2004a09e5c398ba4739651aa694c22c0d3
-size   152,764,416 bytes
-```
+- **Research Unix V7/QEMU captures:** image `reunix-0.0.4-x86.img`, SHA-256
+  `d6b34ec940a39cbc38b4efb2a73b2b2004a09e5c398ba4739651aa694c22c0d3`, size
+  152,764,416 bytes; QEMU 11.2.0 (`qemu-system-i386`) on macOS arm64, headless
+  with a monitor socket. Base command:
 
-QEMU 11.2.0 (`qemu-system-i386`) on macOS arm64, headless with a monitor
-socket. Base command:
+  ```sh
+  qemu-system-i386 -M pc -m 32M -rtc base=utc \
+    -drive file=reunix-0.0.4-x86.img,format=raw,media=disk \
+    -vga std -display none \
+    -serial file:serial.log \
+    -monitor unix:/tmp/reunix-mon.sock,server,nowait
+  ```
 
-```sh
-qemu-system-i386 -M pc -m 32M -rtc base=utc \
-  -drive file=reunix-0.0.4-x86.img,format=raw,media=disk \
-  -vga std -display none \
-  -serial file:serial.log \
-  -monitor unix:/tmp/reunix-mon.sock,server,nowait
-```
+  Screenshots were taken with QEMU monitor `screendump <file.ppm>` and converted
+  to PNG with ImageMagick (`magick file.ppm file.png`).
 
-Screenshots were taken with QEMU monitor `screendump <file.ppm>` and converted
-to PNG with ImageMagick (`magick file.ppm file.png`).
+- **UnixWare 1.0 captures:** SVR4.2-derived UnixWare 1.0 Personal Edition guest
+  in QEMU 11.2.0 (`-cpu pentium -m 96`, 1280×1024 VGA), 2026-12-25. Captures
+  were QEMU monitor `screendump` PPM converted to PNG; no mock-ups.
+  Reproducible scripts: `tools/sysv/kde-desktop.sh`,
+  `tools/sysv/hybrid-acceptance.sh`, `tools/sysv/run-cde-session.sh`.
 
-| File | Size (bytes) | SHA-256 | What it shows | How it was captured |
-|---|---:|---|---|---|
-| `v7-boot-login.png` | 3356 | `9a8f4e1e11a7904b845d94596738d0b6ff2873f42749a0cfea70e145fc4bbfbe` | V7/x86 boot loader, ReUnix kernel messages (RTC, rootfs, init) and the `ReUnix login:` prompt. | Boot the image, wait ~6 s, `screendump`. |
-| `v7-login-shell.png` | 4874 | `09bcd22337f23258379d7e680bff4794204fdd87984b94654b3a03d9b1d7087c` | Authenticated login (`root`) followed by the ReUnix 0.0.4 banner and V7 `#` shell prompt. | Send `root` + Return twice over the monitor (`sendkey`), then `screendump`. |
-| `ude-account-setup.png` | 11527 | `d6243beac802f6187d60740a9a39cfacc38e5196fb61030c18a77e08ffacc96a` | Native C11 UDE first-run Account Setup overlay over the Breeze-dark desktop (1280×720×32). | At the `#` shell prompt send `ude` + Return, wait ~6 s, `screendump`. |
-| `ude-desktop.png` | 15526 | `83186e8f631144973ee1862e8ab9379479c8b8cca182b31b0462e61c818765c7` | Logged-in UDE session: top panel, desktop icons, Files and Terminal windows, system monitor and bottom dock. | From Account Setup choose Sign In, enter `root`/`root` and Return, wait ~5 s, `screendump`. |
+## Release maintenance
 
-The UDE is launched manually from the logged-in V7 shell in these captures
-(`/usr/bin/ude`, installed by `tools/build-reunix-image.sh`); the default image
-boots to the authenticated login prompt.
-
-## V7x86 + KDE-style UDE screenshots (earlier capture)
-
-Captured from `feat/kde-style-ude` (see the UDE desktop branch history); QEMU
-screendumps of the same image family and host-rendered frames from
-`ude-tests kde-style`.
-
-| File | Size (bytes) | SHA-256 | What it shows | How it was produced |
-|---|---:|---|---|---|
-| `kde-ude-qemu-desktop.png` | 16723 | `48773b6070251f1b623c3352f5e83959978262da0a0665808855230db1b066f9` | UDE guest desktop after Account Setup: Breeze Dark, panel, Kickoff, task list, clock. | QEMU 11.2.0 `screendump` of the booted disk image. |
-| `kde-ude-qemu-setup.png` | 16307 | `f94d86bb3c1a7be32b77c56341914f441c9601427480ad2b286abb163c232944` | UDE Account Setup overlay on first boot. | QEMU 11.2.0 `screendump` of the booted disk image. |
-| `kde-ude-kickoff-host.png` | 15811 | `bfb7f0f8883ce3ff876ba7299fea9ed312c8f1f2a98d7c269a64ce3325f5fe5f` | Host-rendered Kickoff launcher (categories, search, app list, Leave buttons). | `ude-tests kde-style` writing `ude_kde_kickoff.ppm`, converted to PNG. |
-| `kde-ude-krunner-host.png` | 16219 | `bf7e57157c4a8cfab701cc8bd91fff1d0e5c465983807612ca30668f042da9dc` | Host-rendered KRunner overlay (Alt+Space) with ranked results. | `ude-tests kde-style` writing `ude_kde_krunner.ppm`, converted to PNG. |
-
-## System V track — real KDE 1.1.2 on UnixWare 1.0
-
-| File | Size (bytes) | SHA-256 | What it shows | How it was produced |
-|---|---:|---|---|---|
-| `sysv-kde112-desktop.png` | 39392 | `152ede61b98eb1197bb1c8d438b45ba6a389a07573de4d8e26980a09e571c466` | KDE 1.1.2 desktop (`kwm` + `kpanel` + `krootwm`) on AT&T UnixWare 1.0 (SVR4.2-derived) in QEMU. | Copy of `docs/evidence/sysv-kde-eval/unixware10-kde112-desktop.png`; built and launched inside the guest by `tools/sysv/stage3-guest-kde.sh` as documented in `docs/SYSV_KDE_TRACK.md` §3 (QEMU `screendump`, 2026-12-25). |
+The `README.md` **Showcase** section must be refreshed on every ReUnix release
+(and whenever a newer verified desktop capture replaces an older one). It keeps
+3–5 full-frame, full-screen captures (no window crops) spanning the verified
+tracks: Research Unix V7 boot/login, V7 + UDE, AT&T UnixWare 1.0 + KDE 1.1.2,
+HYBRID apps, and the Xfce 3.8 pure-C desktop. On each release, confirm the
+captures still match the shipped systems, update this index with the new dates
+and evidence sources, and update the Showcase image list and captions.
 
 ## Not included
 
-- Hybrid KDE-front-end apps driving original Unix tools do not exist yet, so
-  no hybrid app screenshot is included. Nothing unverified was added.
+- Unverified or non-running desktop images are excluded. Raw install/login and
+  failure evidence stays under `docs/evidence/sysv-kde-eval/` and
+  `docs/evidence/sysv-cde-eval/`.
+- The earlier Microwindows desktop is archived in release `v0.0.3-mwm-alpha`
+  and is not part of the current showcase.
