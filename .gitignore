@@ -45,3 +45,6 @@ REUNIX.MD
 
 # x86 boot image build output
 build-x86/
+
+# Release staging and artifacts (attached to GitHub releases, never committed)
+dist/
