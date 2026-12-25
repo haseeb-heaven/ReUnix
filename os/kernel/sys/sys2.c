@@ -223,8 +223,10 @@ void link(void)
 	ip = namei(uchar, 0);
 	if(ip == NULL)
 		return;
-	if((ip->i_mode&IFMT)==IFDIR && !suser())
+	if((ip->i_mode&IFMT)==IFDIR && !suser()) {
+		u.u_error = EPERM;
 		goto out;
+	}
 	/* ReUnix: do not create aliases of protected system files (#54).
 	 * Directory links stay allowed: mkdir(1) links "." and "..". */
 	if ((ip->i_mode&IFMT) != IFDIR && reunix_inode_protected(ip)) {
