@@ -36,6 +36,7 @@ int suword(caddr_t addr, int val);
 int copyin(caddr_t uaddr, caddr_t kaddr, int count);
 int copyout(caddr_t kaddr, caddr_t uaddr, int count);
 void idle(void);
+void halt(void);
 int save(label_t env);
 void resume(int p_addr, label_t env);
 void bcopy(caddr_t from, caddr_t to, int count);
