@@ -1,0 +1,71 @@
+Stage 5 — Qt 2.3.1 attempt on UnixWare 1.0 (SVR4.2, 32-bit i386, QEMU guest)
+===========================================================================
+Guest: private copy of the UnixWare 1.0 LEMU image (~/.capy/work/sysv/stage5/uxdir),
+booted with the repo's tools/sysv/run-unixware10.sh on separate ports.
+Toolchain: gcc/g++ 2.95.3 + binutils 2.9.1 in /opt/gcc295 (stage 3), X11R5 headers,
+libcompat.so, libkshim.so, KDE 1.1.2 libjpeg headers in /work/kde/include.
+
+Source (host SHA-256):
+  5837a6530edbd135f4ca06abd1922851a3fbda7111fd5b5ca184ca24541a391a  qt-x11-2.3.1.tar.gz
+
+Commands / configuration
+------------------------
+$ echo yes | ./configure -platform unixware-g++ -shared -gif -no-opengl -no-thread \
+      -no-xft -system-jpeg -qt-zlib -qt-libpng
+...
+Build type:    unixware-g++-shared
+
+Thread support..................... no
+GIF support........................ yes
+MNG support........................ no
+JPEG support....................... yes
+NAS sound support.................. no
+Session management................. no
+Xft support (Anti-Aliased Fonts) .. no
+
+Creating makefiles...
+Qt is now configured for building. Just run make.
+
+Raw build errors encountered and fixes applied
+----------------------------------------------
+1. tools/qbig5codec.cpp:7970: virtual memory exhausted (also with -O0 and QEMU -m 192).
+   Fix for the attempt: stub the nine legacy/CJK codec sources and compile with
+   -DQT_NO_CODECS.
+2. kernel/qfont_x11.cpp: missing QT_NO_CODECS guards around QFontTextCodec; patched.
+3. kernel/qapplication_x11.cpp:2709: `FIONREAD' undeclared; added <sys/filio.h>.
+4. kernel/qpsprinter.cpp:5101: virtual memory exhausted at -O1; -O0 succeeded.
+5. kernel/qjpegio.cpp:59: jpeglib.h not found; added -I/work/kde/include.
+   /work/kde/include/jconfig.h:5: config.h not found; commented out.
+6. network/qdns.cpp:1991: implicit declaration of res_init; added _UNIXWARE to the
+   extern "C" guard.
+7. network/qsocketdevice_unix.cpp: FIONREAD undeclared (fixed with <sys/filio.h>),
+   then g++ exited rc=1 with only signedness warnings (memory abort); reconfigured with
+   -no-network.
+
+Build outcome
+-------------
+$ gmake "SYSCONF_CXXFLAGS=-D_UNIXWARE -O0 -DQT_NO_CODECS -I/work/kde/include" sub-src
+... all library objects compiled (kernel, tools, widgets, dialogs, iconview, workspace,
+canvas, table, xml, 3rdparty/zlib, 3rdparty/libpng), moc built (534442 bytes) ...
+link step:
+gmake[1]: execve: /bin/sh: Arg list too long
+gmake[1]: *** [../lib/libqt.so.2.3.1] Error 127
+
+Archive-link retry:
+$ ar q /tmp/libqt.a <objects...>          # 13,683,518 bytes
+$ g++ -shared -o lib/libqt.so.2.3.1 -Wl,--whole-archive /tmp/libqt.a \
+      -Wl,--no-whole-archive -L/usr/X/lib -L/work/kde/lib -lXext -lX11 \
+      -lsocket -lnsl -lm -lcompat -ljpeg
+/opt/gcc295/bin/ld: failed to set dynamic section sizes: Memory exhausted
+collect2: ld returned 1 exit status
+
+Guest memory probe (QEMU -m 192):
+$ /tmp/m      # malloc 1 MiB blocks, touch pages
+max=25 MB
+
+Conclusion
+----------
+Qt 2.3.1 compiles all its translation units in the 64 MiB UnixWare 1.0 guest only after
+stubbing the CJK codecs; the final link of libqt.so.2.3.1 fails with GNU ld memory
+exhaustion. KDE 2.2.2 was therefore not built. KDE 2.2.2 also embeds aRTS, which needs
+pthreads, and UnixWare 1.0 has no pthread headers or library.
