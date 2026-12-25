@@ -44,6 +44,33 @@ static bool get_file_meta(const char *path, unsigned long *mode_out, unsigned lo
 #endif
 }
 
+static void put_octal_field(char *dst, size_t width, unsigned long value)
+{
+    while (width > 0U) {
+        width--;
+        dst[width] = (char)('0' + (int)(value & 7UL));
+        value >>= 3;
+    }
+}
+
+static void build_cpio_header(char *hdr, unsigned long dev, unsigned long ino,
+                              unsigned long mode, unsigned long uid, unsigned long gid,
+                              unsigned long nlink, unsigned long rdev, unsigned long mtime,
+                              unsigned long namesize, unsigned long filesize)
+{
+    memcpy(hdr, "070707", 6U);
+    put_octal_field(hdr + 6U, 6U, dev);
+    put_octal_field(hdr + 12U, 6U, ino);
+    put_octal_field(hdr + 18U, 6U, mode);
+    put_octal_field(hdr + 24U, 6U, uid);
+    put_octal_field(hdr + 30U, 6U, gid);
+    put_octal_field(hdr + 36U, 6U, nlink);
+    put_octal_field(hdr + 42U, 6U, rdev);
+    put_octal_field(hdr + 48U, 11U, mtime);
+    put_octal_field(hdr + 59U, 6U, namesize);
+    put_octal_field(hdr + 65U, 11U, filesize);
+}
+
 static int cpio_out(bool verbose)
 {
     char path[512];
@@ -72,10 +99,8 @@ static int cpio_out(bool verbose)
             fprintf(stderr, "cpio: cannot open %s\n", path);
             continue;
         }
-        snprintf(hdr, sizeof(hdr),
-                 "070707%06lo%06lo%06lo%06lo%06lo%06lo%06lo%011lo%06lo%011lo",
-                 1UL, ino++, mode & 0777777UL, 0UL, 0UL, 1UL, 0UL, 0UL,
-                 (unsigned long)(plen + 1U), size);
+        build_cpio_header(hdr, 1UL, ino++, mode & 0777777UL, 0UL, 0UL, 1UL, 0UL, 0UL,
+                          (unsigned long)(plen + 1U), size);
         fwrite(hdr, 1, 76, stdout);
         fwrite(path, 1, plen + 1U, stdout);
         {
@@ -96,9 +121,7 @@ static int cpio_out(bool verbose)
         }
     }
 
-    snprintf(hdr, sizeof(hdr),
-             "070707%06lo%06lo%06lo%06lo%06lo%06lo%06lo%011lo%06lo%011lo",
-             0UL, 0UL, 0UL, 0UL, 0UL, 1UL, 0UL, 0UL, 11UL, 0UL);
+    build_cpio_header(hdr, 0UL, 0UL, 0UL, 0UL, 0UL, 1UL, 0UL, 0UL, 11UL, 0UL);
     fwrite(hdr, 1, 76, stdout);
     fwrite("TRAILER!!!", 1, 11, stdout);
     return 0;

@@ -100,6 +100,16 @@ int32_t umon_backend_caller_uid(void)
 
 static uint64_t host_boot_epoch = 0ULL;
 
+static void copy_bounded(char *dst, size_t cap, const char *src)
+{
+    size_t len = strlen(src);
+    if (len >= cap) {
+        len = cap - 1U;
+    }
+    memcpy(dst, src, len);
+    dst[len] = '\0';
+}
+
 bool umon_backend_read_cpu(umon_cpu_ticks *out_total, umon_cpu_ticks *out_cores,
                            int max_cores, int *out_core_count, bool *out_freq_available,
                            uint32_t *out_freq_mhz, uint32_t *out_runnable,
@@ -187,8 +197,8 @@ void umon_backend_read_sys_info(umon_sys_info *out_info)
     if (uname(&uts) == 0) {
         snprintf(out_info->kernel_version, sizeof(out_info->kernel_version), "%.20s %.24s",
                  uts.sysname, uts.release);
-        snprintf(out_info->hostname, sizeof(out_info->hostname), "%s", uts.nodename);
-        snprintf(out_info->arch, sizeof(out_info->arch), "%s", uts.machine);
+        copy_bounded(out_info->hostname, sizeof(out_info->hostname), uts.nodename);
+        copy_bounded(out_info->arch, sizeof(out_info->arch), uts.machine);
     } else {
         snprintf(out_info->kernel_version, sizeof(out_info->kernel_version), "POSIX Host");
         snprintf(out_info->hostname, sizeof(out_info->hostname), "localhost");
