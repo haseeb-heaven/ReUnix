@@ -3,7 +3,7 @@
 ## Core Architectural Mandate
 
 - **OS Foundation:** Strictly **AT&T / Bell Labs True Unix** only (**Research Unix V7 / V8 / V10**, **UNIX System III**, **UNIX System V / SVR2 / SVR4 / SVR4.2**). No Linux kernel, no BSD, no illumos.
-- **Desktop Environment:** Real upstream **MATE Desktop** (`https://github.com/mate-desktop`) only. Custom Microwindows/UDE has been removed from this branch and archived in release [`v0.0.3-mwm-alpha`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.0.3-mwm-alpha) (`reunix-0.0.3-mwm-alpha.iso`).
+- **Desktop Environment:** Real upstream **MATE Desktop** (`https://github.com/mate-desktop`) only. Custom Microwindows/UDE has been removed from this branch and archived previously under the withdrawn `v0.0.3-mwm-alpha` release (`reunix-0.0.3-mwm-alpha.iso`), see [CHANGELOG.md](../CHANGELOG.md).
 - **Source Catalog:** See [docs/UNIX_SOURCES.md](UNIX_SOURCES.md) for all 10 upstream AT&T / Bell Labs True Unix source repositories.
 
 ## Upstream MATE Component & Hybrid Branding Map

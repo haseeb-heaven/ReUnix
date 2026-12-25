@@ -36,7 +36,7 @@ Three ReUnix systems, captured full-screen from running QEMU guests on IA-32 (20
 
 Research Unix V7 on IA-32, with the ReUnix kernel and V7 userland underneath the native C11 Unix Desktop Environment (UDE). The logged-in session runs the top panel, desktop icons, Files and Terminal windows, system monitor, and dock, while the original V7 commands remain first-class alongside the graphical desktop.
 
-**Download — release `v0.0.4-alpha`:** [reunix-0.0.4-x86.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.0.4-alpha/reunix-0.0.4-x86.img) · [reunix-0.0.4-x86.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.0.4-alpha/reunix-0.0.4-x86.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.0.4-alpha)
+**Download — release `v0.1.0-v7`:** [reunix-v7-0.1.0-x86.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-v7/reunix-v7-0.1.0-x86.img) · [reunix-v7-0.1.0-x86.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-v7/reunix-v7-0.1.0-x86.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-v7)
 
 ### 2. AT&T System V (UnixWare 1.0) + real KDE 1.1.2 + HYBRID apps
 
@@ -75,7 +75,7 @@ The active IA-32 foundation preserves the Bell Labs Research Unix lineage (Resea
 
 - Preserve original Bell Labs Research Unix (V1–V10) and AT&T System III / System V kernel, shell, utilities, and interfaces.
 - Continue the 32-bit IA-32 bring-up and validation work strictly on AT&T / Bell Labs Unix (never Linux).
-- Run one unified **MATE Desktop** (`https://github.com/mate-desktop`) over AT&T Unix (the previous Microwindows Desktop is archived at release [`v0.0.3-mwm-alpha`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.0.3-mwm-alpha) / `reunix-0.0.3-mwm-alpha.iso` and has been removed from this branch).
+- Run one unified **MATE Desktop** (`https://github.com/mate-desktop`) over AT&T Unix (the previous Microwindows Desktop, `reunix-0.0.3-mwm-alpha.iso`, has been removed from this branch; its archived release was withdrawn in the release consolidation, history is in [CHANGELOG.md](CHANGELOG.md)).
 - Real upstream MATE Desktop bring-up follows the AT&T SVR4 -> ELF/`mmap`/`pthreads`/`AF_UNIX` -> X.Org -> D-Bus -> GLib/GTK 3 -> MATE roadmap in [docs/MATE_DESKTOP_PLAN.md](docs/MATE_DESKTOP_PLAN.md).
 
 The active IA-32 foundation preserves Bell Labs Research Unix (V1–V10) alongside AT&T System III / System V compatibility. This is the active AT&T True Unix bring-up track.
