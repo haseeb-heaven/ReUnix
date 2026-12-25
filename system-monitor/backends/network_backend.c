@@ -1,5 +1,9 @@
 /* ReUnix project code; not part of original Research Unix V7. */
 
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE
+#endif
+
 #include "network.h"
 
 #include <stdio.h>
@@ -51,8 +55,16 @@ bool umon_backend_read_network(bool *out_available, char *out_note, int note_cap
         return false;
     }
 
+#if defined(AF_LINK)
+#define UMON_LINK_ADDR_FAMILY AF_LINK
+#elif defined(AF_PACKET)
+#define UMON_LINK_ADDR_FAMILY AF_PACKET
+#else
+#define UMON_LINK_ADDR_FAMILY AF_UNSPEC
+#endif
+
     for (struct ifaddrs *ifa = ifap; ifa != NULL && count < max_ifaces; ifa = ifa->ifa_next) {
-        if (ifa->ifa_addr == NULL || ifa->ifa_addr->sa_family != AF_LINK) {
+        if (ifa->ifa_addr == NULL || ifa->ifa_addr->sa_family != UMON_LINK_ADDR_FAMILY) {
             continue;
         }
         {
