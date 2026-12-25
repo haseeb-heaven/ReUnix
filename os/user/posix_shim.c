@@ -311,12 +311,18 @@ static int copy_sockaddr_path(struct v7_sock_req *req, const struct sockaddr *ad
         }
         in = (const struct sockaddr_in *)addr;
         ip_h = ntohl(in->sin_addr.s_addr);
-        if (ip_h != INADDR_ANY && ip_h != INADDR_LOOPBACK) {
-            errno = EAFNOSUPPORT;
-            return -1;
-        }
         port_h = ntohs(in->sin_port);
-        snprintf(req->path, sizeof(req->path), "inet:%u", (unsigned int)port_h);
+        if (ip_h == INADDR_ANY || (ip_h >> 24) == 127) {
+            snprintf(req->path, sizeof(req->path), "inet:%u",
+                     (unsigned int)port_h);
+        } else {
+            snprintf(req->path, sizeof(req->path), "net:%u.%u.%u.%u:%u",
+                     (unsigned int)((ip_h >> 24) & 0xff),
+                     (unsigned int)((ip_h >> 16) & 0xff),
+                     (unsigned int)((ip_h >> 8) & 0xff),
+                     (unsigned int)(ip_h & 0xff),
+                     (unsigned int)port_h);
+        }
         return 0;
     }
     if (addr->sa_family == AF_UNIX && addrlen > sizeof(sa_family_t)) {
@@ -483,12 +489,43 @@ ssize_t recvfrom(int sockfd, void *buf, size_t len, int flags,
     r = sync_err(v7_socketcall(&req));
     if (r >= 0 && src_addr != NULL && addrlen != NULL &&
         *addrlen >= sizeof(sa_family_t)) {
-        if (strncmp(req.path, "inet:", 5) == 0 && *addrlen >= sizeof(struct sockaddr_in)) {
+        if ((strncmp(req.path, "inet:", 5) == 0 ||
+             strncmp(req.path, "net:", 4) == 0) &&
+            *addrlen >= sizeof(struct sockaddr_in)) {
             struct sockaddr_in *in = (struct sockaddr_in *)src_addr;
             memset(in, 0, sizeof(*in));
             in->sin_family = AF_INET;
-            in->sin_port = htons((uint16_t)atoi(req.path + 5));
-            in->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            if (strncmp(req.path, "net:", 4) == 0) {
+                unsigned int parts[5] = { 0, 0, 0, 0, 0 };
+                const char *p = req.path + 4;
+                int idx = 0;
+                int digits = 0;
+
+                while (*p && idx < 5) {
+                    if (*p >= '0' && *p <= '9') {
+                        parts[idx] = parts[idx] * 10U + (unsigned int)(*p - '0');
+                        digits = 1;
+                    } else if (*p == '.' || *p == ':') {
+                        if (!digits)
+                            break;
+                        idx++;
+                        digits = 0;
+                    } else {
+                        break;
+                    }
+                    p++;
+                }
+                if (idx == 4 && digits) {
+                    in->sin_addr.s_addr = htonl((parts[0] << 24) |
+                        (parts[1] << 16) | (parts[2] << 8) | parts[3]);
+                    in->sin_port = htons((uint16_t)parts[4]);
+                } else {
+                    in->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+                }
+            } else {
+                in->sin_port = htons((uint16_t)atoi(req.path + 5));
+                in->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            }
             *addrlen = sizeof(struct sockaddr_in);
         } else {
             struct sockaddr_un *un = (struct sockaddr_un *)src_addr;
