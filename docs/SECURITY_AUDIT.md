@@ -77,3 +77,31 @@ protections, the unprivileged `reunix` (`uid=1000`) desktop session, `/etc/shado
 per-user `~/.ude.conf` persistence are implemented and verified. Interactive
 graphical login/logout/user-switching, supplementary groups, complete syscall
 fuzzing, memory-safety tooling, and boot integrity remain open.
+
+## Enforcement audit update (issue #54 security acceptance)
+
+Full identity model, enforcement-point table, QEMU acceptance matrix, and the
+remaining-holes list are in `docs/SECURITY_ARCHITECTURE.md`.
+
+Additional kernel defects fixed in the same sweep:
+
+| # | Hardening gap | Location | Fix | Evidence |
+|---|---|---|---|---|
+| 20 | Non-root `mknod()` skipped `namei()` and could reach `maknode()` with a stale parent inode | `os/kernel/sys/sys2.c` | `suser()` required before lookup/creation | QEMU UID 1050 `mknod` -> `EPERM` |
+| 21 | Trailing slash resolved files and allowed creating files through `name/` | `os/kernel/sys/nami.c` | Trailing slash requires a directory (`ENOTDIR`) | QEMU `open("/etc/passwd/")`, `creat(".../")` -> `ENOTDIR` |
+| 22 | `..` could climb out of a `chroot()` root | `os/kernel/sys/nami.c` | Clamp `..` at `u_rdir`/`rootdir` | QEMU jailed process `../../etc/passwd` blocked |
+| 23 | Non-root could open raw block devices (`/dev/hd*`) and bypass file permissions | `os/kernel/sys/fio.c` | `openi()` requires `suser()` for `IFBLK`/`IFMPB` | QEMU UID 1050 open -> `EPERM` |
+| 24 | `/dev/mem` and `/dev/kmem` accessible by non-root when node mode allows | `os/kernel/dev/mem.c` | Driver requires `suser()` for minor != 2 | QEMU UID 1050 read/write -> `EPERM` with nodes chmod 0666 |
+
+Verification:
+
+```sh
+tests/security/run-qemu-security-acceptance.sh   # PASS kernel-security-acceptance
+tests/kernel/run-qemu-security-tests.sh          # PASS kernel-security-guard
+ctest --test-dir build --output-on-failure       # 34/34
+tools/verify-provenance.sh                        # OK
+```
+
+Still open: no authenticated login or shadow-password verifier, the desktop
+session starts as root with a cosmetic plaintext login overlay, historical
+setuid helper audit, filesystem TOCTOU races, and kernel memory-safety tooling.

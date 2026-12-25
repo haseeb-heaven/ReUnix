@@ -28,6 +28,7 @@ namei(int (*func)(void), int flag)
 	register char *cp;
 	struct buf *bp;
 	int i;
+	int trailing;
 	dev_t d;
 	off_t eo;
 
@@ -37,12 +38,17 @@ namei(int (*func)(void), int flag)
 	 */
 
 	dp = u.u_cdir;
+	trailing = 0;
 	if((c=(*func)()) == '/')
 		if ((dp = u.u_rdir) == NULL)
 			dp = rootdir;
 	iget(dp->i_dev, dp->i_number);
-	while(c == '/')
+	while(c == '/') {
+		trailing = 1;
 		c = (*func)();
+	}
+	if (c != '\0')
+		trailing = 0;
 	if(c == '\0' && flag != 0)
 		u.u_error = ENOENT;
 
@@ -54,8 +60,14 @@ cloop:
 
 	if(u.u_error)
 		goto out;
-	if(c == '\0')
+	if(c == '\0') {
+		/* ReUnix: a trailing slash requires a directory (#54). */
+		if (trailing && (dp->i_mode&IFMT) != IFDIR) {
+			u.u_error = ENOTDIR;
+			goto out;
+		}
 		return(dp);
+	}
 
 	/*
 	 * If there is another component,
@@ -73,8 +85,12 @@ cloop:
 	}
 	while(cp < &u.u_dbuf[DIRSIZ])
 		*cp++ = '\0';
-	while(c == '/')
+	while(c == '/') {
+		trailing = 1;
 		c = (*func)();
+	}
+	if (c != '\0')
+		trailing = 0;
 	if (c == '!' && mpxip != NULL) {
 		iput(dp);
 		plock(mpxip);
@@ -114,6 +130,11 @@ eloop:
 		if(bp != NULL)
 			brelse(bp);
 		if(flag==1 && c=='\0') {
+			/* ReUnix: never create a file at a trailing-slash path (#54). */
+			if (trailing) {
+				u.u_error = ENOTDIR;
+				goto out;
+			}
 			if(access(dp, IWRITE))
 				goto out;
 			u.u_pdir = dp;
@@ -173,9 +194,35 @@ eloop:
 	if(bp != NULL)
 		brelse(bp);
 	if(flag==2 && c=='\0') {
+		if (trailing) {
+			struct inode *tp;
+			int isdir;
+			if (u.u_dent.d_ino == dp->i_number) {
+				isdir = (dp->i_mode&IFMT) == IFDIR;
+			} else {
+				tp = iget(dp->i_dev, u.u_dent.d_ino);
+				if (tp == NULL)
+					goto out;
+				isdir = (tp->i_mode&IFMT) == IFDIR;
+				iput(tp);
+			}
+			if (!isdir) {
+				u.u_error = ENOTDIR;
+				goto out;
+			}
+		}
 		if(access(dp, IWRITE))
 			goto out;
 		return(dp);
+	}
+	/* ReUnix: ".." may not climb above the process root (chroot) (#54). */
+	if (u.u_dbuf[0]=='.' && u.u_dbuf[1]=='.' && u.u_dbuf[2]=='\0') {
+		struct inode *rp = u.u_rdir != NULL ? u.u_rdir : rootdir;
+		if (dp->i_dev == rp->i_dev && dp->i_number == rp->i_number) {
+			if (c == '\0')
+				return(dp);
+			goto cloop;
+		}
 	}
 	d = dp->i_dev;
 	if(u.u_dent.d_ino == ROOTINO)

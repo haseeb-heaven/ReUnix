@@ -1,5 +1,7 @@
 Thompson-Ritchie Kernel -- ReUnix
 REUNIX_RTC_OK
+REUNIX_ROOTFS_OK
+REUNIX_INIT_OK
 REUNIX_BOOT_OK
 ReUnix ReUnix 0.0.2 Research Unix V7 i386
 COPYRIGHT

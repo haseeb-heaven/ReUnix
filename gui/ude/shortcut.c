@@ -30,6 +30,8 @@ void ude_shortcuts_init(ude_shortcut_table *table)
                        UDE_DESKTOP_ACTION_OPEN_OVERVIEW);
     ude_shortcuts_bind(table, ' ', ' ', UDE_MODIFIER_CONTROL | UDE_MODIFIER_ALT,
                        UDE_DESKTOP_ACTION_OPEN_SEARCH);
+    /* KDE KRunner-style global search on Alt+Space. */
+    ude_shortcuts_bind(table, ' ', ' ', UDE_MODIFIER_ALT, UDE_DESKTOP_ACTION_OPEN_SEARCH);
     ude_shortcuts_bind(table, 'n', 'n', UDE_MODIFIER_CONTROL | UDE_MODIFIER_ALT,
                        UDE_DESKTOP_ACTION_OPEN_NOTIFICATIONS);
     ude_shortcuts_bind(table, 'v', 'v', UDE_MODIFIER_CONTROL | UDE_MODIFIER_SHIFT,
@@ -100,6 +102,10 @@ const char *ude_shortcuts_action_name(ude_desktop_action action)
         return "Open Editor";
     case UDE_DESKTOP_ACTION_OPEN_SETTINGS:
         return "Open Settings";
+    case UDE_DESKTOP_ACTION_OPEN_SYSMON:
+        return "System Monitor";
+    case UDE_DESKTOP_ACTION_OPEN_CALCULATOR:
+        return "Calculator";
     case UDE_DESKTOP_ACTION_WORKSPACE_NEXT:
         return "Next Workspace";
     case UDE_DESKTOP_ACTION_WORKSPACE_PREVIOUS:

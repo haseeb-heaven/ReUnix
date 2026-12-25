@@ -128,6 +128,9 @@ void openi(register struct inode *ip, int rw)
 	case IFMPB:
 		if(maj >= nblkdev)
 			goto bad;
+		/* ReUnix: raw block devices bypass file permissions; root only (#54). */
+		if (!suser())
+			return;
 		(*bdevsw[maj].d_open)(dev, rw);
 	}
 	return;

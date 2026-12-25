@@ -21,6 +21,7 @@ add_library(ude_host STATIC
     UApps.c
     UGames.c
     catalog.c
+    kde.c
     desktop.c
     devices.c
     icons.c

@@ -8,6 +8,7 @@ add_executable(ude-tests
     test_desktop.c
     test_end_to_end.c
     test_framebuffer.c
+    test_kde_style.c
     test_mem_discovery.c
     test_multitasking.c
     test_plasma_desktop.c
@@ -32,6 +33,7 @@ target_compile_definitions(ude-tests PRIVATE
 add_test(NAME reunix-version COMMAND ude-tests version)
 
 
+add_test(NAME ude-kde-style COMMAND ude-tests kde-style)
 add_test(NAME ude-end-to-end COMMAND ude-tests end-to-end)
 add_test(NAME ude-framebuffer COMMAND ude-tests framebuffer)
 add_test(NAME ude-mem-discovery COMMAND ude-tests mem-discovery)

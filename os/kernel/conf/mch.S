@@ -746,17 +746,23 @@ bwfsu:
 	movl	$3b,nofault
 	jmp	*%eax
 
+// copyin/copyout copy exactly the requested byte count.  A count is not
+// necessarily a multiple of 4 (e.g. TIOCGETC/TIOCSETC use 6-byte struct tc),
+// and a zero count must not wrap the loop counter.
 .globl	copyin
 copyin:
 	mov	0x4(%esp),%edx
 	call	cpisu
 	mov	0x10(%esp),%ebx
+	test	%ecx,%ecx
+	jz	2f
 1:
-	mov	(%edx),%eax
-	add	$4,%edx
-	mov	%eax,(%ebx)
-	add	$4,%ebx
-	loop	1b
+	movb	(%edx),%al
+	movb	%al,(%ebx)
+	inc	%edx
+	inc	%ebx
+	dec	%ecx
+	jnz	1b
 	jmp	2f
 
 .globl	copyout
@@ -764,12 +770,15 @@ copyout:
 	mov	0x8(%esp),%edx
 	call	cposu
 	mov	0xc(%esp),%ebx
+	test	%ecx,%ecx
+	jz	2f
 1:
-	mov	(%ebx),%eax
-	add	$4,%ebx
-	mov	%eax,(%edx)
-	add	$4,%edx
-	loop	1b
+	movb	(%ebx),%al
+	movb	%al,(%edx)
+	inc	%ebx
+	inc	%edx
+	dec	%ecx
+	jnz	1b
 
 2:
 	xor	%eax,%eax
@@ -788,7 +797,6 @@ cposu:
 cpisu:
 	mov	0x10(%esp),%ecx
 	call	ckr
-	shr	$2,%ecx
 	pop	%eax
 	push	%ebx
 	pushl	nofault
@@ -817,6 +825,13 @@ ckr:
 	add	$0x8,%esp
 	mov	$-1,%eax
 	ret
+
+.globl	halt
+halt:
+	cli
+1:
+	hlt
+	jmp	1b
 
 .globl	idle
 idle:

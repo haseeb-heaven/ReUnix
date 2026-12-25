@@ -262,3 +262,63 @@ For every changed historical file, record:
 - Change 2 (`struct file.f_count`, `os/kernel/h/file.h`): widened `f_count` from `char` to `short`. The V7 `char` reference count wrapped at 128 shared references; a process that forked 127 children sharing stdin/stdout/stderr overflowed every inherited file reference, so the first child exits closed the family's console file structures (`closef()` saw a non-positive count) and the parent's subsequent writes disappeared. Struct size and the offset of `f_inode` on IA-32 are unchanged. `os/kernel/h/file.h` is shared Filesystem/Networking ownership; the change is a one-field type widening flagged in the PR.
 - Classification: behavioural correctness fixes (historical V7 behaviour changed only for these two defects).
 - Tests: `tests/process/run-qemu-process-tests.sh` (QEMU IA-32, `fork_wait`, `exec`, `table`): `exec` fails on the pre-fix kernel with `** SIGNAL 11 **` and `exec must reset caught SIGTERM handler to default`; `table` fails on the pre-fix kernel with the parent's stdout lost after a 127-child fork burst and passes with `TABLE_STDOUT_ALIVE`. All 7 process QEMU cases pass after both fixes.
+## Path validation: trailing slash and chroot confinement (`os/kernel/sys/nami.c`) — issue #54
+
+- Upstream: V7 `namei()` treated `a/file/` like `a/file` and allowed `..` to climb out of a `chroot()` root through the underlying directory's parent.
+- Change: `namei()` now records whether the path ended with a slash and returns `ENOTDIR` unless the resolved inode is a directory (also refusing creation through a trailing slash and unlink of a non-directory with a trailing slash). When the component `..` is matched in the process root (`u_rdir` when set, otherwise `rootdir`), resolution stays at that root instead of following the parent entry.
+- Tests: `tests/security/run-qemu-security-acceptance.sh` in QEMU i386 — `open("/etc/passwd/")` and `creat("/tmp/sec_newslash/")` return `ENOTDIR`; a chrooted UID 1050 process gets `ENOENT` for `/../etc/passwd`, `../etc/passwd`, `/../../etc/passwd`, `../../etc/passwd`, while `/marker` inside the jail is readable.
+
+## `mknod` requires super-user (`os/kernel/sys/sys2.c`) — issue #54
+
+- Upstream: V7 `mknod()` wrapped only `namei()` in `if(suser())`, so a non-root caller skipped lookup and still called `maknode()` using the stale `u.u_pdir`.
+- Change: `mknod()` returns `EPERM` via `suser()` before any lookup or inode creation.
+- Tests: QEMU guest acceptance — UID 1050 `mknod("/tmp/sec_evil_node", 020666, 0)` returns `EPERM` and creates no file.
+
+## Raw block devices are root-only (`os/kernel/sys/fio.c`) — issue #54
+
+- Upstream: V7 `openi()` opened block devices solely on the device node's mode bits, and the reference image's `/dev/hd*` nodes are world-readable/writable.
+- Change: `openi()` requires `suser()` for `IFBLK`/`IFMPB`, so raw-disk access cannot bypass filesystem permissions.
+- Tests: QEMU guest acceptance — UID 1050 `open("/dev/hd0a")` and `open("/dev/hd0e")` return `EPERM`.
+
+## `/dev/mem` and `/dev/kmem` are root-only (`os/kernel/dev/mem.c`) — issue #54
+
+- Upstream: V7 `mmread()`/`mmwrite()` checked only the device node permissions for physical/kernel memory; the reference image has `0664` nodes.
+- Change: with the node mode changed to `0666` as a test fixture, both routines still require `suser()` for minor 0/1 and leave minor 2 (`/dev/null`) usable by all.
+- Tests: QEMU guest acceptance — UID 1050 opens `/dev/mem` and `/dev/kmem` (after root chmod 0666) and gets `EPERM` on read/write.
+
+## V7 `chroot` syscall wrapper (`os/user/v7_syscalls.S`, `os/user/include/v7_sys.h`)
+
+- Upstream: the ReUnix V7 runtime exposed `v7_mount`/`v7_umount` but no `v7_chroot` wrapper.
+- Change: added `v7_chroot` (syscall 61) for the security acceptance tests. No other ABI changes.
+- Tests: linked and exercised by `tests/security/sec_acceptance.c` in QEMU.
+## Memory Management Hardening and Measurement (`os/kernel/sys/{machdep,malloc,utab,sys_mmap}.c`, `include/reunix/mem_discovery.h`, `user/commands/vmstat.c`, `system-monitor/backends/memory_backend.c`)
+
+- Upstream: V7/x86 had a fixed `malloc`/`mfree` extent map with no bounds checking, no E820 discovery, no `mmap`, and no memory telemetry; the ReUnix V7 baseline reported memory in truncated MiB.
+- Change:
+  - `include/reunix/mem_discovery.h`: reserve spans are clipped in 64-bit arithmetic, adjacent usable spans are merged, and `usable_pages` only counts pages that are actually stored as regions (so usable accounting always equals the sum of the regions handed to `coremap`).
+  - `os/kernel/sys/machdep.c`: boot banner now prints exact KiB (`detected=`, `usable=`, `reserved=`) instead of floor-truncated MiB; the kernel panics when E820 yields no usable pages.
+  - `os/kernel/sys/malloc.c`: `malloc`/`mfree` bound their walks to `CMAPSIZ`/`SMAPSIZ` and reject zero/overflowing free ranges; insertion fails safely if a map is full instead of overwriting past the map.
+  - `os/kernel/sys/utab.c`: `physaddr()` checks that the page-directory and page-table present bits are set; added `extra_pt_ensure()` so `mmap()` pre-allocates the extra page tables it needs and returns `ENOMEM` instead of installing an unmapped mapping.
+  - `os/kernel/sys/sys_mmap.c`: calls `extra_pt_ensure()` before allocating mapping pages.
+  - `user/commands/vmstat.c`: reports `detected`, `reserved`, `usable`, `free` and `allocated` from `REUNIX_FB_IOCTL_GET_MEM_INFO` instead of treating detected RAM as total.
+  - `system-monitor/backends/memory_backend.c`: total/used/free now come from the kernel's usable/free/used_pages fields (matching `vmstat` and UDE); detected-minus-usable is reported as kernel/reserved.
+- Tests: host CTest `reunix-allocator-invariants` and `reunix-mem-discovery-invariants`; QEMU `tests/memory/run-qemu-memory-matrix.sh` (16, 32, 128, 512, 1024, 4096 MiB); `tools/test-boot.sh` and `tests/kernel/run-qemu-mmap-test.sh` still pass.
+
+## Directory removal bookkeeping with protected dot entries (`os/kernel/sys/sys4.c`, `os/kernel/sys/sys2.c`)
+
+- Upstream: `unlink()` in V7 `sys4.c` and `link()` in V7 `sys2.c`; pristine `kernel/` untouched.
+- Change: ReUnix's issue #54 guard refuses `unlink(".")` and `unlink("..")`. V7 `rmdir(1)` (historical `utils/rmdir.c`, unchanged) removes `name/..`, `name/.`, then `name`; with the guard the first two fail and the last call left the directory inode and its data block allocated and the parent link count high. `unlink()` now, after removing an empty directory entry, checks for a `..` entry pointing at the parent, decrements the parent link count, sets the directory link count to zero so `iput()` truncates and frees the inode, and keeps the guard on explicit dot unlinks. Non-root directory `unlink()` and `link()` now set `EPERM` instead of returning success without doing anything.
+- Classification: behavioral (restores the observable V7 `rmdir` result while preserving ReUnix's tree-protection rule; adds explicit error codes for denied directory link/unlink).
+- Tests: `tests/filesystem/run-qemu-fs-tests.sh` checks `rmdir` releases the directory inode and block (`icheck` files 252 -> 251, free blocks restored), and guest `fs_probe` `test_dir_removal` verifies parent link count, inode/block release, non-root `EPERM` for directory unlink/link, and `EEXIST` for non-empty directories. Existing `tests/kernel/run-qemu-security-tests.sh` still passes.
+## Kernel-core audit fixes (os/kernel/conf/mch.S, sys/{main,prf,trap}.c) — 2026-12-25
+
+- Upstream: V7/x86 `mch.s` `copyin`/`copyout`, `main.c` init, `prf.c` `panic`/`printf`, `trap.c` kernel-trap diagnostic.
+- Changes:
+  - `mch.S:copyin()/copyout()` now copy exactly the requested byte count (byte loop) instead of only `count/4` dwords, and guard `count == 0` so the `loop` instruction cannot wrap to 2^32 iterations. This fixes the 6-byte `struct tc` `TIOCSETC`/`TIOCGETC` ioctl path (`dev/tty.c`) which previously left bytes 4-5 of the user buffer unmodified/uncopied.
+  - `mch.S`: added `halt()` (`cli; hlt` loop). `prf.c:panic()` now prints the current pid/comm, still syncs with `update()`, prints `panic: halted`, and calls `halt()` instead of re-entering `idle()` with interrupts enabled. `kputchar()` COM1 waits are bounded (`uart_wait`) to avoid an unbounded hang if the UART is not ready.
+  - `trap.c`: kernel-mode trap diagnostics no longer print a nonexistent user `esp` or the unsaved `ebp`; they print `esi/edi`, `cs`, and keep the existing register/CR/eip dump before `panic("trap")`.
+  - `main.c`: `iget()` results for the root inode and current directory are checked and `panic("root inode")`/`panic("root cdir")` instead of dereferencing NULL; added `REUNIX_ROOTFS_OK` after the root filesystem is mounted and `REUNIX_INIT_OK` when process 1 is created.
+  - `kproto.h`: declared `halt()`.
+- Classification: behavioral kernel fixes (byte-exact user copy, panic halt) plus diagnostics/init checks.
+- Tests: `tests/kernel/run-qemu-kcore-test.sh` (PASS: 6-byte tty copy round-trip, EFAULT on bad user pointer, EINVAL for invalid syscall, signal delivery, divide error/SIGFPT, #UD/SIGINS, #PF/SIGSEG, #GP/SIGBUS); `tests/kernel/run-qemu-panic-test.sh` (PASS: NMI -> register/CR dump, `trap type 2`, `panic: trap`, `panic: halted`); `tools/test-boot.sh` now requires `REUNIX_ROOTFS_OK` and `REUNIX_INIT_OK`; host CTest 34/34; provenance check OK.
+- Provenance audit: `docs/KERNEL_ARCHITECTURE.md` §1 lists the files tagged `v7x86-modified` whose headers lack the Nordier notice; no historical header text was altered (attribution remains anchored by `vendor/v7x86/FILE_ORIGIN.tsv` and `MANIFEST.sha256`).

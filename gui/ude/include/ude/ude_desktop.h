@@ -13,6 +13,7 @@
 #include "ude/ude_event.h"
 #include "ude/ude_fb.h"
 #include "ude/ude_icons.h"
+#include "ude/ude_kde.h"
 #include "ude/ude_monitor.h"
 #include "ude/ude_notification.h"
 #include "ude/ude_search.h"
@@ -68,6 +69,9 @@ typedef struct ude_desktop {
     char desktop_note[192];
     int open_menu_index;
     bool start_menu_open;
+    int launcher_category;
+    char launcher_query[64];
+    int launcher_selected;
     bool context_menu_open;
     int context_menu_x;
     int context_menu_y;
@@ -135,6 +139,7 @@ typedef struct ude_desktop {
     bool lock_cancel_requested;
     char search_query[64];
     ude_search_state search_results;
+    ude_krunner_state krunner;
     int clipboard_index;
     bool panel_visible;
     bool dock_visible;
