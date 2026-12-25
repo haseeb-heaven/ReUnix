@@ -105,7 +105,7 @@ Additional retained areas: `kernel/` is the historical import on every code-bear
 ### 3.4 `feat/v7-x86-port` (`8158c8c`)
 
 - **Kernel:** `kernel/` 81 historical files (V7 + Nordier V7/x86) plus `os/kernel/` 73 C11-modernized files (`conf`, `h`, `sys`, `dev`, `reunix` with `dev_fb.c`, `dev_input.c`). `HISTORICAL_CHANGES.md` records the mechanical C11 conversion and ReUnix framebuffer/input drivers.
-- **Userland/libc:** `os/user/` 16 files (freestanding `v7_libc.c`, `v7_syscalls.S`, `v7_crt0.S`, minimal headers and two target commands `clear`/`uname`); `user/commands/` 13 C11 commands; `userland/` 412 historical V7 files; `userland/v10` not present.
+- **Userland/libc:** `os/user/` 16 files (freestanding `v7_libc.c`, `v7_syscalls.S`, `v7_crt0.S`, minimal headers and two target commands `clear`/`uname`); `user/commands/` 13 files (12 C11 commands + CMakeLists); `userland/` 412 historical V7 files; `userland/v10` not present.
 - **Desktop stack:** UDE in `gui/ude` (60 files), using vendored Nuklear (`vendor/third_party/nuklear`, MIT/Public Domain, pinned) and host/V7 platform backends; `system-monitor/` 33 files (UMonitor host tests + kernel telemetry backend).
 - **Build scripts:** `tools/build-kernel.sh`, `tools/build-reunix-image.sh`, `tools/build-ude.sh`, `tools/verify-provenance.sh`. No ISO script.
 - **Tests:** 29 files under `tests/{commands,tools,ude,vendor}`: host tests for UDE (`ude-*` CTest targets), framebuffer, compositor, WM, terminal, multitasking, RTC/memory discovery, entry/version; **no QEMU runner scripts**.
@@ -115,7 +115,7 @@ Additional retained areas: `kernel/` is the historical import on every code-bear
 
 ### 3.5 `feat/v10-userland` (`c012057`) and `feat/mw-retarget` (same commit)
 
-- **Delta over `v7-x86-port`:** adds V10 userland work. `user/commands/` grows to 27 C11 commands (`cut`, `paste`, `head`, `tail`, `fold`, `expand`, `unexpand`, `fmt`, `xargs`, `dirname`, `printenv`, `strings`, `seq`, `printf`, `id`, `groups`, `vmstat`, `renice`, `ps`, `mk`, `useradd`, `userdel`, `hoc`, `cpio`, `compress`, `tput` and `mk`/`hoc` sources); `userland/v10/` adds 4 files (`libcurses/curses.c`, `libtermlib/termlib.c`, headers); `vendor/third_party/nuklear` tracked.
+- **Delta over `v7-x86-port`:** adds V10 userland work. `user/commands/` grows to 26 C11 commands (`cut`, `paste`, `head`, `tail`, `fold`, `expand`, `unexpand`, `fmt`, `xargs`, `dirname`, `printenv`, `strings`, `seq`, `printf`, `id`, `groups`, `vmstat`, `renice`, `ps`, `mk`, `useradd`, `userdel`, `hoc`, `cpio`, `compress`, `tput` and `mk`/`hoc` sources); `userland/v10/` adds 4 files (`libcurses/curses.c`, `libtermlib/termlib.c`, headers); `vendor/third_party/nuklear` tracked.
 - **Kernel:** same `kernel/` 81 + `os/kernel/` 73; security hardening commits (sticky directories, link ownership, superuser mount, protected entries, kill guards, serial TX fix, per-process CPU accounting) and QEMU security test (`tests/kernel/run-qemu-security-tests.sh`, `security_guard.c`).
 - **Desktop:** still `gui/ude` (62 files).
 - **Build scripts:** `build-kernel.sh`, `build-reunix-image.sh`, `build-ude.sh`, `fetch-v10-source.sh`, `verify-provenance.sh`.
@@ -176,7 +176,7 @@ Additional retained areas: `kernel/` is the historical import on every code-bear
 
 - Historical V7 `userland/` (416 files on the baseline) and `shell/` are preserved.
 - Target runtime: `os/user/v7_libc.c`, `v7_syscalls.S`, `v7_crt0.S`, `posix_shim.c`, `v7_dl.c`, `v7_pthread.c`, `ldso.c`, plus `os/user/sysroot` shims.
-- V10 work is clean-room (`user/commands` 27 commands, `userland/v10` curses/termlib only); upstream V10 snapshot is not tracked.
+- V10 work is clean-room (`user/commands` 26 commands, `userland/v10` curses/termlib only); upstream V10 snapshot is not tracked.
 - Duplicate/overlapping command sets exist (historical `utils/` V7 commands vs new `user/commands/` C11 ports). This is intentional per issue #55, but ownership must prevent two definitions of the same command being installed.
 
 ### 4.3 Desktop stacks and third-party dependencies

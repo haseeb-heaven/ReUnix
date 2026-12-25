@@ -12,7 +12,7 @@
 | #63 True Unix authenticity / POSIX / UNIX certification | OPEN | Docs on `feat/mate-att-unix`; no certification artifact | **PARTIAL research / NOT COMPLIANT** | No `docs/ATT_UNIX_AUTHENTICITY_AUDIT.md`; no POSIX or SUS conformance run; "True Unix" name exceeds evidence |
 | #62 System V foundation (SVR4.2 / illumos / Solaris 11.4) | OPEN | No System V branch or source build; docs only | **NOT STARTED** (research notes only) | No chosen baseline build/boot, no x86-64 port, no SVR4 snapshot in repo |
 | #61 Desktop environment for System V | OPEN | No System V desktop | **NOT STARTED** | Entire deliverable absent; do not mix with V7 UDE |
-| #55 Import Unix V10 userland | OPEN | `feat/v10-userland` (`c012057`) and descendants | **PARTIAL (~70% of listed scope)** | 27 commands + 2 libraries; snapshot not vendored; libpicfile, V10 ipc/netfs, dev tools comparisons deferred |
+| #55 Import Unix V10 userland | OPEN | `feat/v10-userland` (`c012057`) and descendants | **PARTIAL (~70% of listed scope)** | 26 commands + 2 libraries; snapshot not vendored; libpicfile, V10 ipc/netfs, dev tools comparisons deferred |
 | #54 Security / safety / filesystem integrity audit | OPEN | `feat/v10-userland` onward; `docs/SECURITY_AUDIT.md` | **PARTIAL (~40% of phases)** | Lock/logout/user-switch UX, supplementary groups, full syscall audit/fuzzing, boot integrity, password rotation workflow missing |
 | #53 TCP/IP networking | OPEN | `os/kernel/sys/sys_socket.c` on `feat/mate-att-unix` | **PARTIAL (loopback only, ~10–15%)** | No TCP/IP stack, NIC/Ethernet driver, STREAMS, SVR4 TCP/IP code; no host/port configuration |
 | #25 Lock screen and user switching | OPEN | Duplicate of closed #44; old lock-screen code in `feat/modern-ude` history not at baseline | **DUPLICATE / NOT PRESENT at baseline** | No lock screen/session auth tests on baseline; no user-switch isolation |
@@ -59,7 +59,7 @@
 
 - **State:** OPEN. Starting branch was `feat/v7-x86-port`; current implementation lives on `feat/v10-userland` (`c012057`) and descendants.
 - **What exists:**
-  - `user/commands/` (27 files): `cut`, `paste`, `head`, `tail`, `fold`, `expand`, `unexpand`, `fmt`, `xargs`, `dirname`, `printenv`, `strings`, `seq`, `printf`, `id`, `groups`, `vmstat`, `renice`, `ps`, `mk`, `useradd`, `userdel`, `hoc`, `cpio`, `compress`, `tput`; source per command built by `user/commands/CMakeLists.txt`.
+  - `user/commands/` (26 C11 commands): `cut`, `paste`, `head`, `tail`, `fold`, `expand`, `unexpand`, `fmt`, `xargs`, `dirname`, `printenv`, `strings`, `seq`, `printf`, `id`, `groups`, `vmstat`, `renice`, `ps`, `mk`, `useradd`, `userdel`, `hoc`, `cpio`, `compress`, `tput`; source per command built by `user/commands/CMakeLists.txt`.
   - `userland/v10/` (4 files): `libcurses/curses.c` (partial subset; `subwin` returns NULL), `libtermlib/termlib.c`; headers `curses.h`, `termlib.h`.
   - Tests: `tests/commands/test_v10_commands.sh`, `tests/commands/test_accounts.sh`, `tests/v10/test_curses.c`; host CTest suite passed 16/16 on the baseline.
   - Provenance/decision docs: `docs/V10_SOURCE_INVENTORY.md`, `docs/V10_USERLAND_PROVENANCE.md`; `tools/fetch-v10-source.sh` pins upstream commit `59b9cdae...`.
