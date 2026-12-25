@@ -1,6 +1,6 @@
-# System V + real KDE track — Stages 1–2
+# System V + real KDE track — Stages 1–3
 
-- **Status:** Stage 1 research complete; Stage 2 (2026-12-25) booted both an installed AT&T SVR4.0 v2.1 system and a UnixWare 1.0 (SVR4.2-derived) system in QEMU, and verified a C/C++ toolchain and Xlib build inside the guest. Track proposed in ADR-006. No product code, kernel, or desktop change.
+- **Status:** Stage 1 research complete; Stage 2 (2026-12-25) booted both an installed AT&T SVR4.0 v2.1 system and a UnixWare 1.0 (SVR4.2-derived) system in QEMU, and verified a C/C++ toolchain and Xlib build inside the guest. Stage 3 (2026-12-25) bootstrapped g++ 2.95.3 inside UnixWare 1.0, built and ran Qt 1.44, and built/launched the KDE 1.1.2 desktop components (`kwm`, `kpanel`, `krootwm`, `kstart`, `kwmcom`). Track proposed in ADR-006. No product code, kernel, or desktop change.
 - **Scope:** Establish whether an AT&T System V base can be booted and whether historical KDE 1.x / Qt 1.4x can run on it. This track is separate from the Research Unix V7 / IA-32 track and must not touch `os/kernel`, `gui/ude`, or any V7 branch.
 - **Date:** 2026-12-25
 - **Evidence basis:** Local inspection of shallow clones of the two source repositories, source inspection of Qt 1.44 and KDE 1.1.2, and QEMU boot attempts on the host (macOS arm64, QEMU installed, `qemu-system-i386` from Homebrew). All cloned/downloaded material lives outside the repository in `~/.capy/work/sysv/`. No restricted source was copied into this repository.
@@ -91,6 +91,40 @@ Full SHA-256 list for the ten base floppies and the UnixWare kit is in [tools/sy
 - Qt 1.44 source already staged: `qt-1.44.tar.gz` SHA-256 `fb5851098a0ab0d6b1d2c18ef834453943bebda7169b583f0cdd4c41d139ff4d`.
 
 No USL/AT&T media, source, or binaries are committed to this repository. The expired media server can be replaced without changing the protocol: place the files under `~/.capy/work/sysv/` and pass `REUNIX_SYSV_WORKDIR` to the helper scripts.
+
+## Stage 3 — g++ 2.95.3, Qt 1.44 and KDE 1.1.2 in UnixWare 1.0 (2026-12-25)
+
+**Outcome:** PASS for the historical C++ toolchain, Qt 1.44 and the core KDE 1.1.2 desktop (`kwm`, `kpanel`, `krootwm`, `kstart`, `kwmcom`). PARTIAL for the rest of KDE 1.1.2: `kfm` exhausts virtual memory while compiling `kfmgui.cpp`, and `kwmmodules`/`kwmsound` require `mediatool.h`/`kaudio.h` that the guest does not have. No ReUnix product code is touched; all build material lives in the scratch guest.
+
+### 3.1 What was built inside the guest
+
+- Guest: UnixWare 1.0 Personal Edition (SVR4.2-derived), QEMU 64 MB RAM, extra 2 GB scratch disk for `/work`, host TFTP server at `192.168.1.10`.
+- **g++ 2.95.3** bootstrapped from `gcc-2.95.3.tar.gz` with the preinstalled `/opt/bin/gcc` 2.5.8, plus GNU binutils 2.9.1 (`as`, `ld`, `ar`, `nm`) built for the guest and installed under `/opt/gcc295`. C++ probe (`/opt/gcc295/bin/g++ -o s3 s3.cpp && ./s3`) prints `gcc295=42 mi=10,20`, rc 0. Full transcript: [unixware10-stage3-toolchain.txt](evidence/sysv-kde-eval/unixware10-stage3-toolchain.txt).
+- **Guest-side compatibility shims** (outside the repository): `/usr/lib/libcompat.so` supplies `snprintf`/`vsnprintf`, `setenv`/`unsetenv`, `fnmatch`, `strcasecmp`, `mkstemp`, `uname`; `/usr/lib/libkshim.so` supplies C++-linkage `random`/`srandom`; GCC specs link both. `/usr/include` and GCC fixincludes were patched for SVR4.2 missing prototypes/macros (`S_ISLNK`, socket/select, signal, `utsname`, string/stdlib/unistd, X11 implicit-int headers, `Xos.h` `index` macro, X11R5 keysyms).
+- **X11 headers and Xpm 3.0c**: Xaw/Xmu/shape/XShm/xpm headers from X11R5 installed under `/usr/X/include`; Xpm built from X11R5 `contrib/lib/xpm` into `/usr/X/lib/libXpm.so.4.0`.
+- **Qt 1.44**: configured with the shipped `unixware-g++-shared` config (adapted for the installed X11 paths and `-lcompat`); `libqt.so.1.44` (2,303,418 bytes) and `moc` built. A Qt widget test compiles, links and runs on X display `:0`; screenshot: [unixware10-qt144-widget-test.png](evidence/sysv-kde-eval/unixware10-qt144-widget-test.png).
+- **KDE 1.1.2**: `kdesupport` (libjpeg6a, giflib30), kdelibs core libraries (`libkdecore`, `libkdeui`, `libkhtmlw`, `libkfile`, `libkfm`, `libkimgio`, `libjscript`) and kdebase components (`kwm`, `kpanel`, `krootwm`, `kstart`, `kwmcom`, plus `applnk`/`pics`/`config`) built and installed under `/work/kde`. `kwm` + `kpanel` + `krootwm` launched on `:0` over a standalone X server; screenshot: [unixware10-kde112-desktop.png](evidence/sysv-kde-eval/unixware10-kde112-desktop.png).
+
+### 3.2 Stage 3 milestone table
+
+| Milestone | Status | Evidence / caveat |
+|---|---|---|
+| **M0 — boot UnixWare 1.0** | **PASS** | telnet shell login; `uname -a` = `UNIX_SV uxw 4.2 1 i386 386/AT` |
+| **M1 — C/C++ baseline** | **PASS** | USL `cc`, `gcc`/`g++` 2.5.8, GNU make 3.70 |
+| **M2 — g++ 2.95.3 bootstrap** | **PASS** | `/opt/gcc295/bin/g++` 2.95.3; template+MI probe `gcc295=42 mi=10,20`, rc 0 |
+| **M3 — X11R5 compat + Xpm** | **PASS** | headers installed, `libXpm.so.4.0`, `libcompat.so`, `libkshim.so` |
+| **M4 — Qt 1.44** | **PASS** | `libqt.so.1.44` + `moc`; widget test runs on `:0` |
+| **M5 — KDE 1.1.2 libs** | **PARTIAL** | core kdelibs installed; `kab` and `kspell` skipped |
+| **M6 — KDE 1.1.2 desktop** | **PASS** | `kwm` + `kpanel` + `krootwm` built and launched on `:0` |
+| **M7 — full KDE 1.1.2 apps** | **NOT COMPLETE** | `kfm` fails `virtual memory exhausted` at `kfmgui.cpp` on the 32–64 MiB guest; `kwmmodules`/`kwmsound` need `mediatool.h`/`kaudio.h`; `kedit`/`kcalc` not built |
+
+### 3.3 Commands and limits
+
+- Host automation: `tools/sysv/stage3-fetch.sh` (download/verify media, stage X11 headers/Xpm, split large files for the 8 MiB-truncating LEMU TFTP server), then boot UnixWare 1.0 with `UNIXWARE_TFTP_DIR`, `UNIXWARE_EXTRA_DISK` and `UNIXWARE_RAM=64`.
+- Guest scripts: `tools/sysv/stage3-guest-toolchain.sh` (headers/compat/Xpm/binutils/GCC 2.95.3), `tools/sysv/stage3-guest-qt.sh` (Qt 1.44 + widget test), `tools/sysv/stage3-guest-kde.sh` (kdesupport/kdelibs/kdebase + desktop launch).
+- The UnixWare 1.0 kit's default `ulimit -f 8192` (8 MiB) truncates large objects/links; all scripts raise `ulimit -f 100000`.
+- Host RAM is 64 MB for the guest; compiling `kfmgui.cpp` (kfm) still ends with `virtual memory exhausted`. A larger guest (if the UnixWare 1.0 kernel supports it) or building kfm separately is the next attempt for M7. `kwmmodules` needs KDE's `mediatool` (`mediatool.h`) and `kaudio.h` which are not in the minimal kdelibs build.
+- Media manifest and SHA-256s are recorded in [tools/sysv/README.md](tools/sysv/README.md). No downloaded tarballs, USL/AT&T binaries or licence-restricted sources are committed.
 
 ---
 
