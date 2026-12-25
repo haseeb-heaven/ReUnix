@@ -49,8 +49,8 @@ the pristine historical V7 sources in `kernel/` are unchanged.
   kernel pool across context switches.
 - `MAXMEM` (`os/kernel/h/param.h`) caps each process at 3072 pages (12 MiB)
   and `estabur()` rejects segments beyond `nt + nd + ns + USIZE > maxmem`.
-- The swap map (`swapmap`) is a separate V7 map of 512-byte blocks over
-  `/dev/hd0f`-style swap (`nswap = 32000` blocks).
+- The swap map (`swapmap`) is a separate V7 map of 512-byte blocks over the
+  configured swap device (`swapdev`, `nswap = 32000` blocks).
 
 ## Physical memory discovery (E820)
 
