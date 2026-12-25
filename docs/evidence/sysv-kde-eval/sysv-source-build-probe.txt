@@ -1,0 +1,105 @@
+SVR4.2 source buildability probe (2026-12-25)
+==============================================
+
+Source: vendor/sysv/usl-svr42 @ fe51183e3855ff974c1d0ecd38b8e9e00896ca36
+Host:   macOS arm64, QEMU 11.2.0 (LEMU fork for the guest)
+Guest:  isolated copy of the Stage 3 UnixWare 1.0 image
+        (/work/.../unixware10.qcow2 copy, 64 MB RAM)
+Drive:  tools/sysv/run-unixware10.sh with UNIXWARE_TELNET_PORT=25323,
+        UNIXWARE_MON_PORT=4546, UNIXWARE_TFTP_DIR=<scratch>/tftp
+
+Guest identity
+--------------
+# uname -a
+UNIX_SV uxw 4.2 1 i386 386/AT
+
+# /opt/gcc295/bin/gcc -v
+Reading specs from /opt/gcc295/lib/gcc-lib/i386-univel-sysv4.2/2.95.3/specs
+gcc version 2.95.3 20010315 (release)
+
+Source transferred by TFTP into /work/src42
+-------------------------------------------
+uts-src.tar.gz   : common/head i386/head common/uts i386/uts i386at/uts
+libc-src.tar.gz  : common/head i386/head common/lib/libc i386/lib/libc
+
+Received 3408219 bytes in 10.1 seconds
+Received 416738 bytes in 1.2 seconds
+
+Libc module compiles (gcc 2.95.3, default ANSI mode)
+---------------------------------------------------
+cd /work/src42
+/opt/gcc295/bin/gcc -c -Icommon/lib/libc/inc -Icommon/head -Ii386/head \
+  common/lib/libc/port/gen/strlen.c -o /tmp/strlen.o
+rc=0 (850-byte object)
+
+Same command pattern for:
+  common/lib/libc/port/gen/atoi.c          rc=0
+  common/lib/libc/port/stdio/_filbuf.c     rc=0
+
+Kernel module compile, default gcc 2.95.3 (FIRST FAILURE)
+--------------------------------------------------------
+cd /work/src42
+/opt/gcc295/bin/gcc -c -D_KERNEL -D_KERNEL_HEADERS -Di386 -DSTATIC= \
+  -DVPIX -DMERGE386 -DEVGA -DWEITEK -I. -Ii386/uts -Icommon/uts \
+  -Ii386at/uts -Icommon/head -Ii386/head common/uts/proc/pgrp.c \
+  -o /tmp/pgrp.o
+
+In file included from i386/uts/fs/procfs/procfs.h:43,
+                 from common/uts/proc/pgrp.c:13:
+i386/uts/proc/ucontext.h:46: parse error before `sigset_t'
+i386/uts/proc/ucontext.h:46: warning: no semicolon at end of struct or union
+i386/uts/proc/ucontext.h:47: warning: data definition has no type or storage class
+i386/uts/proc/ucontext.h:50: parse error before `}'
+i386/uts/proc/ucontext.h:86: parse error before `*'
+In file included from common/uts/proc/pgrp.c:13:
+i386/uts/fs/procfs/procfs.h:132: parse error before `sigset_t'
+...
+rc=1
+
+Cause: i386/uts/proc/signal.h defines sigset_t only under
+  #if (__STDC__ - 0 == 0) || defined(_POSIX_SOURCE) || defined(_XOPEN_SOURCE)
+GCC 2.95.3 defaults to __STDC__ == 1; the SVR4.2 release build uses USL CCS -Xt.
+
+Kernel module compiles with -D__STDC__=0
+----------------------------------------
+Same flags plus -D__STDC__=0:
+  common/uts/proc/pgrp.c       rc=0 (2920-byte object)
+  common/uts/proc/cred.c       rc=0 (warning: strcmp built-in at i386/uts/svc/systm.h:78)
+  common/uts/proc/pid.c        rc=0 (same warning)
+  common/uts/fs/fio.c          rc=0
+  common/uts/io/strcalls.c     rc=0 (same warning)
+
+USL CCS compiler check
+----------------------
+/usr/ccs/bin/cc -Xt -Kieee -Ki486 -c <same kernel flags> \
+  common/uts/proc/pgrp.c -o /tmp/pgrp_cc.o     rc=0
+/usr/ccs/bin/cc -c <same kernel flags> common/uts/proc/pgrp.c   rc=0
+
+Tree kernel build system (FIRST TOOLCHAIN FAILURE)
+--------------------------------------------------
+Missing tools checked:
+/usr/ccs/bin/i386cc       : No such file or directory
+/usr/ccs/bin/i386as       : No such file or directory
+/usr/ccs/bin/i386ld       : No such file or directory
+/usr/ccs/bin/idinstall    : No such file or directory
+/etc/conf/bin/i386idinstall : No such file or directory
+
+cd /work/src42/i386at/uts
+UTSRULES=/work/src42/i386at/uts/uts.rulefile ROOT=/work/src42/root \
+  MACH=i386 TOOLS=/usr/ccs /usr/ccs/bin/make -f unix.mk util
+
+        cd util; i386make -f util.mk ROOT='/work/src42/root'  INC='/work/src42/root/i386/usr/include' \
+          AR='i386ar ' AS='i386as' CC='i386cc -Kieee -Ki486 -Xt' LD='i386ld' ... \
+          MAKE='i386make' ... INS='install' ...
+UX:sh (sh): ERROR: i386make: Not found
+*** Error code 1 (bu21)
+UX:make: ERROR: fatal error.
+rc=1
+
+Conclusion
+----------
+Module-level compilation from the SVR4.2 source works in the UnixWare 1.0 guest with
+gcc 2.95.3 (kernel needs -D__STDC__=0) or USL cc. The tree's own kernel build system
+requires the SVR4.2 i386-prefixed cross toolchain + idtools and header staging, which the
+UnixWare 1.0 image does not carry. No full kernel, libc archive, or bootable image was
+built in this probe.
