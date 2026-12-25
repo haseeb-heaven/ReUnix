@@ -181,16 +181,16 @@ int ptywrite(dev_t dev)
 	}
 
 	while (u.u_count > 0) {
+		if (*peer_open == 0) {
+			u.u_error = EIO;
+			return 0;
+		}
 		while (*len >= K_PTY_BUFSZ) {
-			if (is_slave && *peer_open == 0) {
+			if (*peer_open == 0) {
 				u.u_error = EIO;
 				return 0;
 			}
 			sleep((caddr_t)wr_chan, PPIPE);
-		}
-		if (is_slave && *peer_open == 0) {
-			u.u_error = EIO;
-			return 0;
 		}
 		c = cpass();
 		if (c < 0)

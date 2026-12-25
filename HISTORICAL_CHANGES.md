@@ -322,3 +322,14 @@ For every changed historical file, record:
 - Classification: behavioral kernel fixes (byte-exact user copy, panic halt) plus diagnostics/init checks.
 - Tests: `tests/kernel/run-qemu-kcore-test.sh` (PASS: 6-byte tty copy round-trip, EFAULT on bad user pointer, EINVAL for invalid syscall, signal delivery, divide error/SIGFPT, #UD/SIGINS, #PF/SIGSEG, #GP/SIGBUS); `tests/kernel/run-qemu-panic-test.sh` (PASS: NMI -> register/CR dump, `trap type 2`, `panic: trap`, `panic: halted`); `tools/test-boot.sh` now requires `REUNIX_ROOTFS_OK` and `REUNIX_INIT_OK`; host CTest 34/34; provenance check OK.
 - Provenance audit: `docs/KERNEL_ARCHITECTURE.md` §1 lists the files tagged `v7x86-modified` whose headers lack the Nordier notice; no historical header text was altered (attribution remains anchored by `vendor/v7x86/FILE_ORIGIN.tsv` and `MANIFEST.sha256`).
+## PTY Master Write vs. Closed Peer (`os/kernel/reunix/pty.c`)
+
+- Upstream: V7/x86 had no pseudo-terminal driver; ReUnix's driver returned `EIO` for a slave write when the master was closed, but only checked the peer for the slave side.
+- Change: `ptywrite()` now returns `EIO` whenever the peer side is not open (`*peer_open == 0`), before and while draining the 1 KiB queue. Previously a master write with no slave open filled the buffer and slept forever.
+- Tests: `tests/drivers/run-qemu-drv-pty.sh` (`master_no_slave` case: `write=-1 errno=5`); existing `tests/kernel/run-qemu-pty-test.sh` still passes (`PASS kernel-pty`).
+
+## Driver-Level QEMU Test Suite (`tests/drivers/`)
+
+- Upstream: V7/x86 had no driver-level regression tests.
+- Change: Added `tests/drivers/` with guest tests and headless QEMU runners for `/dev/fb0` (geometry, blit, 32-bit pixel format via QMP screendump, pointer validation, tick timing), `/dev/kbd` (QMP `send-key` scancode/ASCII/modifier decoding), `/dev/mouse` (QMP motion, buttons, IntelliMouse wheel), RTC (fixed-date boot epoch), serial/ATA disk errors (`/dev/rmd0`, `/dev/hd0`, `/dev/rhd0a`), console separation (`/dev/console` VGA text buffer vs `/dev/sr0` serial), and PTY (ioctls, data flow, EOF, peer-closed EIO). `tests/run-tests.sh` qemu tier now also discovers `tests/drivers/run-qemu-*.sh`.
+- Tests: `sh tests/drivers/run-driver-tests.sh` → `PASS=7 FAIL=0 BLOCKED=0`; host CTest 37/37. Driver status is recorded in `docs/DRIVER_SUPPORT.md`.
