@@ -1,5 +1,7 @@
 /* ReUnix project code; not part of original Research Unix V7. */
 #define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700
+#define _DARWIN_C_SOURCE 1
 /* Host tests for PBKDF2-HMAC-SHA256 password hashing and shadow accounts. */
 
 #include <stdio.h>
@@ -278,9 +280,8 @@ static void test_account_management(void)
     struct reunix_account accounts[8];
     struct reunix_account account;
 
-    snprintf(root, sizeof(root), "/tmp/reunix-auth-manage-%ld", (long)getpid());
-    (void)rmdir(root);
-    expect(mkdir(root, 0700) == 0, "mkdir manage root");
+    snprintf(root, sizeof(root), "/tmp/reunix-auth-manage-XXXXXX");
+    expect(mkdtemp(root) != NULL, "mkdtemp manage root");
     snprintf(passwd, sizeof(passwd), "%s/passwd", root);
     snprintf(shadow, sizeof(shadow), "%s/shadow", root);
     setenv("REUNIX_ETC", root, 1);

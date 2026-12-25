@@ -2,6 +2,8 @@
 
 #include "test_harness.h"
 
+#define _XOPEN_SOURCE 700
+#define _DARWIN_C_SOURCE 1
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,16 +18,14 @@ static char ude_test_etc_root[160];
 
 void ude_test_reset_accounts(void)
 {
-    char path[256];
+    char template[] = "/tmp/reunix-ude-auth-XXXXXX";
+    char *created = mkdtemp(template);
 
-    snprintf(ude_test_etc_root, sizeof(ude_test_etc_root), "/tmp/reunix-ude-auth-%ld",
-             (long)getpid());
-    (void)mkdir(ude_test_etc_root, 0700);
-    setenv("REUNIX_ETC", ude_test_etc_root, 1);
-    snprintf(path, sizeof(path), "%s/passwd", ude_test_etc_root);
-    (void)unlink(path);
-    snprintf(path, sizeof(path), "%s/shadow", ude_test_etc_root);
-    (void)unlink(path);
+    memset(ude_test_etc_root, 0, sizeof(ude_test_etc_root));
+    if (created != NULL) {
+        snprintf(ude_test_etc_root, sizeof(ude_test_etc_root), "%s", created);
+        setenv("REUNIX_ETC", ude_test_etc_root, 1);
+    }
 }
 
 int ude_test_add_account(const char *username, const char *password, int is_admin)

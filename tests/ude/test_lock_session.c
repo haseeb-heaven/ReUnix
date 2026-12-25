@@ -4,6 +4,12 @@
 #include <stdio.h>
 #include <string.h>
 
+#if defined(__linux__)
+#include <crypt.h>
+#else
+extern char *crypt(const char *key, const char *salt);
+#endif
+
 #include <v7_auth.h>
 
 #include "test_harness.h"
@@ -27,6 +33,22 @@ static void press_key(ude_desktop *desktop, int keycode, char character)
 {
     ude_event event = ude_event_make_key(UDE_EVENT_KEY_DOWN, keycode, character, 0);
     UDE_CHECK(ude_desktop_handle_event(desktop, &event));
+}
+
+static void make_des_hash(const char *password, char *out, size_t capacity)
+{
+#if defined(__linux__)
+    struct crypt_data data;
+    const char *generated;
+
+    memset(&data, 0, sizeof(data));
+    generated = crypt_r(password, "ab", &data);
+#else
+    const char *generated = crypt(password, "ab");
+#endif
+    if (generated != NULL) {
+        snprintf(out, capacity, "%s", generated);
+    }
 }
 
 static void test_platform_authentication(void)
@@ -59,13 +81,9 @@ static void test_platform_authentication(void)
 
     /* Classic crypt(3) hashes are verified with crypt(3) on host builds. */
     {
-        extern char *crypt(const char *key, const char *salt);
         char crypt_hash[64] = {0};
-        const char *generated = crypt("cryptpw", "ab");
 
-        if (generated != NULL) {
-            snprintf(crypt_hash, sizeof(crypt_hash), "%s", generated);
-        }
+        make_des_hash("cryptpw", crypt_hash, sizeof(crypt_hash));
         UDE_CHECK(strlen(crypt_hash) == 13);
         if (strlen(crypt_hash) == 13) {
             UDE_CHECK(reunix_verify_crypt_password("cryptpw", crypt_hash));
@@ -101,7 +119,7 @@ static void test_lock_input_and_auth(void)
 {
     ude_framebuffer framebuffer;
     ude_desktop desktop;
-    ude_window *terminal;
+    const ude_window *terminal;
     ude_event event;
     int height;
 

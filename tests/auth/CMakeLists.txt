@@ -6,12 +6,7 @@ add_executable(reunix-auth-test
 )
 target_include_directories(reunix-auth-test PRIVATE ${CMAKE_SOURCE_DIR}/os/user/libauth)
 target_compile_options(reunix-auth-test PRIVATE -Wall -Wextra -Wpedantic -Werror)
-if(UNIX AND NOT APPLE)
-    find_library(REUNIX_CRYPT_LIBRARY crypt)
-    if(REUNIX_CRYPT_LIBRARY)
-        target_link_libraries(reunix-auth-test PRIVATE ${REUNIX_CRYPT_LIBRARY})
-    endif()
-endif()
+target_link_libraries(reunix-auth-test PRIVATE reunix_crypt)
 add_test(NAME reunix-auth COMMAND reunix-auth-test)
 
 add_test(NAME reunix-pwhash

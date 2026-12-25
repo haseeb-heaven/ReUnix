@@ -68,5 +68,6 @@ target_include_directories(cmd_useradd PRIVATE ${CMAKE_SOURCE_DIR}/os/user/libau
 target_include_directories(cmd_userdel PRIVATE ${CMAKE_SOURCE_DIR}/os/user/libauth)
 target_compile_features(reunix_auth_host PRIVATE c_std_11)
 target_compile_options(reunix_auth_host PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(reunix_auth_host PUBLIC reunix_crypt)
 target_link_libraries(cmd_useradd PRIVATE reunix_auth_host)
 target_link_libraries(cmd_userdel PRIVATE reunix_auth_host)

@@ -1338,6 +1338,23 @@ static void draw_settings_window(ude_window *window, ude_framebuffer *framebuffe
     }
 }
 
+static void desktop_cycle_auto_lock(ude_desktop *desktop)
+{
+    static const int options[] = {0, 1, 5, 10, 15};
+    int option = 0;
+
+    for (int slot = 0; slot < (int)(sizeof(options) / sizeof(options[0])); slot++) {
+        if (options[slot] == desktop->auto_lock_minutes) {
+            option = (slot + 1) % (int)(sizeof(options) / sizeof(options[0]));
+            break;
+        }
+    }
+    desktop->auto_lock_minutes = options[option];
+    desktop->last_activity_ms = ude_platform_ticks_milliseconds();
+    desktop_save_user_prefs(desktop);
+    mark_scene_dirty(desktop);
+}
+
 static bool handle_settings_event(ude_window *window, const ude_event *event, void *context)
 {
     ude_desktop *desktop = (ude_desktop *)context;
@@ -1474,19 +1491,7 @@ static bool handle_settings_event(ude_window *window, const ude_event *event, vo
                 continue;
             }
             if (index == 0) {
-                static const int options[] = {0, 1, 5, 10, 15};
-                int option = 0;
-
-                for (int slot = 0; slot < (int)(sizeof(options) / sizeof(options[0])); slot++) {
-                    if (options[slot] == desktop->auto_lock_minutes) {
-                        option = (slot + 1) % (int)(sizeof(options) / sizeof(options[0]));
-                        break;
-                    }
-                }
-                desktop->auto_lock_minutes = options[option];
-                desktop->last_activity_ms = ude_platform_ticks_milliseconds();
-                desktop_save_user_prefs(desktop);
-                mark_scene_dirty(desktop);
+                desktop_cycle_auto_lock(desktop);
             } else if (index == 1) {
                 ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_LOCK_SESSION);
             } else if (index == 2) {

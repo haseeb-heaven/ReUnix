@@ -5,15 +5,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
 #if defined(__STDC_HOSTED__) && __STDC_HOSTED__ == 0
 #include <v7_sys.h>
 #define REUNIX_FREESTANDING 1
 #else
-#include <time.h>
-#include <unistd.h>
 #define REUNIX_FREESTANDING 0
+#if defined(__linux__)
+#include <crypt.h>
+#else
 extern char *crypt(const char *key, const char *salt);
+#endif
 #endif
 
 #include <v7_auth.h>
@@ -766,9 +770,9 @@ int reunix_remove_shadow_entry(const char *name)
 #if !REUNIX_FREESTANDING
 int reunix_verify_crypt_password(const char *password, const char *stored)
 {
-    char *computed;
+    const char *computed;
+    char local[256];
     size_t length;
-    size_t index;
     unsigned char difference = 0;
 
     if (password == NULL || stored == NULL || reunix_password_locked(stored)) {
@@ -777,15 +781,31 @@ int reunix_verify_crypt_password(const char *password, const char *stored)
     if (stored[0] != '$' && strlen(stored) != 13) {
         return 0;
     }
+#if defined(__linux__)
+    {
+        struct crypt_data data;
+
+        memset(&data, 0, sizeof(data));
+        computed = crypt_r(password, stored, &data);
+        if (computed == NULL) {
+            return 0;
+        }
+        snprintf(local, sizeof(local), "%s", computed);
+        computed = local;
+    }
+#else
     computed = crypt(password, stored);
     if (computed == NULL) {
         return 0;
     }
+    snprintf(local, sizeof(local), "%s", computed);
+    computed = local;
+#endif
     length = strlen(stored);
     if (strlen(computed) != length) {
         return 0;
     }
-    for (index = 0; index < length; index++) {
+    for (size_t index = 0; index < length; index++) {
         difference |= (unsigned char)(stored[index] ^ computed[index]);
     }
     return difference == 0;
@@ -902,7 +922,6 @@ int reunix_set_password(const char *name, const char *password)
     unsigned char salt[REUNIX_AUTH_SALT_BYTES];
     char hash[160];
     uint32_t state;
-    size_t index;
 
     if (name == NULL || password == NULL || password[0] == '\0') {
         return -1;
@@ -916,7 +935,7 @@ int reunix_set_password(const char *name, const char *password)
 #endif
     state ^= (uint32_t)((uintptr_t)&state);
     state += 0x9e3779b9U;
-    for (index = 0; index < REUNIX_AUTH_SALT_BYTES; index++) {
+    for (size_t index = 0; index < REUNIX_AUTH_SALT_BYTES; index++) {
         state = state * 1664525U + 1013904223U;
         salt[index] = (unsigned char)(state >> 24);
     }

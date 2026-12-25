@@ -46,13 +46,7 @@ add_library(ude_host STATIC
 
 target_include_directories(ude_host PRIVATE ${CMAKE_SOURCE_DIR}/os/user/libauth)
 target_sources(ude_host PRIVATE ${CMAKE_SOURCE_DIR}/os/user/v7_auth.c)
-target_link_libraries(ude_host PUBLIC ude_core umonitor)
-if(UNIX AND NOT APPLE)
-    find_library(REUNIX_CRYPT_LIBRARY crypt)
-    if(REUNIX_CRYPT_LIBRARY)
-        target_link_libraries(ude_host PUBLIC ${REUNIX_CRYPT_LIBRARY})
-    endif()
-endif()
+target_link_libraries(ude_host PUBLIC ude_core umonitor reunix_crypt)
 target_compile_definitions(ude_host PUBLIC
     _POSIX_C_SOURCE=200809L
     _DARWIN_C_SOURCE=1
