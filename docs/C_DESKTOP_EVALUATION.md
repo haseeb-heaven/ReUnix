@@ -116,3 +116,7 @@ Stage 6 section of `tools/sysv/README.md`.
 - `docs/evidence/sysv-cde-eval/mate-first-blockers.txt` — MATE 1.2 requirements, glib 2.6.6 configure log tail, verdict.
 - `docs/evidence/sysv-cde-eval/xfce-build-versions.txt` — xfwm 3.8.18 version/build options and build log tails.
 - Scripts: `tools/sysv/stage6-fetch.sh`, `tools/sysv/stage6-guest-cde.sh`, `tools/sysv/stage6-compat6.c`, `tools/sysv/stage6-cde-session.sh`, `tools/sysv/run-cde-session.sh`.
+
+## 7. Stage 8 — boot into Xfce 3.8 without the UnixWare login (2026-12-25)
+
+The cde image (`~/.capy/work/sysv/cde/uxdir/unixware10.qcow2`) now runs Xfce 3.8.18 at boot. The stock `xdm` entry `/etc/rc2.d/S69xdm` is disabled and `/etc/rc2.d/S99reunix-desktop` runs `/usr/local/sbin/reunix-desktop` (installed from `tools/sysv/stage8-xfce-session.sh`) via init/rc2. The session starts X :0, `xfwm`, the `xfce` panel, `xftree` and `xterm`; `LD_LIBRARY_PATH=/usr/X/lib:/usr/local/lib:/usr/lib` is required so the GTK 1.2 panel finds `libXext.so.1`. Verified after a fresh reboot: no `xdm`, X :0 and all four Xfce processes running, desktop rendered with no login dialog. Evidence: [unixware10-xfce38-stage8-autostart.png](evidence/sysv-cde-eval/unixware10-xfce38-stage8-autostart.png). Reproduce with `tools/sysv/stage8-autostart.sh xfce`.

@@ -211,3 +211,44 @@ Host-side session + screenshot: `tools/sysv/run-cde-session.sh` boots the guest 
 
 Result: pure-C GTK+ 1.2 / Xfce 3.8.18 desktop running on UnixWare 1.0; evaluation and blockers in
 [docs/C_DESKTOP_EVALUATION.md](../../docs/C_DESKTOP_EVALUATION.md).
+
+## Stage 8 — boot-time desktop autostart (2026-12-25)
+
+Makes each UnixWare 1.0 image boot straight into its desktop instead of the Univel `xdm` login dialog:
+
+```sh
+# install + reboot + verify (KDE 1.1.2 image, default mon 4445 / telnet 25023)
+tools/sysv/stage8-autostart.sh kde
+
+# install + reboot + verify (Xfce 3.8 image, default mon 4465 / telnet 25333)
+tools/sysv/stage8-autostart.sh xfce
+```
+
+`stage8-guest-autostart.sh` disables `/etc/rc2.d/S69xdm`, installs the session
+as `/usr/local/sbin/reunix-desktop` (`stage8-kde-session.sh` or
+`stage8-xfce-session.sh`), and adds `/etc/rc2.d/S99reunix-desktop` so init/rc2
+starts X `:0` and the desktop in the background at boot. The host-side script
+fetches the scripts over the guest TFTP root, reboots via the QEMU monitor,
+checks that `xdm` is gone and the desktop processes are up, and captures the
+booted desktop with `screendump`.
+
+Launch the ready images with a visible QEMU window (one command each):
+
+```sh
+# KDE 1.1.2 desktop
+UNIXWARE_RAM=96 UNIXWARE_MON_PORT=4445 UNIXWARE_TELNET_PORT=25023 \
+  tools/sysv/run-unixware10.sh -display cocoa,zoom-to-fit=on
+
+# Xfce 3.8.18 desktop
+REUNIX_UNIXWARE_DIR=$HOME/.capy/work/sysv/cde/uxdir UNIXWARE_RAM=128 \
+  UNIXWARE_MON_PORT=4465 UNIXWARE_TELNET_PORT=25333 \
+  tools/sysv/run-unixware10.sh -display cocoa,zoom-to-fit=on
+```
+
+The KDE image also carries the ReUnix HYBRID apps (`reunix-ed`, `reunix-fm`,
+`reunix-apps`, `kvt`) rebuilt in the guest from `tools/sysv/hybrid/` with
+`hybrid-guest-build.sh`, wired as ORIGINAL / MODERN / HYBRID desktop entries.
+
+Evidence: `docs/evidence/sysv-kde-eval/unixware10-kde112-stage8-autostart.png`,
+`docs/evidence/sysv-kde-eval/unixware10-kde112-stage8-hybrid-windows.png`,
+`docs/evidence/sysv-cde-eval/unixware10-xfce38-stage8-autostart.png`.

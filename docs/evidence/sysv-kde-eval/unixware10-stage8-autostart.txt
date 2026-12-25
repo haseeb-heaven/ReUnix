@@ -1,0 +1,42 @@
+ReUnix System V track — Stage 8 boot-time desktop autostart (2026-12-25)
+Host: macOS arm64, QEMU from the UnixWare 1.0 LEMU kit.
+Guests: AT&T UnixWare 1.0 (SVR4.2-derived), i386.
+Method: tools/sysv/stage8-autostart.sh (boot headless, install rc2 autostart via
+TFTP + telnet, reset guest via QEMU monitor, reconnect, check ps, screendump).
+
+KDE 1.1.2 image (unixware10/unixware10x86-lemu/unixware10.qcow2)
+  $ tools/sysv/stage8-autostart.sh kde
+  install: ok  (AUTOSTART_INSTALLED mode=kde)
+  xdm processes (expect none): []
+  X server: ['root   219     1  6 20:33:35 vt01     0:05 /usr/X/bin/X :0 -xnetaccess on']
+  --- desktop processes after boot ---
+  kfm, kpanel, kwm, kfm /work/kdehome/Desktop (plus krootwm, kvt, kedit, kcalc)
+  screenshot: docs/evidence/sysv-kde-eval/unixware10-kde112-stage8-autostart.png
+
+  HYBRID apps launched from the desktop on the KDE session (DISPLAY=:0):
+  root 912 911 0 20:10:49 pts/1 0:00 /work/reunix/bin/reunix-ed /work/kdehome/Desktop/WELCOME.txt
+  root 913 911 0 20:10:49 pts/1 0:00 /work/reunix/bin/reunix-fm /work/reunix
+  Window titles: "[HYBRID] ReUnix Editor - Xlib C front-end + AT&T System V /usr/bin/ed"
+                 "[HYBRID] ReUnix Files - Xlib C front-end + AT&T System V ls/cp/mv/tar/compress"
+  screenshot: docs/evidence/sysv-kde-eval/unixware10-kde112-stage8-hybrid-windows.png
+
+Xfce 3.8.18 image (cde/uxdir/unixware10.qcow2)
+  $ tools/sysv/stage8-autostart.sh xfce
+  install: ok  (AUTOSTART_INSTALLED mode=xfce)
+  xdm processes (expect none): []
+  X server: ['root   213     1 26 20:42:47 vt01     0:09 /usr/X/bin/X :0 -xnetaccess on']
+  --- desktop processes after boot ---
+  root 216 1 0 20:42:52 ? 0:00 /usr/local/bin/xfwm
+  root 219 216 0 20:42:52 ? 0:01 xftree -H uxw /
+  root 224 1 0 20:42:55 ? 0:01 /usr/local/bin/xfce
+  root 220 216 0 20:42:52 ? 0:00 xterm -geometry 80x22+80+70 -T ReUnix - Xfce 3.8 (GTK 1.2)
+  screenshot: docs/evidence/sysv-cde-eval/unixware10-xfce38-stage8-autostart.png
+
+Notes:
+- The stock /etc/rc2.d/S69xdm (Univel xdm login) is renamed to
+  /etc/rc2.d/xdm.disabled on both images; /etc/rc2.d/S99reunix-desktop runs
+  /usr/local/sbin/reunix-desktop at boot.
+- Xfce 3.8 panel needs LD_LIBRARY_PATH=/usr/X/lib:/usr/local/lib:/usr/lib
+  under rc2; without it the panel exits with "error opening libXext.so.1".
+- The KDE image also has the C11 HYBRID apps built in the guest with
+  tools/sysv/hybrid-guest-build.sh from tools/sysv/hybrid/ sources.
