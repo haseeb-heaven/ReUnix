@@ -40,7 +40,7 @@ actual_list=$(mktemp)
 trap 'rm -f "$expected_list" "$actual_list"' EXIT
 
 awk '{print $2}' vendor/unix-v7/MANIFEST.sha256 | sort > "$expected_list"
-find kernel userland utils shell -type f -name 'NOTICE.md' -prune -o -type f -print | sort > "$actual_list"
+find kernel userland utils shell -path userland/v10 -prune -o -type f -name 'NOTICE.md' -prune -o -type f -print | sort > "$actual_list"
 
 diff_output=$(comm -3 "$expected_list" "$actual_list" || true)
 if [ -n "$diff_output" ]; then

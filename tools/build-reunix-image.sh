@@ -7,15 +7,26 @@ set -eu
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION_NUM="$(sed -n '1s/-[^-]*$//p' "${ROOT_DIR}/VERSION" | tr -d '[:space:]')"
 OUT_DIR="${ROOT_DIR}/build-x86"
-BASE_IMG="${ROOT_DIR}/reunix-materials/extracted/v7x86-vm/v7x86-0.8a-vm/hd0.img"
+MATERIALS_DIR="${REUNIX_MATERIALS:-${ROOT_DIR}/reunix-materials}"
+BASE_IMG="${MATERIALS_DIR}/extracted/v7x86-vm/v7x86-0.8a-vm/hd0.img"
+BOOT_SRC="${MATERIALS_DIR}/extracted/v7x86-source/source-tree/boot"
 OUT_IMG="${OUT_DIR}/reunix-${VERSION_NUM}-x86.img"
 V7FS_TOOL="${ROOT_DIR}/build/v7fs_tool"
 
 if [ ! -f "${BASE_IMG}" ]; then
     echo "Missing baseline image: ${BASE_IMG}" >&2
+    echo "Set REUNIX_MATERIALS to the local reunix-materials kit (see docs/BUILDING.md)." >&2
+    exit 1
+fi
+if [ ! -f "${BOOT_SRC}" ]; then
+    echo "Missing V7/x86 boot loader: ${BOOT_SRC}" >&2
+    echo "Set REUNIX_MATERIALS to the local reunix-materials kit (see docs/BUILDING.md)." >&2
     exit 1
 fi
 
+if [ ! -f "${ROOT_DIR}/build/CMakeCache.txt" ]; then
+    cmake -S "${ROOT_DIR}" -B "${ROOT_DIR}/build"
+fi
 cmake --build "${ROOT_DIR}/build" --parallel
 "${ROOT_DIR}/tools/build-kernel.sh"
 "${ROOT_DIR}/tools/build-v7-userland.sh"
@@ -26,15 +37,12 @@ cp "${BASE_IMG}" "${OUT_IMG}"
 
 # Install C11-modernized ReUnix AT&T True Unix kernel and auto-booting /boot loader.
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/unix" /unix 0755
-BOOT_SRC="${ROOT_DIR}/reunix-materials/extracted/v7x86-source/source-tree/boot"
-if [ -f "${BOOT_SRC}" ]; then
-    rm -f "${OUT_DIR}/boot"
-    cp "${BOOT_SRC}" "${OUT_DIR}/boot"
-    chmod 644 "${OUT_DIR}/boot"
-    # Replace getchar()'s int 0x16 wait at 0x31 with mov $0x000a,%ax; ret for hands-free boot.
-    printf '\xb8\x0a\x00\xc3' | dd of="${OUT_DIR}/boot" bs=1 seek=49 conv=notrunc 2>/dev/null
-    "${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/boot" /boot 0444
-fi
+rm -f "${OUT_DIR}/boot"
+cp "${BOOT_SRC}" "${OUT_DIR}/boot"
+chmod 644 "${OUT_DIR}/boot"
+# Replace getchar()'s int 0x16 wait at 0x31 with mov $0x000a,%ax; ret for hands-free boot.
+printf '\xb8\x0a\x00\xc3' | dd of="${OUT_DIR}/boot" bs=1 seek=49 conv=notrunc 2>/dev/null
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/boot" /boot 0444
 
 # Create character device nodes for framebuffer, mouse, and keyboard.
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/fb0 020666 8 0
@@ -188,5 +196,29 @@ printf "%s\n" "${TZ_OFFSET_MIN}" > "${TZ_TMP}"
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${TZ_TMP}" /etc/reunix_tz 0644
 rm -f "${MOTD_TMP}" "${PROFILE_TMP}" "${RC_TMP}" "${TZ_TMP}"
 
+verify_file() {
+    img="$1"
+    part="$2"
+    dir="$3"
+    name="$4"
+    if ! "${V7FS_TOOL}" ls "${img}" "${part}" "${dir}" 2>/dev/null | awk -v n="${name}" '$NF == n { found = 1 } END { exit found ? 0 : 1 }'; then
+        echo "Image verification failed: missing ${dir%/}/${name}" >&2
+        exit 1
+    fi
+}
+
+verify_file "${OUT_IMG}" a / unix
+verify_file "${OUT_IMG}" a / boot
+verify_file "${OUT_IMG}" a /dev console
+verify_file "${OUT_IMG}" a /bin sh
+verify_file "${OUT_IMG}" e /bin uname
+
+if command -v sha256sum >/dev/null 2>&1; then
+    SHA=$(sha256sum "${OUT_IMG}" | awk '{print $1}')
+else
+    SHA=$(shasum -a 256 "${OUT_IMG}" | awk '{print $1}')
+fi
+
 echo "Built bootable image: ${OUT_IMG}"
 ls -lh "${OUT_IMG}"
+echo "sha256 ${OUT_IMG} ${SHA}"
