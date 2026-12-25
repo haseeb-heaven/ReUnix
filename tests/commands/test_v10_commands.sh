@@ -2,7 +2,7 @@
 # ReUnix project code; not part of original Research Unix V7.
 # End-to-end tests for the 12 Priority 1 V10-inspired userland utilities.
 
-set -eu
+set -eux
 
 BIN_DIR="${1:-.}"
 TMP_DIR="$(mktemp -d)"
