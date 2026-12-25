@@ -114,3 +114,26 @@ Architecture Decision Records (ADRs) for the ReUnix V7 / IA-32 track. These deci
   - Any System V work stays isolated from `integration/v7-baseline` and cannot claim x86-64 support or boot success without reproducible QEMU evidence.
   - If the owner requires unmodified KDE code and rejects the System V/licensing/C++ path, then "KDE desktop" must be scoped as KDE-style UDE only.
 - **Follow-ups:** Owner decides (a) V7 primary with KDE-style UDE vs System V track pursuit, and (b) whether to authorize the SVR4.2 license review and C++ userland exception.
+
+---
+
+## ADR-006 — System V + real KDE track (separate from V7)
+
+- **Status:** Proposed
+- **Relation to prior ADRs:** Implements the optional System V track left open by ADR-005; keeps ADR-002's native C11 UDE as the V7 desktop and ADR-003's branch separation. Does not change the V7/IA-32 kernel, `gui/ude`, or any default build.
+- **Context:**
+  - The owner opened a track for real KDE on an AT&T System V base: KDE should be possible on System V, not only a KDE-styled desktop.
+  - Stage 1 evaluation (`docs/SYSV_KDE_TRACK.md`) confirmed `calmsacibis995/usl-svr42` (SVR4.2) contains an i386 kernel, userland, X11R5 server/clients (including Shape/XShm/XIM extensions), Open Look (`Xol`, `olwm`) and ELF dynamic linking (`rtld`), but no Motif, no standalone Xpm and no C++ compiler. All files carry USL/AT&T unpublished-proprietary notices with no repository license.
+  - Qt 1.44 documents X11R5 as sufficient, needs a C++ compiler with multiple inheritance and templates (no RTTI/exceptions), and ships a UnixWare (`unixware-g++`) config; KDE 1.1.2 uses X11R5-available headers and extensions (XPM optional, no X11R6-only requirement found). No threads are used by KDE 1.x/Qt 1.4x; SVR4.2 has no pthreads library.
+  - Boot test on the host: the SVR4.0 v2.1 base floppy boots in `qemu-system-i386` to the installer prompt; pure SVR4.2 binary media was not found, and the SVR4.2-derived UnixWare 1.1 images that were downloaded did not boot. Full installation/login remains unverified.
+- **Proposed decision:**
+  1. **Track:** Establish a separate, optional AT&T System V + real KDE track on `feat/sysv-kde-*` branches only. It must not touch, mix with, or destabilize the V7 kernel/desktop work on `integration/v7-baseline`.
+  2. **Target:** Historical KDE 1.1.2 / Qt 1.42–1.44 on SVR4.2 i386 with X11R5 (Open Look / olwm), as staged in `docs/SYSV_KDE_TRACK.md`. Modern Plasma 5/6 is out of scope.
+  3. **Licensing gate:** SVR4.2/4.0 source remains reference-only until an owner/licensing decision permits modification or redistribution. No USL/AT&T source is copied into ReUnix in the meantime.
+  4. **C++ exception:** Any KDE/Qt userland on this track is a userland-only C++ exception to the C11 rule; ReUnix-authored OS code remains C11.
+  5. **Evidence:** Each milestone requires reproducible QEMU evidence (commands, exit codes, raw output, screendumps) before a capability is claimed.
+- **Consequences:**
+  - The V7 baseline is unaffected; `docs/SYSV_KDE_TRACK.md` and stage-1 evidence are documentation-only.
+  - Boot success requires either obtainable SVR4.2 media or approval of the SVR4.0 v2.1 + SCDE bootstrap route.
+  - A C++ toolchain port (g++ 2.95.3-class, ELF i386) on SVR4 is the highest schedule risk.
+- **Follow-ups:** Owner decides (a) licensing/redistribution status of USL SVR4.2 material and (b) which SVR4.2 media or SVR4.0 v2.1 bootstrap host to authorize; then proceed with M0–M6 milestones in `docs/SYSV_KDE_TRACK.md`.
