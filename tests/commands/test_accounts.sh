@@ -16,7 +16,8 @@ REUNIX_HOME="${TMP_DIR}/home"
 export REUNIX_ETC REUNIX_HOME
 
 "${BIN_DIR}/useradd" -u 1000 -g 50 alice >/dev/null
-grep -q '^alice:\*:1000:50::' "${TMP_DIR}/etc/passwd"
+grep -q '^alice:x:1000:50::' "${TMP_DIR}/etc/passwd"
+grep -q '^alice:!locked:' "${TMP_DIR}/etc/shadow"
 [ -d "${TMP_DIR}/home/alice" ]
 
 if "${BIN_DIR}/useradd" alice >/dev/null 2>&1; then
@@ -34,6 +35,10 @@ grep -q '^bob:' "${TMP_DIR}/etc/passwd"
 "${BIN_DIR}/userdel" alice >/dev/null
 if grep -q '^alice:' "${TMP_DIR}/etc/passwd"; then
     echo "userdel left the passwd entry" >&2
+    exit 1
+fi
+if grep -q '^alice:' "${TMP_DIR}/etc/shadow"; then
+    echo "userdel left the shadow entry" >&2
     exit 1
 fi
 grep -q '^staff::50:root$' "${TMP_DIR}/etc/group"

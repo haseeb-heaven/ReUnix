@@ -608,7 +608,7 @@ static void root_checks(void)
     } else {
         fail("root: /etc/passwd was overwritten", -1, 0);
     }
-    if (file_contains("/etc/shadow", "root:!locked")) {
+    if (file_contains("/etc/shadow", "root:$r1$")) {
         pass("root: /etc/shadow still intact");
     } else {
         fail("root: /etc/shadow content damaged", -1, v7_errno);

@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <v7_auth.h>
+
 #define ACCOUNT_FILE_CAPACITY 8192
 #define ACCOUNT_LINE 256
 
@@ -275,6 +277,7 @@ int main(int argc, char **argv)
         length = filter_accounts(database, name, 0, updated, sizeof(updated));
         (void)write_file(group_path, updated, length);
     }
+    (void)reunix_remove_shadow_entry(name);
     printf("Removed %s. The home directory was left in place.\n", name);
     return 0;
 }

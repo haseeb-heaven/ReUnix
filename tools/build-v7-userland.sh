@@ -18,12 +18,14 @@ fi
 
 mkdir -p "$OBJ"
 
-CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra -DREUNIX_V7_TARGET -I$ROOT/os/user/include -I$ROOT/os/user/compat -I$ROOT/include"
+CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra -DREUNIX_V7_TARGET -I$ROOT/os/user/include -I$ROOT/os/user/libauth -I$ROOT/os/user/compat -I$ROOT/include"
 
 ${CC} -target i386-unknown-none-elf -m32 -c "$ROOT/os/user/v7_crt0.S" -o "$OBJ/v7_crt0.o"
 ${CC} -target i386-unknown-none-elf -m32 -c "$ROOT/os/user/v7_syscalls.S" -o "$OBJ/v7_syscalls.o"
 ${CC} ${CFLAGS} -c "$ROOT/os/user/v7_libc.c" -o "$OBJ/v7_libc.o"
+${CC} ${CFLAGS} -c "$ROOT/os/user/v7_auth.c" -o "$OBJ/v7_auth.o"
 RUNTIME_OBJS="$OBJ/v7_crt0.o $OBJ/v7_syscalls.o $OBJ/v7_libc.o"
+AUTH_OBJS="$RUNTIME_OBJS $OBJ/v7_auth.o"
 
 for cmd in clear uname; do
     ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_${cmd}.c" -o "$OBJ/cmd_${cmd}.o"
@@ -31,9 +33,15 @@ for cmd in clear uname; do
     "$ELF2AOUT" --magic 0407 "$OUT/${cmd}.elf" "$OUT/${cmd}"
 done
 
-for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice ps mk useradd userdel hoc cpio; do
+for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice ps mk hoc cpio; do
     ${CC} ${CFLAGS} -c "$ROOT/user/commands/${cmd}.c" -o "$OBJ/cmd_${cmd}.o"
     ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/${cmd}.elf" ${RUNTIME_OBJS} "$OBJ/cmd_${cmd}.o"
+    "$ELF2AOUT" --magic 0407 "$OUT/${cmd}.elf" "$OUT/${cmd}"
+done
+
+for cmd in useradd userdel login passwd getty logout; do
+    ${CC} ${CFLAGS} -c "$ROOT/user/commands/${cmd}.c" -o "$OBJ/cmd_${cmd}.o"
+    ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/${cmd}.elf" ${AUTH_OBJS} "$OBJ/cmd_${cmd}.o"
     "$ELF2AOUT" --magic 0407 "$OUT/${cmd}.elf" "$OUT/${cmd}"
 done
 

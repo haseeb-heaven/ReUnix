@@ -59,3 +59,14 @@ set_target_properties(cmd_compress PROPERTIES OUTPUT_NAME compress)
 target_compile_features(cmd_compress PRIVATE c_std_11)
 target_compile_definitions(cmd_compress PRIVATE _POSIX_C_SOURCE=200809L)
 target_compile_options(cmd_compress PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
+add_library(reunix_auth_host STATIC
+    ${CMAKE_SOURCE_DIR}/os/user/v7_auth.c
+)
+target_include_directories(reunix_auth_host PUBLIC ${CMAKE_SOURCE_DIR}/os/user/libauth)
+target_include_directories(cmd_useradd PRIVATE ${CMAKE_SOURCE_DIR}/os/user/libauth)
+target_include_directories(cmd_userdel PRIVATE ${CMAKE_SOURCE_DIR}/os/user/libauth)
+target_compile_features(reunix_auth_host PRIVATE c_std_11)
+target_compile_options(reunix_auth_host PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(cmd_useradd PRIVATE reunix_auth_host)
+target_link_libraries(cmd_userdel PRIVATE reunix_auth_host)

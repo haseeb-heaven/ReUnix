@@ -41,10 +41,14 @@ access, destructive filesystem operations, and privileged startup scripts.
   checks use only `u_gid` against the inode `i_gid`.
 - **Accounts on the reference image** (`tools/build-reunix-image.sh`):
   `/etc/passwd` is mode `0644`, `/etc/group` `0644`, `/etc/shadow` `0600`
-  root-owned. Static entries are `root` (locked in shadow), `reunix` (UID
-  1000), and `guest` (UID 1001); passwords are salted SHA-256 `$5$salt$hex`
-  in `/etc/shadow`. `useradd(1)`/`userdel(1)` maintain `/etc/passwd` only and
-  write `*` in the password field.
+  root-owned. Static entries are `root` (UID 0, home `/root`), `reunix` (UID
+  1000), and `guest` (UID 1001). `/etc/passwd` stores `x` in the password
+  field; `/etc/shadow` stores password hashes. The reference image has
+  documented default passwords (`root`, `reunix`, `guest`) intended for
+  bring-up only; change them with `passwd(1)`. `useradd(1)`/`userdel(1)`
+  maintain both `/etc/passwd` and `/etc/shadow`: new accounts are written
+  with `x` in `/etc/passwd` and a locked `!locked` shadow entry until root
+  sets a password with `passwd(1)`.
 - **Identity boundaries in the filesystem:** `/home/<user>` is created mode
   `0700` owned by that user; the system trees (`/bin`, `/etc`, `/usr`,
   `/lib`, `/unix`, `/boot`, `/kernel`, `/dev`, `/tmp`) are rooted in the boot
@@ -75,7 +79,7 @@ Permission checks are in the kernel, not in userland or the desktop UI.
 | Executable loading | `exec` requires any execute bit and non-empty `IFREG`; ELF32 header/segment bounds are checked; setuid/setgid applied after load | `os/kernel/sys/sys1.c` | Real (validated by tests) |
 | User pointers | `copyin`/`copyout`/`fubyte`/`fuword` bound pointers to the 64 MiB user window and recover faults via the `nofault` mechanism | `os/kernel/conf/mch.S` | Real (validated by tests) |
 | Syscall argument bounds | bad fds, negative offsets, oversized `poll`/`mmap` requests return errors instead of panicking | `os/kernel/sys/{sys2,sys3,sys4,sys_poll,sys_mmap}.c` | Real (validated by tests) |
-| Account database | `/etc/passwd` and `/etc/group` are mode-protected and also kernel-protected inodes (unlink/chmod/chown/link refused) | `os/kernel/sys/sys4.c` (`reunix_protect_init`) | Real |
+| Account database | `/etc/passwd`, `/etc/group`, and `/etc/shadow` are mode-protected (0644/0644/0600 root-owned); `/etc/passwd` and `/etc/group` are also kernel-protected inodes (unlink/chmod/chown/link refused); non-root writes to all three fail permission checks. `/etc/shadow` is writable only through root or the setuid-root `passwd(1)`. | `os/kernel/sys/sys4.c` (`reunix_protect_init`), `os/kernel/sys/fio.c` | Real |
 | Symlinks | **V7 has no symlink ABI** — there is no `symlink(2)`/`readlink(2)` syscall or symlink inode handling in this kernel, so there is no symlink traversal surface. Hard-link aliasing is covered above. | `os/kernel/sys/sysent.c` | N/A by ABI |
 
 ### Syscall argument validation details
@@ -114,6 +118,7 @@ tools/build-reunix-image.sh
 tests/security/run-qemu-security-acceptance.sh
 ```
 
+The account/authentication acceptance suite is documented in section 4a below.
 Expected final line: `PASS kernel-security-acceptance`.
 
 ### Matrix (verified)
@@ -169,56 +174,94 @@ tools/verify-provenance.sh                      # Provenance OK: 1265 historical
 tests/kernel/run-qemu-security-tests.sh         # legacy guard suite (see PR log)
 ```
 
-## 5. Startup path and authentication
+## 5. Startup path, authentication and sessions
 
-What exists today:
+Implemented by the accounts/authentication workstream (`user/commands/login.c`,
+`getty.c`, `passwd.c`, `logout.c`, `os/user/v7_auth.c`):
 
-- The kernel builds process 1 from the historical `icode` and it execs
-  `/etc/init`. The bootable image reaches a **single-user root shell**; the
-  serial/console path used by tests runs `/bin/sh` as UID 0 with no
-  authentication. `/.profile` and `/etc/rc` in the image mount `/dev/hd0e` on
-  `/usr`, fix `/etc/shadow` to `0600`, create `/home/reunix` and `/home/guest`
-  (0700), and start the desktop (`/usr/bin/ude`).
-- `/etc/shadow` stores salted SHA-256 `$5$salt$hex` hashes for `reunix` and
-  `guest`; `root` is marked `!locked`. `/etc/passwd` contains `x` in the
-  password field.
-- The historical V7 `/bin/login`, `/bin/su`, and `/bin/passwd` binaries are
-  present and setuid-root, but they use the old `/etc/passwd` `crypt(3)`
-  scheme, not `/etc/shadow`; they are not wired into the startup path.
-- The UDE desktop has a login overlay (`gui/ude/desktop.c`). It loads accounts
-  from `/etc/passwd` (`os/user/ude_main.c:load_user_accounts`) and compares
-  the password against the **plaintext field after the username**, which is
-  `x` in the current image. The overlay does not change the process UID, and
-  `/.profile`/`/etc/rc` launch `/usr/bin/ude` as root. It is a UI dialog, not
-  authentication or privilege separation.
+- **Boot path:** the kernel starts `/etc/init`, which spawns the historical
+  single-user shell reading `/.profile`. On ReUnix, `/.profile` mounts
+  `/dev/hd0e` on `/usr`, fixes `/etc/shadow` to `0600`, creates `/root`
+  (0700), `/home`, `/home/reunix` and `/home/guest` (0700 for users), then
+  `exec /etc/getty console`. `getty` runs `/bin/login` in a loop; when a login
+  shell exits, `getty` respawns the login prompt. The historical `/bin/login`,
+  `/bin/getty` and `/bin/passwd` are replaced in the image by the C11 ReUnix
+  implementations.
+- **Single-user mode:** create `/etc/single-user` on the root filesystem
+  before booting (for example from the image or an administrator shell). When
+  present, `getty` prints `ReUnix single-user mode (root shell).` and execs
+  `/bin/sh` as root instead of login. Remove the file to return to multi-user
+  authentication. The security/auth test scripts override `/.profile` to
+  attach the login stack to `/dev/sr0` for scripted serial runs.
+- **Password hashing:** `os/user/v7_auth.c` implements SHA-256, HMAC-SHA256
+  and PBKDF2-HMAC-SHA256 (RFC 8018) in C11 with a 12-byte salt and 5,000
+  iterations. Hashes are stored as `$r1$5000$<salt-hex>$<hash-hex>` in
+  `/etc/shadow`. Verification uses a constant-time digest comparison. No
+  plaintext password is stored. Host tests pin RFC PBKDF2-HMAC-SHA256 test
+  vectors; the host image-builder helper is `build/reunix-pwhash`.
+- **`login(1)`:** prompts for user and password (echo disabled through V7
+  `TIOCGETP`/`TIOCSETP`), verifies against `/etc/shadow` when `/etc/passwd`
+  has `x`, rejects unknown/locked accounts and wrong passwords, allows three
+  attempts per invocation, then exits and is respawned by `getty`. On success
+  it sets the target GID then UID (failing closed if the identity change does
+  not take), `chdir`s to the home directory, sets `HOME`, `PATH`, `USER`,
+  `SHELL`, `TERM`, records the session PID in `/tmp/.reunix-session`, prints
+  `/etc/motd`, and execs the account shell as a login shell. If the home
+  directory is missing it falls back to `/` with a non-login shell invocation.
+- **`passwd(1)`:** installed setuid-root (`04755`) so a non-root user can
+  update their own shadow hash. A non-root caller may only change their own
+  password and must confirm the current password; root may change any
+  account. The tool rejects empty passwords and mismatches, generates a salt,
+  updates `/etc/shadow`, and re-applies mode `0600`. It never traverses
+  environment-controlled paths in the freestanding build.
+- **`logout(1)`:** reads the session PID, removes the session file, and
+  terminates the interactive shell so `getty` returns to `ReUnix login:`. This
+  exists because the historical V7 Bourne shell keeps `exit` at command level
+  for interactive shells and this kernel's tty canonical handler drops the
+  EOF (`^D`) character; the shell exits more reliably through `logout`.
+- **Account files:** `/etc/passwd` is `0644` root-owned; `/etc/shadow` is
+  `0600` root-owned and unreadable/unwritable by non-root (verified). The
+  kernel still protects `/etc/passwd` and `/etc/group` inodes against
+  `unlink`/`chmod`/`chown`/`link`; `/etc/shadow` relies on permission checks
+  and root-owned directory protection.
+- **Session state:** the session PID file is removed by `logout` and by
+  `getty` after every shell exit; no credential or session state is left
+  behind.
+- **Desktop:** `/.profile` and `/etc/rc` no longer auto-launch `/usr/bin/ude`
+  as root. The GUI overlay in `gui/ude` is still a cosmetic login dialog and
+  is not an authentication boundary; the OS login is the `getty`/`login`
+  console path above. Launching the desktop from an authenticated session is
+  left to future work.
 
-What is missing (filed as gaps, not built here):
+Remaining gaps in this area:
 
-1. **No authentication gate for the shell or desktop session.** Booting lands
-   at a root shell; the desktop login can be satisfied with the literal `x`
-   and does not drop privileges.
-2. **No shadow password verifier.** The salted SHA-256 hashes exist on disk
-   but no program in the V7 userland verifies them. `/bin/login` and
-   `/bin/passwd` do not understand `/etc/shadow`.
-3. **No session privilege drop.** The desktop and its terminal run with UID 0
-   today. Privilege separation for the GUI session is not implemented in this
-   workstream.
-4. **No account lockout/rotation/audit trail**, no login retry throttling, no
-   secure-tty ownership enforcement for console/serial, and no per-login
-   audit log.
+1. **No login retry throttling, account lockout, password aging/rotation
+   enforcement, or per-login audit log (utmp/wtmp are not updated).**
+2. **`passwd(1)` is a setuid-root C11 binary**; it is small and validated,
+   but setuid-root userland remains part of the trusted computing base.
+3. **No supplementary groups or `setgroups`** (inherited V7 limitation); the
+   session uses the account's primary GID only.
+4. **Serial/console tty ownership is not enforced**; `/dev/console` and
+   `/dev/sr0` device-node permissions are the access control.
 5. **No boot integrity check** for `/unix` and `/boot`.
-
-This workstream deliberately did not build a lock screen; the kernel
-enforcement points above are what protect a non-root process after an
-identity change, not the graphical dialog.
+6. **The UDE desktop session does not drop privileges** when launched from a
+   root shell; it is not started by the boot path anymore, but it has not
+   been converted into a per-user session.
 
 ## 6. What is NOT secure yet
 
-State plainly: **ReUnix is not a multi-user secure operating system today.**
+State plainly: **ReUnix now has real console authentication and session UID
+separation on the C11 `getty`/`login` path, but it is not yet a hardened
+multi-user operating system.**
 
-- **No login security:** a person at the console gets a root shell, and the
-  desktop login is cosmetic and accepts the `x` field; there is no shadow
-  verification, no session UID drop, no audit log, no failed-login throttling.
+- **Authentication limits:** default bring-up passwords are published in this
+  repository; there is no retry throttle, lockout, password aging, utmp/wtmp
+  audit trail, or secure attention key. A person who can boot the image or
+  attach the disk is still trusted.
+- **Desktop separation:** the GUI (`/usr/bin/ude`) still has a cosmetic login
+  overlay and runs with the identity of whoever launched it; it is no longer
+  auto-launched as root by the boot path, but a per-user desktop session has
+  not been implemented.
 - **Root is fully trusted:** root can overwrite `/etc/passwd`, read `/dev/mem`,
   and modify any file (though unlink/chmod/chown/link of protected inodes are
   blocked). Compromise of a setuid-root V7 utility is game over.
@@ -260,6 +303,7 @@ ctest --test-dir build --output-on-failure
 tools/verify-provenance.sh
 tools/build-reunix-image.sh
 tests/security/run-qemu-security-acceptance.sh
+tests/auth/run-qemu-auth-acceptance.sh
 tests/kernel/run-qemu-security-tests.sh
 ```
 
@@ -269,3 +313,26 @@ kernel-security-acceptance` only when the guest log contains `SECURITY
 ACCEPTANCE PASSED`, the non-root account was created via `useradd`, no `FAIL`
 lines were emitted, `/etc/passwd` still holds the root and `sectest` entries,
 and no shadow hash leaked to the shell.
+
+### 4a. Authentication and session acceptance matrix
+
+`tests/auth/run-qemu-auth-acceptance.sh` boots the real image through
+`getty`/`login` on the serial tty and asserts:
+
+| Requirement | Evidence in serial log | Result |
+|---|---|---|
+| Login prompt appears | `ReUnix login: ` | PASS |
+| Wrong password rejected (3 attempts) | three `Login incorrect` lines, session ends | PASS |
+| Non-root login drops identity | `reunix` shell: `uid=1000(reunix) gid=1000(reunix)` | PASS |
+| Root login works | `root` shell: `uid=0(root) gid=0(wheel)` | PASS |
+| Guest login works | `guest` shell: `uid=1001(guest) gid=1001(guest)` | PASS |
+| Account files root-owned/modes | `ls -l`: passwd `-rw-r--r-- 1 root`, shadow `-rw------- 1 root`, login `-rwxr-xr-x 1 root` | PASS |
+| Non-root cannot read shadow | `cat /etc/shadow` fails, no `$r1$` hash in log | PASS |
+| Non-root cannot write passwd | shell redirection fails, no `HACK:` entry | PASS |
+| Password change works | `passwd` updates shadow, old/new login tested | PASS |
+| Logout returns to login | `ReUnix login session ended`/new prompts on each logout | PASS |
+| Single-user selection | `/etc/single-user` marker -> root shell (manual QEMU check) | PASS |
+
+Host-side `ctest` runs `reunix-auth` (PBKDF2 RFC vectors, hash verify, shadow
+lookup/update/lock/remove) and `reunix-accounts` (useradd/userdel update both
+databases).
