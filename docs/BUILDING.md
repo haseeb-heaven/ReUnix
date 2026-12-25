@@ -104,7 +104,7 @@ Artifacts:
 | Artifact | Size | SHA-256 |
 | --- | --- | --- |
 | `build-x86/unix` | 65,024 bytes | `0a73701c2ee113a18c5186d68543764b7bd47a31295ecb9f543ba8a42ebd0d54` |
-| `build-x86/reunix-0.0.4-x86.img` | 152,764,416 bytes | `bc3e059816bb650eaf0f9bc5e2936a6363a01bdf05440d6b8b70c01909541843` |
+| `build-x86/reunix-0.0.4-x86.img` | 152,764,416 bytes | `daac30f6a5accbdaee94b32bb96e34dc6f9a1af918a5d2b37d5dd74c733b31ed` |
 
 The image script configures CMake itself if `build/CMakeCache.txt` is
 missing, so `./tools/build-reunix-image.sh` also works on a fresh checkout.

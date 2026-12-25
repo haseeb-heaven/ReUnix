@@ -7,7 +7,7 @@ Verified on 2026-12-25 with QEMU 11.2.0 on macOS arm64.
 ```text
 build-x86/reunix-0.0.4-x86.img
 size   152,764,416 bytes
-sha256 bc3e059816bb650eaf0f9bc5e2936a6363a01bdf05440d6b8b70c01909541843
+sha256 daac30f6a5accbdaee94b32bb96e34dc6f9a1af918a5d2b37d5dd74c733b31ed
 ```
 
 ## Headless launch
