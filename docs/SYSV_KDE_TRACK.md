@@ -497,7 +497,7 @@ transcripts and session screenshots are committed under
 | `sysv-e2e-kde` — `tests/sysv/run-e2e-kde.sh` | **PASS** (20/20 checks) | `docs/evidence/sysv-e2e/kde112-e2e.txt`, `docs/evidence/sysv-e2e/kde112-e2e-session.png` | fresh copy of the Stage 4 KDE 1.1.2 image (`unixware10/unixware10x86-lemu/unixware10.qcow2`) on mon 4485 / telnet 25523; C11 `reunix-ed`/`reunix-fm` built in-guest with gcc 2.95.3 from `tools/sysv/hybrid/`; X :0 + `kwm`, `kpanel`, `kfm`, `krootwm` running; `reunix-ed` launched and `/usr/bin/ed` rewrote `/work/reunix/e2e.txt` (marker present, original line retained); `reunix-fm` running and its real `/usr/bin/ls -la /work/reunix` window mapped; screendumps 1280x1024 non-blank (final session non-black ~0.75, >25 colours) and 44% of pixels changed vs. the pre-session login screen |
 | `sysv-e2e-xfce` — `tests/sysv/run-e2e-xfce.sh` | **PASS** (16/16 checks) | `docs/evidence/sysv-e2e/xfce38-e2e.txt`, `docs/evidence/sysv-e2e/xfce38-e2e-session.png` | fresh copy of the Stage 6 Xfce image (`cde/uxdir/unixware10.qcow2`) on mon 4495 / telnet 25533; `xfwm -version` = Xfwm 3.8.18, glib/gtk 1.2.10; X :0 + `xfwm`, `xfce` panel, `xftree`, `xterm` running; `xsetroot` rc 0; xterm launched `/bin/sh` in the guest and wrote `UNIX_SV ... 4.2`; screendumps 1280x1024 non-blank (non-black ~0.98, 33 colours) and 24% of pixels changed vs. the login screen |
 | `sysv-e2e-att-tools` — `tests/sysv/run-e2e-att-tools.sh` | **PASS** (12/12 checks) | `docs/evidence/sysv-e2e/att-tools-e2e.txt` | original AT&T tools work inside the guest on real files: `ed` (append + retained line), `ex`/`vi` (substitution on disk, plus interactive `/usr/bin/vi` on the telnet pty), `sed`, `awk`, `sh`, tar archive/list, cpio archive/list, `compress`/`uncompress` round trip |
-| `sysv-scripts-parse` — `tests/sysv/run-sysv-script-check.sh` | **PASS** (35 scripts) | manifest log | `bash -n` on every `tools/sysv/**/*.sh` and `tests/sysv/*.sh` |
+| `sysv-scripts-parse` — `tests/sysv/run-sysv-script-check.sh` | **PASS** (39 scripts at merge) | manifest log | `bash -n` on every `tools/sysv/**/*.sh` and `tests/sysv/*.sh` |
 
 Notes and root causes found while running the suites for real:
 
@@ -521,3 +521,30 @@ Notes and root causes found while running the suites for real:
   (fresh copies in `~/.capy/work/sysv/e2e/`) and exit 2 (`BLOCKED`) when the
   UnixWare image or LEMU QEMU binary is missing, which is the expected state on
   machines without the media.
+
+---
+
+## Stage 8 — boot straight into the {KDE 1.1.2, Xfce 3.8} desktops (2026-12-25)
+
+**Outcome:** PASS. Both UnixWare 1.0 (AT&T SVR4.2) VMs now start their desktop at boot instead of the stock Univel `xdm` login dialog. No kernel, ABI, or base OS change; the historical UnixWare userland stays intact.
+
+- **Root cause:** `/etc/rc2.d/S69xdm` starts `/usr/X/bin/xdm`, which owns X `:0` and shows the Univel login dialog. `/etc/rc2.d/S69xdm` is now moved to `/etc/rc2.d/xdm.disabled`.
+- **Boot-time autostart:** `stage8-guest-autostart.sh` installs the desktop session as `/usr/local/sbin/reunix-desktop` and adds `/etc/rc2.d/S99reunix-desktop` (run by `/sbin/rc2` with `start` at boot). The session backgrounds X `:0` and the desktop apps with stdin `/dev/null` and logs under `/work/*-s8.log`; the processes are orphaned onto init and survive the rc script exit.
+  - KDE image: `tools/sysv/stage8-kde-session.sh` launches X :0 + `kfm`, `krootwm`, `kpanel`, `kwm`, `kvt` (HYBRID AT&T Bourne shell), `kedit`, `kcalc`, and a `kfm` desktop window. The ReUnix HYBRID apps built from `tools/sysv/hybrid/` (`reunix-ed`, `reunix-fm`, `reunix-apps`, `kvt`) are also installed and wired into the desktop with ORIGINAL / MODERN / HYBRID labels.
+  - Xfce image: `tools/sysv/stage8-xfce-session.sh` launches X :0 + `xfwm`, `xfce` panel, `xftree`, `xterm`. `LD_LIBRARY_PATH=/usr/X/lib:/usr/local/lib:/usr/lib` is set explicitly because rc2 does not source a login environment (`libXext.so.1` is required by the GTK 1.2 panel).
+- **Verification (headless QEMU monitor `screendump` + guest `ps -ef` after a fresh boot):**
+  - KDE: `xdm` absent, `/usr/X/bin/X :0 -xnetaccess on`, `kwm`, `kpanel`, `kfm`, `krootwm`, `kvt`, `kedit`, `kcalc` running; desktop visible with all MODERN/HYBRID/ORIGINAL entries. Re-launching the HYBRID apps from the desktop produced windows titled `[HYBRID] ReUnix Editor - Xlib C front-end + AT&T System V /usr/bin/ed` and `[HYBRID] ReUnix Files - Xlib C front-end + AT&T System V ls/cp/mv/tar/compress`.
+  - Xfce: `xdm` absent, `/usr/X/bin/X :0 -xnetaccess on`, `xfwm`, `xfce`, `xftree`, `xterm` running; Xfce 3.8 panel that was missing without `LD_LIBRARY_PATH` now appears.
+- **Evidence:** [KDE 1.1.2 boot desktop](evidence/sysv-kde-eval/unixware10-kde112-stage8-autostart.png), [HYBRID windows on KDE desktop](evidence/sysv-kde-eval/unixware10-kde112-stage8-hybrid-windows.png), [Xfce 3.8 boot desktop](evidence/sysv-cde-eval/unixware10-xfce38-stage8-autostart.png).
+- **Scripts:** `tools/sysv/stage8-autostart.sh` (host: install, reboot, verify, screendump), `tools/sysv/stage8-guest-autostart.sh` (guest installer), `tools/sysv/stage8-kde-session.sh`, `tools/sysv/stage8-xfce-session.sh`. Hybrid binaries are rebuilt in the guest by `tools/sysv/hybrid-guest-build.sh` from the C11 sources under `tools/sysv/hybrid/`.
+- **One-command launch:**
+  ```sh
+  # KDE 1.1.2 desktop
+  UNIXWARE_RAM=96 UNIXWARE_MON_PORT=4445 UNIXWARE_TELNET_PORT=25023 \
+    tools/sysv/run-unixware10.sh -display cocoa,zoom-to-fit=on
+
+  # Xfce 3.8.18 desktop
+  REUNIX_UNIXWARE_DIR=$HOME/.capy/work/sysv/cde/uxdir UNIXWARE_RAM=128 \
+    UNIXWARE_MON_PORT=4465 UNIXWARE_TELNET_PORT=25333 \
+    tools/sysv/run-unixware10.sh -display cocoa,zoom-to-fit=on
+  ```

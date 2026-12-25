@@ -144,9 +144,6 @@ Caveats that prevent cross-host bit-for-bit determinism:
 | `tools/verify-provenance.sh` | Verifies historical manifests with `shasum`/`sha256sum`; prunes downstream `userland/v10` like the C provenance test; offline | SHA-256 tool |
 | `tools/verify-materials.sh` | Verifies checksums of the local `reunix-materials` archives and extracted `hd0.img`/`boot`; `--fetch` downloads and extracts from the documented Nordier URLs | SHA-256 tool; `curl`, `unzip`, `tar` for `--fetch` |
 
-`mkwork/` and root `mkfile` are small legacy make fixtures, not part of the
-image build.
-
 ## Known limitations
 
 - The image cannot be produced without the local ignored `reunix-materials`

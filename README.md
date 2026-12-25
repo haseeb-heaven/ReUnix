@@ -28,37 +28,31 @@ The project has **two distinct historical preservation tracks**. They share the 
 
 ## Showcase
 
-Verified full-screen captures from running systems in QEMU on IA-32 (2026-12-25). This section is refreshed for every release with 3–5 full-frame screenshots. Capture methods, hashes, and original evidence are indexed in [docs/screenshots/README.md](docs/screenshots/README.md).
+Three ReUnix systems, captured full-screen from running QEMU guests on IA-32 (2026-12-25). Every entry below boots in the documented QEMU environment; capture methods, hashes, and original evidence are indexed in [docs/screenshots/README.md](docs/screenshots/README.md).
 
-### Research Unix V7 — boot and login
-
-![Research Unix V7 boot messages and ReUnix login prompt](docs/screenshots/v7-boot-login.png)
-
-V7/x86 boot loader, ReUnix kernel init messages (RTC, rootfs, init), and the `ReUnix login:` prompt.
-
-### Research Unix V7 + native C11 UDE desktop
+### 1. Research Unix V7 + native C11 UDE desktop
 
 ![Research Unix V7 with native C11 UDE desktop](docs/screenshots/ude-desktop.png)
 
-Logged-in ReUnix UDE session: top panel, desktop icons, Files and Terminal windows, system monitor, and dock.
+Research Unix V7 on IA-32, with the ReUnix kernel and V7 userland underneath the native C11 Unix Desktop Environment (UDE). The logged-in session runs the top panel, desktop icons, Files and Terminal windows, system monitor, and dock, while the original V7 commands remain first-class alongside the graphical desktop.
 
-### UnixWare 1.0 (AT&T SVR4.2) + real KDE 1.1.2 session
+**Download — release `v0.0.4-alpha`:** [reunix-0.0.4-x86.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.0.4-alpha/reunix-0.0.4-x86.img) · [reunix-0.0.4-x86.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.0.4-alpha/reunix-0.0.4-x86.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.0.4-alpha)
+
+### 2. AT&T System V (UnixWare 1.0) + real KDE 1.1.2 + HYBRID apps
 
 ![Real KDE 1.1.2 session on AT&T UnixWare 1.0](docs/screenshots/sysv-kde112-session.png)
 
-KDE 1.1.2 (`kwm`, `kpanel`, `kfm`, `krootwm`, `kvt`, `kedit`, `kcalc`) in QEMU; kvt reports `UNIX_SV uxw 4.2 1 i386 386/AT`.
+AT&T UnixWare 1.0 (SVR4.2-derived; `UNIX_SV uxw 4.2 1 i386 386/AT`) running real KDE 1.1.2 — `kwm`, `kpanel`, `kfm`, `krootwm`, `kvt`, `kedit`, `kcalc`, and `kfind` — on QEMU, with HYBRID C11/Xlib apps such as the ReUnix Editor driving original System V tools like `/usr/bin/ed`, every launcher entry labelled ORIGINAL, MODERN, or HYBRID.
 
-### KDE 1.1.2 + HYBRID C11/Xlib apps over original AT&T tools
+**Download:** release `v0.1.0-kde112` is being published. Its ISO/IMG assets will appear under the `v0.1.0-kde112` tag on the [ReUnix releases page](https://github.com/haseeb-heaven/ReUnix/releases).
 
-![HYBRID ReUnix Editor driving the original /usr/bin/ed](docs/screenshots/sysv-hybrid-editor.png)
-
-`reunix-ed` (C11/Xlib) driving the original AT&T System V `/usr/bin/ed`; the saved file and verified status are shown.
-
-### Xfce 3.8.18 (GTK+ 1.2) pure-C desktop
+### 3. AT&T System V (UnixWare 1.0) + Xfce 3.8.18 pure-C desktop
 
 ![Xfce 3.8.18 pure-C desktop on AT&T UnixWare 1.0](docs/screenshots/sysv-xfce38-gtk12-desktop.png)
 
-Xfce 3.8.18 (Xfwm, Xfce panel, Xftree, xterm) on GTK+ 1.2.10 and AT&T UnixWare 1.0.
+AT&T UnixWare 1.0 with the pure-C Xfce 3.8.18 desktop on GTK+ 1.2.10 / GLib 1.2.10 and X11R5. The session runs Xfwm, the Xfce panel, Xftree, and xterm, showing a lightweight C-only desktop over the System V base.
+
+**Download:** release `v0.1.0-xfce38` is being published. Its ISO/IMG assets will appear under the `v0.1.0-xfce38` tag on the [ReUnix releases page](https://github.com/haseeb-heaven/ReUnix/releases).
 
 ## Mission
 

@@ -46,5 +46,11 @@ REUNIX.MD
 # x86 boot image build output
 build-x86/
 
+# Stray mk test fixtures at the repository root
+/in
+/out
+/mkfile
+/mkwork/
+
 # Release staging and artifacts (attached to GitHub releases, never committed)
 dist/

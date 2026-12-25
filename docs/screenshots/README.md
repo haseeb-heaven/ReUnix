@@ -50,11 +50,12 @@ noted; the copies here use showcase-oriented names.
 
 The `README.md` **Showcase** section must be refreshed on every ReUnix release
 (and whenever a newer verified desktop capture replaces an older one). It keeps
-3–5 full-frame, full-screen captures (no window crops) spanning the verified
-tracks: Research Unix V7 boot/login, V7 + UDE, AT&T UnixWare 1.0 + KDE 1.1.2,
-HYBRID apps, and the Xfce 3.8 pure-C desktop. On each release, confirm the
-captures still match the shipped systems, update this index with the new dates
-and evidence sources, and update the Showcase image list and captions.
+three full-frame, full-screen OS entries (no window crops), one paragraph and
+download links each: Research Unix V7 + native UDE, AT&T UnixWare 1.0 + real
+KDE 1.1.2 with HYBRID apps, and AT&T UnixWare 1.0 + Xfce 3.8 pure-C desktop.
+On each release, confirm the captures still match the shipped systems, update
+this index with the new dates and evidence sources, and update the Showcase
+images, paragraphs, and download links.
 
 ## Not included
 
