@@ -80,6 +80,11 @@ printf '\xb8\x0a\x00\xc3' | dd of="${OUT_DIR}/boot" bs=1 seek=49 conv=notrunc 2>
 for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice tput ps mk useradd userdel hoc cpio compress; do
     "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/${cmd}" "/bin/${cmd}" 0755
 done
+for cmd in env locale getconf mkfifo grep od; do
+    if [ -f "${OUT_DIR}/${cmd}" ]; then
+        "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/${cmd}" "/bin/${cmd}" 0755
+    fi
+done
 # Authenticated login stack (C11 ReUnix userland): login, getty, passwd.
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/login" /bin/login 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/getty" /bin/getty 0755

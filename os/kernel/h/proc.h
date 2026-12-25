@@ -29,6 +29,7 @@ struct	proc {
 	unsigned int p_utime;	/* user CPU ticks */
 	unsigned int p_stime;	/* system CPU ticks */
 	char	p_comm[14];	/* command name from exec/fork */
+	short	p_sess;		/* session id (ReUnix POSIX extension) */
 };
 
 extern struct proc proc[];	/* the proc table itself */

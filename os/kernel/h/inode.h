@@ -74,6 +74,8 @@ struct inode *mpxip;		/* mpx virtual inode */
 #define		IFREG	0100000	/* regular */
 #define		IFMPC	0030000	/* multiplexed char special */
 #define		IFMPB	0070000	/* multiplexed block special */
+#define		IFIFO	0010000	/* named pipe (ReUnix POSIX extension) */
+#define		IFLNK	0120000	/* symbolic link (ReUnix POSIX extension) */
 #define	ISUID	04000		/* set user id on execution */
 #define	ISGID	02000		/* set group id on execution */
 #define ISVTX	01000		/* save swapped text even after use */

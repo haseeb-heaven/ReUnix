@@ -16,5 +16,7 @@ typedef uint32_t ino_t;
 typedef uint32_t nlink_t;
 typedef uint32_t socklen_t;
 typedef int32_t  time_t;
+typedef int32_t  key_t;
+typedef int32_t  clock_t;
 
 #endif

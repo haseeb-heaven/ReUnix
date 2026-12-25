@@ -20,8 +20,32 @@
  *	1 if name is to be created
  *	2 if name is to be deleted
  */
-struct inode *
-namei(int (*func)(void), int flag)
+/*
+ * ReUnix POSIX extension: symbolic link (IFLNK) traversal.
+ * A symlink target plus the unconsumed remainder of the path is spliced
+ * into a kernel path buffer and resolved from the link's parent directory
+ * (or the process root for an absolute target).
+ */
+int namei_nofollow = 0;
+static char symlink_pathbuf[512];
+static char *symlink_ptr = NULL;
+static int symlink_depth = 0;
+
+static int namei_getc(int (*func)(void))
+{
+	if (symlink_ptr != NULL) {
+		unsigned char ch = (unsigned char)*symlink_ptr;
+		if (ch != '\0') {
+			symlink_ptr++;
+			return ch;
+		}
+		symlink_ptr = NULL;
+		return 0;
+	}
+	return (*func)();
+}
+
+static struct inode *namei_core(int (*func)(void), int flag)
 {
 	register struct inode *dp;
 	register int c;
@@ -39,13 +63,13 @@ namei(int (*func)(void), int flag)
 
 	dp = u.u_cdir;
 	trailing = 0;
-	if((c=(*func)()) == '/')
+	if((c=namei_getc(func)) == '/')
 		if ((dp = u.u_rdir) == NULL)
 			dp = rootdir;
 	iget(dp->i_dev, dp->i_number);
 	while(c == '/') {
 		trailing = 1;
-		c = (*func)();
+		c = namei_getc(func);
 	}
 	if (c != '\0')
 		trailing = 0;
@@ -81,13 +105,13 @@ cloop:
 			break;
 		if(cp < &u.u_dbuf[DIRSIZ])
 			*cp++ = c;
-		c = (*func)();
+		c = namei_getc(func);
 	}
 	while(cp < &u.u_dbuf[DIRSIZ])
 		*cp++ = '\0';
 	while(c == '/') {
 		trailing = 1;
-		c = (*func)();
+		c = namei_getc(func);
 	}
 	if (c != '\0')
 		trailing = 0;
@@ -237,15 +261,101 @@ eloop:
 				plock(dp);
 				goto seloop;
 			}
-	iput(dp);
-	dp = iget(d, u.u_dent.d_ino);
-	if(dp == NULL)
-		return(NULL);
+	{
+		ino_t pino = dp->i_number;
+		dev_t pdev = dp->i_dev;
+		iput(dp);
+		dp = iget(d, u.u_dent.d_ino);
+		if(dp == NULL)
+			return(NULL);
+		if ((dp->i_mode & IFMT) == IFLNK && !namei_nofollow &&
+		    (c != '\0' || trailing || flag == 0)) {
+			char lbuf[512];
+			char rest[512];
+			int ln, rn, ch;
+			caddr_t sbase;
+			unsigned int scount;
+			off_t soff;
+			char sseg;
+
+			if (++symlink_depth > 8) {
+				u.u_error = ELOOP;
+				goto out;
+			}
+			ln = (int)dp->i_size;
+			if (ln <= 0 || ln >= (int)sizeof(lbuf)) {
+				u.u_error = ENOENT;
+				goto out;
+			}
+			sbase = u.u_base;
+			scount = u.u_count;
+			soff = u.u_offset;
+			sseg = u.u_segflg;
+			u.u_base = lbuf;
+			u.u_count = (unsigned)ln;
+			u.u_offset = 0;
+			u.u_segflg = 1;
+			readi(dp);
+			u.u_base = sbase;
+			u.u_count = scount;
+			u.u_offset = soff;
+			u.u_segflg = sseg;
+			lbuf[ln] = '\0';
+			rn = 0;
+			ch = c;
+			while (ch != '\0' && rn < (int)sizeof(rest) - 1) {
+				rest[rn++] = (char)ch;
+				ch = namei_getc(func);
+			}
+			rest[rn] = '\0';
+			if (ln + rn >= (int)sizeof(symlink_pathbuf) - 1) {
+				u.u_error = ENOENT;
+				goto out;
+			}
+			for (i = 0; i < ln; i++)
+				symlink_pathbuf[i] = lbuf[i];
+			for (i = 0; i < rn; i++)
+				symlink_pathbuf[ln + i] = rest[i];
+			symlink_pathbuf[ln + rn] = '\0';
+			iput(dp);
+			if (lbuf[0] == '/') {
+				struct inode *rp = u.u_rdir != NULL ? u.u_rdir : rootdir;
+				dp = iget(rp->i_dev, rp->i_number);
+			} else {
+				dp = iget(pdev, pino);
+			}
+			if (dp == NULL)
+				return(NULL);
+			symlink_ptr = symlink_pathbuf;
+			trailing = 0;
+			c = namei_getc(func);
+			while (c == '/') {
+				trailing = 1;
+				c = namei_getc(func);
+			}
+			if (c != '\0')
+				trailing = 0;
+			goto cloop;
+		}
+	}
 	goto cloop;
 
 out:
 	iput(dp);
 	return(NULL);
+}
+
+struct inode *
+namei(int (*func)(void), int flag)
+{
+	struct inode *ip;
+
+	symlink_ptr = NULL;
+	symlink_depth = 0;
+	ip = namei_core(func, flag);
+	symlink_ptr = NULL;
+	symlink_depth = 0;
+	return ip;
 }
 
 /*

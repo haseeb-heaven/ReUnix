@@ -278,6 +278,21 @@ int ttioccomm(int com, register struct tty *tp, caddr_t addr, dev_t dev)
 			u.u_error = EFAULT;
 		break;
 
+	/* ReUnix: POSIX job-control foreground process group (tcgetpgrp/tcsetpgrp) */
+	case TIOCGPGRP:
+		t = (unsigned short)tp->t_pgrp;
+		if (copyout((caddr_t)&t, addr, sizeof(t)))
+			u.u_error = EFAULT;
+		break;
+
+	case TIOCSPGRP:
+		if (copyin(addr, (caddr_t)&t, sizeof(t))) {
+			u.u_error = EFAULT;
+			break;
+		}
+		tp->t_pgrp = (short)t;
+		break;
+
 	default:
 		return(0);
 	}

@@ -9,6 +9,13 @@ struct timespec {
     int32_t tv_nsec;
 };
 
+#define CLOCK_REALTIME  0
+#define CLOCK_MONOTONIC 1
+
+int clock_gettime(int clk_id, struct timespec *tp);
+int clock_getres(int clk_id, struct timespec *res);
+int nanosleep(const struct timespec *req, struct timespec *rem);
+
 struct tm {
     int tm_sec;
     int tm_min;

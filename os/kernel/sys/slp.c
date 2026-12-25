@@ -446,7 +446,7 @@ retry:
 	for(rpp = &proc[0]; rpp < &proc[NPROC]; rpp++) {
 		if(rpp->p_stat == NULL && p==NULL)
 			p = rpp;
-		if (rpp->p_pid==mpid || rpp->p_pgrp==mpid)
+		if (rpp->p_pid==mpid || rpp->p_pgrp==mpid || rpp->p_sess==mpid)
 			goto retry;
 	}
 	if ((rpp = p)==NULL)
@@ -463,6 +463,7 @@ retry:
 	rpp->p_flag = SLOAD;
 	rpp->p_uid = rip->p_uid;
 	rpp->p_pgrp = rip->p_pgrp;
+	rpp->p_sess = rip->p_sess;
 	rpp->p_nice = rip->p_nice;
 	rpp->p_textp = rip->p_textp;
 	rpp->p_pid = mpid;

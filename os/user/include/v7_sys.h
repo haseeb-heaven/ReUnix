@@ -15,6 +15,8 @@
 #define V7_S_IFCHR 0020000U
 #define V7_S_IFBLK 0060000U
 #define V7_S_IFREG 0100000U
+#define V7_S_IFIFO 0010000U
+#define V7_S_IFLNK 0120000U
 
 /* Exact layout of V7/x86 kernel struct stat (kernel/h/stat.h). */
 struct v7_stat {
@@ -74,6 +76,31 @@ int v7_pipe(int fds[2]);
 int v7_ioctl(int fd, int request, void *arg);
 int v7_execve(const char *path, char *const argv[], char *const envp[]);
 int v7_setprio(int pid, int nice_value);
+int v7_dup2(int oldfd, int newfd);
+int v7_signal(int sig, int handler);
+int v7_getpgrp(void);
+int v7_setpgid(int pid, int pgid);
+int v7_setsid(void);
+int v7_sigprocmask(int how, unsigned int *set, unsigned int *oldset);
+int v7_fcntl(int fd, int cmd, int arg);
+int v7_symlink(const char *target, const char *linkname);
+int v7_readlink(const char *path, char *buf, int bufsiz);
+int v7_lstat(const char *path, struct v7_stat *st);
+
+struct v7_ipc_req {
+    int op;
+    int a0;
+    int a1;
+    int a2;
+    int a3;
+    int a4;
+    int a5;
+    void *buf;
+    unsigned int len;
+    int out[4];
+};
+
+int v7_ipccall(struct v7_ipc_req *req);
 
 #define V7_PROT_NONE   0
 #define V7_PROT_READ   1

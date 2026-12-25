@@ -618,6 +618,7 @@ void exit(int rv)
 	p = u.u_procp;
 	p->p_flag &= ~(STRC|SULOCK);
 	p->p_clktim = 0;
+	posix_release_proc(p->p_pid);
 	for(i=0; i<NSIG; i++)
 		u.u_signal[i] = 1;
 	for(i=0; i<NOFILE; i++) {
@@ -681,6 +682,7 @@ loop:
 			p->p_pid = 0;
 			p->p_ppid = 0;
 			p->p_pgrp = 0;
+			p->p_sess = 0;
 			p->p_sig = 0;
 			p->p_flag = 0;
 			p->p_wchan = 0;

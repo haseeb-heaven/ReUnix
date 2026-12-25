@@ -280,6 +280,21 @@ int sock_poll_ready(struct file *fp, short events);
 /* ReUnix poll() I/O multiplexing syscall (os/kernel/sys/sys_poll.c) */
 void sys_poll(void);
 
+/* ReUnix POSIX compatibility syscalls (os/kernel/reunix/posix_ext.c) */
+void sys_getpgrp(void);
+void sys_setpgid(void);
+void sys_setsid(void);
+void sys_sigprocmask(void);
+void sys_fcntl(void);
+void sys_symlink(void);
+void sys_readlink(void);
+void sys_lstat(void);
+void sys_ipccall(void);
+void posix_release_proc(int pid);
+int mmap_attach_phys(unsigned int paddr, unsigned int npages, int prot);
+int mmap_detach_phys(unsigned int addr);
+extern int namei_nofollow;
+
 /* ReUnix PTY driver (os/kernel/reunix/pty.c) */
 int ptyopen(dev_t dev, int flag);
 int ptyclose(dev_t dev, int flag);

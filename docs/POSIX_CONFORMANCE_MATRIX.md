@@ -231,3 +231,67 @@ modern ReUnix/V10-inspired commands in `/usr/bin`):
   engineering measurement on 127 probes; the next step is to run the authorized
   VSX-PCTS2016/VSC-PCTS2016 suites after closing the gaps in
   `UNIX_CERTIFICATION_ROADMAP.md`.
+
+## 9. Phase 2 remediation (2026-12-26)
+
+Branch `feat/posix-conformance-fixes` fixes the measured defects and adds the
+missing POSIX subsystems in C11 on the V7 kernel track. Verified in the real
+guest with the same runner and the original audit results as baseline:
+
+```sh
+tests/conformance/runner/run-conformance.sh --no-build \
+  --baseline docs/evidence/posix-conformance/results.json
+```
+
+| Metric | Baseline (develop 72c827b) | Phase 2 | Delta |
+| --- | ---: | ---: | ---: |
+| Total | 127 | 127 | 0 |
+| PASS | 85 | 115 | +30 |
+| FAIL | 18 | 11 | -7 |
+| UNSUPPORTED | 24 | 1 | -23 |
+| NOT_RUN | 0 | 0 | 0 |
+| Pass rate | 66.93% | 90.55% | +23.62 pp |
+
+Regressions vs baseline: 0 (see `results.json` `regressions`).
+
+### 9.1 Fixed defects
+
+| Probe | Fix |
+| --- | --- |
+| `filesystem.dir_ops` | `mkdir()` now creates `.` and `..` entries (as V7 `mkdir(1)` does); `opendir(".")` works. |
+| `filesystem.dup2` | `dup2()` uses the V7 two-argument `dup` encoding (`fd|0100` + target fd) instead of close+dup. |
+| `filesystem.path_semantics` | `/./` and `/../` resolve after the `mkdir` dot-entry fix; the probe's malformed `confpath` path was corrected to `cfpath`. |
+| `ipc.poll_semantics` | V7 pipe readability now checks buffered data or a closed writer (`i_count < 2`); a live empty pipe no longer reports `POLLIN`. |
+| `sus.locale` | `setlocale()` accepts only `""`, `"C"` and `"POSIX"` and returns `NULL` for unsupported locales. |
+| `utilities.grep_extended` | Clean-room C11 `grep(1)` with POSIX BRE/ERE (`-E`, `-F`, `-i`, `-v`, `-c`, `-n`, `-q`, `-l`, `-e`) installed at `/usr/bin/grep`. |
+| `utilities.od` | Clean-room C11 `od(1)` (`-c/-b/-o/-d/-x`) installed at `/usr/bin/od`. |
+
+### 9.2 Added subsystems
+
+- Kernel POSIX extensions (`os/kernel/reunix/posix_ext.c`, syscalls 64-72):
+  `getpgrp`/`setpgid`/`setsid` (with a new `p_sess` field), `sigprocmask` (a
+  real blocked mask honored by `issig()`), `fcntl` (`F_DUPFD`, `F_GETFD`/
+  `F_SETFD`, `F_GETFL`/`F_SETFL`, `F_GETLK`/`F_SETLK`/`F_SETLKW` whole-file
+  advisory lock table), `symlink`/`readlink`/`lstat`, and multiplexed SysV IPC
+  (`shmget/shmat/shmdt/shmctl`, `msgget/msgsnd/msgrcv/msgctl`,
+  `semget/semop/semctl`).
+- Kernel symbolic links (`IFLNK` inode type) with target storage in the inode
+  and symlink traversal in `namei()`, including a chroot/loop guard.
+- Named pipes (`IFIFO` inode type) via `mkfifo()`/`mknod`.
+- Terminal/job control: `termios` over V7 `TIOCGETP`/`TIOCSETP`/`TIOCFLUSH`,
+  `posix_openpt`/`grantpt`/`unlockpt`/`ptsname` over the existing PTY driver,
+  and `TIOCGPGRP`/`TIOCSPGRP` foreground process-group ioctls.
+- Userland headers and wrappers for `select` (over kernel `poll`),
+  `setenv`/`unsetenv`/`putenv`, `getcwd`/`rmdir`, `link`, `clock_gettime`,
+  `getaddrinfo`/`freeaddrinfo`, `getrlimit`/`ulimit`, `pthread_rwlock_*`,
+  wide-character helpers, and `/usr/bin/{env,locale,getconf,mkfifo}`.
+
+### 9.3 Remaining gaps
+
+- `threads.pthread_create`: the V7 track has no kernel threads; the project's
+  existing mutex/cond/TLS primitives operate across `fork` with shared memory
+  and remain as they were. This is the single remaining `UNSUPPORTED` probe.
+- The 11 `shell.*` failures are the preserved Research Unix V7 `/bin/sh`
+  (original Bourne shell), which intentionally remains authentic historical
+  software and does not implement POSIX `$(...)`, `$((...))`, `${var:-word}`,
+  functions, `command -v`, `set -C`, or last-command pipeline status.
