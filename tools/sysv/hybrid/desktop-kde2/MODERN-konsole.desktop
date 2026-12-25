@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Exec=/work/kde2/bin/konsole
+Name=MODERN - KDE 2.2.2 konsole
+Comment=MODERN: KDE 2.2.2 konsole terminal emulator (third-party Qt 2.3.1 C++)
+Icon=konsole
+Terminal=0

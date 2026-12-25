@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Exec=/work/reunix/bin/reunix-orig-ed.sh
+Name=ORIGINAL - AT&T System V ed
+Comment=ORIGINAL: AT&T UNIX System V /usr/bin/ed (Univel ed.sl 1.1 1.0, 10/31/92) in konsole
+Icon=kedit
+Terminal=0

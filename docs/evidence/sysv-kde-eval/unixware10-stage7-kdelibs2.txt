@@ -1,0 +1,55 @@
+Stage 7 — kdelibs 2.2.2 on the SVMMLIM-fixed UnixWare 1.0 guest (attempt)
+======================================================================
+
+Sources: kdelibs-2.2.2.tar.bz2 (SHA-256 9a30a3ee...ef0dc5), re-packed as .tar.gz,
+fetched over TFTP into /work/s7.
+
+Approach
+--------
+* Configured with:
+    ./configure --prefix=/work/kde2 --disable-threading --without-ssl \
+      --with-qt-dir=/work/s7/qt-2.3.1 \
+      --with-extra-includes=/work/kde/include --with-extra-libs=/work/kde/lib \
+      CPPFLAGS="-I/work/kde/include -I/usr/X/include" CXXFLAGS="-D_UNIXWARE -O0" \
+      LDFLAGS="-L/work/kde/lib -L/usr/X/lib" \
+      ac_cv_func_gethostname=yes ac_cv_func_usleep=yes ac_cv_func_getdomainname=yes
+* The embedded aRTS subtree (which needs pthreads, absent on UnixWare 1.0) is left in
+  the tree so configure can emit its Makefiles, but `arts` is removed from `subdirs` so
+  aRTS is never built.  kdelibs modules outside arts/ do not link libartsc.
+* zlib (missing from the guest) was built from Qt 2.3.1's bundled 3rdparty/zlib into
+  /usr/lib/libz.so.1.1.4 and /usr/include.
+
+Guest-side fixes needed (all outside the repository)
+----------------------------------------------------
+1. zlib headers/library (above).
+2. libcompat shims: gethostname, usleep, getdomainname, strtoll/strtoull,
+   X_GETTIMEOFDAY, XInternAtoms, plus SM/ICE stubs (SmcOpenConnection etc. return
+   NULL so KApp runs without X11R6 session management).  Note: libcompat must be
+   linked WITHOUT -lX11; adding libX11 to libcompat makes moc fail with
+   `relocation error: symbol not found: sys_errlist`.
+3. Header prototypes appended: gethostname (unistd.h), mkstemp/strtoll (stdlib.h),
+   gettimeofday (sys/time.h), strcasecmp (string.h), XInternAtoms (Xlib.h),
+   sa_family_t typedef (sys/socket.h, netinet/in.h), XK_ISO_Left_Tab/XK_Sys_Req
+   (X11/keysymdef.h), stub X11/SM/SMlib.h and X11/ICE/ICElib.h.
+4. KDE 2 source fixes: dcop/KDE-ICE/Xtranssock.c + transport.c include <sys/filio.h>;
+   dcop/dcopglobal.h DCOP*Auth* tables made static (gcc 2.95 emits them with external
+   linkage in every TU); generated autoconf files touched after editing `subdirs`.
+
+Outcome
+-------
+* configure completes (with kdoctools disabled by its own check; khtml/kab/etc
+  enabled).
+* dcop (libDCOP, dcopserver, dcopclient) and libltdl build.
+* kdecore builds through most of its sources, then stops at kextsock.cpp:
+
+    g++ ... -O0 ... -c kextsock.cpp -o kextsock.o
+    kextsock.cpp:709: passing `size_t *' as argument 5 of `getsockopt(...)' changes signedness
+    ... gmake: *** [kextsock.lo] Error 1
+
+  g++ exits 1 after these warnings with no diagnostic and no object file, both through
+  libtool/gmake and when invoked directly with the same flags (-O0, -fno-exceptions,
+  -fno-check-new).  This is the same guest-memory wall as earlier stages: the guest's
+  ~25 MB user memory headroom (even with QEMU -m 128 and SVMMLIM unlimited) is too small
+  for this large template-heavy translation unit.
+
+KDE 2.2.2 kdelibs was therefore not completed and KDE 2 kdebase/session were not built.
