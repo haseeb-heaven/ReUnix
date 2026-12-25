@@ -112,7 +112,7 @@ QEMU is 11.2.0; `qemu-system-i386` on PATH.
 ```sh
 ./tools/build-reunix-image.sh
 # exit 0: Built bootable image: build-x86/reunix-0.0.4-x86.img
-#         sha256 e5135d466b754d69ec373a47a02b9e2374e9a966e28a2651dbbe0fbd8d3f6bd5
+#         sha256 a1d98e8dc0ff4e1ed9c3cc07d3a93c9932a8dab37378b9fe2b7f4cc304a5adbd
 ./tools/test-boot.sh
 # PASS test-boot: all serial markers found
 ```
