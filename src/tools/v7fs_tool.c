@@ -2,6 +2,13 @@
  * Host utility for inspecting and updating Research Unix V7 / V7x86
  * filesystems inside an MBR-partitioned disk image. */
 
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+#ifndef _FILE_OFFSET_BITS
+#define _FILE_OFFSET_BITS 64
+#endif
+
 #include <errno.h>
 #include <stdbool.h>
 #include <stdint.h>

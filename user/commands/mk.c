@@ -45,6 +45,16 @@ static int mk_dry_run;
 static int mk_keep_going;
 static int mk_failed;
 
+static void copy_bounded(char *dst, size_t cap, const char *src)
+{
+    size_t len = strlen(src);
+    if (len >= cap) {
+        len = cap - 1U;
+    }
+    memcpy(dst, src, len);
+    dst[len] = '\0';
+}
+
 static void trim(char *text)
 {
     size_t len = strlen(text);
@@ -81,6 +91,11 @@ static const char *lookup_var(const char *name, size_t len)
     for (int i = mk_var_count - 1; i >= 0; i--) {
         if (strlen(mk_vars[i].name) == len && strncmp(mk_vars[i].name, name, len) == 0) {
             return mk_vars[i].value;
+        }
+    }
+    for (char **entry = environ; entry != NULL && *entry != NULL; entry++) {
+        if (strncmp(*entry, name, len) == 0 && (*entry)[len] == '=') {
+            return *entry + len + 1;
         }
     }
     return NULL;
@@ -339,7 +354,7 @@ static int parse_line(char *line, struct mk_target **current)
         struct mk_target *target;
 
         expand(line, expanded, sizeof(expanded));
-        snprintf(target_name, sizeof(target_name), "%s", expanded);
+        copy_bounded(target_name, sizeof(target_name), expanded);
         target = find_target(target_name);
         if (target == NULL) {
             target = new_target(target_name);
@@ -362,8 +377,8 @@ static int parse_line(char *line, struct mk_target **current)
             }
             expand(start, expanded, sizeof(expanded));
             if (expanded[0] != '\0' && target->prereq_count < MK_MAX_PREREQS) {
-                snprintf(target->prereq[target->prereq_count++], sizeof(target->prereq[0]),
-                         "%s", expanded);
+                copy_bounded(target->prereq[target->prereq_count++], sizeof(target->prereq[0]),
+                             expanded);
             }
         }
     }
@@ -392,17 +407,6 @@ int main(int argc, char **argv)
         } else {
             fprintf(stderr, "usage: mk [-n] [-f mkfile] [target ...]\n");
             return 1;
-        }
-    }
-    for (int i = 0; environ != NULL && environ[i] != NULL; i++) {
-        const char *entry = environ[i];
-        const char *equals = strchr(entry, '=');
-        if (equals != NULL && (size_t)(equals - entry) < 32) {
-            char name[32];
-            size_t length = (size_t)(equals - entry);
-            memcpy(name, entry, length);
-            name[length] = '\0';
-            set_var(name, equals + 1);
         }
     }
     fp = fopen(mkfile, "r");
