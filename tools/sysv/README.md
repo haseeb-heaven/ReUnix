@@ -145,3 +145,28 @@ default `ulimit -f 8192` must be raised (`ulimit -f 100000`) before large link s
 
 No USL/AT&T binaries or media are stored in ReUnix. Licence status remains unresolved; this track
 is evaluation-only until the owner makes the licensing decision recorded in ADR-006.
+
+## Stage 6 — pure-C desktop track (GTK 1.2 + Xfce 3.8.18)
+
+Media staged by `tools/sysv/stage6-fetch.sh` into `$REUNIX_SYSV_WORKDIR/srcarch/`:
+
+```
+6e1ce7eedae713b11db82f11434d455d8a1379f783a79812cd2e05fc024a8d9f  glib-1.2.10.tar.gz     https://download.gnome.org/sources/glib/1.2/glib-1.2.10.tar.gz
+3fb843ea671c89b909fd145fa09fd2276af3312e58cbab29ed1c93b462108c34  gtk+-1.2.10.tar.gz    https://download.gnome.org/sources/gtk+/1.2/gtk+-1.2.10.tar.gz
+f73f06928a140fd2090c439d1d55c6682095044495af6bf886f8e66cf21baee5  libXpm-3.5.10.tar.gz  https://www.x.org/releases/individual/lib/libXpm-3.5.10.tar.gz
+1b1767550449fc1ec23275c8cc51f8928a056ed0db994c30039aeaca332f97b7  xfce-3.8.18.tar.bz2   https://ftp.osuosl.org/pub/slackware/slackware-9.0/source/xap/xfce/xfce-3.8.18.tar.bz2
+```
+
+`stage6-fetch.sh` also repacks Xfce as `.tar.gz` (the guest has no `bunzip2`) and copies
+`stage6-compat6.c`, `stage6-guest-cde.sh` and `stage6-cde-session.sh` into the TFTP root.
+
+Guest build (needs the Stage 3 toolchain and `/work/compat/compat.o`):
+`sh stage6-guest-cde.sh` builds glib 1.2.10, GTK+ 1.2.10, libXpm 3.5.10, the Stage 6 libc shims and
+Xfce 3.8.18, then installs `xfwm`, `xfce`, `xftree`, `xfpager` and Xfce data under `/usr/local`.
+
+Host-side session + screenshot: `tools/sysv/run-cde-session.sh` boots the guest if needed, runs
+`/tmp/cde-session.sh demo` in the guest (X :0 + xfwm + xfce + xterm + xftree) and captures
+`docs/evidence/sysv-cde-eval/unixware10-xfce38-cde-session.png`.
+
+Result: pure-C GTK+ 1.2 / Xfce 3.8.18 desktop running on UnixWare 1.0; evaluation and blockers in
+[docs/C_DESKTOP_EVALUATION.md](../../docs/C_DESKTOP_EVALUATION.md).

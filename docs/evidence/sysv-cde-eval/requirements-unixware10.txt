@@ -1,0 +1,54 @@
+
+__RC=0__
+tftp> tftp> Received 1245 bytes in 0.0 seconds
+tftp> === ReUnix C-DE requirement probes (UnixWare 1.0 guest) ===
+UNIX_SV uxw 4.2 1 i386 386/AT
+--- compiler
+2.95.3
+--- threads (glib 2 / GTK 2 requirement)
+UX:ls: ERROR: Cannot access /usr/include/pthread.h: No such file or directory
+UX:ls: ERROR: Cannot access /usr/include/thread.h: No such file or directory
+UX:ls: ERROR: Cannot access /usr/lib/libpthread*: No such file or directory
+UX:ls: ERROR: Cannot access /usr/lib/libthread*: No such file or directory
+/tmp/pth.c:1: pthread.h: No such file or directory
+pthread probe rc=0
+--- libc symbols present (iconv/glob/iconv_open)
+/var/tmp/ccdzoMbT.o: In function `main':
+/var/tmp/ccdzoMbT.o(.text+0x14): undefined reference to `iconv_open'
+collect2: ld returned 1 exit status
+iconv probe rc=0
+--- X11R5 headers/extensions
+XShm.h   shape.h
+UX:ls: ERROR: Cannot access /usr/X/include/X11/Xft.h: No such file or directory
+UX:ls: ERROR: Cannot access /usr/X/include/X11/extensions/Xrandr.h: No such file or directory
+UX:ls: ERROR: Cannot access /usr/X/include/X11/extensions/Xrender.h: No such file or directory
+--- glib/gtk build versions
+1.2.10
+1.2.10
+xfwm message (type main): Error = Unknown option:  `--version'
+
+
+Xfwm Version 3.8.18 Usage:
+
+  /usr/local/bin/xfwm [-d dpy] [-f config_cmd] [-s] [-blackout] [-version] [-h]
+  [ -noxfce ] [ -sync ] [ -clientId n] [ -restore ]
+
+  -blackout Blackout screen at startup
+  -cmd      Specify the command to run as startup
+  -d        Specify the display to connect
+  -f        Specify the configuration file to load
+  -h        Display this text
+  -noxfce   Do not start xfce panel automatically
+  -s        Forces xfwm to run on a single screen
+            (when multi-screen available)
+  -sync     Run in synchronized mode
+  -version  Dispay xfwm version and exit
+
+xfwm message (type main): Error = can't open display 
+--- Xfce process check
+    root  9608     1  0 14:35:16 pts/3    0:01 /usr/local/bin/xfce 
+    root  9603     1  0 14:35:13 pts/3    0:00 /usr/local/bin/xfwm 
+    root  9605  9603  0 14:35:13 pts/3    0:01 /usr/local/bin/xfce 7 4 /usr/local/etc/xfce/xfwmrc 0 10 XFwm 
+    root  9625     1  0 14:35:40 pts/3    0:00 xterm -geometry 80x22+80+70 -T ReUnix - Xfce 3.8 (GTK 1.2) 
+    root  9629     1  0 14:35:43 pts/3    0:00 xftree 
+# 
