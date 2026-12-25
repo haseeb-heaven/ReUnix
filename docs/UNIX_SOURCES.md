@@ -20,4 +20,4 @@ ReUnix targets **strictly AT&T / Bell Labs Unix** (never Linux). The following u
 | UNIX System V Release 4 (SVR4 v4) | https://github.com/calmsacibis995/svr4-v4 | AT&T SVR4 source archive |
 | UNIX System V Release 4 (SVR4) | https://github.com/calmsacibis995/svr4-src | AT&T SVR4 kernel & userland source |
 | UNIX System V Release 4 (3B2) | https://github.com/calmsacibis995/svr4-src-3b2 | AT&T 3B2 SVR4 source tree |
-| USL UNIX System V Release 4.2 | https://github.com/calmsacibis995/usl-svr42 | Unix System Laboratories SVR4.2 source for workstation/desktop bring-up |
+| USL UNIX System V Release 4.2 | https://github.com/calmsacibis995/usl-svr42 | Unix System Laboratories SVR4.2 source for workstation/desktop bring-up. Integrated via the fork https://github.com/haseeb-heaven/usl-svr42 as submodule `vendor/sysv/usl-svr42` (see `docs/SYSV_SOURCE_MANIFEST.md`) |
