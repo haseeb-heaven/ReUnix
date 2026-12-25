@@ -93,6 +93,11 @@ static const char *lookup_var(const char *name, size_t len)
             return mk_vars[i].value;
         }
     }
+    for (char **entry = environ; entry != NULL && *entry != NULL; entry++) {
+        if (strncmp(*entry, name, len) == 0 && (*entry)[len] == '=') {
+            return *entry + len + 1;
+        }
+    }
     return NULL;
 }
 
@@ -402,17 +407,6 @@ int main(int argc, char **argv)
         } else {
             fprintf(stderr, "usage: mk [-n] [-f mkfile] [target ...]\n");
             return 1;
-        }
-    }
-    for (int i = 0; environ != NULL && environ[i] != NULL; i++) {
-        const char *entry = environ[i];
-        const char *equals = strchr(entry, '=');
-        if (equals != NULL && (size_t)(equals - entry) < 32) {
-            char name[32];
-            size_t length = (size_t)(equals - entry);
-            memcpy(name, entry, length);
-            name[length] = '\0';
-            set_var(name, equals + 1);
         }
     }
     fp = fopen(mkfile, "r");
