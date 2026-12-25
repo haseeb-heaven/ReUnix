@@ -12,7 +12,9 @@
  * explicitly: only the topmost open overlay receives UDE events.
  */
 
+#ifndef NDEBUG
 #define NDEBUG
+#endif
 #define NK_ASSERT(expr) ((void)(expr))
 #define NK_IMPLEMENTATION
 

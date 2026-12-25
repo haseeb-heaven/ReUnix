@@ -40,7 +40,7 @@ int ude_devices_scan(ude_device_registry *registry, const char *root)
 
         device = &registry->devices[registry->count];
         memset(device, 0, sizeof(*device));
-        snprintf(device->name, sizeof(device->name), "%s", entries[index].name);
+        snprintf(device->name, sizeof(device->name), "%.39s", entries[index].name);
         if (!ude_platform_join_path(device->path, sizeof(device->path), root,
                                     entries[index].name))
             continue;

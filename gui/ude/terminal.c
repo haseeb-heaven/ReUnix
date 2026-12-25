@@ -85,7 +85,7 @@ bool ude_terminal_start_shell(ude_terminal *terminal, const char *working_direct
     }
 
     if (!ude_platform_spawn_shell(&terminal->process, working_directory, error, sizeof(error))) {
-        snprintf(terminal->status, sizeof(terminal->status), "%s", error);
+        snprintf(terminal->status, sizeof(terminal->status), "%.120s", error);
         return false;
     }
 
@@ -264,8 +264,8 @@ static void ude_terminal_push_history(ude_terminal *terminal, const char *cmd)
 
     if (terminal->cmd_history_count >= UDE_TERMINAL_CMD_HISTORY_MAX) {
         for (int i = 1; i < UDE_TERMINAL_CMD_HISTORY_MAX; i++) {
-            snprintf(terminal->cmd_history[i - 1], sizeof(terminal->cmd_history[i - 1]), "%s",
-                     terminal->cmd_history[i]);
+            memmove(terminal->cmd_history[i - 1], terminal->cmd_history[i],
+                    sizeof(terminal->cmd_history[i]));
         }
         terminal->cmd_history_count = UDE_TERMINAL_CMD_HISTORY_MAX - 1;
     }
@@ -401,11 +401,11 @@ static void ude_terminal_tab_complete(ude_terminal *terminal)
 
         if (dir_part[0] != '\0') {
             if (strcmp(dir_part, "/") == 0)
-                snprintf(completed, sizeof(completed), "/%s", match_name);
+                snprintf(completed, sizeof(completed), "/%.250s", match_name);
             else
-                snprintf(completed, sizeof(completed), "%s/%s", dir_part, match_name);
+                snprintf(completed, sizeof(completed), "%.120s/%.120s", dir_part, match_name);
         } else {
-            snprintf(completed, sizeof(completed), "%s", match_name);
+            snprintf(completed, sizeof(completed), "%.255s", match_name);
         }
         if (match_count == 1) {
             size_t clen = strlen(completed);

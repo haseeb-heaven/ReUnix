@@ -359,7 +359,7 @@ bool ude_fileman_copy_to_clipboard(ude_file_manager *manager)
     snprintf(file_clipboard.name, sizeof(file_clipboard.name), "%s", entry->name);
     file_clipboard.is_directory = entry->is_directory;
     ude_clipboard_set(full_path);
-    snprintf(status, sizeof(status), "Copied %s: %s",
+    snprintf(status, sizeof(status), "Copied %.20s: %.150s",
              entry->is_directory ? "folder" : "file", entry->name);
     ude_fileman_set_status(manager, status);
     return true;
@@ -388,7 +388,7 @@ bool ude_fileman_paste_from_clipboard(ude_file_manager *manager)
     }
 
     if (strcmp(dst_path, file_clipboard.source_path) == 0) {
-        snprintf(target_name, sizeof(target_name), "%s.copy", file_clipboard.name);
+        snprintf(target_name, sizeof(target_name), "%.250s.copy", file_clipboard.name);
         if (!ude_platform_join_path(dst_path, sizeof(dst_path), manager->current_path, target_name)) {
             ude_fileman_set_status(manager, "Path is too long");
             return false;
@@ -409,7 +409,7 @@ bool ude_fileman_paste_from_clipboard(ude_file_manager *manager)
 
     ude_fileman_refresh(manager);
     ude_fileman_select_name(manager, target_name);
-    snprintf(status, sizeof(status), "Pasted: %s", target_name);
+    snprintf(status, sizeof(status), "Pasted: %.170s", target_name);
     ude_fileman_set_status(manager, status);
     return true;
 }
@@ -551,13 +551,13 @@ bool ude_fileman_begin_prompt(ude_file_manager *manager,
         ude_fileman_set_status(manager, "Enter new file name");
         break;
     case UDE_FILE_MANAGER_PROMPT_COPY:
-        snprintf(manager->prompt_text, sizeof(manager->prompt_text), "%s.copy", entry->name);
+        snprintf(manager->prompt_text, sizeof(manager->prompt_text), "%.250s.copy", entry->name);
         break;
     case UDE_FILE_MANAGER_PROMPT_RENAME:
         snprintf(manager->prompt_text, sizeof(manager->prompt_text), "%s", entry->name);
         break;
     case UDE_FILE_MANAGER_PROMPT_DELETE:
-        snprintf(manager->status, sizeof(manager->status), "Delete %s? Type y or n",
+        snprintf(manager->status, sizeof(manager->status), "Delete %.150s? Type y or n",
                  entry->name);
         break;
     case UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY:
@@ -940,7 +940,7 @@ bool ude_fileman_extract_selected(ude_file_manager *manager)
         size_t elen = strlen(entry->name);
         uint16_t extracted = 0;
 
-        snprintf(dir_name, sizeof(dir_name), "%s", entry->name);
+        snprintf(dir_name, sizeof(dir_name), "%.63s", entry->name);
         if (elen > 4 && strcmp(dir_name + elen - 4, ".rza") == 0) {
             dir_name[elen - 4] = '\0';
         } else {

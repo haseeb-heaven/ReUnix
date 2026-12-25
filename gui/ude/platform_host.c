@@ -117,8 +117,15 @@ int ude_platform_get_tz_offset(void)
         return host_tz_offset_minutes;
 
     now = time(NULL);
-    if (now != (time_t)-1 && localtime_r(&now, &local_time) != NULL)
-        return (int)(local_time.tm_gmtoff / 60L);
+    if (now != (time_t)-1 && localtime_r(&now, &local_time) != NULL) {
+        struct tm utc_time;
+        if (gmtime_r(&now, &utc_time) != NULL) {
+            time_t local_epoch = mktime(&local_time);
+            time_t utc_epoch = mktime(&utc_time);
+            if (local_epoch != (time_t)-1 && utc_epoch != (time_t)-1)
+                return (int)(difftime(local_epoch, utc_epoch) / 60.0);
+        }
+    }
 
     return 0;
 }

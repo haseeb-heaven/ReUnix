@@ -402,7 +402,7 @@ static void calendar_draw(ude_window *window, ude_framebuffer *framebuffer, ude_
         int col = first_day.weekday;
         int row = 0;
         for (int d = 1; d <= mdays && row < 6; d++) {
-            char dstr[4];
+            char dstr[16];
             int dx = content_area.x + 16 + col * 18;
             int dy = content_area.y + 90 + row * 17;
             snprintf(dstr, sizeof(dstr), "%2d", d);
@@ -837,7 +837,7 @@ static size_t parse_ppm_uint(const char *buf, size_t len, size_t *pos, int *out_
 static void viewer_draw(ude_window *window, ude_framebuffer *framebuffer, ude_rect content_area, void *context)
 {
     image_viewer_state *v = (image_viewer_state *)context;
-    char info[128];
+    char info[320];
     (void)window;
 
     ude_fb_fill_rect(framebuffer, content_area, (ude_color){28, 34, 46});
@@ -1032,7 +1032,7 @@ static bool trash_event(ude_window *window, const ude_event *ev, void *ctx)
                 const char *name = trash_ctx.entries[trash_ctx.selected].name;
                 if (utrash_restore(trash_ctx.trash_dir, name, trash_ctx.restore_dir,
                                    err, sizeof(err))) {
-                    snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Restored %s", name);
+                    snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Restored %.80s", name);
                     trash_refresh();
                 } else {
                     snprintf(trash_ctx.status, sizeof(trash_ctx.status), "%.90s", err);
@@ -1044,7 +1044,7 @@ static bool trash_event(ude_window *window, const ude_event *ev, void *ctx)
                 if (ude_platform_join_path(src, sizeof(src), trash_ctx.trash_dir, name) &&
                     ude_platform_remove_file(src, err, sizeof(err))) {
                     (void)utrash_forget(trash_ctx.trash_dir, name);
-                    snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Deleted %s", name);
+                    snprintf(trash_ctx.status, sizeof(trash_ctx.status), "Deleted %.80s", name);
                     trash_refresh();
                 }
             } else if (i == 2) {

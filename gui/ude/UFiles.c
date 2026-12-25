@@ -260,10 +260,10 @@ static void ude_fileman_window_copy_path(ude_fileman_window *fileman_window)
     if (entry != NULL &&
         ude_platform_join_path(full_path, sizeof(full_path), manager->current_path, entry->name)) {
         ude_clipboard_set(full_path);
-        snprintf(status, sizeof(status), "Copied path: %s", full_path);
+        snprintf(status, sizeof(status), "Copied path: %.160s", full_path);
     } else {
         ude_clipboard_set(manager->current_path);
-        snprintf(status, sizeof(status), "Copied path: %s", manager->current_path);
+        snprintf(status, sizeof(status), "Copied path: %.160s", manager->current_path);
     }
     ude_fileman_set_status(manager, status);
 }

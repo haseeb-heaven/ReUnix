@@ -1189,7 +1189,7 @@ static void draw_settings_window(ude_window *window, ude_framebuffer *framebuffe
                          1, content_area);
     } else if (page == UDE_SETTINGS_PAGE_ABOUT) {
         ude_system_information info;
-        char line[128];
+        char line[192];
 
         ude_platform_get_system_information(&info);
         ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 44,
@@ -1376,7 +1376,7 @@ static void draw_system_info_window(ude_window *window, ude_framebuffer *framebu
     ude_desktop *desktop = (ude_desktop *)context;
     const ude_theme *theme = desktop->theme;
     ude_system_information info;
-    char line_buffer[128];
+    char line_buffer[256];
 
     (void)window;
     ude_fb_fill_rect(framebuffer, content_area, theme->window_background);
@@ -1608,7 +1608,7 @@ static void draw_system_widget(ude_desktop *desktop, ude_framebuffer *framebuffe
     const ude_theme *theme = desktop->theme;
     ude_rect bounds = widget->bounds;
     ude_system_information info;
-    char line[64];
+    char line[160];
 
     memset(&info, 0, sizeof(info));
     ude_platform_get_system_information(&info);
@@ -2127,7 +2127,7 @@ static void draw_top_panel(ude_desktop *desktop, ude_framebuffer *framebuffer)
                                                         : theme->panel_text,
                       theme->title_text);
         if (desktop->notifications.unread_count > 0) {
-            char badge[8];
+            char badge[16];
             snprintf(badge, sizeof(badge), "%d",
                      desktop->notifications.unread_count > 9
                          ? 9
@@ -2532,7 +2532,7 @@ static void draw_devices_window(ude_window *window, ude_framebuffer *framebuffer
 
         for (int i = 0; i < count && i < 20; i++) {
             const ude_device *dev = ude_devices_get(registry, i);
-            char label[96];
+            char label[320];
             snprintf(label, sizeof(label), "%s [%s]", dev->name, dev->path);
             ude_nuklear_label(&desktop->nk, label);
         }
@@ -2977,7 +2977,7 @@ static void draw_task_switcher(ude_desktop *desktop, ude_framebuffer *framebuffe
         ude_rect item = ude_rect_make(panel.x + 12, panel.y + 36 + row * 24,
                                      panel.width - 24, 22);
         bool selected = index == desktop->switcher_index;
-        char workspace_tag[8];
+        char workspace_tag[16];
 
         ude_fb_fill_rect(framebuffer, item, selected ? theme->accent : theme->button);
         ude_fb_draw_outline(framebuffer, item, 1,
@@ -3391,7 +3391,7 @@ static void draw_nuklear_app_window(ude_window *window, ude_framebuffer *framebu
     }
 #if defined(UDE_NUKLEAR_AVAILABLE)
     if (ude_nuklear_begin_panel(&desktop->nk, "Nuklear Studio", content_area)) {
-        char info_lbl[64];
+        char info_lbl[128];
         size_t prog_val = (size_t)nk_demo_slider;
 
         ude_nuklear_label(&desktop->nk, "ReUnix Nuklear Studio (C11 / Fixed Pool)");

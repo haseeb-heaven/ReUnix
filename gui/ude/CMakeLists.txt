@@ -53,9 +53,11 @@ target_compile_definitions(ude_host PUBLIC
 # Nuklear (C89 single-header) triggers Clang extensions in offsetof; suppress
 # for the Nuklear integration translation unit only so -Werror keeps the rest
 # of the project clean.
+if(CMAKE_C_COMPILER_ID MATCHES "Clang")
 set_property(SOURCE ude_nuklear.c PROPERTY COMPILE_OPTIONS
     "-Wno-gnu-offsetof-extensions;-Wno-c23-extensions;-Wno-incompatible-pointer-types-discards-qualifiers;-Wno-unused-function;-Wno-unused-but-set-variable;-Wno-macro-redefined"
 )
+endif()
 
 # Nuklear assertions must be disabled for the test environment (assert() aborts
 # on failure, which CTest reports as "Subprocess aborted"). NDEBUG is defined in

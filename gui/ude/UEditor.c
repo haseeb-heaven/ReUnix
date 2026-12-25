@@ -203,7 +203,7 @@ static void editor_load_file(ude_editor_window *ed, const char *path)
         ed->cursor = 0;
         ed->scroll_line = 0;
         ed->modified = false;
-        snprintf(ed->status, sizeof(ed->status), "Opened %s (%u bytes)",
+        snprintf(ed->status, sizeof(ed->status), "Opened %.60s (%u bytes)",
                  ed->file_path, (unsigned int)out_len);
     } else {
         ed->buffer[0] = '\0';
@@ -211,7 +211,7 @@ static void editor_load_file(ude_editor_window *ed, const char *path)
         ed->cursor = 0;
         ed->scroll_line = 0;
         ed->modified = false;
-        snprintf(ed->status, sizeof(ed->status), "New buffer: %s", ed->file_path);
+        snprintf(ed->status, sizeof(ed->status), "New buffer: %.75s", ed->file_path);
     }
     editor_reset_vi_state(ed);
 }
@@ -224,10 +224,10 @@ static void editor_save_file(ude_editor_window *ed)
     }
     if (ude_platform_write_file(ed->file_path, ed->buffer, ed->length, error, sizeof(error))) {
         ed->modified = false;
-        snprintf(ed->status, sizeof(ed->status), "Saved %s (%u bytes)",
+        snprintf(ed->status, sizeof(ed->status), "Saved %.60s (%u bytes)",
                  ed->file_path, (unsigned int)ed->length);
     } else {
-        snprintf(ed->status, sizeof(ed->status), "Save failed: %s", error);
+        snprintf(ed->status, sizeof(ed->status), "Save failed: %.70s", error);
     }
 }
 
@@ -547,7 +547,7 @@ static void editor_draw(ude_window *window, ude_framebuffer *framebuffer, ude_re
     {
         char vi_status[VI_COMMAND_CAPACITY + VI_MESSAGE_CAPACITY];
         vi_render_status(&ed->vi, vi_status, sizeof(vi_status));
-        snprintf(footer, sizeof(footer), "Ln %d, Col %d  %s  |  %s  |  %s",
+        snprintf(footer, sizeof(footer), "Ln %d, Col %d  %s  |  %.24s  |  %.24s",
                  cur_line + 1, cur_col + 1, ed->modified ? "[Modified]" : "[Saved]",
                  vi_status, ed->status);
     }
