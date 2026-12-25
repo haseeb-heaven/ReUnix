@@ -211,7 +211,7 @@ write_release_notes() {
     case "$kind" in
         base)
             WHAT="Pristine **UnixWare 1.0 Personal Edition** disk image (UNIX System V Release 4.2, Univel 1992) from the Tenox LEMU kit, as shipped, with the kit's \`unixware10.qcow2\` byte for byte."
-            SESSION="At boot the image shows the stock UnixWare **graphical login dialog** (Univel welcome). Log in as \`root\` / \`root\` or \`user\` / \`user\`. The text console is reachable over guest telnet (\`user\` / \`user\`, answer \`n\` to \"Display Desktop\", then \`su -\` with \`root\` / \`root\`)."
+            SESSION="At boot the image shows the stock UnixWare **graphical login dialog** (Univel welcome). Log in as \`root\` / \`root\` or \`user\` / \`user\`. The text console is reachable over guest telnet (\`user\` / \`user\`, answer \`n\` to "Display Desktop", then \`su -\` with \`root\` / \`root\`)."
             SCREEN="The stock Univel graphical login screen (see attached \`boot-screen.png\`)."
             LIMITS="- Networking is limited to the WD8003E NIC behind QEMU user-mode NAT (guest 192.168.1.112, host 192.168.1.10): no default route or DNS; telnet is forwarded to 127.0.0.1:25023.
 - 486 MiB virtual disk; the image is a historical 1992 UnixWare 1.0 install.
@@ -301,7 +301,7 @@ Standalone QEMU invocation matching the validated boot test:
   -monitor telnet:127.0.0.1:4445,server,nowait
 \`\`\`
 
-For a headless run add \`-display none\`; read the screen with \`tools/sysv/monitor.sh 4445 "screendump /tmp/screen.ppm"\`, and connect to the guest console with \`telnet 127.0.0.1 25023\` (accounts: \`user\`/\`user\`, \`root\`/\`root\`; answer \`n\` to \"Display Desktop\").
+For a headless run add \`-display none\`; read the screen with \`tools/sysv/monitor.sh 4445 "screendump /tmp/screen.ppm"\`, and connect to the guest console with \`telnet 127.0.0.1 25023\` (accounts: \`user\`/\`user\`, \`root\`/\`root\`; answer \`n\` to "Display Desktop").
 
 The repository helper \`tools/sysv/run-unixware10.sh\` boots the working image directory in the same way. Rebuild / validation instructions: [docs/RELEASE_PROCESS.md]($repo_url/blob/develop/docs/RELEASE_PROCESS.md).
 
