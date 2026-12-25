@@ -284,3 +284,15 @@ For every changed historical file, record:
 - Upstream: the ReUnix V7 runtime exposed `v7_mount`/`v7_umount` but no `v7_chroot` wrapper.
 - Change: added `v7_chroot` (syscall 61) for the security acceptance tests. No other ABI changes.
 - Tests: linked and exercised by `tests/security/sec_acceptance.c` in QEMU.
+## Memory Management Hardening and Measurement (`os/kernel/sys/{machdep,malloc,utab,sys_mmap}.c`, `include/reunix/mem_discovery.h`, `user/commands/vmstat.c`, `system-monitor/backends/memory_backend.c`)
+
+- Upstream: V7/x86 had a fixed `malloc`/`mfree` extent map with no bounds checking, no E820 discovery, no `mmap`, and no memory telemetry; the ReUnix V7 baseline reported memory in truncated MiB.
+- Change:
+  - `include/reunix/mem_discovery.h`: reserve spans are clipped in 64-bit arithmetic, adjacent usable spans are merged, and `usable_pages` only counts pages that are actually stored as regions (so usable accounting always equals the sum of the regions handed to `coremap`).
+  - `os/kernel/sys/machdep.c`: boot banner now prints exact KiB (`detected=`, `usable=`, `reserved=`) instead of floor-truncated MiB; the kernel panics when E820 yields no usable pages.
+  - `os/kernel/sys/malloc.c`: `malloc`/`mfree` bound their walks to `CMAPSIZ`/`SMAPSIZ` and reject zero/overflowing free ranges; insertion fails safely if a map is full instead of overwriting past the map.
+  - `os/kernel/sys/utab.c`: `physaddr()` checks that the page-directory and page-table present bits are set; added `extra_pt_ensure()` so `mmap()` pre-allocates the extra page tables it needs and returns `ENOMEM` instead of installing an unmapped mapping.
+  - `os/kernel/sys/sys_mmap.c`: calls `extra_pt_ensure()` before allocating mapping pages.
+  - `user/commands/vmstat.c`: reports `detected`, `reserved`, `usable`, `free` and `allocated` from `REUNIX_FB_IOCTL_GET_MEM_INFO` instead of treating detected RAM as total.
+  - `system-monitor/backends/memory_backend.c`: total/used/free now come from the kernel's usable/free/used_pages fields (matching `vmstat` and UDE); detected-minus-usable is reported as kernel/reserved.
+- Tests: host CTest `reunix-allocator-invariants` and `reunix-mem-discovery-invariants`; QEMU `tests/memory/run-qemu-memory-matrix.sh` (16, 32, 128, 512, 1024, 4096 MiB); `tools/test-boot.sh` and `tests/kernel/run-qemu-mmap-test.sh` still pass.

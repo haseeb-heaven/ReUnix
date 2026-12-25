@@ -31,6 +31,29 @@ struct reunix_mem_discovery_result {
 };
 
 static inline void
+reunix_mem_record_region(struct reunix_mem_discovery_result *out, unsigned int start,
+                         unsigned int count)
+{
+    if (count == 0U) {
+        return;
+    }
+    if (out->region_count > 0U) {
+        struct reunix_mem_region *last = &out->regions[out->region_count - 1U];
+        if (last->start_page + last->page_count == start) {
+            last->page_count += count;
+            out->usable_pages += count;
+            return;
+        }
+    }
+    if (out->region_count < 64U) {
+        out->regions[out->region_count].start_page = start;
+        out->regions[out->region_count].page_count = count;
+        out->region_count++;
+        out->usable_pages += count;
+    }
+}
+
+static inline void
 reunix_mem_add_usable_span(struct reunix_mem_discovery_result *out, unsigned int span_start,
                            unsigned int span_end, const struct reunix_mem_region *reserved,
                            unsigned int reserved_count)
@@ -41,33 +64,30 @@ reunix_mem_add_usable_span(struct reunix_mem_discovery_result *out, unsigned int
         unsigned int next_cut = span_end;
         int inside_reserved = 0;
 
-        for (unsigned int r = 0U; r < reserved_count; r++) {
-            unsigned int r_start = reserved[r].start_page;
-            unsigned int r_end = r_start + reserved[r].page_count;
+        for (unsigned int r = 0U; r < reserved_count && reserved != 0; r++) {
+            unsigned long long r_start = reserved[r].start_page;
+            unsigned long long r_end = r_start + reserved[r].page_count;
 
             if (reserved[r].page_count == 0U || r_end <= cur || r_start >= span_end) {
                 continue;
             }
             if (r_start <= cur && cur < r_end) {
-                cur = r_end;
+                if (r_end >= span_end) {
+                    return;
+                }
+                cur = (unsigned int)r_end;
                 inside_reserved = 1;
                 break;
             }
             if (r_start > cur && r_start < next_cut) {
-                next_cut = r_start;
+                next_cut = (unsigned int)r_start;
             }
         }
         if (inside_reserved) {
             continue;
         }
         if (next_cut > cur) {
-            unsigned int count = next_cut - cur;
-            if (out->region_count < 64U) {
-                out->regions[out->region_count].start_page = cur;
-                out->regions[out->region_count].page_count = count;
-                out->region_count++;
-            }
-            out->usable_pages += count;
+            reunix_mem_record_region(out, cur, next_cut - cur);
             cur = next_cut;
         }
     }

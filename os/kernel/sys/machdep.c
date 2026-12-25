@@ -72,6 +72,9 @@ void startup(void)
 	reunix_mem_discover(e820_entries, e820_count, (unsigned int)phymem,
 			    reserved, 3U, &mem_res);
 
+	if (mem_res.usable_pages == 0U || mem_res.region_count == 0U)
+		panic("reunix: no usable physical memory from E820");
+
 	for (unsigned int r = 0U; r < mem_res.region_count; r++) {
 		mfree(coremap, (int)mem_res.regions[r].page_count,
 		      (int)mem_res.regions[r].start_page);
@@ -82,11 +85,11 @@ void startup(void)
 	reunix_mem_reserved_pages = mem_res.reserved_pages;
 	maxmem = (int)mem_res.usable_pages;
 
-	printf("mem = %u KiB (detected=%u MiB, usable=%u MiB, reserved=%u MiB)\n",
+	printf("mem = %u KiB (detected=%u KiB, usable=%u KiB, reserved=%u KiB)\n",
 	       mem_res.usable_pages * 4U,
-	       mem_res.detected_pages >> 8,
-	       mem_res.usable_pages >> 8,
-	       mem_res.reserved_pages >> 8);
+	       mem_res.detected_pages * 4U,
+	       mem_res.usable_pages * 4U,
+	       mem_res.reserved_pages * 4U);
 	if (MAXMEM < maxmem)
 		maxmem = MAXMEM;
 	mfree(swapmap, nswap, 1);
