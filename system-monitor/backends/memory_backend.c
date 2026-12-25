@@ -40,18 +40,20 @@ bool umon_backend_read_memory(umon_mem_state *out_state)
     out_state->available = true;
     out_state->page_size = minfo.page_size;
     out_state->free_pages = minfo.free_pages;
-    /* Report all discovered RAM, not only the pages the kernel manages:
-     * kernel/BIOS-reserved pages are used too, so used = total - free. */
+    /* Report the kernel-managed (direct-mapped, non-reserved) pages as total
+     * memory so total/used/free match REUNIX_FB_IOCTL_GET_MEM_INFO exactly.
+     * Detected-but-not-kernel-usable RAM is reported separately. */
     {
-        uint32_t total_pages = minfo.detected_pages != 0U
-                                   ? minfo.detected_pages
-                                   : minfo.usable_pages;
+        uint32_t total_pages = minfo.usable_pages;
+        uint32_t free_pages = minfo.free_pages > total_pages ? total_pages : minfo.free_pages;
+        uint32_t used_pages = minfo.used_pages;
+
+        if (used_pages > total_pages - free_pages)
+            used_pages = total_pages - free_pages;
         out_state->total_kib = total_pages * page_kib;
-        out_state->free_kib = minfo.free_pages * page_kib;
-        out_state->used_pages = total_pages > minfo.free_pages
-                                    ? total_pages - minfo.free_pages
-                                    : 0U;
-        out_state->used_kib = out_state->used_pages * page_kib;
+        out_state->free_kib = free_pages * page_kib;
+        out_state->used_pages = used_pages;
+        out_state->used_kib = used_pages * page_kib;
     }
     out_state->available_kib = out_state->free_kib;
     out_state->kernel_mem_available = (minfo.detected_pages > minfo.usable_pages);

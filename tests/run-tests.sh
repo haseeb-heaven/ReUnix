@@ -140,27 +140,56 @@ run_qemu_tier() {
     have_qemu=0
     command -v qemu-system-i386 >/dev/null 2>&1 && have_qemu=1
 
-    for script in "${ROOT_DIR}"/tests/kernel/run-qemu-*.sh; do
+    for script in "${ROOT_DIR}"/tests/kernel/run-qemu-*.sh "${ROOT_DIR}"/tests/drivers/run-qemu-*.sh; do
         [ -f "${script}" ] || continue
         name="$(basename "${script}" .sh)"
         name="${name#run-qemu-}"
         name="${name%-test}"
+        case "${script}" in
+            */tests/drivers/*) area="drivers" ;;
+            *) area="kernel" ;;
+        esac
         if [ "${have_qemu}" -eq 0 ]; then
-            record BLOCKED "kernel-${name}" "qemu-system-i386 not installed"
+            record BLOCKED "${area}-${name}" "qemu-system-i386 not installed"
         elif [ ! -f "${image}" ]; then
-            record BLOCKED "kernel-${name}" "image not built: build-x86/reunix-${version_num}-x86.img"
+            record BLOCKED "${area}-${name}" "image not built: build-x86/reunix-${version_num}-x86.img"
         elif [ ! -x "${ROOT_DIR}/build/v7fs_tool" ] || [ ! -x "${ROOT_DIR}/build/elf2aout" ]; then
-            record BLOCKED "kernel-${name}" "host tools not built in ${ROOT_DIR}/build"
+            record BLOCKED "${area}-${name}" "host tools not built in ${ROOT_DIR}/build"
         else
             log="${LOG_DIR}/qemu-${name}.log"
             sh "${script}" >"${log}" 2>&1
             rc=$?
             if [ "${rc}" -eq 0 ]; then
-                record PASS "kernel-${name}" "QEMU"
+                record PASS "${area}-${name}" "QEMU"
             elif [ "${rc}" -eq 2 ]; then
-                record BLOCKED "kernel-${name}" "$(tail -1 "${log}" | tr '\n' ' ')"
+                record BLOCKED "${area}-${name}" "$(tail -1 "${log}" | tr '\n' ' ')"
             else
-                record FAIL "kernel-${name}" "QEMU; $(tail -1 "${log}" | tr '\n' ' ')"
+                record FAIL "${area}-${name}" "QEMU; $(tail -1 "${log}" | tr '\n' ' ')"
+            fi
+        fi
+    done
+
+    for script in "${ROOT_DIR}"/tests/filesystem/run-qemu-*.sh; do
+        [ -f "${script}" ] || continue
+        name="$(basename "${script}" .sh)"
+        name="${name#run-qemu-}"
+        name="${name%-tests}"
+        if [ "${have_qemu}" -eq 0 ]; then
+            record BLOCKED "filesystem-${name}" "qemu-system-i386 not installed"
+        elif [ ! -f "${image}" ]; then
+            record BLOCKED "filesystem-${name}" "image not built: build-x86/reunix-${version_num}-x86.img"
+        elif [ ! -x "${ROOT_DIR}/build/v7fs_tool" ] || [ ! -x "${ROOT_DIR}/build/elf2aout" ]; then
+            record BLOCKED "filesystem-${name}" "host tools not built in ${ROOT_DIR}/build"
+        else
+            log="${LOG_DIR}/qemu-fs-${name}.log"
+            sh "${script}" >"${log}" 2>&1
+            rc=$?
+            if [ "${rc}" -eq 0 ]; then
+                record PASS "filesystem-${name}" "QEMU"
+            elif [ "${rc}" -eq 2 ]; then
+                record BLOCKED "filesystem-${name}" "$(tail -1 "${log}" | tr '\n' ' ')"
+            else
+                record FAIL "filesystem-${name}" "QEMU; $(tail -1 "${log}" | tr '\n' ' ')"
             fi
         fi
     done

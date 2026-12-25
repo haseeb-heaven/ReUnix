@@ -37,12 +37,14 @@ int main(void)
     printf("procs    r: %u   total: %u\n", (unsigned int)cs.runnable_procs,
            (unsigned int)cs.total_procs);
     {
-        unsigned int pages = mi.detected_pages != 0U ? mi.detected_pages : mi.usable_pages;
-        unsigned int used = pages > mi.free_pages ? pages - mi.free_pages : 0U;
-        printf("memory   total: %u KiB   free: %u KiB   used: %u KiB\n",
-               (unsigned int)(pages * (mi.page_size / 1024U)),
-               (unsigned int)(mi.free_pages * (mi.page_size / 1024U)),
-               (unsigned int)(used * (mi.page_size / 1024U)));
+        unsigned int page_kib = mi.page_size / 1024U;
+        printf("memory   detected: %u KiB   reserved: %u KiB   usable: %u KiB\n",
+               (unsigned int)(mi.detected_pages * page_kib),
+               (unsigned int)(mi.reserved_pages * page_kib),
+               (unsigned int)(mi.usable_pages * page_kib));
+        printf("memory   free: %u KiB   allocated: %u KiB\n",
+               (unsigned int)(mi.free_pages * page_kib),
+               (unsigned int)(mi.used_pages * page_kib));
     }
     printf("cpu      user: %u   sys: %u   idle: %u (ticks)\n",
            (unsigned int)cs.user_ticks, (unsigned int)cs.sys_ticks,

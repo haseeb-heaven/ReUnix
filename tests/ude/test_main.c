@@ -10,6 +10,7 @@ void ude_test_customization(void);
 void ude_test_desktop(void);
 void ude_test_end_to_end(void);
 void ude_test_framebuffer(void);
+void ude_test_kde_style(void);
 void ude_test_mem_discovery(void);
 void ude_test_multitasking(void);
 void ude_test_plasma_desktop(void);
@@ -35,6 +36,7 @@ static const ude_test_entry test_entries[] = {
     {"desktop", ude_test_desktop},
     {"end-to-end", ude_test_end_to_end},
     {"framebuffer", ude_test_framebuffer},
+    {"kde-style", ude_test_kde_style},
     {"mem-discovery", ude_test_mem_discovery},
     {"multitasking", ude_test_multitasking},
     {"plasma-desktop", ude_test_plasma_desktop},

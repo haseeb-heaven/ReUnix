@@ -38,6 +38,7 @@ typedef struct ude_theme {
     int panel_height;
     int title_height;
     int border_width;
+    int corner_radius;
 } ude_theme;
 
 /* Registry of built-in themes. Index 0 is the default dark theme ("Midnight")
@@ -52,5 +53,10 @@ const ude_theme *ude_theme_cycle(const ude_theme *theme, int direction);
 
 const ude_theme *ude_theme_dark(void);
 const ude_theme *ude_theme_light(void);
+
+/* Default KDE-style Breeze palettes. Breeze Dark is the desktop default. */
+const ude_theme *ude_theme_breeze_dark(void);
+const ude_theme *ude_theme_breeze_light(void);
+ude_color ude_theme_breeze_accent(void);
 
 #endif

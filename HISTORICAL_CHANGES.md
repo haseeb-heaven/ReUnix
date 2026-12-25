@@ -318,3 +318,46 @@ For every changed historical file, record:
   login/logout, UID/GID drop, shadow/passwd protection, password change,
   single-user marker), and the existing
   `tests/security/run-qemu-security-acceptance.sh` suite.
+
+## Memory Management Hardening and Measurement (`os/kernel/sys/{machdep,malloc,utab,sys_mmap}.c`, `include/reunix/mem_discovery.h`, `user/commands/vmstat.c`, `system-monitor/backends/memory_backend.c`)
+
+- Upstream: V7/x86 had a fixed `malloc`/`mfree` extent map with no bounds checking, no E820 discovery, no `mmap`, and no memory telemetry; the ReUnix V7 baseline reported memory in truncated MiB.
+- Change:
+  - `include/reunix/mem_discovery.h`: reserve spans are clipped in 64-bit arithmetic, adjacent usable spans are merged, and `usable_pages` only counts pages that are actually stored as regions (so usable accounting always equals the sum of the regions handed to `coremap`).
+  - `os/kernel/sys/machdep.c`: boot banner now prints exact KiB (`detected=`, `usable=`, `reserved=`) instead of floor-truncated MiB; the kernel panics when E820 yields no usable pages.
+  - `os/kernel/sys/malloc.c`: `malloc`/`mfree` bound their walks to `CMAPSIZ`/`SMAPSIZ` and reject zero/overflowing free ranges; insertion fails safely if a map is full instead of overwriting past the map.
+  - `os/kernel/sys/utab.c`: `physaddr()` checks that the page-directory and page-table present bits are set; added `extra_pt_ensure()` so `mmap()` pre-allocates the extra page tables it needs and returns `ENOMEM` instead of installing an unmapped mapping.
+  - `os/kernel/sys/sys_mmap.c`: calls `extra_pt_ensure()` before allocating mapping pages.
+  - `user/commands/vmstat.c`: reports `detected`, `reserved`, `usable`, `free` and `allocated` from `REUNIX_FB_IOCTL_GET_MEM_INFO` instead of treating detected RAM as total.
+  - `system-monitor/backends/memory_backend.c`: total/used/free now come from the kernel's usable/free/used_pages fields (matching `vmstat` and UDE); detected-minus-usable is reported as kernel/reserved.
+- Tests: host CTest `reunix-allocator-invariants` and `reunix-mem-discovery-invariants`; QEMU `tests/memory/run-qemu-memory-matrix.sh` (16, 32, 128, 512, 1024, 4096 MiB); `tools/test-boot.sh` and `tests/kernel/run-qemu-mmap-test.sh` still pass.
+
+## Directory removal bookkeeping with protected dot entries (`os/kernel/sys/sys4.c`, `os/kernel/sys/sys2.c`)
+
+- Upstream: `unlink()` in V7 `sys4.c` and `link()` in V7 `sys2.c`; pristine `kernel/` untouched.
+- Change: ReUnix's issue #54 guard refuses `unlink(".")` and `unlink("..")`. V7 `rmdir(1)` (historical `utils/rmdir.c`, unchanged) removes `name/..`, `name/.`, then `name`; with the guard the first two fail and the last call left the directory inode and its data block allocated and the parent link count high. `unlink()` now, after removing an empty directory entry, checks for a `..` entry pointing at the parent, decrements the parent link count, sets the directory link count to zero so `iput()` truncates and frees the inode, and keeps the guard on explicit dot unlinks. Non-root directory `unlink()` and `link()` now set `EPERM` instead of returning success without doing anything.
+- Classification: behavioral (restores the observable V7 `rmdir` result while preserving ReUnix's tree-protection rule; adds explicit error codes for denied directory link/unlink).
+- Tests: `tests/filesystem/run-qemu-fs-tests.sh` checks `rmdir` releases the directory inode and block (`icheck` files 252 -> 251, free blocks restored), and guest `fs_probe` `test_dir_removal` verifies parent link count, inode/block release, non-root `EPERM` for directory unlink/link, and `EEXIST` for non-empty directories. Existing `tests/kernel/run-qemu-security-tests.sh` still passes.
+## Kernel-core audit fixes (os/kernel/conf/mch.S, sys/{main,prf,trap}.c) — 2026-12-25
+
+- Upstream: V7/x86 `mch.s` `copyin`/`copyout`, `main.c` init, `prf.c` `panic`/`printf`, `trap.c` kernel-trap diagnostic.
+- Changes:
+  - `mch.S:copyin()/copyout()` now copy exactly the requested byte count (byte loop) instead of only `count/4` dwords, and guard `count == 0` so the `loop` instruction cannot wrap to 2^32 iterations. This fixes the 6-byte `struct tc` `TIOCSETC`/`TIOCGETC` ioctl path (`dev/tty.c`) which previously left bytes 4-5 of the user buffer unmodified/uncopied.
+  - `mch.S`: added `halt()` (`cli; hlt` loop). `prf.c:panic()` now prints the current pid/comm, still syncs with `update()`, prints `panic: halted`, and calls `halt()` instead of re-entering `idle()` with interrupts enabled. `kputchar()` COM1 waits are bounded (`uart_wait`) to avoid an unbounded hang if the UART is not ready.
+  - `trap.c`: kernel-mode trap diagnostics no longer print a nonexistent user `esp` or the unsaved `ebp`; they print `esi/edi`, `cs`, and keep the existing register/CR/eip dump before `panic("trap")`.
+  - `main.c`: `iget()` results for the root inode and current directory are checked and `panic("root inode")`/`panic("root cdir")` instead of dereferencing NULL; added `REUNIX_ROOTFS_OK` after the root filesystem is mounted and `REUNIX_INIT_OK` when process 1 is created.
+  - `kproto.h`: declared `halt()`.
+- Classification: behavioral kernel fixes (byte-exact user copy, panic halt) plus diagnostics/init checks.
+- Tests: `tests/kernel/run-qemu-kcore-test.sh` (PASS: 6-byte tty copy round-trip, EFAULT on bad user pointer, EINVAL for invalid syscall, signal delivery, divide error/SIGFPT, #UD/SIGINS, #PF/SIGSEG, #GP/SIGBUS); `tests/kernel/run-qemu-panic-test.sh` (PASS: NMI -> register/CR dump, `trap type 2`, `panic: trap`, `panic: halted`); `tools/test-boot.sh` now requires `REUNIX_ROOTFS_OK` and `REUNIX_INIT_OK`; host CTest 34/34; provenance check OK.
+- Provenance audit: `docs/KERNEL_ARCHITECTURE.md` §1 lists the files tagged `v7x86-modified` whose headers lack the Nordier notice; no historical header text was altered (attribution remains anchored by `vendor/v7x86/FILE_ORIGIN.tsv` and `MANIFEST.sha256`).
+## PTY Master Write vs. Closed Peer (`os/kernel/reunix/pty.c`)
+
+- Upstream: V7/x86 had no pseudo-terminal driver; ReUnix's driver returned `EIO` for a slave write when the master was closed, but only checked the peer for the slave side.
+- Change: `ptywrite()` now returns `EIO` whenever the peer side is not open (`*peer_open == 0`), before and while draining the 1 KiB queue. Previously a master write with no slave open filled the buffer and slept forever.
+- Tests: `tests/drivers/run-qemu-drv-pty.sh` (`master_no_slave` case: `write=-1 errno=5`); existing `tests/kernel/run-qemu-pty-test.sh` still passes (`PASS kernel-pty`).
+
+## Driver-Level QEMU Test Suite (`tests/drivers/`)
+
+- Upstream: V7/x86 had no driver-level regression tests.
+- Change: Added `tests/drivers/` with guest tests and headless QEMU runners for `/dev/fb0` (geometry, blit, 32-bit pixel format via QMP screendump, pointer validation, tick timing), `/dev/kbd` (QMP `send-key` scancode/ASCII/modifier decoding), `/dev/mouse` (QMP motion, buttons, IntelliMouse wheel), RTC (fixed-date boot epoch), serial/ATA disk errors (`/dev/rmd0`, `/dev/hd0`, `/dev/rhd0a`), console separation (`/dev/console` VGA text buffer vs `/dev/sr0` serial), and PTY (ioctls, data flow, EOF, peer-closed EIO). `tests/run-tests.sh` qemu tier now also discovers `tests/drivers/run-qemu-*.sh`.
+- Tests: `sh tests/drivers/run-driver-tests.sh` → `PASS=7 FAIL=0 BLOCKED=0`; host CTest 37/37. Driver status is recorded in `docs/DRIVER_SUPPORT.md`.

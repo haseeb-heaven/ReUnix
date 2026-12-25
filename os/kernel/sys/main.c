@@ -59,11 +59,16 @@ int main(void)
 	binit();
 	iinit();
 	rootdir = iget(rootdev, (ino_t)ROOTINO);
+	if (rootdir == NULL)
+		panic("root inode");
 	rootdir->i_flag &= ~ILOCK;
 	u.u_cdir = iget(rootdev, (ino_t)ROOTINO);
+	if (u.u_cdir == NULL)
+		panic("root cdir");
 	u.u_cdir->i_flag &= ~ILOCK;
 	u.u_rdir = NULL;
 	reunix_protect_init();
+	printf("REUNIX_ROOTFS_OK\n");
 
 	/*
 	 * make init process
@@ -75,6 +80,7 @@ int main(void)
 		expand(USIZE + (int)btoc(szicode));
 		estabur((unsigned)0, btoc(szicode), (unsigned)0, 0, RO);
 		copyout((caddr_t)icode, (caddr_t)0, szicode);
+		printf("REUNIX_INIT_OK\n");
 		/*
 		 * Return goes to loc. 0 of user init
 		 * code just copied out.

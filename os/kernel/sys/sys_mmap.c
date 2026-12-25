@@ -31,6 +31,7 @@
 extern int uplo;
 extern int uphi;
 extern unsigned physaddr(unsigned addr);
+extern int extra_pt_ensure(unsigned int vpage, unsigned int npages);
 
 struct k_shm_region {
 	unsigned int paddr;
@@ -227,6 +228,10 @@ void sys_mmap(void)
 		}
 	}
 
+	if (extra_pt_ensure(vpage, npages) < 0) {
+		u.u_error = ENOMEM;
+		return;
+	}
 	paddr = (unsigned int)malloc(coremap, (int)npages);
 	if (paddr == 0) {
 		u.u_error = ENOMEM;
