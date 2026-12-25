@@ -1,4 +1,5 @@
 /* ReUnix project code; not part of original Research Unix V7. */
+#define _POSIX_C_SOURCE 200809L
 /* Host tests for PBKDF2-HMAC-SHA256 password hashing and shadow accounts. */
 
 #include <stdio.h>
