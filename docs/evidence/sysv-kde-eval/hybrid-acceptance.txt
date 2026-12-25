@@ -12,7 +12,7 @@ original AT&T System V note line one
 second original line
 HYBRID_ACCEPTANCE: edited through original /usr/bin/ed
 AFTER_SIZE:
--rw-r--r--   1 root     sys          113 Dec 25 12:03 /work/hybrid/acceptance.txt
+-rw-r--r--   1 root     sys          113 Dec 25 13:38 /work/reunix/acceptance.txt
 VERIFY_MARKER=PRESENT
 VERIFY_ORIGINAL_LINE=RETAINED
 __RC=0__

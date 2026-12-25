@@ -1,7 +1,7 @@
 # ReUnix hybrid application entry
 [KDE Desktop Entry]
 Type=Application
-Exec=/work/hybrid/bin/reunix-orig-vi.sh
+Exec=/work/reunix/bin/reunix-orig-vi.sh
 Name=ORIGINAL - vi (AT&T Unix)
 Comment=ORIGINAL: AT&T System V /usr/bin/vi
 MiniIcon=kvt.xpm

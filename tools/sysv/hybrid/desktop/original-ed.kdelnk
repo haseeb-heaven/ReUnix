@@ -1,7 +1,7 @@
 # ReUnix hybrid application entry
 [KDE Desktop Entry]
 Type=Application
-Exec=/work/hybrid/bin/reunix-orig-ed.sh
+Exec=/work/reunix/bin/reunix-orig-ed.sh
 Name=ORIGINAL - ed (AT&T Unix)
 Comment=ORIGINAL: AT&T System V /usr/bin/ed
 MiniIcon=kvt.xpm
