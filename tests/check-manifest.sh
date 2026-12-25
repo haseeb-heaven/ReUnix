@@ -1,0 +1,41 @@
+#!/bin/sh
+# ReUnix project code; not part of original Research Unix V7.
+# Validate tests/suites.manifest: unique ids, 7 fields, and every QEMU test
+# script in the repository registered in the manifest.
+set -u
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+MANIFEST="${1:-${ROOT}/tests/suites.manifest}"
+fail=0
+
+[ -r "${MANIFEST}" ] || { echo "FAIL manifest: cannot read ${MANIFEST}"; exit 1; }
+
+dups="$(awk -F'|' '!/^#/ && NF > 0 { if (seen[$1]++) print $1 }' "${MANIFEST}")"
+if [ -n "${dups}" ]; then
+    echo "FAIL manifest: duplicate ids: ${dups}" >&2
+    fail=1
+fi
+
+bad="$(awk -F'|' '!/^#/ && NF > 0 { if (NF != 7) print NR ":" $1 " (" NF " fields)" }' "${MANIFEST}")"
+if [ -n "${bad}" ]; then
+    echo "FAIL manifest: entries without 7 fields:" >&2
+    printf '%s\n' "${bad}" >&2
+    fail=1
+fi
+
+for script in "${ROOT}"/tests/*/run-qemu-*.sh; do
+    [ -f "${script}" ] || continue
+    rel="${script#"${ROOT}"/}"
+    if ! grep -Fq -- "${rel}" "${MANIFEST}"; then
+        echo "FAIL manifest: ${rel} is not registered" >&2
+        fail=1
+    fi
+done
+
+registrations="$(awk '!/^#/ && NF > 0 { n++ } END { print n + 0 }' "${MANIFEST}")"
+if [ "${fail}" -ne 0 ]; then
+    echo "FAIL manifest: ${registrations} entries checked"
+    exit 1
+fi
+echo "MANIFEST_OK ${registrations} entries; all QEMU scripts registered"
+exit 0

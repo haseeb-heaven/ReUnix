@@ -1,173 +1,300 @@
 # ReUnix testing guide
 
-Single entry point: `sh tests/run-tests.sh [host|qemu|all] [--build-dir DIR] [--no-build]`.
+ReUnix verification is driven by one machine-readable manifest
+([tests/suites.manifest](../tests/suites.manifest)) and two entry points:
 
-`host` (default) configures/builds with CMake, runs every registered CTest test
-one by one, runs `make test` (the vendor manifest target), runs
-`tools/verify-provenance.sh`, and reports the unregistered `tests/common/test_utrash.c`.
-`qemu` runs the scripts under `tests/kernel/run-qemu-*.sh`. `all` runs both tiers.
+- `sh tests/run-tests.sh [selector ...]` — manifest-driven runner for the host,
+  QEMU, build, System V and coverage suites.
+- `sh tools/verify-all.sh` — full pipeline: clean build, host tests, coverage,
+  provenance, kernel build, image build, boot test, every QEMU suite and the
+  System V track checks, with logs and a report under
+  `tests/reports/verify-<sha>/`.
+- `sh tests/coverage.sh` — LLVM source-based host coverage measurement and
+  report generation (`tests/reports/coverage-<sha>.txt` and `.json`).
 
-The runner exits non-zero when any test is `FAIL` (or the host build fails).
-`SKIP`, `UNSUPPORTED`, `BLOCKED` and `NOT_RUN` are reported explicitly and never
-counted as `PASS`.
+Status vocabulary: `PASS FAIL SKIP UNSUPPORTED BLOCKED NOT_RUN`.
+A suite is `PASS` only when its command exits 0, its declared marker strings
+are present in the combined output, and it did not print `SKIP`. `BLOCKED`
+means a prerequisite is missing (missing image, QEMU, sysroot package, media),
+or the suite itself exited 2 to report the same. `SKIP` means the body did not
+run (for example `tools/test-boot.sh` when QEMU is absent) and is never counted
+as `PASS`. `run-tests.sh` and `verify-all.sh` exit non-zero when any suite
+`FAIL`s; `BLOCKED`/`SKIP` do not fail the exit status but are always reported.
 
-## Status semantics
+## Suite manifest (`tests/suites.manifest`)
 
-| Status | Meaning |
+Pipe-separated, one suite per line, `#` comments allowed:
+
+```text
+id|facet|tier|timeout_s|command|markers|requires
+```
+
+| Field | Meaning |
 | --- | --- |
-| `PASS` | The test ran and its own assertions returned success. |
-| `FAIL` | The test ran and reported failure, or the build failed. |
-| `SKIP` | The test deliberately did not execute its body (for example, a conditional block inside a script). Must never be reported as `PASS`. |
-| `UNSUPPORTED` | The test targets a capability/environment that is not available or no longer exists and cannot run here. |
-| `BLOCKED` | The test needs an external prerequisite that is missing (QEMU, built disk image, cross sysroot, MATE libraries). |
-| `NOT_RUN` | The test exists but is not wired to any runner, or the tier was not requested. |
+| `id` | unique suite id used in reports and `--select` |
+| `facet` | system facet for summary grouping: `host`, `build`, `boot`, `kernel`, `memory`, `process`, `filesystem`, `drivers`, `networking`, `security`, `auth`, `userland`, `desktop`, `sysv`, `provenance`, `coverage` |
+| `tier` | `host`, `coverage`, `meta` (build phase), `qemu`, `sysv` |
+| `timeout_s` | hard bound enforced by the runner with `timeout` (scaled by `--timeout-scale`) |
+| `command` | shell command run from the repo root; placeholders `@ROOT@`, `@BUILD_DIR@`, `@IMAGE@`, `@VERSION@` |
+| `markers` | semicolon-separated substrings that must appear in stdout+stderr on exit 0 |
+| `requires` | semicolon-separated prerequisites checked first: `qemu`, `image`, `host-tools`, `materials`, `clang`, `ld.lld`, `od`, `readelf`, `bash`, `timeout`, `sysv-svr4-disk`, `sysv-unixware-disk` |
 
-## Tiers and prerequisites
+Runner selectors: `host`, `qemu`, `meta`, `sysv`, `coverage`, `all`
+(host+meta+qemu+sysv), any facet name, or any suite id. Common options:
+`--build-dir DIR`, `--no-build`, `--report-dir DIR`, `--results FILE`,
+`--manifest FILE`, `--timeout-scale N`, `--list`.
 
-### Host tier (macOS/Linux host, no QEMU)
+Command exit codes map to status as follows: `0` → PASS (after marker/SKIP
+checks), `2` → BLOCKED, `124` (runner timeout) → FAIL, any other non-zero →
+FAIL. Each suite's raw log is written to `<report-dir>/<id>.log`.
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-```
+`sh tests/check-manifest.sh` validates the manifest (7 fields per line, unique
+ids, and every `tests/*/run-qemu-*.sh` script registered). It runs as the
+`host-manifest-check` suite.
 
-Additional host checks:
-
-```sh
-make test BUILD_DIR=build-make          # vendor manifest + SHA-256 tests
-./tools/verify-provenance.sh            # historical tree provenance (CI gate)
-```
-
-Host tests build with the host toolchain (Homebrew clang on macOS, GCC/Clang on Linux).
-The `cmake -S . -B build` + `ctest` sequence is the same gate CI runs.
-
-### QEMU tier (IA-32 guest)
-
-Prerequisites:
-
-- `qemu-system-i386` (QEMU 11.x tested on macOS host; any recent version)
-- built disk image `build-x86/reunix-0.0.4-x86.img` from `tools/build-reunix-image.sh`
-- host tools `build/v7fs_tool` and `build/elf2aout`
-- for the library/desktop scripts (`glib-cairo`, `gtk3`, `x11`, `libdbus`, `sysroot`):
-  the True Unix sysroot from `tools/build-trueunix-sysroot.sh` and, for
-  `glib-cairo`/`gtk3`/`x11`/`libdbus`, the corresponding MATE dependency
-  libraries present in that sysroot
-
-Run:
+## Full pipeline (`tools/verify-all.sh`)
 
 ```sh
-sh tests/run-tests.sh qemu
-# or one script directly, e.g.:
-sh tests/kernel/run-qemu-mmap-test.sh
+export REUNIX_MATERIALS=/path/to/reunix-materials   # V7/x86 baseline kit + hd0.img
+sh tools/verify-all.sh
 ```
 
-Each script injects its guest binary with `v7fs_tool`, boots the image headless
-(`-display none -serial stdio -monitor none`), and greps a unique success marker
-from the serial log. Guest-side test programs live in `os/user/cmd_*.c`; the
-security test is compiled from `tests/kernel/security_guard.c` into the guest by
-its script.
+Phases, in order:
+
+1. **clean** — removes `build/`, `build-cov/`, `build-make/`, `build-x86/`
+   (skip with `--no-clean`).
+2. **host** — `host-build` (CMake configure + build), `host-ctest` (all CTest
+   targets), `host-make-test`, `host-provenance` (`tools/verify-provenance.sh`)
+   and `host-manifest-check`.
+3. **coverage** — `tests/coverage.sh` (see below).
+4. **build** — `meta-kernel-build` (`tools/build-kernel.sh`) and
+   `meta-image-build` (`tools/build-reunix-image.sh`).
+5. **boot** — `boot-test` (`tools/test-boot.sh`), then every QEMU suite in the
+   manifest (kernel, networking, memory, process, filesystem, drivers,
+   security, auth, userland, desktop/X11).
+6. **sysv** — System V track checks.
+
+Outputs in `tests/reports/verify-<sha>/`:
+
+- `header.txt` — mandatory report header: commit sha, branch, toolchain
+  (compiler/cmake/ld.lld), target arch, QEMU version, QEMU config, test
+  command, start/finish timestamps, exit code, report output path, artifact
+  sha256 + image size, totals.
+- `summary.md` — header, facet summary table, per-suite result table, coverage
+  headline, log locations, final exit code.
+- `results.tsv` — `status id facet tier seconds detail` for every suite.
+- `logs/<id>.log` — raw output for each suite.
+
+The pipeline prints the totals and every FAIL/BLOCKED line, and exits non-zero
+on any FAIL. `--no-clean`, `--build-dir DIR`, `--report-dir DIR`,
+`--manifest FILE`, `--no-sysv` are supported.
+
+## Coverage measurement (`tests/coverage.sh`)
+
+```sh
+sh tests/coverage.sh                 # configure build-cov, build, run CTest, report
+sh tests/coverage.sh --no-build      # reuse an already-built coverage tree
+```
+
+The script configures `build-cov` with `-DREUNIX_ENABLE_COVERAGE=ON` (adds
+`-fprofile-instr-generate -fcoverage-mapping`), builds every host tool/test,
+runs the full CTest suite with `LLVM_PROFILE_FILE`, merges profiles with
+`llvm-profdata`, and reports with `llvm-cov` across every instrumented binary
+(`-object` for each). The CMake `coverage` target delegates to the same script
+(`cmake --build build-cov --target coverage`).
+
+Instrumented scope: host-side C code that executes on the host — CTest test
+binaries and the host tools they invoke (`src/tools`, `src/svr4`,
+`src/desktop`, `system-monitor`, `gui/ude` host adapter, `os/user/v7_auth.c`,
+host-built userland commands, V10 curses subset). `tests/` and `vendor/` are
+excluded from the product-code headline but shown in the full table.
+
+Reports:
+
+- `tests/reports/coverage-<sha>.txt` — product-code headline, per-file table,
+  full table, uncovered functions list, and the documented list of code that
+  host coverage cannot measure (kernel/guest-only paths, historical and
+  third-party code).
+- `tests/reports/coverage-<sha>.json` — totals (product and all host code) and
+  per-file percentages for agent consumption.
+- `tests/reports/coverage-<sha>-ctest.log` — CTest output for the coverage run.
+
+The target is 100% line/branch coverage for host-testable modules where
+sensible. Anything that cannot reach 100% is recorded rather than gamed:
+kernel and guest-only paths run in QEMU and are covered by the QEMU matrix,
+not by the host profile; historical sources (`kernel/`, `userland/`, `utils/`,
+`shell/`) and `vendor/` are not instrumented; host-conditional platform
+branches may remain uncovered on one host.
+
+## Current status matrix (2026-12-25, develop e161830 + verification pipeline)
+
+<!-- STATUS_MATRIX_START -->
+Measured by `sh tools/verify-all.sh` on 2026-12-25 against commit
+`e161830` (branch `feat/verification-pipeline`, 39 min, artifact image sha256
+`d6b34ec9...`). Full report: `tests/reports/verify-e1618303eb1c3b6ddb5af97273b51bea51cd72ae/summary.md`.
+
+| Facet | PASS | FAIL | SKIP | UNSUPPORTED | BLOCKED | NOT_RUN |
+| --- | --- | --- | --- | --- | --- | --- |
+| host | 4 | 0 | 0 | 0 | 0 | 0 |
+| provenance | 1 | 0 | 0 | 0 | 0 | 0 |
+| coverage | 1 | 0 | 0 | 0 | 0 | 0 |
+| build | 2 | 0 | 0 | 0 | 0 | 0 |
+| boot | 1 | 0 | 0 | 0 | 0 | 0 |
+| kernel | 13 | 1 | 0 | 0 | 0 | 0 |
+| userland | 2 | 0 | 0 | 0 | 0 | 0 |
+| desktop | 1 | 0 | 0 | 0 | 0 | 0 |
+| networking | 2 | 0 | 0 | 0 | 0 | 0 |
+| memory | 1 | 0 | 0 | 0 | 0 | 0 |
+| process | 1 | 0 | 0 | 0 | 0 | 0 |
+| filesystem | 1 | 0 | 0 | 0 | 0 | 0 |
+| drivers | 7 | 0 | 0 | 0 | 0 | 0 |
+| security | 2 | 0 | 0 | 0 | 0 | 0 |
+| auth | 1 | 0 | 0 | 0 | 0 | 0 |
+| sysv | 3 | 0 | 0 | 0 | 0 | 0 |
+| **TOTAL** | 43 | 1 | 0 | 0 | 0 | 0 |
+
+- `host` = 5 suites: build, CTest (40 host tests), make test, provenance, manifest check.
+- One FAIL: `kernel-dbus` timed out internally after `DBUS_OWNER_REG_OK`
+  (a targeted retry of the same suite passed in 90 s). See Known failures.
+- Coverage (host, product code excluding tests/ and vendor/): regions 61.43%,
+  functions 84.72%, lines 62.05%, branches 47.46%; 275 of 990 tracked functions
+  are uncovered. Full table: `tests/reports/coverage-e1618303eb1c3b6ddb5af97273b51bea51cd72ae.txt`.
+- Docs and handoff: `docs/TESTING.md`, `tests/suites.manifest`.
+
+| App / module | Previous | Now |
+| --- | --- | --- |
+| host CTest tests | 38 | 40 (`reunix-pwhash`, `umonitor-monitor` added) |
+| host product line coverage | 60.55% | 62.05% |
+| host product function coverage | 83.40% | 84.72% |
+| uncovered tracked functions | 285 | 275 |
+
+### Per-suite results (full run)
+
+| Suite | Facet | Status | Seconds | Coverage / notes |
+| --- | --- | --- | --- | --- |
+| host-build | host | PASS | 6 | cmake configure + build |
+| host-ctest | host | PASS | 21 | 40/40 CTest tests |
+| host-make-test | host | PASS | 2 | vendor manifest via Makefile |
+| host-provenance | provenance | PASS | 0 | historical trees verified |
+| host-manifest-check | host | PASS | 0 | 44 suites, all QEMU scripts registered |
+| host-coverage | coverage | PASS | 25 | reports written |
+| meta-kernel-build | build | PASS | 5 | `build-x86/unix`, `unix.elf` |
+| meta-image-build | build | PASS | 17 | 152,764,416-byte image |
+| boot-test | boot | PASS | 21 | serial boot to shell markers |
+| kernel-dbus | kernel | FAIL | 91 | intermittent timeout after `DBUS_OWNER_REG_OK`; retry PASS |
+| kernel-dlopen | kernel | PASS | 90 | |
+| kernel-elf32 | kernel | PASS | 91 | |
+| kernel-glib-cairo | kernel | PASS | 94 | |
+| kernel-gtk3 | kernel | PASS | 94 | |
+| kernel-kcore | kernel | PASS | 76 | |
+| kernel-libdbus | kernel | PASS | 94 | |
+| kernel-mmap | kernel | PASS | 91 | |
+| kernel-os-services | kernel | PASS | 91 | |
+| kernel-panic | kernel | PASS | 31 | NMI panic path |
+| kernel-poll | kernel | PASS | 90 | (previously reported hang did not reproduce) |
+| kernel-ptinterp | kernel | PASS | 92 | |
+| kernel-pty | kernel | PASS | 90 | |
+| kernel-thread | kernel | PASS | 91 | |
+| kernel-sysroot-posix | userland | PASS | 94 | |
+| kernel-x11-fb | desktop | PASS | 94 | |
+| networking-af-inet | networking | PASS | 93 | |
+| networking-af-unix | networking | PASS | 90 | |
+| memory-matrix | memory | PASS | 111 | 16M..4096M |
+| process-model | process | PASS | 16 | 7 cases |
+| filesystem-suite | filesystem | PASS | 51 | acceptance + fsck recovery |
+| drivers-console | drivers | PASS | 12 | |
+| drivers-disk | drivers | PASS | 12 | |
+| drivers-fb | drivers | PASS | 19 | |
+| drivers-kbd | drivers | PASS | 16 | |
+| drivers-mouse | drivers | PASS | 35 | |
+| drivers-pty | drivers | PASS | 11 | |
+| drivers-rtc | drivers | PASS | 2 | |
+| security-kernel-guard | security | PASS | 90 | |
+| security-acceptance | security | PASS | 122 | |
+| auth-acceptance | auth | PASS | 130 | |
+| userland-qemu | userland | PASS | 47 | |
+| sysv-track-tooling | sysv | PASS | 0 | scripts + evidence |
+| sysv-unixware-media | sysv | PASS | 2 | local media present |
+| sysv-svr4v21-media | sysv | PASS | 0 | local media present |
+<!-- STATUS_MATRIX_END -->
 
 ## Test inventory
 
-### Registered host tests (CTest, 34)
+### Host CTest suite
 
-| Test name | Source | Tier | Fidelity |
-| --- | --- | --- | --- |
-| `reunix-info-smoke` | `src/reunix_info.c` | host | Tautological: only exits 0 after printing; no assertion on the output. |
-| `reunix-accounts` | `tests/commands/test_accounts.sh` + host `useradd`/`userdel` | host | Real host-side logic; exercises the ReUnix account tools against a temp `/etc`. |
-| `v10-userland-commands` | `tests/commands/test_v10_commands.sh` + host-built commands | host | Real host-side logic for 25 userland commands. `mk`/`cpio`/`compress` blocks only run when those binaries exist in the build dir. |
-| `vendor-v7-sources` | `tests/vendor/test_v7_sources.c`, `test_sha256.c` | host | Real provenance/checksum check over the vendored historical trees; SHA-256 against known vectors. |
-| `tool-elf2aout` | `tests/tools/test_elf2aout.c` | host | Real host tool run on a synthetic ELF32; asserts a.out header fields. |
-| `tool-v7fs` | `tests/tools/test_v7fs_tool.c` | host | Real host tool run on a synthetic V7 filesystem image; put/mknod/ls/cat. |
-| `umonitor-cpu` | `system-monitor/tests/test_cpu.c` | host | Host-side logic; delta math is synthetic, update samples the host. |
-| `umonitor-memory` | `system-monitor/tests/test_memory.c` | host | Reads real host memory counters. |
-| `umonitor-process` | `system-monitor/tests/test_process.c` | host | Reads real host process list plus synthetic sort/filter checks. |
-| `umonitor-storage` | `system-monitor/tests/test_storage.c` | host | Reads real host filesystem counters. |
-| `umonitor-network` | `system-monitor/tests/test_network.c` | host | Weak: passes even when `available == false` as long as a status note is set. |
-| `v10-curses` | `tests/v10/test_curses.c` | host | Real host-side rendering of the in-tree curses subset with termcap output assertions. |
-| `svr4-elf` | `tests/svr4/test_svr4_elf.c` | host | Host-side ELF32 parser model in `src/svr4`; not linked into the V7 kernel. |
-| `svr4-vm` | `tests/svr4/test_svr4_vm.c` | host | Host-side VMA bookkeeping model in `src/svr4`; not linked into the V7 kernel. |
-| `svr4-ipc` | `tests/svr4/test_svr4_ipc.c` | host | Host-side AF_UNIX-style IPC table model in `src/svr4`; not linked into the V7 kernel. |
-| `desktop-registry` | `tests/desktop/test_app_registry.c` | host | Host-side registry model in `src/desktop`; not used by the OS or MATE build. |
+`ctest --test-dir build --output-on-failure` runs the registered host tests:
+vendor provenance/checksums, `elf2aout` and `v7fs_tool` host tools, System V
+models (`svr4-elf/vm/ipc`), desktop registry, UDE host suite (`ude-*` and
+`reunix-version`), `system-monitor` backends, V10 curses subset, ReUnix auth
+(PBKDF2/shadow accounts), ReUnix allocator/memory discovery invariants, host
+account/command scripts, and `reunix-info`.
 
-### Desktop (UDE) host tests
+### QEMU suites (in `tests/suites.manifest`)
 
-The restored native UDE desktop adds 18 CTest targets (`reunix-version` and
-`ude-*`) built from `gui/ude/` and `tests/ude/`. They run on the host through
-the `platform_host.c` adapter and cover the compositor, window manager, input
-queue, framebuffer, desktop shell, theming/customization, terminal, file
-manager, system monitor, trash/restore, and end-to-end desktop flows. See
-`tests/ude/README.md` and `docs/DESKTOP_ARCHITECTURE.md`. Verify with:
+Each QEMU script injects its guest binary into the image, boots headless
+(`-display none -serial stdio -monitor none`) and prints `PASS <name>` only
+after its own assertions succeed; the manifest additionally checks that marker.
+Key facets:
+
+| Facet | Suites | Notes |
+| --- | --- | --- |
+| boot | `boot-test` | serial login/shell markers from `tests/boot/expected-markers.txt` |
+| kernel | 17 suites in `tests/kernel/` | ELF32/a.out loading, dlopen/PT_INTERP, mmap, thread/futex, poll, PTYs, sockets, kernel-core guard, panic path, security guard, package/service tools, sysroot, X11 |
+| networking | `networking-af-inet`, `networking-af-unix` | kernel AF_INET loopback and AF_UNIX sockets |
+| memory | `memory-matrix` | boot at 16/32/128/512/1024/4096 MB, check detected/reserved/usable accounting |
+| process | `process-model` | fork/wait, pipes, signals, exec, resources, table, stack |
+| filesystem | `filesystem-suite` | scripted V7 filesystem acceptance with fsck recovery |
+| drivers | 7 `drivers-*` suites | console, disk, framebuffer, keyboard, mouse, PTY, RTC |
+| security | `security-kernel-guard`, `security-acceptance` | privilege, path traversal, device permissions, accounts |
+| auth | `auth-acceptance` | getty/login/logout, shadow protection, permissions |
+| userland | `userland-qemu`, `kernel-sysroot-posix` | shell, V7/V10 commands, libc, a.out/ELF32, dev tools |
+| desktop | `kernel-x11-fb` | Xorg framebuffer + libX11 client; UDE host path in CTest |
+| sysv | `sysv-track-tooling`, `sysv-unixware-media`, `sysv-svr4v21-media` | script syntax/evidence, local media presence |
+
+The System V track (`tools/sysv/`) is isolated from the V7 image and pipeline;
+its checks verify tooling syntax, stage-3 evidence, and out-of-tree media
+presence, reporting `BLOCKED` when media is absent.
+
+## Known failures and gaps
+
+- `kernel-dbus` (`tests/kernel/run-qemu-dbus-test.sh`): intermittent timeout
+  under host load after printing `DBUS_OWNER_REG_OK` (likely in the client
+  poll/NameHasOwner loop). It was reported as `FAIL` in the clean full run and
+  passed on a targeted retry. `kernel-poll` passed in this run; the earlier
+  reported hang did not reproduce. Tracked as GitHub issue #88 with the log.
+- Sysroot-dependent QEMU suites (`kernel-glib-cairo`, `kernel-gtk3`,
+  `kernel-libdbus`, `kernel-x11-fb`) need the True Unix sysroot with the
+  corresponding dependency libraries; when a package is missing the suite
+  exits 2 and is reported `BLOCKED`.
+- The desktop UDE guest path has host coverage but no separate QEMU acceptance
+  script beyond `kernel-x11-fb` and the image boot test.
+- `tests/common/test_utrash.c` remains unwired (stale `ude/` headers); it is
+  reported as `NOT_RUN`/excluded, not counted as a pass.
+- Host coverage is not 100%; the uncovered-function list in
+  `tests/reports/coverage-<sha>.txt` is the backlog, and kernel-only code is
+  intentionally outside host coverage.
+
+## CI command line
+
+The full QEMU matrix needs macOS/Linux QEMU, the out-of-tree V7/x86 materials
+kit, and several minutes, so the lightweight CI workflow keeps
+configure/build/CTest/provenance. A machine with QEMU and materials can run:
 
 ```sh
-cmake -S . -B build
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
+export REUNIX_MATERIALS=/path/to/reunix-materials
+sh tools/verify-all.sh
 ```
 
-The UDE guest binary is cross-compiled with `tools/build-ude.sh`; QEMU desktop
-evidence is BLOCKED until the untracked V7/x86 baseline disk image
-(`reunix-materials/extracted/v7x86-vm/v7x86-0.8a-vm/hd0.img`) is present.
+A coverage-only CI job on Linux can run:
 
-### Other host checks
-
-| Check | Command | Fidelity |
-| --- | --- | --- |
-| `make-test-vendor` | `make test` | Duplicate of `vendor-v7-sources` through the Makefile path. |
-| `provenance-verify` | `tools/verify-provenance.sh` | Real checksum + untracked-file check on historical trees. Currently FAILs because `verify-provenance.sh` does not exclude `userland/v10/` (the C test does). |
-| `tests/common/test_utrash.c` | none | Unwired stale test: its `ude/` headers were removed with the Microwindows desktop. Not compiled by CMake or Makefile. |
-
-### QEMU-tier tests (17 scripts, `tests/kernel/`)
-
-| Script | Guest binary | Success marker | Extra prerequisites |
-| --- | --- | --- | --- |
-| `run-qemu-dbus-test.sh` | `/usr/bin/dbustest` | `REUNIX_DBUS_IPC_OK` | image |
-| `run-qemu-dlopen-test.sh` | `/usr/bin/dltest` | `REUNIX_ELF_DLOPEN_OK` | image, clang, ld.lld |
-| `run-qemu-elf32-test.sh` | `/usr/bin/elfhello` | `REUNIX_ELF32_EXEC_OK` | image, `build-x86/elfhello` |
-| `run-qemu-glib-cairo-test.sh` | sysroot-compiled glib test | `REUNIX_GLIB_CAIRO_OK` | image, sysroot, glib/cairo/x11 |
-| `run-qemu-gtk3-test.sh` | sysroot-compiled gtk test | `REUNIX_GTK3_OK` | image, sysroot, gtk+-3.0 |
-| `run-qemu-inet-test.sh` | sysroot-compiled `inettest` | `REUNIX_AF_INET_OK` | image, sysroot |
-| `run-qemu-libdbus-test.sh` | sysroot-compiled dbus test | `REUNIX_LIBDBUS_OK` | image, sysroot, dbus-1 |
-| `run-qemu-mmap-test.sh` | `/usr/bin/mmaptest` | `REUNIX_MMAP_TEST_OK` | image |
-| `run-qemu-os-services-test.sh` | `upkg`/`usvc` in image | `UPKG_VERIFY_OK`, `REUNIX_ELF32_EXEC_OK`, `USVC_EXITED` | image |
-| `run-qemu-poll-test.sh` | `/usr/bin/polltest` | `REUNIX_POLL_TEST_OK` | image |
-| `run-qemu-ptinterp-test.sh` | `/usr/bin/dyntest` | `REUNIX_PT_INTERP_OK` | image, `build-x86/dyntest`, readelf |
-| `run-qemu-pty-test.sh` | `/usr/bin/ptytest` | `REUNIX_PTY_TEST_OK` | image |
-| `run-qemu-security-tests.sh` | compiled guest `security_guard` | `SECURITY TESTS PASSED` | image, clang, ld.lld, guest objects |
-| `run-qemu-socket-test.sh` | `/usr/bin/socktest` | `REUNIX_AF_UNIX_OK` | image |
-| `run-qemu-sysroot-test.sh` | sysroot-compiled `posixtest` | `REUNIX_SYSROOT_POSIX_OK` | image, sysroot |
-| `run-qemu-thread-test.sh` | `/usr/bin/threadtest` | `REUNIX_THREAD_TEST_OK` | image |
-| `run-qemu-x11-test.sh` | sysroot-compiled x11 test | `REUNIX_XORG_READY`, `REUNIX_X11_CLIENT_OK` | image, sysroot, Xorg, x11 |
-
-These target real in-OS behavior: they boot the V7-derived kernel and issue
-syscalls from a guest program. They have not been run in this baseline because
-the disk image was not built.
-
-## Gap list vs the canonical test layout
-
-| Directory | Present | Missing |
-| --- | --- | --- |
-| `tests/boot/` | nothing | boot-to-shell, single-user login, init, console, panic/recovery tests. |
-| `tests/kernel/` | 17 QEMU scripts, `security_guard.c` | host unit tests for kernel C modules; only QEMU-gated coverage exists. |
-| `tests/memory/` | nothing (`mmap` test lives in `kernel/`) | page allocator, page-table, demand-paging, fork COW, out-of-memory tests. |
-| `tests/process/` | nothing (thread/pty/security tests live in `kernel/`) | scheduler, wait/exit, signals, priority, process-table tests. |
-| `tests/filesystem/` | nothing (only host `v7fs_tool` test in `tools/`) | in-OS file read/write, create/unlink, directory, permissions, root fs mount tests. |
-| `tests/drivers/` | nothing | console, disk, timer, tty, framebuffer driver tests. |
-| `tests/networking/` | nothing (socket/inet tests live in `kernel/`) | AF_UNIX/AF_INET socket, loopback, bind/connect, TCP/UDP tests. |
-| `tests/security/` | nothing (`security_guard.c` lives in `kernel/`) | dedicated privilege, setuid, path-traversal, account-database tests. |
-| `tests/userland/` | `tests/commands/`, `tests/v10/`, `tests/tools/`, `tests/vendor/` | in-guest userland command tests; host coverage is decent. |
-| `tests/desktop/` | 1 host registry test | X11, GTK3, MATE session tests (the QEMU scripts currently own these). |
-| `tests/integration/` | nothing | image boot + multi-component smoke (shell -> commands -> fs -> network). |
-| `tests/regression/` | nothing | regression cases for fixed kernel/security bugs; currently ad hoc QEMU scripts. |
-| `tests/conformance/` | `tests/svr4/` (host model only) | POSIX/V7 syscall conformance executed inside the guest. |
+```sh
+sh tests/coverage.sh
+```
 
 ## Mandatory report header
 
 Every recorded test run (baseline, CI log, PR evidence) must start with this
-header. `QEMU config` lists the exact QEMU flags used; `Output` may point at a
-committed log; `artifact sha256` is the SHA-256 of the image/artifact under test,
-or `n/a` when no artifact was produced.
+header. `tools/verify-all.sh` emits it as `header.txt`/`summary.md`.
 
 ```text
 commit sha:      <full 40-char git sha>

@@ -1,0 +1,619 @@
+ReUnix host coverage report
+commit sha:      e1618303eb1c3b6ddb5af97273b51bea51cd72ae
+branch:          feat/verification-pipeline
+generated:       2026-12-25T08:38:09Z
+toolchain:       Apple LLVM version 21.0.0
+coverage tools:  /Library/Developer/CommandLineTools/usr/bin/llvm-cov, /Library/Developer/CommandLineTools/usr/bin/llvm-profdata
+qemu version:    QEMU emulator version 11.2.0
+build dir:       /Users/haseeb-mir/.capy/worktrees/jam_01MANW0QDSJD2ZSDWTA3NSV3R8/reunix/build-cov
+test command:    LLVM_PROFILE_FILE=<dir>/%p-%m.profraw ctest --test-dir /Users/haseeb-mir/.capy/worktrees/jam_01MANW0QDSJD2ZSDWTA3NSV3R8/reunix/build-cov --output-on-failure
+ctest exit code: 0 (log: /Users/haseeb-mir/.capy/worktrees/jam_01MANW0QDSJD2ZSDWTA3NSV3R8/reunix/tests/reports/coverage-e1618303eb1c3b6ddb5af97273b51bea51cd72ae-ctest.log)
+coverage target: 100% line/branch for host-testable modules
+
+== product-code headline (tests/ and vendor/ excluded) ==
+regions: 61.43%   functions: 84.72%   lines: 62.05%   branches: 47.46%
+
+== all instrumented host code (includes test sources) ==
+regions: 50.49%   functions: 62.63%   lines: 53.76%   branches: 40.69%
+
+== function status (product code, all binaries merged) ==
+functions tracked: 990; uncovered (0% lines in every binary): 275
+
+== per-file coverage (product code) ==
+Filename                                      Regions    Missed Regions     Cover   Functions  Missed Functions  Executed       Lines      Missed Lines     Cover    Branches   Missed Branches     Cover
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+gui/ude/UApps.c                                  1366               945    30.82%          40                17    57.50%        1190               702    41.01%         658               512    22.19%
+gui/ude/UEditor.c                                 976               822    15.78%          25                14    44.00%         836               649    22.37%         501               448    10.58%
+gui/ude/UFiles.c                                  368               199    45.92%          17                 2    88.24%         451               214    52.55%         240               156    35.00%
+gui/ude/UGames.c                                  671               333    50.37%          19                 0   100.00%         612               247    59.64%         323               195    39.63%
+gui/ude/UTerminal.c                               182                69    62.09%           9                 1    88.89%         206                81    60.68%         102                55    46.08%
+gui/ude/catalog.c                                  23                21     8.70%           5                 3    40.00%          24                18    25.00%          10                10     0.00%
+gui/ude/compositor.c                              276                24    91.30%          18                 0   100.00%         360                26    92.78%         168                32    80.95%
+gui/ude/desktop.c                                4051              1873    53.76%         127                27    78.74%        4547              1844    59.45%        2258              1299    42.47%
+gui/ude/devices.c                                  78                11    85.90%           4                 0   100.00%          42                 7    83.33%          34                17    50.00%
+gui/ude/fb.c                                      374                45    87.97%          23                 0   100.00%         366                40    89.07%         204                59    71.08%
+gui/ude/fileman.c                                 908               491    45.93%          29                 6    79.31%         801               449    43.95%         427               279    34.66%
+gui/ude/font.c                                     36                 4    88.89%           4                 0   100.00%          29                 3    89.66%          16                 3    81.25%
+gui/ude/icons.c                                    81                20    75.31%           5                 0   100.00%          76                25    67.11%          48                21    56.25%
+gui/ude/include/ude/ude_event.h                     4                 1    75.00%           4                 1    75.00%          39                13    66.67%           0                 0         -
+gui/ude/include/ude/ude_types.h                    36                 7    80.56%           5                 1    80.00%          33                 8    75.76%          32                10    68.75%
+gui/ude/input.c                                   143                22    84.62%          16                 0   100.00%          88                11    87.50%          52                21    59.62%
+gui/ude/kde.c                                     439                32    92.71%          21                 0   100.00%         360                21    94.17%         251                59    76.49%
+gui/ude/monitor.c                                 179                35    80.45%          10                 0   100.00%         110                19    82.73%          94                48    48.94%
+gui/ude/notification.c                            151                33    78.15%           9                 1    88.89%          94                18    80.85%          57                24    57.89%
+gui/ude/platform_host.c                           937               227    75.77%          30                 1    96.67%         577               158    72.62%         424               204    51.89%
+gui/ude/search.c                                  262                48    81.68%          11                 0   100.00%         151                24    84.11%         138                55    60.14%
+gui/ude/session.c                                 221                32    85.52%           8                 0   100.00%         145                18    87.59%         114                47    58.77%
+gui/ude/settings.c                                247                48    80.57%          12                 0   100.00%         146                25    82.88%         111                53    52.25%
+gui/ude/shortcut.c                                125                27    78.40%           4                 0   100.00%         109                40    63.30%          70                30    57.14%
+gui/ude/terminal.c                                760               404    46.84%          20                 1    95.00%         578               328    43.25%         380               255    32.89%
+gui/ude/theme.c                                    46                 7    84.78%          11                 0   100.00%          60                 5    91.67%          22                 7    68.18%
+gui/ude/ude_nuklear.c                             484               122    74.79%          27                 2    92.59%         627               203    67.62%         332               138    58.43%
+gui/ude/utrash.c                                  250               107    57.20%           9                 0   100.00%         180                55    69.44%         108                57    47.22%
+gui/ude/vi_mode.c                                1382               726    47.47%          44                16    63.64%        1147               659    42.55%         824               541    34.34%
+gui/ude/widgets.c                                 164                51    68.90%          15                 0   100.00%         173                46    73.41%         104                38    63.46%
+gui/ude/wm.c                                      863               141    83.66%          47                 0   100.00%         732               140    80.87%         532               204    61.65%
+include/reunix/mem_discovery.h                     91                12    86.81%           3                 0   100.00%         108                21    80.56%          66                20    69.70%
+include/reunix/rtc_math.h                         121                14    88.43%           6                 0   100.00%         133                23    82.71%          94                33    64.89%
+os/kernel/sys/malloc.c                             91                12    86.81%           3                 0   100.00%          83                13    84.34%          66                18    72.73%
+os/user/v7_auth.c                                 564                59    89.54%          28                 1    96.43%         608                48    92.11%         302                70    76.82%
+src/desktop/app_registry.c                        175                22    87.43%           9                 0   100.00%         112                15    86.61%          98                35    64.29%
+src/reunix_info.c                                   5                 0   100.00%           1                 0   100.00%           7                 0   100.00%           0                 0         -
+src/reunix_pwhash.c                                52                 3    94.23%           2                 0   100.00%          49                 5    89.80%          30                 6    80.00%
+src/svr4/svr4_elf.c                               104                12    88.46%           4                 0   100.00%          92                13    85.87%          60                27    55.00%
+src/svr4/svr4_ipc.c                               173                20    88.44%          11                 0   100.00%         134                18    86.57%         101                41    59.41%
+src/svr4/svr4_vm.c                                224                49    78.12%           9                 0   100.00%         164                36    78.05%         126                57    54.76%
+src/tools/elf2aout.c                              287                25    91.29%           9                 0   100.00%         314                49    84.39%         132                32    75.76%
+src/tools/v7fs_tool.c                            1029               158    84.65%          30                 1    96.67%        1048               292    72.14%         481               169    64.86%
+system-monitor/backends/memory_backend.c           51                27    47.06%           1                 0   100.00%          62                28    54.84%          22                16    27.27%
+system-monitor/backends/network_backend.c         103                27    73.79%           1                 0   100.00%          51                11    78.43%          37                21    43.24%
+system-monitor/backends/process_backend.c         100                49    51.00%           3                 1    66.67%          67                34    49.25%          34                26    23.53%
+system-monitor/backends/storage_backend.c          67                10    85.07%           1                 0   100.00%          35                 5    85.71%          23                13    43.48%
+system-monitor/backends/unix_kernel.c             150                46    69.33%           4                 0   100.00%         113                25    77.88%          53                33    37.74%
+system-monitor/core/cpu.c                         127                18    85.83%           4                 0   100.00%         124                22    82.26%          56                18    67.86%
+system-monitor/core/memory.c                       22                 5    77.27%           2                 0   100.00%          21                 6    71.43%           6                 3    50.00%
+system-monitor/core/monitor.c                      52                 1    98.08%           2                 0   100.00%          52                 0   100.00%          29                 4    86.21%
+system-monitor/core/network.c                      57                15    73.68%           2                 0   100.00%          53                 8    84.91%          28                12    57.14%
+system-monitor/core/process.c                     343               106    69.10%           9                 1    88.89%         187                53    71.66%         158                75    52.53%
+system-monitor/core/sampler.c                      95                 0   100.00%           8                 0   100.00%          84                 0   100.00%          44                 0   100.00%
+system-monitor/core/storage.c                      63                37    41.27%           2                 0   100.00%          50                28    44.00%          32                25    21.88%
+system-monitor/core/system_info.c                   1                 0   100.00%           1                 0   100.00%           3                 0   100.00%           0                 0         -
+system-monitor/ui/cpu_view.c                       47                47     0.00%           1                 1     0.00%          43                43     0.00%          16                16     0.00%
+system-monitor/ui/dashboard.c                     247               235     4.86%          12                10    16.67%         228               220     3.51%         100                98     2.00%
+system-monitor/ui/graphs.c                        108               108     0.00%           3                 3     0.00%          98                98     0.00%          66                66     0.00%
+system-monitor/ui/memory_view.c                    65                65     0.00%           1                 1     0.00%          68                68     0.00%          20                20     0.00%
+system-monitor/ui/network_view.c                   36                36     0.00%           1                 1     0.00%          42                42     0.00%          16                16     0.00%
+system-monitor/ui/process_view.c                  179               179     0.00%           7                 7     0.00%         164               164     0.00%          94                94     0.00%
+system-monitor/ui/storage_view.c                   50                50     0.00%           1                 1     0.00%          40                40     0.00%          21                21     0.00%
+user/commands/compress/compress.c                 165                37    77.58%           6                 0   100.00%         191                45    76.44%          94                35    62.77%
+user/commands/cpio.c                              165                38    76.97%           7                 0   100.00%         179                39    78.21%          82                30    63.41%
+user/commands/cut.c                               205                86    58.05%           3                 0   100.00%         157                66    57.96%         118                66    44.07%
+user/commands/dirname.c                            35                 7    80.00%           1                 0   100.00%          34                11    67.65%          23                 8    65.22%
+user/commands/expand.c                            117                47    59.83%           4                 0   100.00%         112                46    58.93%          78                41    47.44%
+user/commands/fmt.c                                96                33    65.62%           2                 0   100.00%         102                31    69.61%          62                28    54.84%
+user/commands/fold.c                              103                45    56.31%           3                 0   100.00%         101                41    59.41%          70                39    44.29%
+user/commands/groups.c                            151                31    79.47%           5                 0   100.00%         142                28    80.28%          85                24    71.76%
+user/commands/head.c                               75                44    41.33%           2                 0   100.00%          72                38    47.22%          50                34    32.00%
+user/commands/hoc.c                               315               104    66.98%          22                 0   100.00%         402               116    71.14%         226               102    54.87%
+user/commands/id.c                                 72                13    81.94%           3                 0   100.00%          94                26    72.34%          51                14    72.55%
+user/commands/mk.c                                385                53    86.23%          12                 0   100.00%         323                56    82.66%         217                71    67.28%
+user/commands/paste.c                             108                35    67.59%           2                 0   100.00%         103                35    66.02%          62                29    53.23%
+user/commands/printenv.c                           27                10    62.96%           1                 0   100.00%          22                 7    68.18%          14                 7    50.00%
+user/commands/printf.c                            121                33    72.73%           3                 0   100.00%         128                40    68.75%         103                43    58.25%
+user/commands/ps.c                                  4                 1    75.00%           1                 0   100.00%           9                 0   100.00%           2                 1    50.00%
+user/commands/renice.c                             15                 1    93.33%           1                 0   100.00%          21                 2    90.48%           8                 2    75.00%
+user/commands/seq.c                               146                34    76.71%           2                 0   100.00%         115                36    68.70%          81                35    56.79%
+user/commands/strings.c                           114                48    57.89%           2                 0   100.00%         121                48    60.33%          72                36    50.00%
+user/commands/tail.c                              194                67    65.46%           4                 0   100.00%         189                64    66.14%         134                63    52.99%
+user/commands/tput.c                               77                27    64.94%           3                 0   100.00%          69                27    60.87%          44                21    52.27%
+user/commands/unexpand.c                           74                27    63.51%           4                 0   100.00%          92                30    67.39%          50                24    52.00%
+user/commands/useradd.c                           277                66    76.17%          14                 0   100.00%         253                55    78.26%         154                75    51.30%
+user/commands/userdel.c                           219                31    85.84%           9                 0   100.00%         236                36    84.75%         133                44    66.92%
+user/commands/vmstat.c                              1                 0   100.00%           1                 0   100.00%           7                 0   100.00%           0                 0         -
+user/commands/xargs.c                             273                70    74.36%           5                 0   100.00%         234                66    71.79%         166                67    59.64%
+userland/v10/libcurses/curses.c                   562               267    52.49%          58                30    48.28%         539               273    49.35%         241               146    39.42%
+userland/v10/libtermlib/termlib.c                 318               159    50.00%          12                 2    83.33%         328               208    36.59%         242               154    36.36%
+
+Files which contain no functions:
+gui/ude/include/ude/UFiles.h                        0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/UTerminal.h                     0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_clipboard.h                 0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_compositor.h                0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_desktop.h                   0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_devices.h                   0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_font.h                      0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_icons.h                     0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_input.h                     0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_kde.h                       0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_monitor.h                   0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_notification.h              0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_platform.h                  0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_search.h                    0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_session.h                   0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_settings.h                  0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_shortcut.h                  0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_terminal.h                  0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_widgets.h                   0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_wm.h                        0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/vi_mode.h                       0                 0         -           0                 0         -           0                 0         -           0                 0         -
+include/reunix/app_registry.h                       0                 0         -           0                 0         -           0                 0         -           0                 0         -
+include/reunix/svr4_elf.h                           0                 0         -           0                 0         -           0                 0         -           0                 0         -
+include/reunix/svr4_ipc.h                           0                 0         -           0                 0         -           0                 0         -           0                 0         -
+include/reunix/svr4_vm.h                            0                 0         -           0                 0         -           0                 0         -           0                 0         -
+include/reunix/version.h                            0                 0         -           0                 0         -           0                 0         -           0                 0         -
+os/kernel/h/param.h                                 0                 0         -           0                 0         -           0                 0         -           0                 0         -
+os/user/libauth/v7_auth.h                           0                 0         -           0                 0         -           0                 0         -           0                 0         -
+system-monitor/include/cpu.h                        0                 0         -           0                 0         -           0                 0         -           0                 0         -
+system-monitor/include/network.h                    0                 0         -           0                 0         -           0                 0         -           0                 0         -
+system-monitor/include/process.h                    0                 0         -           0                 0         -           0                 0         -           0                 0         -
+system-monitor/include/sampler.h                    0                 0         -           0                 0         -           0                 0         -           0                 0         -
+system-monitor/include/storage.h                    0                 0         -           0                 0         -           0                 0         -           0                 0         -
+userland/v10/include/curses.h                       0                 0         -           0                 0         -           0                 0         -           0                 0         -
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+TOTAL                                           25376              9788    61.43%        1001               153    84.72%       23701              8994    62.05%       13707              7201    47.46%
+
+== uncovered functions (product code) ==
+gui/ude/UApps.c|UApps.c:app_manager_event
+gui/ude/UApps.c|UApps.c:calc_apply_op
+gui/ude/UApps.c|UApps.c:calc_event
+gui/ude/UApps.c|UApps.c:calc_press
+gui/ude/UApps.c|UApps.c:calendar_event
+gui/ude/UApps.c|UApps.c:cmd_browser_event
+gui/ude/UApps.c|UApps.c:paint_dab
+gui/ude/UApps.c|UApps.c:parse_ppm_uint
+gui/ude/UApps.c|UApps.c:point_in_rect
+gui/ude/UApps.c|UApps.c:trash_btn_rect
+gui/ude/UApps.c|UApps.c:trash_draw
+gui/ude/UApps.c|UApps.c:trash_event
+gui/ude/UApps.c|UApps.c:trash_refresh
+gui/ude/UApps.c|UApps.c:viewer_draw
+gui/ude/UApps.c|ude_app_open_image_viewer
+gui/ude/UApps.c|ude_app_open_sysmon
+gui/ude/UApps.c|ude_app_open_trash
+gui/ude/UEditor.c|UEditor.c:editor_backspace
+gui/ude/UEditor.c|UEditor.c:editor_copy_line
+gui/ude/UEditor.c|UEditor.c:editor_delete_char
+gui/ude/UEditor.c|UEditor.c:editor_dialog_refresh
+gui/ude/UEditor.c|UEditor.c:editor_event
+gui/ude/UEditor.c|UEditor.c:editor_insert_char
+gui/ude/UEditor.c|UEditor.c:editor_move_vertical
+gui/ude/UEditor.c|UEditor.c:editor_open_file_dialog
+gui/ude/UEditor.c|UEditor.c:editor_paste
+gui/ude/UEditor.c|UEditor.c:editor_save_file
+gui/ude/UEditor.c|UEditor.c:editor_total_lines
+gui/ude/UEditor.c|UEditor.c:editor_vi_command
+gui/ude/UEditor.c|ude_editor_set_vi_mode
+gui/ude/UEditor.c|ude_editor_vi_mode_enabled
+gui/ude/UFiles.c|UFiles.c:ude_fileman_window_copy_path
+gui/ude/UFiles.c|UFiles.c:ude_fileman_window_press_button
+gui/ude/UTerminal.c|ude_terminal_window_run_command
+gui/ude/catalog.c|ude_catalog_by_action
+gui/ude/catalog.c|ude_catalog_by_identifier
+gui/ude/catalog.c|ude_catalog_short_name
+gui/ude/desktop.c|desktop.c:app_launch_bridge
+gui/ude/desktop.c|desktop.c:blur_framebuffer
+gui/ude/desktop.c|desktop.c:desktop_prefs_decode_note
+gui/ude/desktop.c|desktop.c:desktop_prefs_int
+gui/ude/desktop.c|desktop.c:desktop_prefs_parse_pair
+gui/ude/desktop.c|desktop.c:desktop_prefs_value
+gui/ude/desktop.c|desktop.c:draw_clipboard_history
+gui/ude/desktop.c|desktop.c:draw_devices_window
+gui/ude/desktop.c|desktop.c:draw_lock_screen
+gui/ude/desktop.c|desktop.c:draw_login_overlay
+gui/ude/desktop.c|desktop.c:draw_overview_overlay
+gui/ude/desktop.c|desktop.c:draw_system_info_window
+gui/ude/desktop.c|desktop.c:draw_task_switcher
+gui/ude/desktop.c|desktop.c:format_shortcut_label
+gui/ude/desktop.c|desktop.c:handle_devices_event
+gui/ude/desktop.c|desktop.c:handle_nuklear_app_event
+gui/ude/desktop.c|desktop.c:has_suffix_ci
+gui/ude/desktop.c|desktop.c:is_aout_executable
+gui/ude/desktop.c|desktop.c:lock_cancel_rect
+gui/ude/desktop.c|desktop.c:lock_card_rect
+gui/ude/desktop.c|desktop.c:lock_field_rect
+gui/ude/desktop.c|desktop.c:lock_unlock_rect
+gui/ude/desktop.c|desktop.c:looks_like_text
+gui/ude/desktop.c|desktop.c:open_file_as_gui
+gui/ude/desktop.c|desktop.c:open_file_from_fileman
+gui/ude/desktop.c|desktop.c:settings_action_rect
+gui/ude/desktop.c|ude_desktop_set_accounts
+gui/ude/fileman.c|fileman.c:copy_directory_recursive
+gui/ude/fileman.c|ude_fileman_copy_to_clipboard
+gui/ude/fileman.c|ude_fileman_create_file
+gui/ude/fileman.c|ude_fileman_go_home
+gui/ude/fileman.c|ude_fileman_paste_from_clipboard
+gui/ude/fileman.c|ude_fileman_prompt_backspace
+gui/ude/include/ude/ude_types.h|UApps.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|UApps.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|UApps.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|UEditor.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|UEditor.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|UEditor.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|UEditor.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|UFiles.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|UFiles.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|UFiles.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|UFiles.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|UGames.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|UGames.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|UGames.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|UGames.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|UTerminal.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|UTerminal.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|UTerminal.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|UTerminal.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|catalog.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|catalog.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|catalog.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|catalog.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|catalog.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|compositor.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|compositor.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|cpu_view.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|cpu_view.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|cpu_view.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|cpu_view.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|cpu_view.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|dashboard.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|dashboard.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|dashboard.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|dashboard.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|dashboard.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|desktop.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|fb.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|fb.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|graphs.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|graphs.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|graphs.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|graphs.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|graphs.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|icons.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|icons.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|icons.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|icons.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|kde.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|kde.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|kde.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|kde.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|kde.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|memory_view.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|memory_view.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|memory_view.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|memory_view.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|memory_view.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|monitor.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|monitor.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|monitor.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|network_view.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|network_view.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|network_view.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|network_view.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|network_view.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|process_view.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|process_view.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|process_view.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|process_view.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|process_view.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|session.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|session.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|session.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|session.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|storage_view.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|storage_view.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|storage_view.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|storage_view.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|storage_view.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|system_info.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|system_info.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|system_info.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|system_info.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|system_info.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|test_compositor.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|test_compositor.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|test_compositor.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|test_compositor.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|test_customization.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|test_customization.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|test_customization.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|test_customization.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|test_customization.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|test_desktop.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|test_desktop.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|test_desktop.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|test_desktop.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|test_desktop.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|test_end_to_end.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|test_end_to_end.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|test_end_to_end.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|test_end_to_end.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|test_framebuffer.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|test_framebuffer.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|test_framebuffer.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|test_framebuffer.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|test_kde_style.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|test_kde_style.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|test_kde_style.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|test_kde_style.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|test_multitasking.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|test_multitasking.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|test_multitasking.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|test_multitasking.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|test_plasma_desktop.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|test_plasma_desktop.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|test_plasma_desktop.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|test_plasma_desktop.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|test_shell_features.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|test_shell_features.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|test_shell_features.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|test_shell_features.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|test_system_experience.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|test_system_experience.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|test_system_experience.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|test_system_experience.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|test_windows.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|test_windows.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|test_windows.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|test_windows.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|test_wm.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|test_wm.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|test_wm.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|theme.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|theme.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|theme.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|theme.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|theme.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|ude_nuklear.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|ude_nuklear.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|ude_nuklear.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|ude_nuklear.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|unix_kernel.c:ude_rect_contains
+gui/ude/include/ude/ude_types.h|unix_kernel.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|unix_kernel.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|unix_kernel.c:ude_rect_make
+gui/ude/include/ude/ude_types.h|unix_kernel.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|widgets.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|widgets.c:ude_rect_is_empty
+gui/ude/include/ude/ude_types.h|widgets.c:ude_rects_intersect
+gui/ude/include/ude/ude_types.h|wm.c:ude_rect_intersection
+gui/ude/include/ude/ude_types.h|wm.c:ude_rects_intersect
+gui/ude/notification.c|ude_notifications_tick
+gui/ude/platform_host.c|ude_platform_set_tz_offset
+gui/ude/terminal.c|terminal.c:ude_terminal_tab_complete
+gui/ude/ude_nuklear.c|ude_nuklear.c:ude_nk_icos
+gui/ude/ude_nuklear.c|ude_nuklear.c:ude_nk_isin
+gui/ude/vi_mode.c|vi_mode.c:begin_insert
+gui/ude/vi_mode.c|vi_mode.c:delete_characters
+gui/ude/vi_mode.c|vi_mode.c:delete_lines
+gui/ude/vi_mode.c|vi_mode.c:finish_insert
+gui/ude/vi_mode.c|vi_mode.c:finish_search
+gui/ude/vi_mode.c|vi_mode.c:handle_insert
+gui/ude/vi_mode.c|vi_mode.c:handle_search_key
+gui/ude/vi_mode.c|vi_mode.c:handle_visual_key
+gui/ude/vi_mode.c|vi_mode.c:line_count_between
+gui/ude/vi_mode.c|vi_mode.c:move_vertical
+gui/ude/vi_mode.c|vi_mode.c:paste_register
+gui/ude/vi_mode.c|vi_mode.c:search_from
+gui/ude/vi_mode.c|vi_mode.c:start_search
+gui/ude/vi_mode.c|vi_mode.c:yank_lines
+gui/ude/vi_mode.c|vi_reset
+gui/ude/vi_mode.c|vi_set_enabled
+os/user/v7_auth.c|v7_auth.c:sha256_once
+rtc_math.h|UApps.c:reunix_rtc_decode_bcd
+rtc_math.h|UApps.c:reunix_rtc_decode_registers
+system-monitor/backends/process_backend.c|umon_backend_kill_process
+system-monitor/core/process.c|umon_process_terminate
+system-monitor/ui/cpu_view.c|umon_ui_draw_cpu
+system-monitor/ui/dashboard.c|dashboard.c:draw_overview
+system-monitor/ui/dashboard.c|dashboard.c:draw_system_info
+system-monitor/ui/dashboard.c|dashboard.c:interval_rect
+system-monitor/ui/dashboard.c|dashboard.c:pt_in
+system-monitor/ui/dashboard.c|dashboard.c:refresh_rect
+system-monitor/ui/dashboard.c|dashboard.c:tab_rect
+system-monitor/ui/dashboard.c|dashboard.c:umon_window_close
+system-monitor/ui/dashboard.c|dashboard.c:umon_window_draw
+system-monitor/ui/dashboard.c|dashboard.c:umon_window_event
+system-monitor/ui/dashboard.c|umonitor_open_window
+system-monitor/ui/graphs.c|graphs.c:draw_segment
+system-monitor/ui/graphs.c|umon_ui_draw_bar
+system-monitor/ui/graphs.c|umon_ui_draw_graph
+system-monitor/ui/memory_view.c|umon_ui_draw_memory
+system-monitor/ui/network_view.c|umon_ui_draw_network
+system-monitor/ui/process_view.c|process_view.c:proc_end_rect
+system-monitor/ui/process_view.c|process_view.c:proc_filter_rect
+system-monitor/ui/process_view.c|process_view.c:proc_sort_cpu_rect
+system-monitor/ui/process_view.c|process_view.c:proc_sort_mem_rect
+system-monitor/ui/process_view.c|process_view.c:pt_in
+system-monitor/ui/process_view.c|umon_ui_draw_processes
+system-monitor/ui/process_view.c|umon_ui_handle_processes_event
+system-monitor/ui/storage_view.c|umon_ui_draw_storage
+userland/v10/libtermlib/termlib.c|termlib.c:tb_load_file
+userland/v10/libtermlib/termlib.c|termlib.c:tb_name_matches
+
+== full table (including tests/) ==
+Filename                                         Regions    Missed Regions     Cover   Functions  Missed Functions  Executed       Lines      Missed Lines     Cover    Branches   Missed Branches     Cover
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+gui/ude/UApps.c                                     1366               945    30.82%          40                17    57.50%        1190               702    41.01%         658               512    22.19%
+gui/ude/UEditor.c                                    976               822    15.78%          25                14    44.00%         836               649    22.37%         501               448    10.58%
+gui/ude/UFiles.c                                     368               199    45.92%          17                 2    88.24%         451               214    52.55%         240               156    35.00%
+gui/ude/UGames.c                                     671               333    50.37%          19                 0   100.00%         612               247    59.64%         323               195    39.63%
+gui/ude/UTerminal.c                                  182                69    62.09%           9                 1    88.89%         206                81    60.68%         102                55    46.08%
+gui/ude/catalog.c                                     23                21     8.70%           5                 3    40.00%          24                18    25.00%          10                10     0.00%
+gui/ude/compositor.c                                 276                24    91.30%          18                 0   100.00%         360                26    92.78%         168                32    80.95%
+gui/ude/desktop.c                                   4051              1873    53.76%         127                27    78.74%        4547              1844    59.45%        2258              1299    42.47%
+gui/ude/devices.c                                     78                11    85.90%           4                 0   100.00%          42                 7    83.33%          34                17    50.00%
+gui/ude/fb.c                                         374                45    87.97%          23                 0   100.00%         366                40    89.07%         204                59    71.08%
+gui/ude/fileman.c                                    908               491    45.93%          29                 6    79.31%         801               449    43.95%         427               279    34.66%
+gui/ude/font.c                                        36                 4    88.89%           4                 0   100.00%          29                 3    89.66%          16                 3    81.25%
+gui/ude/icons.c                                       81                20    75.31%           5                 0   100.00%          76                25    67.11%          48                21    56.25%
+gui/ude/include/ude/ude_event.h                        4                 1    75.00%           4                 1    75.00%          39                13    66.67%           0                 0         -
+gui/ude/include/ude/ude_types.h                       36                 7    80.56%           5                 1    80.00%          33                 8    75.76%          32                10    68.75%
+gui/ude/input.c                                      143                22    84.62%          16                 0   100.00%          88                11    87.50%          52                21    59.62%
+gui/ude/kde.c                                        439                32    92.71%          21                 0   100.00%         360                21    94.17%         251                59    76.49%
+gui/ude/monitor.c                                    179                35    80.45%          10                 0   100.00%         110                19    82.73%          94                48    48.94%
+gui/ude/notification.c                               151                33    78.15%           9                 1    88.89%          94                18    80.85%          57                24    57.89%
+gui/ude/platform_host.c                              937               227    75.77%          30                 1    96.67%         577               158    72.62%         424               204    51.89%
+gui/ude/search.c                                     262                48    81.68%          11                 0   100.00%         151                24    84.11%         138                55    60.14%
+gui/ude/session.c                                    221                32    85.52%           8                 0   100.00%         145                18    87.59%         114                47    58.77%
+gui/ude/settings.c                                   247                48    80.57%          12                 0   100.00%         146                25    82.88%         111                53    52.25%
+gui/ude/shortcut.c                                   125                27    78.40%           4                 0   100.00%         109                40    63.30%          70                30    57.14%
+gui/ude/terminal.c                                   760               404    46.84%          20                 1    95.00%         578               328    43.25%         380               255    32.89%
+gui/ude/theme.c                                       46                 7    84.78%          11                 0   100.00%          60                 5    91.67%          22                 7    68.18%
+gui/ude/ude_nuklear.c                                484               122    74.79%          27                 2    92.59%         627               203    67.62%         332               138    58.43%
+gui/ude/utrash.c                                     250               107    57.20%           9                 0   100.00%         180                55    69.44%         108                57    47.22%
+gui/ude/vi_mode.c                                   1382               726    47.47%          44                16    63.64%        1147               659    42.55%         824               541    34.34%
+gui/ude/widgets.c                                    164                51    68.90%          15                 0   100.00%         173                46    73.41%         104                38    63.46%
+gui/ude/wm.c                                         863               141    83.66%          47                 0   100.00%         732               140    80.87%         532               204    61.65%
+include/reunix/mem_discovery.h                        91                12    86.81%           3                 0   100.00%         108                21    80.56%          66                20    69.70%
+include/reunix/rtc_math.h                            121                14    88.43%           6                 0   100.00%         133                23    82.71%          94                33    64.89%
+os/kernel/sys/malloc.c                                91                12    86.81%           3                 0   100.00%          83                13    84.34%          66                18    72.73%
+os/user/v7_auth.c                                    564                59    89.54%          28                 1    96.43%         608                48    92.11%         302                70    76.82%
+src/desktop/app_registry.c                           175                22    87.43%           9                 0   100.00%         112                15    86.61%          98                35    64.29%
+src/reunix_info.c                                      5                 0   100.00%           1                 0   100.00%           7                 0   100.00%           0                 0         -
+src/reunix_pwhash.c                                   52                 3    94.23%           2                 0   100.00%          49                 5    89.80%          30                 6    80.00%
+src/svr4/svr4_elf.c                                  104                12    88.46%           4                 0   100.00%          92                13    85.87%          60                27    55.00%
+src/svr4/svr4_ipc.c                                  173                20    88.44%          11                 0   100.00%         134                18    86.57%         101                41    59.41%
+src/svr4/svr4_vm.c                                   224                49    78.12%           9                 0   100.00%         164                36    78.05%         126                57    54.76%
+src/tools/elf2aout.c                                 287                25    91.29%           9                 0   100.00%         314                49    84.39%         132                32    75.76%
+src/tools/v7fs_tool.c                               1029               158    84.65%          30                 1    96.67%        1048               292    72.14%         481               169    64.86%
+system-monitor/backends/memory_backend.c              51                27    47.06%           1                 0   100.00%          62                28    54.84%          22                16    27.27%
+system-monitor/backends/network_backend.c            103                27    73.79%           1                 0   100.00%          51                11    78.43%          37                21    43.24%
+system-monitor/backends/process_backend.c            100                49    51.00%           3                 1    66.67%          67                34    49.25%          34                26    23.53%
+system-monitor/backends/storage_backend.c             67                10    85.07%           1                 0   100.00%          35                 5    85.71%          23                13    43.48%
+system-monitor/backends/unix_kernel.c                150                46    69.33%           4                 0   100.00%         113                25    77.88%          53                33    37.74%
+system-monitor/core/cpu.c                            127                18    85.83%           4                 0   100.00%         124                22    82.26%          56                18    67.86%
+system-monitor/core/memory.c                          22                 5    77.27%           2                 0   100.00%          21                 6    71.43%           6                 3    50.00%
+system-monitor/core/monitor.c                         52                 1    98.08%           2                 0   100.00%          52                 0   100.00%          29                 4    86.21%
+system-monitor/core/network.c                         57                15    73.68%           2                 0   100.00%          53                 8    84.91%          28                12    57.14%
+system-monitor/core/process.c                        343               106    69.10%           9                 1    88.89%         187                53    71.66%         158                75    52.53%
+system-monitor/core/sampler.c                         95                 0   100.00%           8                 0   100.00%          84                 0   100.00%          44                 0   100.00%
+system-monitor/core/storage.c                         63                37    41.27%           2                 0   100.00%          50                28    44.00%          32                25    21.88%
+system-monitor/core/system_info.c                      1                 0   100.00%           1                 0   100.00%           3                 0   100.00%           0                 0         -
+system-monitor/tests/test_cpu.c                       93                50    46.24%           1                 0   100.00%          24                 0   100.00%          24                12    50.00%
+system-monitor/tests/test_memory.c                    55                30    45.45%           1                 0   100.00%          13                 0   100.00%          12                 6    50.00%
+system-monitor/tests/test_monitor.c                  328               170    48.17%           3                 0   100.00%          75                 0   100.00%          80                39    51.25%
+system-monitor/tests/test_network.c                   33                20    39.39%           1                 0   100.00%          12                 2    83.33%          10                 6    40.00%
+system-monitor/tests/test_process.c                  187                93    50.27%           1                 0   100.00%          61                 0   100.00%          39                21    46.15%
+system-monitor/tests/test_storage.c                   46                25    45.65%           1                 0   100.00%          12                 0   100.00%          10                 5    50.00%
+system-monitor/ui/cpu_view.c                          47                47     0.00%           1                 1     0.00%          43                43     0.00%          16                16     0.00%
+system-monitor/ui/dashboard.c                        247               235     4.86%          12                10    16.67%         228               220     3.51%         100                98     2.00%
+system-monitor/ui/graphs.c                           108               108     0.00%           3                 3     0.00%          98                98     0.00%          66                66     0.00%
+system-monitor/ui/memory_view.c                       65                65     0.00%           1                 1     0.00%          68                68     0.00%          20                20     0.00%
+system-monitor/ui/network_view.c                      36                36     0.00%           1                 1     0.00%          42                42     0.00%          16                16     0.00%
+system-monitor/ui/process_view.c                     179               179     0.00%           7                 7     0.00%         164               164     0.00%          94                94     0.00%
+system-monitor/ui/storage_view.c                      50                50     0.00%           1                 1     0.00%          40                40     0.00%          21                21     0.00%
+tests/auth/test_auth.c                               125                18    85.60%           9                 0   100.00%         231                11    95.24%          49                28    42.86%
+tests/common/test_harness.c                            5                 2    60.00%           2                 1    50.00%          12                 6    50.00%           2                 1    50.00%
+tests/desktop/test_app_registry.c                     93                45    51.61%           1                 0   100.00%          30                 0   100.00%          28                13    53.57%
+tests/memory/test_allocator_invariants.c              61                 5    91.80%          10                 1    90.00%         145                14    90.34%          36                 7    80.56%
+tests/memory/test_mem_discovery_invariants.c          26                 4    84.62%           5                 0   100.00%          71                 5    92.96%          10                 2    80.00%
+tests/svr4/test_svr4_elf.c                            92                40    56.52%           3                 0   100.00%          55                 0   100.00%          24                12    50.00%
+tests/svr4/test_svr4_ipc.c                           139                75    46.04%           1                 0   100.00%          29                 0   100.00%          30                15    50.00%
+tests/svr4/test_svr4_vm.c                             92                45    51.09%           1                 0   100.00%          25                 0   100.00%          22                11    50.00%
+tests/tools/test_elf2aout.c                          607               215    64.58%           9                 0   100.00%         226                 4    98.23%         162                79    51.23%
+tests/tools/test_v7fs_tool.c                         966               308    68.12%           5                 0   100.00%         366                 6    98.36%         243               107    55.97%
+tests/ude/test_compositor.c                          363               188    48.21%           7                 0   100.00%         138                 9    93.48%         117                40    65.81%
+tests/ude/test_customization.c                       315               161    48.89%           1                 0   100.00%          75                 0   100.00%         116                42    63.79%
+tests/ude/test_desktop.c                             383               186    51.44%           2                 0   100.00%          90                 0   100.00%         135                45    66.67%
+tests/ude/test_end_to_end.c                          283               120    57.60%           7                 0   100.00%         120                 5    95.83%         106                40    62.26%
+tests/ude/test_framebuffer.c                         492               258    47.56%           6                 0   100.00%         120                 4    96.67%         168                58    65.48%
+tests/ude/test_harness.c                               5                 2    60.00%           2                 1    50.00%          12                 6    50.00%           2                 1    50.00%
+tests/ude/test_kde_style.c                          1367               709    48.13%           9                 0   100.00%         290                 0   100.00%         461               150    67.46%
+tests/ude/test_main.c                                 16                 3    81.25%           1                 0   100.00%          16                 3    81.25%          10                 3    70.00%
+tests/ude/test_mem_discovery.c                       104                44    57.69%           2                 0   100.00%          59                 0   100.00%          40                11    72.50%
+tests/ude/test_multitasking.c                        332               178    46.39%           1                 0   100.00%          53                 0   100.00%         115                39    66.09%
+tests/ude/test_plasma_desktop.c                     1271               632    50.28%          15                 0   100.00%         445                 0   100.00%         441               148    66.44%
+tests/ude/test_platform.c                            783               379    51.60%           6                 0   100.00%         180                 3    98.33%         296                99    66.55%
+tests/ude/test_rtc.c                                 211               126    40.28%           1                 0   100.00%          32                 0   100.00%          63                21    66.67%
+tests/ude/test_shell_features.c                     1007               474    52.93%           2                 0   100.00%         394                 2    99.49%         362               117    67.68%
+tests/ude/test_system_experience.c                   336               170    49.40%           1                 0   100.00%          78                 0   100.00%         114                39    65.79%
+tests/ude/test_terminal.c                            240               109    54.58%           7                 0   100.00%          93                 9    90.32%          89                30    66.29%
+tests/ude/test_utrash.c                              185                89    51.89%           2                 0   100.00%          46                 0   100.00%          67                23    65.67%
+tests/ude/test_version.c                              76                35    53.95%           2                 0   100.00%          22                 1    95.45%          30                11    63.33%
+tests/ude/test_windows.c                             589               281    52.29%          12                 0   100.00%         193                 0   100.00%         195                66    66.15%
+tests/ude/test_wm.c                                  868               479    44.82%           9                 0   100.00%         178                 2    98.88%         282                93    67.02%
+tests/v10/test_curses.c                               88                20    77.27%           1                 0   100.00%          88                31    64.77%          36                18    50.00%
+tests/vendor/sha256.c                                 74                13    82.43%           9                 1    88.89%         168                16    90.48%          34                 8    76.47%
+tests/vendor/test_sha256.c                            28                12    57.14%           1                 0   100.00%          15                 0   100.00%           9                 3    66.67%
+tests/vendor/test_v7_sources.c                       518               188    63.71%          13                 0   100.00%         209                17    91.87%         188                73    61.17%
+user/commands/compress/compress.c                    165                37    77.58%           6                 0   100.00%         191                45    76.44%          94                35    62.77%
+user/commands/cpio.c                                 165                38    76.97%           7                 0   100.00%         179                39    78.21%          82                30    63.41%
+user/commands/cut.c                                  205                86    58.05%           3                 0   100.00%         157                66    57.96%         118                66    44.07%
+user/commands/dirname.c                               35                 7    80.00%           1                 0   100.00%          34                11    67.65%          23                 8    65.22%
+user/commands/expand.c                               117                47    59.83%           4                 0   100.00%         112                46    58.93%          78                41    47.44%
+user/commands/fmt.c                                   96                33    65.62%           2                 0   100.00%         102                31    69.61%          62                28    54.84%
+user/commands/fold.c                                 103                45    56.31%           3                 0   100.00%         101                41    59.41%          70                39    44.29%
+user/commands/groups.c                               151                31    79.47%           5                 0   100.00%         142                28    80.28%          85                24    71.76%
+user/commands/head.c                                  75                44    41.33%           2                 0   100.00%          72                38    47.22%          50                34    32.00%
+user/commands/hoc.c                                  315               104    66.98%          22                 0   100.00%         402               116    71.14%         226               102    54.87%
+user/commands/id.c                                    72                13    81.94%           3                 0   100.00%          94                26    72.34%          51                14    72.55%
+user/commands/mk.c                                   385                53    86.23%          12                 0   100.00%         323                56    82.66%         217                71    67.28%
+user/commands/paste.c                                108                35    67.59%           2                 0   100.00%         103                35    66.02%          62                29    53.23%
+user/commands/printenv.c                              27                10    62.96%           1                 0   100.00%          22                 7    68.18%          14                 7    50.00%
+user/commands/printf.c                               121                33    72.73%           3                 0   100.00%         128                40    68.75%         103                43    58.25%
+user/commands/ps.c                                     4                 1    75.00%           1                 0   100.00%           9                 0   100.00%           2                 1    50.00%
+user/commands/renice.c                                15                 1    93.33%           1                 0   100.00%          21                 2    90.48%           8                 2    75.00%
+user/commands/seq.c                                  146                34    76.71%           2                 0   100.00%         115                36    68.70%          81                35    56.79%
+user/commands/strings.c                              114                48    57.89%           2                 0   100.00%         121                48    60.33%          72                36    50.00%
+user/commands/tail.c                                 194                67    65.46%           4                 0   100.00%         189                64    66.14%         134                63    52.99%
+user/commands/tput.c                                  77                27    64.94%           3                 0   100.00%          69                27    60.87%          44                21    52.27%
+user/commands/unexpand.c                              74                27    63.51%           4                 0   100.00%          92                30    67.39%          50                24    52.00%
+user/commands/useradd.c                              277                66    76.17%          14                 0   100.00%         253                55    78.26%         154                75    51.30%
+user/commands/userdel.c                              219                31    85.84%           9                 0   100.00%         236                36    84.75%         133                44    66.92%
+user/commands/vmstat.c                                 1                 0   100.00%           1                 0   100.00%           7                 0   100.00%           0                 0         -
+user/commands/xargs.c                                273                70    74.36%           5                 0   100.00%         234                66    71.79%         166                67    59.64%
+userland/v10/libcurses/curses.c                      562               267    52.49%          58                30    48.28%         539               273    49.35%         241               146    39.42%
+userland/v10/libtermlib/termlib.c                    318               159    50.00%          12                 2    83.33%         328               208    36.59%         242               154    36.36%
+vendor/third_party/nuklear/nuklear.h                9638              7924    17.78%         659               528    19.88%       12033              9456    21.42%        6448              5736    11.04%
+
+Files which contain no functions:
+gui/ude/include/ude/UFiles.h                           0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/UTerminal.h                        0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_clipboard.h                    0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_compositor.h                   0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_desktop.h                      0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_devices.h                      0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_font.h                         0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_icons.h                        0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_input.h                        0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_kde.h                          0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_monitor.h                      0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_notification.h                 0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_platform.h                     0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_search.h                       0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_session.h                      0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_settings.h                     0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_shortcut.h                     0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_terminal.h                     0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_widgets.h                      0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/ude_wm.h                           0                 0         -           0                 0         -           0                 0         -           0                 0         -
+gui/ude/include/ude/vi_mode.h                          0                 0         -           0                 0         -           0                 0         -           0                 0         -
+include/reunix/app_registry.h                          0                 0         -           0                 0         -           0                 0         -           0                 0         -
+include/reunix/svr4_elf.h                              0                 0         -           0                 0         -           0                 0         -           0                 0         -
+include/reunix/svr4_ipc.h                              0                 0         -           0                 0         -           0                 0         -           0                 0         -
+include/reunix/svr4_vm.h                               0                 0         -           0                 0         -           0                 0         -           0                 0         -
+include/reunix/version.h                               0                 0         -           0                 0         -           0                 0         -           0                 0         -
+os/kernel/h/param.h                                    0                 0         -           0                 0         -           0                 0         -           0                 0         -
+os/user/libauth/v7_auth.h                              0                 0         -           0                 0         -           0                 0         -           0                 0         -
+system-monitor/include/cpu.h                           0                 0         -           0                 0         -           0                 0         -           0                 0         -
+system-monitor/include/network.h                       0                 0         -           0                 0         -           0                 0         -           0                 0         -
+system-monitor/include/process.h                       0                 0         -           0                 0         -           0                 0         -           0                 0         -
+system-monitor/include/sampler.h                       0                 0         -           0                 0         -           0                 0         -           0                 0         -
+system-monitor/include/storage.h                       0                 0         -           0                 0         -           0                 0         -           0                 0         -
+tests/common/test_harness.h                            0                 0         -           0                 0         -           0                 0         -           0                 0         -
+tests/ude/test_harness.h                               0                 0         -           0                 0         -           0                 0         -           0                 0         -
+userland/v10/include/curses.h                          0                 0         -           0                 0         -           0                 0         -           0                 0         -
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+TOTAL                                              47896             23713    50.49%        1833               685    62.63%       40235             18606    53.76%       24412             14479    40.69%
+
+== not measured by host coverage (documented, not gamed) ==
+- Kernel and guest-only code: os/kernel/, os/user/ guest binaries, user/commands
+  guest paths, gui/ude guest framebuffer path, and the V7 historical sources
+  (kernel/, userland/, utils/, shell/) execute inside QEMU and are not
+  instrumented by this host profile. Kernel behavior is covered by the QEMU
+  matrix in tests/suites.manifest.
+- Historical and third-party code under vendor/ (including third_party/).
+- Test sources under tests/ are included in the "all instrumented host code"
+  table but excluded from the product-code headline.
+- Platform/conditional branches that cannot run on this host (for example
+  non-Apple backends in system-monitor and host-adapter ioctls) remain
+  uncovered unless a host path exercises them.

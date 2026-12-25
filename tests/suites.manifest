@@ -1,0 +1,78 @@
+# ReUnix test suite manifest.
+# Pipe-separated, one suite per line. Blank lines and lines starting with '#' are ignored.
+#
+# Fields:
+#   id        unique suite identifier (used in reports and --select)
+#   facet     system facet used for summary grouping (host, build, boot, kernel,
+#             memory, process, filesystem, drivers, networking, security, auth,
+#             userland, desktop, sysv, provenance, coverage)
+#   tier      host | coverage | meta | qemu | sysv
+#   timeout   hard bound in seconds enforced by the runner (if `timeout` exists)
+#   command   shell command run from the repository root; placeholders:
+#             @ROOT@, @BUILD_DIR@, @IMAGE@, @VERSION@
+#   markers   semicolon-separated substrings that must appear in the combined
+#             stdout+stderr when exit status is 0 (empty = exit status only)
+#   requires  semicolon-separated prerequisites checked before running:
+#             qemu, image, host-tools, materials, clang, ld.lld, od, readelf,
+#             bash, timeout, sysv-svr4-disk, sysv-unixware-disk
+#
+# Status vocabulary: PASS FAIL SKIP UNSUPPORTED BLOCKED NOT_RUN
+# Exit codes from a command: 0 = success, 2 = BLOCKED (missing prerequisite
+# reported by the suite itself), 124 = timeout -> FAIL, anything else = FAIL.
+
+host-build|host|host|300|cmake -S @ROOT@ -B @BUILD_DIR@ -DCMAKE_BUILD_TYPE=Debug && cmake --build @BUILD_DIR@ --parallel||
+host-ctest|host|host|300|ctest --test-dir @BUILD_DIR@ --output-on-failure|100% tests passed|
+host-make-test|host|host|180|make -C @ROOT@ test BUILD_DIR=@ROOT@/build-make||
+host-provenance|provenance|host|120|sh @ROOT@/tools/verify-provenance.sh||
+host-manifest-check|host|host|30|sh @ROOT@/tests/check-manifest.sh|MANIFEST_OK|
+host-coverage|coverage|coverage|900|sh @ROOT@/tests/coverage.sh --build-dir @ROOT@/build-cov||clang
+
+meta-kernel-build|build|meta|300|sh @ROOT@/tools/build-kernel.sh||host-tools;clang;ld.lld
+meta-image-build|build|meta|900|sh @ROOT@/tools/build-reunix-image.sh||materials;host-tools
+
+boot-test|boot|qemu|120|sh @ROOT@/tools/test-boot.sh|PASS test-boot|qemu;image;host-tools
+
+kernel-dbus|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-dbus-test.sh|PASS kernel-dbus-offline|qemu;image;host-tools
+kernel-dlopen|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-dlopen-test.sh|PASS kernel-elf-dlopen|qemu;image;host-tools;clang;ld.lld
+kernel-elf32|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-elf32-test.sh|PASS kernel-elf32-exec|qemu;image;host-tools;od
+kernel-glib-cairo|kernel|qemu|180|sh @ROOT@/tests/kernel/run-qemu-glib-cairo-test.sh|PASS kernel-glib-cairo|qemu;image;host-tools;clang;ld.lld
+kernel-gtk3|kernel|qemu|180|sh @ROOT@/tests/kernel/run-qemu-gtk3-test.sh|PASS kernel-gtk3|qemu;image;host-tools;clang;ld.lld
+kernel-kcore|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-kcore-test.sh|PASS kernel-kcore-guard|qemu;image;host-tools;clang;ld.lld
+kernel-libdbus|kernel|qemu|180|sh @ROOT@/tests/kernel/run-qemu-libdbus-test.sh|PASS kernel-libdbus|qemu;image;host-tools;clang;ld.lld
+kernel-mmap|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-mmap-test.sh|PASS kernel-mmap|qemu;image;host-tools
+kernel-os-services|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-os-services-test.sh|PASS kernel-os-services|qemu;image;host-tools
+kernel-panic|kernel|qemu|90|sh @ROOT@/tests/kernel/run-qemu-panic-test.sh|PASS kernel-panic-path|qemu;image;host-tools
+kernel-poll|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-poll-test.sh|PASS kernel-poll|qemu;image;host-tools
+kernel-ptinterp|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-ptinterp-test.sh|PASS kernel-pt-interp|qemu;image;host-tools;clang;ld.lld;readelf
+kernel-pty|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-pty-test.sh|PASS kernel-pty|qemu;image;host-tools
+kernel-thread|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-thread-test.sh|PASS kernel-thread-sync|qemu;image;host-tools
+kernel-sysroot-posix|userland|qemu|180|sh @ROOT@/tests/kernel/run-qemu-sysroot-test.sh|PASS kernel-sysroot-posix|qemu;image;host-tools;clang;ld.lld
+kernel-x11-fb|desktop|qemu|180|sh @ROOT@/tests/kernel/run-qemu-x11-test.sh|PASS kernel-x11-fb|qemu;image;host-tools;clang;ld.lld
+
+networking-af-inet|networking|qemu|180|sh @ROOT@/tests/kernel/run-qemu-inet-test.sh|PASS kernel-af-inet|qemu;image;host-tools;clang;ld.lld
+networking-af-unix|networking|qemu|150|sh @ROOT@/tests/kernel/run-qemu-socket-test.sh|PASS kernel-af-unix|qemu;image;host-tools
+
+memory-matrix|memory|qemu|900|sh @ROOT@/tests/memory/run-qemu-memory-matrix.sh|PASS memory-matrix|qemu;image;host-tools
+
+process-model|process|qemu|480|sh @ROOT@/tests/process/run-qemu-process-tests.sh|PASS process-|qemu;image;host-tools;clang;ld.lld
+
+filesystem-suite|filesystem|qemu|900|sh @ROOT@/tests/filesystem/run-qemu-fs-tests.sh|FS TESTS PASSED|qemu;image;host-tools;clang;ld.lld
+
+drivers-console|drivers|qemu|150|sh @ROOT@/tests/drivers/run-qemu-drv-console.sh|PASS drivers-console|qemu;image;host-tools
+drivers-disk|drivers|qemu|150|sh @ROOT@/tests/drivers/run-qemu-drv-disk.sh|PASS drivers-disk|qemu;image;host-tools
+drivers-fb|drivers|qemu|180|sh @ROOT@/tests/drivers/run-qemu-drv-fb.sh|PASS drivers-fb|qemu;image;host-tools
+drivers-kbd|drivers|qemu|180|sh @ROOT@/tests/drivers/run-qemu-drv-kbd.sh|PASS drivers-kbd|qemu;image;host-tools
+drivers-mouse|drivers|qemu|180|sh @ROOT@/tests/drivers/run-qemu-drv-mouse.sh|PASS drivers-mouse|qemu;image;host-tools
+drivers-pty|drivers|qemu|150|sh @ROOT@/tests/drivers/run-qemu-drv-pty.sh|PASS drivers-pty|qemu;image;host-tools
+drivers-rtc|drivers|qemu|150|sh @ROOT@/tests/drivers/run-qemu-drv-rtc.sh|PASS drivers-rtc|qemu;image;host-tools
+
+security-kernel-guard|security|qemu|150|sh @ROOT@/tests/kernel/run-qemu-security-tests.sh|PASS kernel-security-guard|qemu;image;host-tools;clang;ld.lld
+security-acceptance|security|qemu|240|sh @ROOT@/tests/security/run-qemu-security-acceptance.sh|PASS kernel-security-acceptance|qemu;image;host-tools;clang;ld.lld
+
+auth-acceptance|auth|qemu|240|sh @ROOT@/tests/auth/run-qemu-auth-acceptance.sh|PASS auth-acceptance|qemu;image;host-tools
+
+userland-qemu|userland|qemu|180|sh @ROOT@/tests/userland/run-qemu-userland-test.sh|PASS userland-qemu|qemu;image;host-tools;clang;ld.lld
+
+sysv-track-tooling|sysv|sysv|60|sh @ROOT@/tools/sysv/verify-track.sh|SYSV_TRACK_TOOLING_OK|bash
+sysv-unixware-media|sysv|sysv|60|sh @ROOT@/tools/sysv/check-media.sh unixware10|SYSV_UNIXWARE_MEDIA_OK|
+sysv-svr4v21-media|sysv|sysv|60|sh @ROOT@/tools/sysv/check-media.sh svr4v21|SYSV_SVR4V21_MEDIA_OK|sysv-svr4-disk

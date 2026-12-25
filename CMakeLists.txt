@@ -18,30 +18,51 @@ add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 option(REUNIX_ENABLE_COVERAGE "Instrument C sources for LLVM source-based coverage" OFF)
 
 if(REUNIX_ENABLE_COVERAGE)
-    execute_process(COMMAND xcrun --find llvm-cov
-                    OUTPUT_VARIABLE REUNIX_XCRUN_LLVM_COV
-                    OUTPUT_STRIP_TRAILING_WHITESPACE
-                    ERROR_QUIET)
-    execute_process(COMMAND xcrun --find llvm-profdata
-                    OUTPUT_VARIABLE REUNIX_XCRUN_LLVM_PROFDATA
-                    OUTPUT_STRIP_TRAILING_WHITESPACE
-                    ERROR_QUIET)
-    find_program(REUNIX_LLVM_COV NAMES llvm-cov
-                 HINTS /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin)
-    find_program(REUNIX_LLVM_PROFDATA NAMES llvm-profdata
-                 HINTS /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin)
+    set(REUNIX_LLVM_COV "" CACHE FILEPATH "llvm-cov matching the coverage compiler")
+    set(REUNIX_LLVM_PROFDATA "" CACHE FILEPATH "llvm-profdata matching the coverage compiler")
 
-    if(REUNIX_XCRUN_LLVM_COV)
-        set(REUNIX_LLVM_COV "${REUNIX_XCRUN_LLVM_COV}")
-    endif()
-    if(REUNIX_XCRUN_LLVM_PROFDATA)
-        set(REUNIX_LLVM_PROFDATA "${REUNIX_XCRUN_LLVM_PROFDATA}")
+    if(NOT REUNIX_LLVM_COV OR NOT REUNIX_LLVM_PROFDATA)
+        # Use the toolchain that matches the compiler. Apple clang pairs with
+        # the Command Line Tools' xcrun tools; upstream clang pairs with
+        # llvm-cov/llvm-profdata next to the compiler or on PATH.
+        execute_process(COMMAND "${CMAKE_C_COMPILER}" --version
+                        OUTPUT_VARIABLE REUNIX_CC_VERSION
+                        OUTPUT_STRIP_TRAILING_WHITESPACE
+                        ERROR_QUIET)
+        if(REUNIX_CC_VERSION MATCHES "Apple clang")
+            execute_process(COMMAND xcrun --find llvm-cov
+                            OUTPUT_VARIABLE REUNIX_XCRUN_LLVM_COV
+                            OUTPUT_STRIP_TRAILING_WHITESPACE
+                            ERROR_QUIET)
+            execute_process(COMMAND xcrun --find llvm-profdata
+                            OUTPUT_VARIABLE REUNIX_XCRUN_LLVM_PROFDATA
+                            OUTPUT_STRIP_TRAILING_WHITESPACE
+                            ERROR_QUIET)
+            if(REUNIX_XCRUN_LLVM_COV)
+                set(REUNIX_LLVM_COV "${REUNIX_XCRUN_LLVM_COV}")
+            endif()
+            if(REUNIX_XCRUN_LLVM_PROFDATA)
+                set(REUNIX_LLVM_PROFDATA "${REUNIX_XCRUN_LLVM_PROFDATA}")
+            endif()
+        endif()
+        if(NOT REUNIX_LLVM_COV)
+            get_filename_component(REUNIX_CC_BINDIR "${CMAKE_C_COMPILER}" DIRECTORY)
+            find_program(REUNIX_LLVM_COV NAMES llvm-cov
+                         HINTS "${REUNIX_CC_BINDIR}" /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin)
+        endif()
+        if(NOT REUNIX_LLVM_PROFDATA)
+            get_filename_component(REUNIX_CC_BINDIR "${CMAKE_C_COMPILER}" DIRECTORY)
+            find_program(REUNIX_LLVM_PROFDATA NAMES llvm-profdata
+                         HINTS "${REUNIX_CC_BINDIR}" /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin)
+        endif()
     endif()
 
     if(NOT REUNIX_LLVM_COV OR NOT REUNIX_LLVM_PROFDATA)
         message(FATAL_ERROR "llvm-cov and llvm-profdata are required for REUNIX_ENABLE_COVERAGE")
     endif()
     message(STATUS "Coverage tools: ${REUNIX_LLVM_COV}, ${REUNIX_LLVM_PROFDATA}")
+    file(WRITE "${CMAKE_BINARY_DIR}/coverage-tools.txt"
+         "${REUNIX_LLVM_COV}\n${REUNIX_LLVM_PROFDATA}\n${CMAKE_C_COMPILER}\n")
     add_compile_options(-fprofile-instr-generate -fcoverage-mapping)
     add_link_options(-fprofile-instr-generate -fcoverage-mapping)
 endif()
@@ -97,20 +118,10 @@ add_test(NAME v10-userland-commands
             "${CMAKE_BINARY_DIR}/user/commands")
 
 if(REUNIX_ENABLE_COVERAGE)
-    set(REUNIX_COVERAGE_DIR "${CMAKE_BINARY_DIR}/coverage")
     add_custom_target(coverage
-        COMMAND ${CMAKE_COMMAND} -E rm -rf "${REUNIX_COVERAGE_DIR}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${REUNIX_COVERAGE_DIR}"
-        COMMAND ${CMAKE_COMMAND} -E env
-                "LLVM_PROFILE_FILE=${REUNIX_COVERAGE_DIR}/%p-%m.profraw"
-                ${CMAKE_CTEST_COMMAND} --output-on-failure
-        COMMAND "${REUNIX_LLVM_PROFDATA}" merge -sparse "${REUNIX_COVERAGE_DIR}"
-                -o "${REUNIX_COVERAGE_DIR}/coverage.profdata"
-        COMMAND "${REUNIX_LLVM_COV}" report "${CMAKE_BINARY_DIR}/reunix-info"
-                "-instr-profile=${REUNIX_COVERAGE_DIR}/coverage.profdata"
-                "${CMAKE_SOURCE_DIR}/src"
-        DEPENDS reunix-info
-        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        COMMAND /bin/sh "${CMAKE_SOURCE_DIR}/tests/coverage.sh"
+                --build-dir "${CMAKE_BINARY_DIR}" --no-build
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         USES_TERMINAL
         VERBATIM
     )
