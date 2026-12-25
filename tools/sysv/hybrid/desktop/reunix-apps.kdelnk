@@ -1,0 +1,8 @@
+# ReUnix hybrid application entry
+[KDE Desktop Entry]
+Type=Application
+Exec=/work/hybrid/bin/reunix-apps
+Name=ReUnix App Launcher
+Comment=ORIGINAL / MODERN / HYBRID provenance launcher
+MiniIcon=kvt.xpm
+Terminal=0
