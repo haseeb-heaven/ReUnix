@@ -26,7 +26,7 @@ ReUnix is a pure-C **strictly AT&T / Bell Labs Unix** operating-system preservat
 
 The project has **two distinct historical preservation tracks**. They share the ReUnix project identity and desktop ambitions, but they are not one blended kernel or a claim that Research Unix V7 and System V are the same codebase.
 
-## Showcase
+## 🖼 Showcase
 
 Three ReUnix systems, captured full-screen from running QEMU guests on IA-32 (2026-12-25). Every entry below boots in the documented QEMU environment; capture methods, hashes, and original evidence are indexed in [docs/screenshots/README.md](docs/screenshots/README.md).
 
@@ -58,7 +58,7 @@ AT&T UnixWare 1.0 with the pure-C Xfce 3.8.18 desktop on GTK+ 1.2.10 / GLib 1.2.
 
 > **Running the System V images:** entries 2, 3, and the base image need the Tenox LEMU QEMU build with the `wd8003` NIC. See [tools/sysv/README.md](tools/sysv/README.md) for the launch command and environment setup.
 
-## Mission
+## 🎯 Mission
 
 ReUnix has two complementary goals:
 
@@ -67,7 +67,7 @@ ReUnix has two complementary goals:
 
 The long-term vision is a usable Unix desktop that respects the original systems: retain historical code and behavior where possible, make architecture-specific changes explicit, and keep new desktop and compatibility work clearly separated from historical source.
 
-## Preservation tracks
+## 🏛 Preservation tracks
 
 ### Track A — Research Unix (V1–V10) & System III / System V Bring-Up
 
@@ -101,7 +101,7 @@ Its goals are to:
 
 This is a planned research and engineering track, not a claim that SVR4.2 already builds or boots on x86-64 in this repository. The exact source baseline, source provenance, licensing, ABI strategy, and porting scope must be audited before implementation begins.
 
-## Desktop vision
+## 🖥 Desktop vision
 
 ReUnix aims to provide a coherent graphical Unix workstation while keeping the operating-system lineage underneath it understandable and attributable.
 
@@ -114,7 +114,7 @@ The desktop direction includes:
 
 The desktop must not be confused with the historical operating systems themselves. ReUnix UDE is new project work, not an original Bell Labs or AT&amp;T component.
 
-## Engineering and preservation principles
+## ⚙️ Engineering and preservation principles
 
 - **Preserve before replacing:** retain original source and behavior when possible.
 - **Separate the lineages:** V7 and System V remain distinct source and architecture tracks.
@@ -124,31 +124,7 @@ The desktop must not be confused with the historical operating systems themselve
 - **Test complete systems:** boot, shell, storage, process management, networking, graphical sessions, and sustained desktop use must be validated independently.
 - **Use modern tooling carefully:** C11 and contemporary build/test tools may be used for new and modernized code without misrepresenting historical code as original.
 
-## Repository structure
-
-The current repository contains the early V7 foundation and project documentation. Future System V work should be isolated rather than mixed into the V7 kernel tree. The eventual organization is expected to distinguish the tracks, for example:
-
-```text
-ReUnix/
-├── tracks/
-│   ├── research-unix-v7/       V7 source, x86 bring-up, preservation patches
-│   └── system-v-svr4/          System V source audit and future x86-64 port
-├── gui/
-│   └── ude/                    ReUnix-developed desktop environment
-├── user/                       New tools and clearly identified clean-room work
-├── vendor/                     Reviewed third-party dependencies
-├── docs/
-│   ├── v7/                     V7 provenance, architecture, and bring-up
-│   ├── system-v/               System V provenance, ABI, and porting plans
-│   └── desktop/                 UDE and graphics architecture
-├── tests/
-├── assets/
-└── ...
-```
-
-This is a target organizational model, not a statement that these directories or both port implementations already exist.
-
-## Active AT&T / Bell Labs True Unix development
+## 🔨 Active AT&T / Bell Labs True Unix development
 
 The active implementation and boot materials target **AT&T / Bell Labs True Unix (Research Unix V1–V10, System III, System V / SVR4)** on 32-bit IA-32.
 
@@ -173,26 +149,10 @@ make x86-iso
 qemu-system-i386 -M pc -m 128M -rtc base=utc -drive file=build-x86/reunix-0.0.4-x86.img,format=raw,media=disk -vga std -display cocoa,zoom-to-fit=on -serial stdio
 ```
 
-## Target Desktop — Official Upstream MATE Desktop (AT&T Unix Only)
-
-Custom Microwindows/UDE (archived in release [`v0.0.3-mwm-alpha`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.0.3-mwm-alpha), `reunix-0.0.3-mwm-alpha.iso`) and all custom C11 desktop imitations have been removed from `feat/mate-att-unix`.
-
-This branch targets **100% real upstream MATE Desktop (`https://github.com/mate-desktop`)** over **strictly AT&T / Bell Labs True Unix** (Research UNIX + AT&T System V):
-
-- `tools/fetch-mate-upstream.sh` — shallow-clones the 18 official `https://github.com/mate-desktop/*` repositories into `reunix-materials/third_party/mate/`.
-- `vendor/mate/UPSTREAM_MANIFEST.md` — records exact upstream commit SHAs, licenses, and build order.
-- `tools/build-mate-upstream.sh` — verifies target sysroot `pkg-config` dependencies (`glib-2.0`, `gio-unix-2.0`, `gtk+-3.0`, `x11`, `dbus-1`, `cairo`, `pango`) and builds upstream MATE with `mate/branding/applications/*.desktop` (`UFiles`, `UEditor`, `UTerminal`, `UMonitor`, `UViewer`, `UDocumentViewer`, `UArchive`, `UCalculator`, `UScreenshot`, `USettings`, `UMenuEditor`).
-
-**Current boot status:** The IA-32 disk image and ISO currently boot the native AT&T True Unix shell. Real upstream MATE binaries are **not yet bootable** in QEMU until the AT&T SVR4 (`ELF32` dynamic linker, `mmap`, `AF_UNIX`, `pthreads`) -> `X.Org/X11` -> `D-Bus` -> `GLib` -> `GTK 3` stack is ported (`docs/SVR4_MATE_AUDIT.md`, `docs/MATE_DESKTOP_PLAN.md`).
-
-See [docs/ACQUISITION_PLAN.md](docs/ACQUISITION_PLAN.md) for the current source acquisition and bring-up plan.
-See [docs/BOOTABLE_IMAGE.md](docs/BOOTABLE_IMAGE.md) for the current image and QEMU validation workflow.
-See [THIRD_PARTY.md](THIRD_PARTY.md) and [HISTORICAL_CHANGES.md](HISTORICAL_CHANGES.md) for source attribution and preservation policy.
-
-## Historical attribution
+## 🕰 Historical attribution
 
 ReUnix pays tribute to the original Unix work at Bell Labs, including the foundational contributions of Ken Thompson and Dennis M. Ritchie, and to the subsequent AT&amp;T System V development lineage. Attribution is attached to the source and work it actually describes; ReUnix UDE and other new components are not attributed to the historical authors.
 
-## License
+## 📜 License
 
 New ReUnix code is released under the MIT License where explicitly covered. Historical Unix source and third-party components retain their original notices and licenses; they are not relicensed by this repository. No historical source will be imported or redistributed until its provenance and applicable rights have been reviewed.
