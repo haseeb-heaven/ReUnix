@@ -91,3 +91,26 @@ Architecture Decision Records (ADRs) for the ReUnix V7 / IA-32 track. These deci
 3. Correct `kernel/NOTICE.md` to reflect the 377 TUHS V7 + 894 V7/x86 mixed historical baseline.
 4. Publish a fetch script (or manifest check) for the `reunix-materials` V7/x86 baseline image/boot files so boot image construction is reproducible from a clean clone.
 5. Untrack generated artifacts (`scripts/__pycache__`, tracked `build-cov/` on `feat/v7-original-import`) and document or restore the missing ignored `REUNIX.MD`.
+
+---
+
+## ADR-005 — KDE desktop direction and base choice: V7 now vs System V track
+
+- **Status:** Proposed — pending owner decision
+- **Relation to prior ADRs:** Amends ADR-002 by reference for the KDE question; does **not** replace ADR-002's native C11 UDE direction or ADR-003's branch separation.
+- **Context:**
+  - Issue brief: deliver "KDE desktop for ReUnix", keep it "pure Unix with AT&T code", with either Research Unix V7 or AT&T System V acceptable as the base.
+  - Evaluation in `docs/KDE_FEASIBILITY.md` found that **no KDE generation can run on the V7/IA-32 kernel as it stands**: 12 MiB per-process core cap, V7 core/swap memory model, no C++ toolchain or standard shared-library ecosystem, no X11/Wayland server, no DRM/KMS, no i386 KDE-era dependencies — while even KDE 1.0 requires X11R6, C++, UNIX sockets and ~32 MB working memory. Modern Plasma 6 requires Qt 6.7+/C++20 on x86-64, glibc-class libc, DRM/KMS, libinput/udev, logind/elogind, D-Bus, Wayland and 2–4 GB RAM.
+  - The only AT&T System V candidate with a complete i386 kernel, userland and display stack is `calmsacibis995/usl-svr42` (SVR4.2: USL kernel + X11R5 server/DDX + Open Look desktop). Its files carry proprietary USL/AT&T notices with no repository license, so redistribution/modification rights are unresolved. SVR4 Version 3 (`svr4-src`) has no X11; illumos is CDDL and not AT&T code; Oracle Solaris 11.4 is not open source.
+  - The repository already has KDE-style native UDE work (Breeze/Breeze Dark themes; KDE-style shell commits on `feat/microwindows-desktop`; restored UDE on PR #67), which can deliver the experience on V7 without a new OS stack.
+- **Proposed decision:**
+  1. **Base:** Keep Research Unix V7 / IA-32 as the primary ReUnix base for now. Do not move the V7 kernel or branches to System V.
+  2. **V7 desktop:** Adopt a **KDE-style UDE desktop in native C11** (Breeze look, KDE-style panel/launcher, KRunner-style search, Dolphin/System Settings-style workflows) on restored UDE as the only KDE-related delivery on V7. It is labelled "KDE-style", not KDE.
+  3. **Genuine KDE:** Treat real KDE as a **separate, optional AT&T System V track** (`feat/*` branch, per ADR-003), gated on an owner decision and a component-level license review of USL SVR4.2. If authorized, the target is historical KDE 1.x/Qt 1.4 on SVR4.2 IA-32 (X11R5) with the milestone ladder in `docs/KDE_DESKTOP_PLAN.md`; modern Plasma 5/6 is not a realistic path.
+  4. **C11 rule:** The C11-only rule remains in force for all OS implementation and UDE code. Any real KDE/Qt userland is C++ and requires an explicit userland-only exception in a later ADR; it must never enter the V7 kernel or default image.
+  5. **Provenance:** No USL SVR4.2 source is copied into ReUnix until its redistribution and modification rights are verified; illumos/Solaris remain reference-only and are not counted as AT&T code.
+- **Consequences:**
+  - KDE-style UDE work depends on landing the UDE restore (PR #67) and on issues #4 and #25.
+  - Any System V work stays isolated from `integration/v7-baseline` and cannot claim x86-64 support or boot success without reproducible QEMU evidence.
+  - If the owner requires unmodified KDE code and rejects the System V/licensing/C++ path, then "KDE desktop" must be scoped as KDE-style UDE only.
+- **Follow-ups:** Owner decides (a) V7 primary with KDE-style UDE vs System V track pursuit, and (b) whether to authorize the SVR4.2 license review and C++ userland exception.
