@@ -1,0 +1,93 @@
+# Architecture Decisions
+
+Architecture Decision Records (ADRs) for the ReUnix V7 / IA-32 track. These decisions are the Day 1 baseline rulings requested by the program; they do not authorize merging feature branches, changing kernel ABI, or adopting new third-party stacks.
+
+---
+
+## ADR-001 — Integration baseline is `feat/mate-att-unix` tip `8e442b46e4600adbf13eaa76da4b8279f077fa6f`
+
+- **Status:** Proposed (accepted as the Day 1 baseline for `integration/v7-baseline`)
+- **Decision:** Use commit **`8e442b46e4600adbf13eaa76da4b8279f077fa6f`** (the tip of `origin/feat/mate-att-unix`) as the single integration baseline. `integration/v7-baseline` is branched from this commit and has `origin/develop` merged into it (merge commit `c58d35c`; only README conflict).
+- **Context:** The audit (see `docs/MASTER_REPOSITORY_AUDIT.md`) shows:
+  - All implemented V7 work is on the feature chain that terminates at `8e442b4`. `feat/v7-x86-port`, `feat/v10-userland`, `feat/modern-ude`, `feat/microwindows-desktop`, and `feat/att-unix-hybrid-desktop` are ancestors of this commit.
+  - `origin/develop` (`e1d8aae`) is a docs-only README line based on `d598abf`; it contains no kernel, userland, or desktop code and is not an ancestor of the feature work. The local unpushed `develop` (`fa88710`) is a separate older sibling.
+  - `8e442b4` has the largest code and test surface: C11 V7/x86 kernel with memory, process, filesystem, security and driver work; V10 clean-room userland; `os/user` runtime and compatibility sysroot; 17 QEMU runner scripts; 40 test files; 16 host CTest tests (verified passing on the merged baseline in this audit).
+  - Its one substantive regression relative to its immediate ancestor (`1cad220`) is that the UDE/Microwindows desktop under `gui/mw` was deleted and replaced by reference-only MATE/X11 shims (`gui/` is only `.gitkeep`). The deleted tree remains in the baseline's own ancestry and can be restored on a feature branch without merging another branch.
+- **Alternatives considered:**
+  - **`origin/develop` `e1d8aae` / `d598abf`:** rejected. No implementation, no historical import, no tests; merging the baseline into it later would lose nothing but would discard the whole feature lineage if used as baseline.
+  - **`feat/att-unix-hybrid-desktop` `1cad220`:** rejected as the baseline even though it keeps `gui/mw`. It lacks the last 30 commits of kernel/memory/process/IPC/ELF work and the QEMU regression scripts; choosing it would force cherry-picking more code than restoring one deleted directory tree.
+  - **`feat/v10-userland` `c012057` / `feat/mw-retarget`:** rejected; older kernel and no `mmap`/`poll`/`socket`/PTY work.
+  - **`feat/v7-x86-port` `8158c8c`, `feat/modern-ude` `573523b`, `feat/microwindows-desktop` `dca929b`:** rejected; strict prefixes of the chain.
+  - **`feat/v7-original-import` `e4017d3`:** rejected; independent old import line, not an ancestor of the current work.
+- **Consequences:**
+  - The baseline carries experimental True Unix / MATE compatibility shims in `os/user`; ADR-002 keeps them reference-only and they must not become V7 kernel dependencies.
+  - A Day 2+ feature task must restore the UDE desktop from the baseline's ancestry (last intact UDE trees: `gui/ude` on `feat/modern-ude`/`feat/v10-userland`; `gui/mw` on `feat/att-unix-hybrid-desktop`) if the primary desktop decision below is adopted.
+  - `origin/develop` remains a stale remote branch until a reviewed PR moves the integration line into it; no one should merge into `develop` manually.
+  - `tools/verify-provenance.sh` currently fails on this baseline (clean-room `userland/v10` files are treated as historical); CI will be red until a tooling fix is merged.
+
+---
+
+## ADR-002 — Primary V7/IA-32 desktop direction: native C11 UDE (reference-only: MATE/X11/GTK, Microwindows)
+
+- **Status:** Proposed
+- **Decision:**
+  - The **one primary desktop direction for the V7 / IA-32 track is UDE (Unix Desktop Environment), implemented as ReUnix C11 code** over the V7 framebuffer/input devices (own compositor, window manager, desktop shell, panel, launcher, terminal, files, settings), with the vendored Nuklear library as an optional immediate-mode widget layer and `system-monitor/` for telemetry.
+  - **Reference-only, not adopted as the V7 kernel or base OS:** the `feat/mate-att-unix` True Unix/GTK3/GDK/X11/D-Bus/cairo/GLib compatibility shims and custom `/usr/bin/Xorg`/`dbus-daemon`; the upstream MATE 18-repo target; the Microwindows/Nano-X `gui/mw` integration; and the X11R5/Xfce/OpenIndiana portability audits. They may be studied and may continue on separate research branches, but they do not become a dependency of the V7 kernel, V7 process model, or base image.
+- **Context / what was actually examined:**
+  - `feat/mate-att-unix` has **no desktop code**: `gui/` is `.gitkeep`; `mate/` is only 12 `.desktop` branding files. The extra `os/user` work (104 new files) is ReUnix-authored C11 shims under names such as `libgtk3_trueunix.c`, `libglib_trueunix.c`, `libx11_trueunix.c`, `cmd_xorg.c`, `cmd_dbus_daemon.c`; the branch's own handoff (`docs/MATE_BRINGUP_HANDOFF.md`) says upstream `mate-desktop` does not compile yet, and `vendor/mate/UPSTREAM_MANIFEST.md` marks the MATE sysroot target as "Not Yet Bootable on IA-32".
+  - The program identity (`AGENTS.md`, `docs/GUI_ARCHITECTURE.md`, `docs/UDE_IMPLEMENTATION_PLAN.md`) defines UDE as a separate C11 graphical layer, not X11/MATE, and forbids an X11/MATE dependency in the V7 kernel.
+  - Remaining `os/user` shims are dense custom reimplementations of headers/libraries that would mislead future work if treated as upstream GTK. Keeping them on the research branch avoids silently turning the V7 track into an X11 clone.
+- **Consequences:**
+  - Native UDE code must be restored onto the integration baseline from ancestry (see ADR-001 consequences) before desktop feature work resumes; `gui/ude` (Nuklear UDE) is the direct ancestor of the primary direction; `gui/mw` remains reference/archived.
+  - No X11, MATE, GTK, D-Bus or third-party desktop framework may be added to the V7 kernel or required for boot. If any are later proposed, they need a new ADR and must stay in userland on a separate branch.
+  - The MATE/X11 work already in the baseline `os/user` tree must be labelled reference-only in docs and must not be built into the default image.
+  - The desktop ownership boundary and tests for UDE belong under `gui/ude/` and `tests/ude/` (see ADR-004).
+
+---
+
+## ADR-003 — Branch policy
+
+- **Status:** Accepted baseline policy
+- **Decision:**
+  - `develop` is the long-term integration branch name; **`integration/v7-baseline`** is the active V7 integration branch for this program until `develop` is advanced to the baseline by a reviewed PR.
+  - `master` is the stable public branch and receives only reviewed merges from the integration line.
+  - All implementation work happens on `feature/*` or `feat/*` branches created from the integration branch; PRs target `integration/v7-baseline` (and later `develop` after sync).
+  - No force-push, no history rewriting, no branch deletion, and no closing/reopening issues without evidence.
+  - Every PR must pass host CMake/CTest, provenance checks after the known failure is fixed, and the repo OpenQodex review; QEMU evidence is required for kernel/boot claims and is recorded as raw command/output.
+  - The System V / x86-64 track (issues #61, #62, plus System V research parts of #63) stays on separate branches and must not be mixed into the V7 kernel.
+- **Reason:** `origin/develop` currently has no code and diverges from every feature branch. The baseline integration branch gives every V7 task one verifiable ancestor while the old branch is reconciled.
+- **Consequences:** merging into `develop`/`master` and merging feature branches is a Captain/user decision, not something an agent does on its own.
+
+---
+
+## ADR-004 — File and module ownership boundaries
+
+- **Status:** Accepted baseline policy
+- **Decision:** Areas are owned as follows. A change that needs a shared interface change is reported to the owning area rather than edited across boundaries.
+
+| Area | Owned paths | Boundary rules |
+|---|---|---|
+| Historical preservation | `kernel/`, `userland/` (V7 originals), `utils/`, `shell/`, `vendor/unix-v7/`, `vendor/v7x86/` | **Read-only.** No edits. New code goes in `os/`, `user/`, `gui/`, `src/`, or `vendor/third_party/`. Verify with manifests. |
+| Kernel core | `os/kernel/conf/`, `os/kernel/h/`, `os/kernel/sys/`, `os/kernel/reunix/`, `include/reunix/` | C11 + required IA-32 assembly only. Every historical behaviour change recorded in `HISTORICAL_CHANGES.md`. |
+| Memory | `os/kernel/sys/{malloc,alloc,utab,sys_mmap}.c`, `os/kernel/h/{param,map,user,seg}.h` | Owner coordinates with process and ELF loader; `MAXMEM`, page-table limits, `mmap` ABI changes need ADR/issue reference. |
+| Process / execution | `os/kernel/sys/{sys1,sysent,trap,slp,text,sig,clock,fio}.c`, ELF loading in `os/kernel/sys/sys1.c`, `os/user/v7_dl.c`, `os/user/ldso.c`, `os/user/v7_pthread.c` | Kernel process owner owns syscall numbers; userland runtime owner owns `os/user` wrapper ABI. No SysV kernel code. |
+| Filesystem | `os/kernel/sys/{iget,nami,rdwri,pipe,subr,sys2,sys3,sys4}.c`, `os/kernel/dev/{bio,hd,...}`, `os/kernel/h/{inode,file,filsys,mount,dir}.h`, `src/tools/v7fs_tool.c` | V7 filesystem semantics are preserved; security checks in `sys2/sys3/sys4` follow issue #54 owner. Commands in `user/commands` consume interfaces, not duplicate them. |
+| Drivers | `os/kernel/reunix/{dev_fb,dev_input,pty}.c`, `os/kernel/dev/*`, `include/reunix/v7_devices.h`, `os/kernel/conf/c.c`, `os/kernel/conf/mch.S` | New drivers are isolated files with explicit device majors/minors; no NIC or X11 drivers in the V7 kernel. |
+| Userland / libc | `os/user/{v7_libc.c,v7_syscalls.S,v7_crt0.S,posix_shim.c,compat,include,sysroot}`, `user/commands/`, `userland/v10/` | New implementations are C11 clean-room; unchanged V7 `userland/` stays untouched. `os/user` True Unix shims are reference-only per ADR-002. |
+| Networking | `os/kernel/sys/sys_socket.c`, `os/kernel/sys/sys_poll.c`, `os/kernel/sys/fio.c`, `os/kernel/h/file.h`, networking headers in `os/user` | Currently loopback AF_UNIX/AF_INET only (issue #53 partial). TCP/IP, STREAMS and NIC drivers need a new ADR; no Linux/illumos code copied. |
+| Security | `os/kernel/sys/{sys2,sys3,sys4,sysent,main}.c`, `os/user/cmd_*` security tests, `tests/kernel/security_guard.c`, `docs/SECURITY_AUDIT.md` | Changes must include a test or documented reason; issue #54 tracks phases. Trash/auth UX belongs to the userland/desktop owner. |
+| Desktop (primary UDE) | `gui/ude/`, `tests/ude/`, `system-monitor/` (UI/backend interfaces), `tools/build-ude.sh` (to restore) | Only native C11 UDE; no X11/MATE/GTK in the V7 kernel or base build. |
+| Desktop (reference-only) | `gui/mw/` (archived ancestry), `mate/`, `os/user/lib*_trueunix.c`, `os/user/cmd_xorg.c`, `os/user/cmd_dbus_daemon.c`, `vendor/mate/`, `vendor/openindiana/`, `src/svr4/` (host validators) | Not built into default image; any promotion requires an ADR. |
+| Tests and verification | `tests/host` CTest targets, `tests/kernel/run-qemu-*.sh`, `tests/mw`, `tests/ude`, `tests/svr4`, `tests/desktop`, `tests/vendor`, `tests/tools`, `tests/commands`, `tests/v10` | Test owners may not weaken/delete existing tests to pass. QEMU claims require recorded command + raw log. Host tests must remain runnable without QEMU. |
+| Build / tooling | `CMakeLists.txt`, `Makefile`, `tools/*.sh`, `.github/workflows/`, `scripts/` | Keep host-side tooling in existing shell; remove generated artifacts (`__pycache__`, `build-cov`) from tracking. |
+| Documentation | `docs/`, `README.md`, `HISTORICAL_CHANGES.md`, `THIRD_PARTY.md` | Provenance and historical changes are append-only records; decisions go in this file. |
+
+---
+
+## Follow-ups required of Day 2+ owners
+
+1. Fix `tools/verify-provenance.sh` so clean-room `userland/v10` does not fail the historical scan (tooling owner; required for green CI).
+2. Restore the primary UDE tree onto `integration/v7-baseline` from its ancestry on a feature branch; remove or clearly gate the reference-only MATE/X11 shims from the default build.
+3. Correct `kernel/NOTICE.md` to reflect the 377 TUHS V7 + 894 V7/x86 mixed historical baseline.
+4. Publish a fetch script (or manifest check) for the `reunix-materials` V7/x86 baseline image/boot files so boot image construction is reproducible from a clean clone.
+5. Untrack generated artifacts (`scripts/__pycache__`, tracked `build-cov/` on `feat/v7-original-import`) and document or restore the missing ignored `REUNIX.MD`.
