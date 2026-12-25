@@ -1,0 +1,32 @@
+# === uname
+UNIX_SV uxw 4.2 1 i386 386/AT
+# === compiler
+2.95.3
+# === KDE binaries
+-rwxr-xr-x   1 root     sys       778757 Dec 25 13:12 /work/kde/bin/kcalc
+-rwxr-xr-x   1 root     sys        17225 Dec 25 12:22 /work/kde/bin/kcheckpass
+-rwxr-xr-x   1 root     sys       756152 Dec 25 12:58 /work/kde/bin/kdm
+-rwxr-xr-x   1 root     sys      1594948 Dec 25 13:37 /work/kde/bin/kedit
+-rwxr-xr-x   1 root     sys      1373516 Dec 25 12:22 /work/kde/bin/kfind
+-rwxr-xr-x   1 root     sys      3155528 Dec 25 11:52 /work/kde/bin/kfm
+-rwxr-xr-x   1 root     sys       929363 Dec 25 10:38 /work/kde/bin/kpanel
+-rwxr-xr-x   1 root     sys       714808 Dec 25 10:38 /work/kde/bin/krootwm
+-rwxr-xr-x   1 root     sys       792397 Dec 25 12:06 /work/kde/bin/kvt
+-rwxr-xr-x   1 root     sys       937792 Dec 25 10:38 /work/kde/bin/kwm
+# === Qt
+-rwxr-xr-x   1 root     sys       248025 Dec 25 10:15 /work/src/qt-1.44/bin/moc
+-rwxr-xr-x   1 root     sys      2303418 Dec 25 10:16 /work/src/qt-1.44/lib/libqt.so.1.44
+# === kernel tunables
+0x7FFFFFFF      0x1000000       0x1000000       0x7FFFFFFF
+32768   2560    2560    32768
+# === mime database
+application  image        magic        video
+audio        inode        text
+# === desktop
+Autostart                     ORIGINAL-ATandT-xterm.kdelnk
+HYBRID-kvt.kdelnk             Templates
+MODERN-kcalc.kdelnk           Trash
+MODERN-kedit.kdelnk           WELCOME.txt
+MODERN-kfind.kdelnk
+# # 
+__RC=0__

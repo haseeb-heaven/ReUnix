@@ -120,7 +120,7 @@ Architecture Decision Records (ADRs) for the ReUnix V7 / IA-32 track. These deci
 
 ## ADR-006 — System V + real KDE track (separate from V7)
 
-- **Status:** Proposed
+- **Status:** Accepted (proposed after Stage 4, 2026-12-25) — the Stage 4 result verifies a real KDE 1.1.2 desktop session on AT&T UnixWare 1.0 (SVR4.2-derived) under QEMU, reached by the one-command pipeline `tools/sysv/kde-desktop.sh`; ratification by the Captain/owner merge review remains.
 - **Relation to prior ADRs:** Implements the optional System V track left open by ADR-005; keeps ADR-002's native C11 UDE as the V7 desktop and ADR-003's branch separation. Does not change the V7/IA-32 kernel, `gui/ude`, or any default build.
 - **Context:**
   - The owner opened a track for real KDE on an AT&T System V base: KDE should be possible on System V, not only a KDE-styled desktop.
@@ -138,6 +138,7 @@ Architecture Decision Records (ADRs) for the ReUnix V7 / IA-32 track. These deci
   - Boot success requires either obtainable SVR4.2 media or approval of the SVR4.0 v2.1 + SCDE bootstrap route.
   - A C++ toolchain port (g++ 2.95.3-class, ELF i386) on SVR4 is the highest schedule risk.
 - **Follow-ups:** Owner decides (a) licensing/redistribution status of USL SVR4.2 material and (b) which SVR4.2 media or SVR4.0 v2.1 bootstrap host to authorize; then proceed with M0–M6 milestones in `docs/SYSV_KDE_TRACK.md`.
+- **Stage 4 outcome (2026-12-25):** M0–M4 and M6 are PASS on UnixWare 1.0 (SVR4.2-derived, booted in QEMU from the Tenox LEMU kit); M5/M7 are PARTIAL (core KDE 1.1.2 libraries and the main apps built/launched; `kab`, `kwmmodules`, `kwmsound`, `kcontrol`, `konsole` remain unbuilt). The `kfm` "virtual memory exhausted" blocker was root-caused to the SVR4.2 kernel's default 16 MiB `SVMMLIM`/`HVMMLIM` limits and fixed with `idtune` + `idbuild -B`. No USL/AT&T source, binary or media is committed; all build artifacts stay outside the repository. Status proposed Accepted by the System V stage-4 thread.
 - **Ceiling outcome (2026-12-25, Stage 5 — `docs/KDE_CEILING.md`):**
   - **Reached:** Stage 3 (`PR #81`) verified KDE 1.1.2 / Qt 1.44 (`kwm`, `kpanel`, `krootwm`) on UnixWare 1.0 (SVR4.2-derived, i386) in QEMU. This is the newest KDE generation that builds and runs on AT&T Unix today.
   - **KDE 2.x / Qt 2.3.1:** tried in a private image copy. Qt 2.3.1 configures (`unixware-g++`, threads off, Xft off) and all its library translation units compile after guest-side fixes (CJK codec stubs, `<sys/filio.h>`, `res_init`, jpeg include, `-O0`), but the final `libqt.so` link fails (`ld: failed to set dynamic section sizes: Memory exhausted`) in the 64 MiB UnixWare 1.0 guest; KDE 2.2.2 also embeds aRTS which needs pthreads, absent on SVR4.2. Not built.

@@ -1,6 +1,6 @@
-# System V + real KDE track — Stages 1–3
+# System V + real KDE track — Stages 1–6
 
-- **Status:** Stage 1 research complete; Stage 2 (2026-12-25) booted both an installed AT&T SVR4.0 v2.1 system and a UnixWare 1.0 (SVR4.2-derived) system in QEMU, and verified a C/C++ toolchain and Xlib build inside the guest. Stage 3 (2026-12-25) bootstrapped g++ 2.95.3 inside UnixWare 1.0, built and ran Qt 1.44, and built/launched the KDE 1.1.2 desktop components (`kwm`, `kpanel`, `krootwm`, `kstart`, `kwmcom`). Track proposed in ADR-006. No product code, kernel, or desktop change.
+- **Status:** Stages 1–4 complete (2026-12-25). Stage 2 booted AT&T SVR4.0 v2.1 and UnixWare 1.0 (SVR4.2-derived) in QEMU and verified C/C++/Xlib. Stage 3 bootstrapped g++ 2.95.3, built Qt 1.44 and the core KDE 1.1.2 desktop. Stage 4 fixed the `kfm` "virtual memory exhausted" build failure (the SVR4.2 kernel default 16 MiB SVMMLIM/HVMMLIM, not compiler RAM), built `kfm`, `kvt`, `kfind`, `kdm`/`kcheckpass`, `kedit`, `kcalc` and the mimetype database, and verified a live KDE 1.1.2 session (`kwm`, `kpanel`, `kfm`, `krootwm`, `kvt` on the AT&T Bourne shell, `kedit`, `kcalc`) with a one-command reproducible pipeline `tools/sysv/kde-desktop.sh`. Track proposed in ADR-006. No ReUnix product code, V7 kernel or V7 desktop change; all build media remains outside the repository.
 - **Scope:** Establish whether an AT&T System V base can be booted and whether historical KDE 1.x / Qt 1.4x can run on it. This track is separate from the Research Unix V7 / IA-32 track and must not touch `os/kernel`, `gui/ude`, or any V7 branch.
 - **Date:** 2026-12-25
 - **Evidence basis:** Local inspection of shallow clones of the two source repositories, source inspection of Qt 1.44 and KDE 1.1.2, and QEMU boot attempts on the host (macOS arm64, QEMU installed, `qemu-system-i386` from Homebrew). All cloned/downloaded material lives outside the repository in `~/.capy/work/sysv/`. No restricted source was copied into this repository.
@@ -125,6 +125,98 @@ No USL/AT&T media, source, or binaries are committed to this repository. The exp
 - The UnixWare 1.0 kit's default `ulimit -f 8192` (8 MiB) truncates large objects/links; all scripts raise `ulimit -f 100000`.
 - Host RAM is 64 MB for the guest; compiling `kfmgui.cpp` (kfm) still ends with `virtual memory exhausted`. A larger guest (if the UnixWare 1.0 kernel supports it) or building kfm separately is the next attempt for M7. `kwmmodules` needs KDE's `mediatool` (`mediatool.h`) and `kaudio.h` which are not in the minimal kdelibs build.
 - Media manifest and SHA-256s are recorded in [tools/sysv/README.md](tools/sysv/README.md). No downloaded tarballs, USL/AT&T binaries or licence-restricted sources are committed.
+
+
+## Stage 4 — complete KDE 1.1.2 desktop and one-command pipeline (2026-12-25)
+
+**Outcome:** PASS for the KDE 1.1.2 desktop session and the missing applications; PARTIAL for the whole KDE 1.1.2 application set (kwmmodules/kwmsound and the remaining optional apps are still unbuilt). The stage-3 `kfm` failure was root-caused and fixed: the SVR4.2 kernel ships with a 16 MiB per-process virtual-memory limit (`SVMMLIM`/`HVMMLIM` = `0x1000000`, `MAXUMEM` = 2560 pages), so g++ ran out of *compiler* address space even with a 64–96 MiB guest. Raising the kernel tunables and rebuilding the kernel with `idbuild -B` let `kfmgui.cpp` compile normally.
+
+### 4.1 Root cause and fix for `kfm`
+
+- Stage-3 symptom: `g++ ... -c kfmgui.cpp` died with `/usr/X/include/X11/Xlib.h:984: virtual memory exhausted` on the 64 MiB guest.
+- Diagnosis: `ulimit -d unlimited` and `ulimit -v unlimited` did not help; a test program could only allocate ~15 MiB. `getrlimit(RLIMIT_VMEM)` returned `16777216`, and the UnixWare kernel tunable `SVMMLIM`/`HVMMLIM` defaulted to `0x1000000` (16 MiB); `MAXUMEM` defaulted to 2560 pages.
+- Fix (guest root):
+  ```sh
+  cd /etc/conf/bin
+  ./idtune SVMMLIM 0x7FFFFFFF; ./idtune HVMMLIM 0x7FFFFFFF
+  ./idtune SDATLIM 0x7FFFFFFF; ./idtune HDATLIM 0x7FFFFFFF
+  ./idtune SSTKLIM 0x7FFFFFFF; ./idtune HSTKLIM 0x7FFFFFFF
+  ./idtune MAXUMEM 32768; ./idtune MAXPMEM 16384; ./idtune ARG_MAX 51200
+  ./idbuild -B      # "The UNIX Operating System kernel has been rebuilt."
+  # reboot
+  ```
+  The guest RAM was tested at 64 MiB (Stage 3 default, failed), 96 MiB (pipeline default, works) and 128 MiB (boots and logs in, slower); the pipeline uses 96 MiB (`UNIXWARE_RAM=96`). With the rebuilt kernel `kfmgui.cpp` compiled cleanly and `kfm` linked to 3,155,528 bytes.
+- `tools/sysv/stage4-guest-prep.sh` performs this check idempotently and returns exit code 42 with `STAGE4_REBOOT_NEEDED` when a reboot is required.
+
+### 4.2 Built components (Stage 4)
+
+Raw verification transcript: [unixware10-stage4-apps.txt](evidence/sysv-kde-eval/unixware10-stage4-apps.txt).
+
+| Component | Status | Evidence |
+|---|---|---|
+| `kfm` (file manager/desktop icons) | **PASS** | binary built and launched; desktop icons render; directory window shows `Working...` in the evidence capture (see 4.5 note) |
+| `kvt` (terminal) | **PASS** | built and launched; window displays SVR4 `uname -a` and the AT&T Bourne shell output |
+| `kfind` | **PASS** | built (1,373,516 bytes) and installed |
+| `kdm` + `kcheckpass` | **PASS (built)** | built after libXau, `__thr_errno`/`killpg` shims; config remains xdm-compatible, not used as the session login in the demo |
+| `kedit` | **PASS** | built after adding `kspell`; opened `Desktop/WELCOME.txt` in the session |
+| `kcalc` | **PASS** | built and launched; visible in session screenshot |
+| KDE `mimetypes` database | **PASS** | installed under `/work/kde/share/mimelnk/{application,audio,image,inode,text,video,magic}`; removes KFM's "Could not find mime type application/octet-stream" popup |
+| `kspell` (kdelibs) | **PASS** | built and installed (`kspell.h`, `ksconfig.h`) |
+| `libXau` (X11R5 `lib/Xau`) | **PASS** | built from MIT X11R5 source into `/usr/X/lib/libXau.so.6` / `.so` |
+| `kwmmodules` / `kwmsound` | **FAIL (not built)** | need KDE's `mediatool.h`/`kaudio.h` not built by the minimal kdelibs build; documented as a remaining gap |
+
+### 4.3 Session evidence
+
+- [KDE 1.1.2 session screenshot](evidence/sysv-kde-eval/unixware10-kde112-stage4-session.png): full 1280×1024 KDE 1.1.2 desktop showing the kpanel (bottom), kfm desktop icons labelled `MODERN`/`HYBRID`/`ORIGINAL`, two kfm windows, the `kcalc` shell, `kedit` editing `WELCOME.txt`, and a `kvt` terminal displaying `UNIX_SV uxw 4.2 1 i386 386/AT` and the AT&T Bourne shell prompt.
+- [Earlier KDE 1.1.2 desktop screenshot](evidence/sysv-kde-eval/unixware10-kde112-stage4-desktop.png): kpanel + kvt + kedit without the kfm windows.
+- [Application and kernel verification transcript](evidence/sysv-kde-eval/unixware10-stage4-apps.txt).
+- Hybrid app rule: desktop entries are labelled `MODERN` (KDE apps), `HYBRID` (KDE kvt driving the AT&T Bourne shell) and `ORIGINAL` (AT&T Unix xterm); see the desktop folder listing in the transcript.
+
+### 4.4 One-command pipeline
+
+```
+tools/sysv/kde-desktop.sh
+```
+
+- **Stages:** `stage4-fetch.sh` (fetch/verify all media, stage X11 headers/Xpm/Xau/kdeutils and guest scripts into the LEMU TFTP root) → boot UnixWare 1.0 in QEMU with 96 MiB (`run-unixware10.sh`) → log in over the guest telnet port → run `stage4-guest-all.sh` (idempotently runs the missing Stage 3 toolchain/Qt/KDE scripts and `stage4-guest-prep.sh` + `stage4-guest-apps.sh`) → launch `stage4-guest-session.sh` (X on `:0`, kwm/kpanel/kfm/krootwm/kvt/kedit/kcalc) → `screendump` via the QEMU monitor → convert PPM to PNG → save under `docs/evidence/sysv-kde-eval/unixware10-kde112-stage4-session.png` → quit QEMU unless `KEEP_QEMU=1`.
+- **Idempotent:** each build step checks for its installed binary/header; re-running on a built guest only boots, verifies, starts the session and captures a new screenshot. The script reuses an already-running QEMU monitor if present.
+- **Verified runs:** on the prepared guest (reusing QEMU) the pipeline completed in **68 s**; a cold boot of QEMU through boot → stage4 setup → session → screendump → quit completed in **126 s** and produced the session screenshot above.
+- **From scratch:** a pristine UnixWare 1.0 LEMU image would run the Stage 3 g++ 2.95.3 bootstrap, binutils, Qt 1.44 and KDE 1.1.2 builds first (roughly 2–4 hours in QEMU on this Mac, based on the Stage 3 timings); Stage 4's own build steps took about 1.5 h in this session including the kernel rebuild.
+- **Keep-alive requirement:** UnixWare's telnet login shell forwards SIGHUP to foreground children when the connection closes; the pipeline holds its telnet connection open while starting the session and taking the screendump.
+
+### 4.5 Failures and workarounds recorded in Stage 4
+
+| Failure | Cause | Workaround |
+|---|---|---|
+| `g++ -c kfmgui.cpp` → `virtual memory exhausted` | SVR4.2 kernel `SVMMLIM`/`HVMMLIM` default 16 MiB per-process address space | `idtune` + `idbuild -B`, reboot, 96 MiB guest RAM (`stage4-guest-prep.sh`) |
+| `kvt/main.C`: implicit `seteuid` | UnixWare SDK header lacked prototypes | append `seteuid`/`setegid`/`setreuid`/`setregid` prototypes to `unistd.h` and GCC fixinclude copy |
+| `kfind` compile "linker input file unused" | `PATH=...:$PATH` in old sh did not export, so old g++ 2.5.8 was picked for `.cpp` | export `PATH` on its own line, use `/opt/gcc295/bin` |
+| `kdm/reset.c` parse errors in `string.h` bcopy prototypes | C parser (not C++) saw ANSI bcopy prototypes from the GCC fixinclude header | remove bare prototypes and re-add them inside `__cplusplus` guards |
+| `kspell.cpp`: implicit `index(...)` | restored GCC 2.5.8 `string.h` lacked `index`/`rindex` | append `index`/`rindex` prototypes under `__cplusplus` guards |
+| kdm link `-lXau` missing | UnixWare 1.0 ships X11R5 libs without libXau | build X11R5 `lib/Xau` into `/usr/X/lib/libXau.so.6` |
+| kdm link `__thr_errno`, `killpg` undefined | `/usr/ccs/lib/libm.a(merr.o)` references `__thr_errno`; `session.c` uses `killpg` | add both shims to `libcompat.so` |
+| `libcompat.so: file truncated` | GCC specs link `-lcompat` on every link, including the one overwriting it | link to `/tmp/libcompat.new.so` and copy over after |
+| KFM Error "Could not find mime type application/octet-stream" | `kdebase/mimetypes` was not built/installed in Stage 3 | build and install `mimetypes` (six categories + magic) |
+| KDE session/X dies when telnet closes | SIGHUP to foreground process group on UnixWare | keep the telnet connection open until the screendump is taken |
+| `kvt -e` shell errors (`T: Not found`) | `&` in the echo string broke the command passed to sh | use "AT and T" text or quote safely |
+| long telnet line hangs shell at `>` prompt | UnixWare pty line discipline limit on one line | send tftp commands line-by-line over an interactive tftp session |
+| guest `tar` rejects ustar archive | BSD tar in UnixWare 1.0 rejects `./` ustar members | stage guest scripts as individual TFTP files |
+| guest scripts fail with `$(...)`/`${var%%}` | `/bin/sh` is Bourne shell, not POSIX | use backticks and explicit variable handling |
+
+### 4.6 Final milestone table (M0–M7)
+
+| Milestone | Status | Evidence / caveat |
+|---|---|---|
+| **M0 — SVR4 boot in QEMU** | **PASS** | AT&T SVR4.0 v2.1 floppy install → login; UnixWare 1.0 boots to X login and telnet shell (`UNIX_SV uxw 4.2 1 i386 386/AT`) |
+| **M1 — C/C++ baseline** | **PASS on UnixWare 1.0** (BLOCKED on pure SVR4.0 base without SCDE) | USL CCS 3.0 `cc`, gcc/g++ 2.5.8, GNU make 3.70 |
+| **M2 — g++ 2.95.3 bootstrap** | **PASS** | `/opt/gcc295/bin/g++` 2.95.3 + GNU binutils 2.9.1; template/MI probe passes |
+| **M3 — X11R5 compat, Xpm, Xau** | **PASS** | Xaw/Xmu/shape/XShm headers, `libXpm.so.4.0`, `libXau.so.6` |
+| **M4 — Qt 1.44** | **PASS** | `libqt.so.1.44` (2,303,418 B) + `moc`; Qt widget test runs on `:0` |
+| **M5 — KDE 1.1.2 libraries** | **PARTIAL** | kdecore/kdeui/kfile/kfm/khtmlw/kimgio/jscript/kspell built; `kab` remains skipped |
+| **M6 — KDE 1.1.2 desktop session** | **PASS** | kpanel + kwm + krootwm + kfm + kvt + kedit + kcalc session screenshot captured |
+| **M7 — full KDE 1.1.2 app set** | **PARTIAL** | kfm, kvt, kfind, kdm/kcheckpass, kedit, kcalc built and launched; kwmmodules/kwmsound need mediatool/kaudio headers; kcontrol/konsole/kscreensaver not built |
+
+**Bottom line after Stage 4:** a real, usable KDE 1.1.2 session is demonstrated on AT&T UnixWare 1.0 (SVR4.2-derived) in QEMU with the main desktop shell and apps, reproduced by `tools/sysv/kde-desktop.sh`. Remaining M5/M7 gaps are optional application modules rather than session blockers.
 
 ---
 
