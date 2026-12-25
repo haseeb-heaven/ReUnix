@@ -6,6 +6,7 @@ add_executable(reunix-auth-test
 )
 target_include_directories(reunix-auth-test PRIVATE ${CMAKE_SOURCE_DIR}/os/user/libauth)
 target_compile_options(reunix-auth-test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(reunix-auth-test PRIVATE reunix_crypt)
 add_test(NAME reunix-auth COMMAND reunix-auth-test)
 
 add_test(NAME reunix-pwhash

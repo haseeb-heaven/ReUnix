@@ -1,0 +1,88 @@
+ReUnix issue #25 — lock screen, platform authentication, unlock and logout
+QEMU end-to-end evidence (Research Unix V7 / IA-32, native C11 UDE)
+Date: 2026-12-26 (Asia/Kolkata)
+
+Environment
+-----------
+Host:      macOS arm64 (Haseeb's MacBook Pro)
+QEMU:      qemu-system-i386 11.2.0, -M pc -m 32M -rtc base=utc -vga std -display none
+Guest OS:  Research Unix V7 (ReUnix 0.0.4 IA-32), kernel banner
+           "Thompson-Ritchie Kernel -- ReUnix", 1280x720x32 framebuffer
+Base image: reunix-0.0.4-x86.img (GitHub release v0.0.4-alpha), sha256
+           d6b34ec940a39cbc38b4efb2a73b2b2004a09e5c398ba4739651aa694c22c0d3
+UDE build: branch feat/lock-screen-session, binary build-x86/ude (398928 bytes)
+           installed as /bin/ude with build/v7fs_tool.
+Serial:    The image's /.profile was pointed at /etc/getty over the serial
+           line (same method as tests/auth/run-qemu-auth-acceptance.sh) so
+           shell and UDE stderr markers are captured verbatim in the log.
+
+Guest accounts (from /etc/passwd + /etc/shadow on the image):
+  root:x:0:0  (UID 0, admin), reunix (UID 1000), guest (UID 1001)
+  /etc/shadow holds salted hashes; /etc/passwd stores "x".
+  UDE no longer stores or compares plaintext passwords; unlock calls the
+  platform account check (v7_auth /etc/passwd + /etc/shadow, the same
+  mechanism login(1) uses).
+
+Sequence driven with QEMU monitor `sendkey` (keyboard) and `screendump`:
+  1. Serial console: login as root/root at the V7 getty login prompt.
+  2. `# ude` starts the UDE desktop; the UDE sign-in overlay appears.
+  3. UDE sign-in: username `root`, Tab, password `root`, Enter.
+     Marker: REUNIX_SESSION_LOGIN user=root
+     The desktop opens Files and Terminal; session preserved in memory.
+  4. Ctrl+Alt+L locks the screen.
+     Marker: REUNIX_SESSION_LOCKED user=root
+     Screendump: docs/evidence/ude-lock-screen.png
+       ("Lock Screen - ReUnix", "Locked user: root",
+        "Applications stay open; input is blocked.",
+        "Account password:", Unlock button; the desktop windows remain
+        visible behind the overlay and the panel/dock remain visible but
+        inert.)
+  5. Type a wrong password (`wrong`) and press Enter.
+     Marker: REUNIX_SESSION_UNLOCK_DENIED user=root
+     Screendump: docs/evidence/ude-lock-wrong-password.png
+       (red "Incorrect password - session stays locked", password field
+        cleared, session still locked, windows still open.)
+  6. Type the correct /etc/shadow password (`root`) and press Enter.
+     Marker: REUNIX_SESSION_UNLOCKED user=root
+     Screendump: docs/evidence/ude-desktop-unlocked.png
+       (desktop restored with the same Files/Terminal windows and task list;
+        the session was preserved across lock/unlock.)
+  7. Log Out entry point: Alt+Space opens KRunner, type "log out", Enter.
+     Marker: REUNIX_SESSION_LOGOUT user=root
+     UDE closes all windows, clears the session, saves user prefs and exits;
+     the serial shell prompt returns (verified by echo
+     REUNIX_LOGOUT_RETURNED_TO_SESSION_SHELL and REUNIX_LOCK_E2E_DONE).
+
+Raw serial transcript (docs/evidence/ude-lock-session-serial.txt)
+---------------------------------------------------------------
+Thompson-Ritchie Kernel -- ReUnix
+mem = 31832 KiB (detected=32252 KiB, usable=31832 KiB, reserved=420 KiB)
+REUNIX_RTC_OK utc=1798225100
+REUNIX_ROOTFS_OK
+REUNIX_INIT_OK
+ReUnix login: root
+Password: 
+ReUnix 0.0.4 (AT&T / Bell Labs True Unix Lineage - IA-32)
+Strictly AT&T / Bell Labs Unix (Research Unix V1-V10, System III, System V) - not Linux.
+Primary Desktop: UDE (Unix Desktop Environment, native C11).
+# ude
+REUNIX_FB_OK 1280x720x32 phys=0xFD000000
+REUNIX_UDE_READY 1280x720x32
+REUNIX_SESSION_LOGIN user=root
+REUNIX_SESSION_LOCKED user=root
+REUNIX_SESSION_UNLOCK_DENIED user=root
+REUNIX_SESSION_UNLOCKED user=root
+REUNIX_SESSION_LOGOUT user=root
+# echo REUNIX_LOGOUT_RETURNED_TO_SESSION_SHELL
+REUNIX_LOGOUT_RETURNED_TO_SESSION_SHELL
+# echo REUNIX_LOCK_E2E_DONE
+REUNIX_LOCK_E2E_DONE
+
+Note: the serial log file also contains the raw control characters emitted by
+the guest login/getty (echoed password prompt etc.); the transcript above is
+the readable content.
+
+Verdict: PASS — lock preserves the running session and blocks input; wrong
+password is rejected and keeps the session locked; the correct account
+password unlocks the same session; the Log Out entry ends the desktop
+session.

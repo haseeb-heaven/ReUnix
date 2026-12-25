@@ -41,6 +41,31 @@ mkentry MODERN-kfind.kdelnk kfind "MODERN kfind" "MODERN KDE 1.1.2 file finder"
 mkentry HYBRID-kvt.kdelnk kvt "HYBRID kvt terminal" "HYBRID KDE terminal running AT and T Unix sh"
 mkentry ORIGINAL-ATandT-xterm.kdelnk xterm "ORIGINAL AT and T xterm" "ORIGINAL AT and T Unix X11R5 terminal"
 
+# Session lock and logout launchers using the original UnixWare hooks:
+#   ORIGINAL /usr/X/bin/xlock  - X11R5 screen locker, setuid root, /etc/shadow auth
+#   ORIGINAL /usr/X/bin/xdm    - AT&T System V display manager (login after logout)
+if [ -x /usr/X/bin/xlock ]; then
+    mkentry ORIGINAL-xlock.kdelnk /usr/X/bin/xlock \
+        "ORIGINAL Lock Screen (xlock)" "ORIGINAL AT and T System V X11R5 xlock; unlock with the account password"
+fi
+if [ -x /usr/X/bin/xdm ]; then
+    mkdir -p /work/reunix/bin
+    cat > /work/reunix/bin/reunix-logout.sh <<'EOF'
+#!/bin/sh
+# ReUnix SVR4 KDE logout: end the KDE 1.1.2 desktop session and hand :0 to AT&T xdm.
+for p in `ps -ef | awk '$8 == "kwm" || $8 == "kpanel" || $8 == "krootwm" || $8 == "kfm" || $8 == "kvt" || $8 == "kedit" || $8 == "kcalc" || $8 == "kfind" {print $2}'`; do
+    kill $p 2>/dev/null
+done
+sleep 1
+if ! ps -ef | grep xdm | grep -v grep >/dev/null 2>&1; then
+    /usr/X/bin/xdm > /work/xdm-logout.log 2>&1 &
+fi
+EOF
+    chmod 755 /work/reunix/bin/reunix-logout.sh
+    mkentry ORIGINAL-xdm-logout.kdelnk /work/reunix/bin/reunix-logout.sh \
+        "ORIGINAL Log Out (xdm login)" "ORIGINAL AT and T System V xdm login after ending the KDE session"
+fi
+
 # ReUnix HYBRID apps (reunix-ed / reunix-fm / reunix-apps) when installed.
 if [ -x /work/reunix/bin/reunix-ed ]; then
     mkentry HYBRID-reunix-ed.kdelnk /work/reunix/bin/reunix-editor.sh \

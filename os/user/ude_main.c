@@ -21,7 +21,6 @@
 #define BLIT_STRIP_ROWS 32
 #define CURSOR_PATCH_WIDTH 12
 #define CURSOR_PATCH_HEIGHT 14
-#define REUNIX_USER_DB_PATH "/etc/reunix_users"
 
 void reunix_v7_set_active_user(const char *username);
 
@@ -199,78 +198,33 @@ static void present_full_framebuffer(int fb_fd, const ude_framebuffer *framebuff
 
 static int load_user_accounts(ude_user_account *accounts, int max_accounts)
 {
-    int fd;
-    char buf[512];
-    int nread;
-    int count = 0;
-    char *line_start;
+    ude_account_entry entries[UDE_PLATFORM_MAX_ACCOUNTS];
+    int count = ude_platform_list_accounts(entries, UDE_PLATFORM_MAX_ACCOUNTS);
 
-    fd = v7_open(REUNIX_USER_DB_PATH, V7_O_RDONLY);
-    if (fd < 0) {
-        return 0;
+    if (count > max_accounts) {
+        count = max_accounts;
     }
-    nread = v7_read(fd, buf, sizeof(buf) - 1U);
-    v7_close(fd);
-    if (nread <= 0) {
-        return 0;
-    }
-    buf[nread] = '\0';
-
-    line_start = buf;
-    while (line_start != NULL && *line_start != '\0' && count < max_accounts) {
-        char *newline = strchr(line_start, '\n');
-        char *colon1;
-        char *colon2;
-
-        if (newline != NULL) {
-            *newline = '\0';
-        }
-        colon1 = strchr(line_start, ':');
-        if (colon1 != NULL && colon1 != line_start) {
-            *colon1 = '\0';
-            colon2 = strchr(colon1 + 1, ':');
-            if (colon2 != NULL) {
-                *colon2 = '\0';
-            }
-            if (colon1[1] != '\0') {
-                snprintf(accounts[count].username, sizeof(accounts[count].username), "%s",
-                         line_start);
-                snprintf(accounts[count].password, sizeof(accounts[count].password), "%s",
-                         colon1 + 1);
-                accounts[count].is_admin = (colon2 != NULL && strcmp(colon2 + 1, "admin") == 0);
-                count++;
-            }
-        }
-        line_start = (newline != NULL) ? (newline + 1) : NULL;
+    for (int index = 0; index < count; index++) {
+        snprintf(accounts[index].username, sizeof(accounts[index].username), "%s",
+                 entries[index].username);
+        accounts[index].is_admin = entries[index].is_admin;
     }
     return count;
 }
 
-static void save_user_accounts(const ude_user_account *accounts, int count)
-{
-    int fd = v7_creat(REUNIX_USER_DB_PATH, 0600);
-    char buf[512];
-    int offset = 0;
-
-    if (fd < 0) {
-        return;
-    }
-    for (int i = 0; i < count && offset < (int)sizeof(buf) - 80; i++) {
-        int added = snprintf(buf + offset, sizeof(buf) - (size_t)offset, "%s:%s:%s\n",
-                             accounts[i].username, accounts[i].password,
-                             accounts[i].is_admin ? "admin" : "user");
-        if (added > 0) {
-            offset += added;
-        }
-    }
-    if (offset > 0) {
-        v7_write(fd, buf, (size_t)offset);
-    }
-    v7_close(fd);
-}
-
 static int translate_scancode(const struct reunix_kbd_event *kbd)
 {
+    static const char letter_scancodes[0x3a] = {
+        [0x02] = '1', [0x03] = '2', [0x04] = '3', [0x05] = '4', [0x06] = '5',
+        [0x07] = '6', [0x08] = '7', [0x09] = '8', [0x0a] = '9', [0x0b] = '0',
+        [0x10] = 'q', [0x11] = 'w', [0x12] = 'e', [0x13] = 'r', [0x14] = 't',
+        [0x15] = 'y', [0x16] = 'u', [0x17] = 'i', [0x18] = 'o', [0x19] = 'p',
+        [0x1e] = 'a', [0x1f] = 's', [0x20] = 'd', [0x21] = 'f', [0x22] = 'g',
+        [0x23] = 'h', [0x24] = 'j', [0x25] = 'k', [0x26] = 'l',
+        [0x2c] = 'z', [0x2d] = 'x', [0x2e] = 'c', [0x2f] = 'v', [0x30] = 'b',
+        [0x31] = 'n', [0x32] = 'm', [0x39] = ' ',
+    };
+
     switch (kbd->scancode) {
     case 0x48:
         return UDE_KEY_UP;
@@ -295,6 +249,10 @@ static int translate_scancode(const struct reunix_kbd_event *kbd)
     case 0x0f:
         return UDE_KEY_TAB;
     default:
+        if (kbd->scancode < sizeof(letter_scancodes) &&
+            letter_scancodes[kbd->scancode] != '\0') {
+            return letter_scancodes[kbd->scancode];
+        }
         return (int)(unsigned char)kbd->ascii;
     }
 }
@@ -307,6 +265,9 @@ static uint32_t translate_modifiers(uint8_t raw_modifiers)
     }
     if ((raw_modifiers & REUNIX_KBD_MOD_CTRL) != 0) {
         result |= UDE_MODIFIER_CONTROL;
+    }
+    if ((raw_modifiers & REUNIX_KBD_MOD_ALT) != 0) {
+        result |= UDE_MODIFIER_ALT;
     }
     return result;
 }
@@ -568,7 +529,8 @@ int main(int argc, char **argv, char **envp)
             uint32_t mods = translate_modifiers(kbd_evt.modifiers);
             int keycode = translate_scancode(&kbd_evt);
 
-            if (kbd_evt.pressed && (mods & UDE_MODIFIER_CONTROL) != 0 &&
+            if (!desktop.lock_active && kbd_evt.pressed &&
+                (mods & UDE_MODIFIER_CONTROL) != 0 &&
                 (kbd_evt.ascii == 'q' || kbd_evt.ascii == 'Q' || kbd_evt.ascii == 0x11)) {
                 desktop.exit_requested = true;
                 break;
@@ -584,11 +546,7 @@ int main(int argc, char **argv, char **envp)
 
         ude_desktop_tick(&desktop);
 
-        if (!desktop.login_active) {
-            if (desktop.credentials_changed) {
-                save_user_accounts(desktop.users, desktop.user_count);
-                desktop.credentials_changed = false;
-            }
+        if (!desktop.login_active && !desktop.lock_active) {
             reunix_v7_set_active_user(desktop.active_username);
             if (!desktop.session_ready) {
                 ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER);

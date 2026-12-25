@@ -81,7 +81,9 @@ static const ude_app_catalog_entry ude_start_menu_fallback[] = {
      UDE_DESKTOP_ACTION_OPEN_NUKLEAR, false},
     {0, "Games", "Games", "Games", "Gm", {0xa8, 0x55, 0xf7},
      UDE_DESKTOP_ACTION_OPEN_GAMES, false},
-    {0, "Sign Out / Lock", "Lock", "System", "@|", {0xdc, 0x26, 0x26},
+    {0, "Lock Screen", "Lock", "System", "@|", {0xdc, 0x26, 0x26},
+     UDE_DESKTOP_ACTION_LOCK_SESSION, false},
+    {0, "Log Out", "Out", "System", "->", {0xdc, 0x26, 0x26},
      UDE_DESKTOP_ACTION_SIGN_OUT, false},
 };
 
@@ -116,7 +118,8 @@ const ude_menu_item ude_context_menu_items[] = {
     {"Settings", UDE_DESKTOP_ACTION_OPEN_SETTINGS},
     {"Toggle Theme", UDE_DESKTOP_ACTION_TOGGLE_THEME},
     {"Toggle Icons", UDE_DESKTOP_ACTION_TOGGLE_ICONS},
-    {"Sign Out", UDE_DESKTOP_ACTION_SIGN_OUT},
+    {"Lock Screen", UDE_DESKTOP_ACTION_LOCK_SESSION},
+    {"Log Out", UDE_DESKTOP_ACTION_SIGN_OUT},
 };
 #define UDE_CONTEXT_MENU_COUNT (int)(sizeof(ude_context_menu_items) / sizeof(ude_context_menu_items[0]))
 #define UDE_ICON_CONTEXT_MENU_COUNT 4
@@ -559,13 +562,13 @@ static void desktop_save_user_prefs(const ude_desktop *desktop)
     snprintf(path, sizeof(path), "/etc/reunix_prefs_%s", desktop->active_username);
     len = snprintf(buf, sizeof(buf),
                    "theme=%s\ntheme_index=%d\nwallpaper=%d\nclock24=%d\nspeed=%d\n"
-                   "icons=%d\npanel=%d\ndock=%d\n"
+                   "icons=%d\npanel=%d\ndock=%d\nautolock=%d\n"
                    "widget.clock=%d\nwidget.system=%d\nwidget.search=%d\nwidget.notes=%d\n",
                    desktop->theme != NULL ? desktop->theme->name : "Midnight",
                    ude_theme_index_of(desktop->theme), desktop->wallpaper_index,
                    desktop->clock_24h ? 1 : 0, desktop->pointer_speed,
                    desktop->show_desktop_icons ? 1 : 0, desktop->panel_visible ? 1 : 0,
-                   desktop->dock_visible ? 1 : 0,
+                   desktop->dock_visible ? 1 : 0, desktop->auto_lock_minutes,
                    ude_widgets_is_enabled(&desktop->widgets, UDE_WIDGET_CLOCK) ? 1 : 0,
                    ude_widgets_is_enabled(&desktop->widgets, UDE_WIDGET_SYSTEM) ? 1 : 0,
                    ude_widgets_is_enabled(&desktop->widgets, UDE_WIDGET_SEARCH) ? 1 : 0,
@@ -787,6 +790,10 @@ static void desktop_prepare_user_session(ude_desktop *desktop)
         desktop->clock_24h = desktop_prefs_int(prefs_buf, "clock24", 1) != 0;
         desktop->pointer_speed = desktop_prefs_int(prefs_buf, "speed", 1) > 1 ? 2 : 1;
         desktop->show_desktop_icons = desktop_prefs_int(prefs_buf, "icons", 1) != 0;
+        desktop->auto_lock_minutes = desktop_prefs_int(prefs_buf, "autolock", 5);
+        if (desktop->auto_lock_minutes < 0) {
+            desktop->auto_lock_minutes = 0;
+        }
         desktop->panel_visible = desktop_prefs_int(prefs_buf, "panel", 1) != 0;
         desktop->dock_visible = desktop_prefs_int(prefs_buf, "dock", 1) != 0;
         desktop->wallpaper_index = desktop_prefs_int(prefs_buf, "wallpaper", 0);
@@ -1267,21 +1274,34 @@ static void draw_settings_window(ude_window *window, ude_framebuffer *framebuffe
         }
     } else if (page == UDE_SETTINGS_PAGE_SESSION) {
         char line[96];
+        char auto_label[48];
 
         snprintf(line, sizeof(line), "Signed in as %s", desktop->active_username);
         ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 40, line,
                          theme->text, 1, content_area);
+        if (desktop->auto_lock_minutes > 0) {
+            snprintf(auto_label, sizeof(auto_label), "Auto-lock: %d min",
+                     desktop->auto_lock_minutes);
+        } else {
+            snprintf(auto_label, sizeof(auto_label), "Auto-lock: Never");
+        }
         draw_settings_button(framebuffer, settings_action_rect(content_area, 0), theme,
-                             "Switch Account", false);
+                             auto_label, false);
         draw_settings_button(framebuffer, settings_action_rect(content_area, 1), theme,
                              "Lock Session", false);
         draw_settings_button(framebuffer, settings_action_rect(content_area, 2), theme,
-                             "Sign Out", false);
+                             "Log Out", false);
         draw_settings_button(framebuffer, settings_action_rect(content_area, 3), theme,
                              "Exit to Console", false);
-        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 134,
-                         "Signing out keeps /etc/reunix_prefs for this account.", theme->text_muted,
-                         1, content_area);
+        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 124,
+                         "Lock keeps apps running; unlock uses your /etc/shadow password.",
+                         theme->text_muted, 1, content_area);
+        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 140,
+                         "Log Out closes this desktop session. User switching is not offered:",
+                         theme->text_muted, 1, content_area);
+        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 156,
+                         "Research Unix V7 does not isolate concurrent graphical sessions.",
+                         theme->text_muted, 1, content_area);
     } else if (page == UDE_SETTINGS_PAGE_ABOUT) {
         ude_system_information info;
         char line[192];
@@ -1316,6 +1336,23 @@ static void draw_settings_window(ude_window *window, ude_framebuffer *framebuffe
         ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 168, line,
                          theme->text, 1, content_area);
     }
+}
+
+static void desktop_cycle_auto_lock(ude_desktop *desktop)
+{
+    static const int options[] = {0, 1, 5, 10, 15};
+    int option = 0;
+
+    for (int slot = 0; slot < (int)(sizeof(options) / sizeof(options[0])); slot++) {
+        if (options[slot] == desktop->auto_lock_minutes) {
+            option = (slot + 1) % (int)(sizeof(options) / sizeof(options[0]));
+            break;
+        }
+    }
+    desktop->auto_lock_minutes = options[option];
+    desktop->last_activity_ms = ude_platform_ticks_milliseconds();
+    desktop_save_user_prefs(desktop);
+    mark_scene_dirty(desktop);
 }
 
 static bool handle_settings_event(ude_window *window, const ude_event *event, void *context)
@@ -1454,7 +1491,7 @@ static bool handle_settings_event(ude_window *window, const ude_event *event, vo
                 continue;
             }
             if (index == 0) {
-                ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_SIGN_OUT);
+                desktop_cycle_auto_lock(desktop);
             } else if (index == 1) {
                 ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_LOCK_SESSION);
             } else if (index == 2) {
@@ -2829,23 +2866,18 @@ static bool handle_devices_event(ude_window *window, const ude_event *event, voi
 
 static ude_rect lock_card_rect(const ude_framebuffer *framebuffer)
 {
-    return ude_rect_make((framebuffer->width - 320) / 2, (framebuffer->height - 200) / 2, 320,
-                         200);
+    return ude_rect_make((framebuffer->width - 340) / 2, (framebuffer->height - 220) / 2, 340,
+                         220);
 }
 
 static ude_rect lock_field_rect(ude_rect card)
 {
-    return ude_rect_make(card.x + 24, card.y + 58, card.width - 48, 28);
+    return ude_rect_make(card.x + 24, card.y + 86, card.width - 48, 28);
 }
 
 static ude_rect lock_unlock_rect(ude_rect card)
 {
-    return ude_rect_make(card.x + 24, card.y + 110, 128, 32);
-}
-
-static ude_rect lock_cancel_rect(ude_rect card)
-{
-    return ude_rect_make(card.x + 168, card.y + 110, 128, 32);
+    return ude_rect_make(card.x + (card.width - 160) / 2, card.y + 132, 160, 32);
 }
 
 static void draw_lock_screen(ude_desktop *desktop, ude_framebuffer *framebuffer,
@@ -2855,8 +2887,8 @@ static void draw_lock_screen(ude_desktop *desktop, ude_framebuffer *framebuffer,
     ude_rect title = ude_rect_make(card.x + 1, card.y + 1, card.width - 2, 28);
     ude_rect field = lock_field_rect(card);
     ude_rect unlock = lock_unlock_rect(card);
-    ude_rect cancel = lock_cancel_rect(card);
     char masked[32];
+    char account_line[64];
     size_t length = strlen(desktop->lock_password);
 
     if (length >= sizeof(masked)) {
@@ -2874,26 +2906,29 @@ static void draw_lock_screen(ude_desktop *desktop, ude_framebuffer *framebuffer,
     ude_fb_draw_text(framebuffer, title.x + 12, title.y + 9, "Lock Screen - ReUnix",
                      theme->title_text, 1, title);
 
-    ude_fb_draw_text(framebuffer, field.x, field.y - 14, "Password:", theme->text, 1, card);
+    snprintf(account_line, sizeof(account_line), "Locked user: %s", desktop->active_username);
+    ude_fb_draw_text(framebuffer, card.x + 24, card.y + 42, account_line, theme->text, 1, card);
+    ude_fb_draw_text(framebuffer, card.x + 24, card.y + 58,
+                     "Applications stay open; input is blocked.", theme->text_muted, 1, card);
+
+    ude_fb_draw_text(framebuffer, field.x, field.y - 14, "Account password:", theme->text, 1,
+                     card);
     ude_fb_fill_rect(framebuffer, field, theme->field);
     ude_fb_draw_outline(framebuffer, field, 1, theme->accent);
     ude_fb_draw_text(framebuffer, field.x + 8, field.y + 9, masked, theme->field_text, 1,
                      field);
 
     ude_fb_fill_rect(framebuffer, unlock, theme->accent);
-    ude_fb_draw_text(framebuffer, unlock.x + 34, unlock.y + 12, "Unlock",
+    ude_fb_draw_text(framebuffer, unlock.x + 52, unlock.y + 12, "Unlock",
                      theme->accent_text, 1, unlock);
-    ude_fb_fill_rect(framebuffer, cancel, theme->button);
-    ude_fb_draw_outline(framebuffer, cancel, 1, theme->window_border_inactive);
-    ude_fb_draw_text(framebuffer, cancel.x + 28, cancel.y + 12, "Cancel", theme->text, 1,
-                     cancel);
 
     if (desktop->lock_error[0] != '\0') {
-        ude_fb_draw_text(framebuffer, card.x + 24, card.y + 162, desktop->lock_error,
+        ude_fb_draw_text(framebuffer, card.x + 24, card.y + 180, desktop->lock_error,
                          (ude_color){0xef, 0x44, 0x44}, 1, card);
     } else {
-        ude_fb_draw_text(framebuffer, card.x + 24, card.y + 162,
-                         "Enter your password to unlock", theme->text_muted, 1, card);
+        ude_fb_draw_text(framebuffer, card.x + 24, card.y + 180,
+                         "Authenticated via /etc/passwd and /etc/shadow", theme->text_muted, 1,
+                         card);
     }
 }
 
@@ -3308,9 +3343,10 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
 #endif
 
     snprintf(desktop->users[0].username, sizeof(desktop->users[0].username), "root");
-    snprintf(desktop->users[0].password, sizeof(desktop->users[0].password), "root");
     desktop->users[0].is_admin = true;
     desktop->user_count = 1;
+    desktop->auto_lock_minutes = 5;
+    desktop->last_activity_ms = ude_platform_ticks_milliseconds();
     format_display_clock(desktop, desktop->clock_text, sizeof(desktop->clock_text));
     desktop->last_clock_update_ms = ude_platform_ticks_milliseconds();
 
@@ -3365,7 +3401,6 @@ void ude_desktop_set_accounts(ude_desktop *desktop, const ude_user_account *acco
     }
     if (copied == 0) {
         snprintf(desktop->users[0].username, sizeof(desktop->users[0].username), "root");
-        snprintf(desktop->users[0].password, sizeof(desktop->users[0].password), "root");
         desktop->users[0].is_admin = true;
         copied = 1;
     }
@@ -3389,13 +3424,27 @@ void ude_desktop_begin_login(ude_desktop *desktop, bool setup_mode)
     desktop->login_username[0] = '\0';
     desktop->login_password[0] = '\0';
     desktop->login_error[0] = '\0';
-    desktop->credentials_changed = false;
     desktop->open_menu_index = -1;
     desktop->start_menu_open = false;
     desktop->context_menu_open = false;
-    snprintf(desktop->setup_root_password, sizeof(desktop->setup_root_password), "%s",
-             desktop->users[0].password[0] != '\0' ? desktop->users[0].password : "root");
+    desktop->setup_root_password[0] = '\0';
     mark_scene_dirty(desktop);
+}
+
+static void desktop_refresh_accounts(ude_desktop *desktop)
+{
+    ude_account_entry entries[UDE_PLATFORM_MAX_ACCOUNTS];
+    int count = ude_platform_list_accounts(entries, UDE_PLATFORM_MAX_ACCOUNTS);
+
+    if (count <= 0) {
+        return;
+    }
+    for (int index = 0; index < count && index < UDE_DESKTOP_MAX_USERS; index++) {
+        snprintf(desktop->users[index].username, sizeof(desktop->users[index].username), "%s",
+                 entries[index].username);
+        desktop->users[index].is_admin = entries[index].is_admin;
+    }
+    desktop->user_count = count < UDE_DESKTOP_MAX_USERS ? count : UDE_DESKTOP_MAX_USERS;
 }
 
 static bool submit_login_form(ude_desktop *desktop)
@@ -3406,39 +3455,35 @@ static bool submit_login_form(ude_desktop *desktop)
                      "Root password cannot be empty");
             return false;
         }
-        snprintf(desktop->users[0].username, sizeof(desktop->users[0].username), "root");
-        snprintf(desktop->users[0].password, sizeof(desktop->users[0].password), "%s",
-                 desktop->setup_root_password);
-        desktop->users[0].is_admin = true;
-        desktop->user_count = 1;
+        if (!ude_platform_create_account("root", desktop->setup_root_password, true)) {
+            snprintf(desktop->login_error, sizeof(desktop->login_error),
+                     "Cannot update the ReUnix account database");
+            return false;
+        }
+        desktop->setup_root_password[0] = '\0';
+        snprintf(desktop->active_username, sizeof(desktop->active_username), "%s", "root");
 
-        if (desktop->login_username[0] != '\0') {
+        if (desktop->login_username[0] != '\0' &&
+            strcmp(desktop->login_username, "root") != 0) {
             if (desktop->login_password[0] == '\0') {
                 snprintf(desktop->login_error, sizeof(desktop->login_error),
                          "Enter a password for %s", desktop->login_username);
                 return false;
             }
-            if (strcmp(desktop->login_username, "root") == 0) {
-                snprintf(desktop->users[0].password, sizeof(desktop->users[0].password), "%s",
-                         desktop->login_password);
-                snprintf(desktop->active_username, sizeof(desktop->active_username), "root");
-            } else {
-                snprintf(desktop->users[1].username, sizeof(desktop->users[1].username), "%s",
-                         desktop->login_username);
-                snprintf(desktop->users[1].password, sizeof(desktop->users[1].password), "%s",
-                         desktop->login_password);
-                desktop->users[1].is_admin = false;
-                desktop->user_count = 2;
-                snprintf(desktop->active_username, sizeof(desktop->active_username), "%s",
-                         desktop->login_username);
+            if (!ude_platform_create_account(desktop->login_username, desktop->login_password,
+                                             false)) {
+                snprintf(desktop->login_error, sizeof(desktop->login_error),
+                         "Cannot create account %s", desktop->login_username);
+                return false;
             }
-        } else {
-            snprintf(desktop->active_username, sizeof(desktop->active_username), "root");
+            snprintf(desktop->active_username, sizeof(desktop->active_username), "%s",
+                     desktop->login_username);
         }
-
-        desktop->credentials_changed = true;
+        desktop->login_password[0] = '\0';
+        desktop_refresh_accounts(desktop);
         desktop->login_active = false;
         desktop->login_error[0] = '\0';
+        desktop->last_activity_ms = ude_platform_ticks_milliseconds();
         desktop_prepare_user_session(desktop);
         return true;
     }
@@ -3449,21 +3494,23 @@ static bool submit_login_form(ude_desktop *desktop)
         return false;
     }
 
-    for (int i = 0; i < desktop->user_count; i++) {
-        if (strcmp(desktop->login_username, desktop->users[i].username) == 0 &&
-            strcmp(desktop->login_password, desktop->users[i].password) == 0) {
-            snprintf(desktop->active_username, sizeof(desktop->active_username), "%s",
-                     desktop->users[i].username);
-            desktop->login_active = false;
-            desktop->login_error[0] = '\0';
-            desktop_prepare_user_session(desktop);
-            return true;
-        }
+    if (ude_platform_authenticate(desktop->login_username, desktop->login_password)) {
+        snprintf(desktop->active_username, sizeof(desktop->active_username), "%s",
+                 desktop->login_username);
+        desktop->login_active = false;
+        desktop->login_error[0] = '\0';
+        desktop->login_password[0] = '\0';
+        desktop->last_activity_ms = ude_platform_ticks_milliseconds();
+        desktop_refresh_accounts(desktop);
+        desktop_prepare_user_session(desktop);
+        fprintf(stderr, "REUNIX_SESSION_LOGIN user=%s\n", desktop->active_username);
+        return true;
     }
 
+    desktop->login_password[0] = '\0';
     snprintf(desktop->login_error, sizeof(desktop->login_error),
              "Invalid username or password");
-    desktop->login_password[0] = '\0';
+    fprintf(stderr, "REUNIX_SESSION_LOGIN_DENIED user=%s\n", desktop->login_username);
     return false;
 }
 
@@ -3911,10 +3958,19 @@ bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
         mark_scene_dirty(desktop);
         return true;
     case UDE_DESKTOP_ACTION_SIGN_OUT:
+        fprintf(stderr, "REUNIX_SESSION_LOGOUT user=%s\n", desktop->active_username);
         desktop_save_user_prefs(desktop);
         desktop_close_all_windows(desktop);
         desktop->session_ready = false;
-        ude_desktop_begin_login(desktop, false);
+        desktop->session.count = 0;
+        desktop->session.active_workspace = 0;
+        desktop->session.locked = false;
+        desktop->session.locked_user[0] = '\0';
+        desktop->login_active = false;
+        desktop->lock_active = false;
+        desktop->logout_requested = true;
+        desktop->exit_requested = true;
+        mark_scene_dirty(desktop);
         return true;
     case UDE_DESKTOP_ACTION_EXIT:
         desktop->exit_requested = true;
@@ -3998,19 +4054,23 @@ bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
             desktop->lock_active = true;
             desktop->lock_password[0] = '\0';
             desktop->lock_error[0] = '\0';
-            desktop->lock_active_field = 0;
             desktop->lock_submit_requested = false;
-            desktop->lock_cancel_requested = false;
+            desktop->last_activity_ms = ude_platform_ticks_milliseconds();
+            ude_session_lock(&desktop->session, desktop->active_username);
             desktop->quick_settings_close_requested = false;
             desktop->overview_open = false;
             desktop->start_menu_open = false;
             desktop->context_menu_open = false;
+            desktop->taskbar_menu_open = false;
             desktop->open_menu_index = -1;
             desktop->quick_settings_open = false;
             desktop->notification_center_open = false;
             desktop->clipboard_open = false;
             desktop->search_open = false;
             desktop->switcher_open = false;
+            desktop->dragging_widget_index = -1;
+            desktop->dragging_icon_index = -1;
+            fprintf(stderr, "REUNIX_SESSION_LOCKED user=%s\n", desktop->active_username);
             mark_scene_dirty(desktop);
         }
         return true;
@@ -4355,34 +4415,81 @@ static bool handle_taskbar_click(ude_desktop *desktop, int x, int y)
 static void desktop_process_lock_requests(ude_desktop *desktop)
 {
     if (desktop->lock_submit_requested) {
-        int user_idx = -1;
-
         desktop->lock_submit_requested = false;
-        for (int i = 0; i < UDE_DESKTOP_MAX_USERS; i++) {
-            if (strcmp(desktop->users[i].username, desktop->active_username) == 0) {
-                user_idx = i;
-                break;
-            }
-        }
-        if (user_idx >= 0 &&
-            strcmp(desktop->lock_password, desktop->users[user_idx].password) == 0) {
+        if (ude_platform_authenticate(desktop->active_username, desktop->lock_password)) {
             desktop->lock_active = false;
             desktop->lock_password[0] = '\0';
             desktop->lock_error[0] = '\0';
+            desktop->session.locked = false;
+            desktop->session.locked_user[0] = '\0';
+            desktop->last_activity_ms = ude_platform_ticks_milliseconds();
+            fprintf(stderr, "REUNIX_SESSION_UNLOCKED user=%s\n", desktop->active_username);
         } else {
-            desktop->lock_password[0] = '\0';
+            memset(desktop->lock_password, 0, sizeof(desktop->lock_password));
             snprintf(desktop->lock_error, sizeof(desktop->lock_error),
-                     "Incorrect password");
+                     "Incorrect password - session stays locked");
+            fprintf(stderr, "REUNIX_SESSION_UNLOCK_DENIED user=%s\n",
+                    desktop->active_username);
         }
         mark_scene_dirty(desktop);
     }
-    if (desktop->lock_cancel_requested) {
-        desktop->lock_cancel_requested = false;
-        desktop->lock_active = false;
-        desktop->lock_password[0] = '\0';
-        desktop->lock_error[0] = '\0';
+}
+
+static bool handle_lock_event(ude_desktop *desktop, const ude_event *event)
+{
+    if (event->type == UDE_EVENT_MOUSE_MOVE) {
+        int x = event->data.mouse.x;
+        int y = event->data.mouse.y;
+
+        if (x < 0) {
+            x = 0;
+        } else if (x >= desktop->framebuffer->width) {
+            x = desktop->framebuffer->width - 1;
+        }
+        if (y < 0) {
+            y = 0;
+        } else if (y >= desktop->framebuffer->height) {
+            y = desktop->framebuffer->height - 1;
+        }
+        desktop->pointer_x = x;
+        desktop->pointer_y = y;
         mark_scene_dirty(desktop);
+        return true;
     }
+    if (event->type == UDE_EVENT_MOUSE_DOWN &&
+        event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
+        ude_rect card = lock_card_rect(desktop->framebuffer);
+
+        if (point_in_rect(event->data.mouse.x, event->data.mouse.y, lock_unlock_rect(card))) {
+            desktop->lock_submit_requested = true;
+            desktop_process_lock_requests(desktop);
+        }
+        return true;
+    }
+    if (event->type == UDE_EVENT_KEY_DOWN) {
+        int keycode = event->data.key.keycode;
+        char character = event->data.key.character;
+        size_t length = strlen(desktop->lock_password);
+
+        if (keycode == UDE_KEY_ENTER) {
+            desktop->lock_submit_requested = true;
+        } else if (keycode == UDE_KEY_BACKSPACE) {
+            if (length > 0) {
+                desktop->lock_password[length - 1] = '\0';
+            }
+        } else if (keycode >= 32 && keycode < 127 && character >= 32 && character < 127 &&
+                   length + 1 < sizeof(desktop->lock_password)) {
+            desktop->lock_password[length] = character;
+            desktop->lock_password[length + 1] = '\0';
+        }
+        if (!desktop->lock_submit_requested) {
+            desktop->lock_error[0] = '\0';
+        }
+        mark_scene_dirty(desktop);
+        desktop_process_lock_requests(desktop);
+        return true;
+    }
+    return true;
 }
 
 bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
@@ -4394,6 +4501,16 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
     if (event->type == UDE_EVENT_QUIT) {
         desktop->exit_requested = true;
         return true;
+    }
+
+    if (desktop->lock_active) {
+        return handle_lock_event(desktop, event);
+    }
+
+    if (event->type == UDE_EVENT_KEY_DOWN || event->type == UDE_EVENT_KEY_UP ||
+        event->type == UDE_EVENT_MOUSE_MOVE || event->type == UDE_EVENT_MOUSE_DOWN ||
+        event->type == UDE_EVENT_MOUSE_UP || event->type == UDE_EVENT_MOUSE_WHEEL) {
+        desktop->last_activity_ms = ude_platform_ticks_milliseconds();
     }
 
     if (event->type == UDE_EVENT_MOUSE_MOVE) {
@@ -4574,28 +4691,6 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
 
     if (desktop->login_active) {
         return handle_login_event(desktop, event);
-    }
-
-    if (desktop->lock_active) {
-        if (event->type == UDE_EVENT_MOUSE_DOWN &&
-            event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
-            ude_rect card = lock_card_rect(desktop->framebuffer);
-            int x = event->data.mouse.x;
-            int y = event->data.mouse.y;
-
-            if (point_in_rect(x, y, lock_unlock_rect(card))) {
-                desktop->lock_submit_requested = true;
-            } else if (point_in_rect(x, y, lock_cancel_rect(card))) {
-                desktop->lock_cancel_requested = true;
-            }
-            mark_scene_dirty(desktop);
-            desktop_process_lock_requests(desktop);
-            return true;
-        }
-        if (event->type == UDE_EVENT_MOUSE_DOWN || event->type == UDE_EVENT_MOUSE_UP ||
-            event->type == UDE_EVENT_MOUSE_WHEEL) {
-            return true;
-        }
     }
 
     if (event->type == UDE_EVENT_MOUSE_WHEEL) {
@@ -5032,31 +5127,6 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
     }
 
     if (event->type == UDE_EVENT_KEY_DOWN || event->type == UDE_EVENT_KEY_UP) {
-        if (desktop->lock_active) {
-            if (event->type == UDE_EVENT_KEY_DOWN) {
-                int keycode = event->data.key.keycode;
-                char character = event->data.key.character;
-                size_t length = strlen(desktop->lock_password);
-
-                if (keycode == UDE_KEY_ESCAPE) {
-                    desktop->lock_cancel_requested = true;
-                } else if (keycode == UDE_KEY_ENTER) {
-                    desktop->lock_submit_requested = true;
-                } else if (keycode == UDE_KEY_BACKSPACE) {
-                    if (length > 0) {
-                        desktop->lock_password[length - 1] = '\0';
-                    }
-                } else if (character >= 32 && character < 127 &&
-                           length + 1 < sizeof(desktop->lock_password)) {
-                    desktop->lock_password[length] = character;
-                    desktop->lock_password[length + 1] = '\0';
-                }
-                desktop->lock_error[0] = '\0';
-                mark_scene_dirty(desktop);
-                desktop_process_lock_requests(desktop);
-            }
-            return true;
-        }
         if (event->type == UDE_EVENT_KEY_DOWN &&
             event->data.key.keycode == UDE_KEY_ESCAPE) {
             if (desktop->overview_open) {
@@ -5231,6 +5301,15 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             mark_scene_dirty(desktop);
             return true;
         }
+        /* Global keyboard shortcuts apply even while a window is focused. */
+        if (event->type == UDE_EVENT_KEY_DOWN && !desktop->login_active &&
+            !desktop->lock_active) {
+            ude_desktop_action shortcut_action;
+            if (ude_shortcuts_match(&desktop->shortcuts, event, &shortcut_action)) {
+                ude_desktop_execute_action(desktop, shortcut_action);
+                return true;
+            }
+        }
         ude_window *active = ude_wm_active_window(&desktop->window_manager);
         if (active != NULL && active->handle_event != NULL) {
             bool handled = active->handle_event(active, event, active->application_context);
@@ -5246,14 +5325,6 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             return handled;
         }
 
-        /* Global keyboard shortcuts (when no window is active or focused). */
-        if (!desktop->login_active && !desktop->lock_active) {
-            ude_desktop_action shortcut_action;
-            if (ude_shortcuts_match(&desktop->shortcuts, event, &shortcut_action)) {
-                ude_desktop_execute_action(desktop, shortcut_action);
-                return true;
-            }
-        }
     }
 
     /*
@@ -5271,7 +5342,22 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
 
 void ude_desktop_tick(ude_desktop *desktop)
 {
-    uint64_t now = ude_platform_ticks_milliseconds();
+    ude_desktop_tick_at(desktop, ude_platform_ticks_milliseconds());
+}
+
+void ude_desktop_tick_at(ude_desktop *desktop, uint64_t now)
+{
+    if (!desktop->lock_active && !desktop->login_active &&
+        desktop->auto_lock_minutes > 0) {
+        uint64_t timeout_ms = (uint64_t)desktop->auto_lock_minutes * 60000ULL;
+
+        if (now >= desktop->last_activity_ms &&
+            now - desktop->last_activity_ms >= timeout_ms) {
+            fprintf(stderr, "REUNIX_SESSION_AUTOLOCK user=%s minutes=%d\n",
+                    desktop->active_username, desktop->auto_lock_minutes);
+            ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_LOCK_SESSION);
+        }
+    }
     if (umonitor_tick_window(now)) {
         ude_window *mon = ude_wm_window_by_title(&desktop->window_manager,
                                                 "UMonitor - System Monitor");

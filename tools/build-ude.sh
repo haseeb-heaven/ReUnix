@@ -23,7 +23,7 @@ fi
 
 mkdir -p "${OBJ_DIR}"
 
-CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra -DREUNIX_V7_TARGET -I${ROOT_DIR}/os/user/include -I${ROOT_DIR}/os/user/compat -I${ROOT_DIR}/gui/ude/include -I${ROOT_DIR}/system-monitor/include -I${ROOT_DIR}/include -I${ROOT_DIR}/userland/v10/include -I${ROOT_DIR}/vendor/third_party/nuklear -DUDE_NUKLEAR_AVAILABLE -Wno-gnu-offsetof-extensions -Wno-c23-extensions -Wno-incompatible-pointer-types-discards-qualifiers -Wno-unused-function -Wno-unused-but-set-variable -Wno-macro-redefined"
+CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra -DREUNIX_V7_TARGET -I${ROOT_DIR}/os/user/include -I${ROOT_DIR}/os/user/libauth -I${ROOT_DIR}/os/user/compat -I${ROOT_DIR}/gui/ude/include -I${ROOT_DIR}/system-monitor/include -I${ROOT_DIR}/include -I${ROOT_DIR}/userland/v10/include -I${ROOT_DIR}/vendor/third_party/nuklear -DUDE_NUKLEAR_AVAILABLE -Wno-gnu-offsetof-extensions -Wno-c23-extensions -Wno-incompatible-pointer-types-discards-qualifiers -Wno-unused-function -Wno-unused-but-set-variable -Wno-macro-redefined"
 
 AS_SRCS="
 os/user/v7_crt0.S
@@ -35,7 +35,9 @@ os/user/v7_libc.c
 userland/v10/libtermlib/termlib.c
 userland/v10/libcurses/curses.c
 os/user/ude_main.c
+os/user/v7_auth.c
 gui/ude/UApps.c
+gui/ude/accounts.c
 gui/ude/UGames.c
 gui/ude/catalog.c
 gui/ude/kde.c

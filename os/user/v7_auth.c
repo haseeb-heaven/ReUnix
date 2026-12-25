@@ -5,12 +5,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
 #if defined(__STDC_HOSTED__) && __STDC_HOSTED__ == 0
 #include <v7_sys.h>
 #define REUNIX_FREESTANDING 1
 #else
 #define REUNIX_FREESTANDING 0
+#if defined(__linux__)
+#include <crypt.h>
+#else
+extern char *crypt(const char *key, const char *salt);
+#endif
 #endif
 
 #include <v7_auth.h>
@@ -760,6 +767,63 @@ int reunix_remove_shadow_entry(const char *name)
     return 0;
 }
 
+#if !REUNIX_FREESTANDING
+int reunix_verify_crypt_password(const char *password, const char *stored)
+{
+    const char *computed;
+    char local[256];
+    size_t length;
+    unsigned char difference = 0;
+
+    if (password == NULL || stored == NULL || reunix_password_locked(stored)) {
+        return 0;
+    }
+    if (stored[0] != '$' && strlen(stored) != 13) {
+        return 0;
+    }
+#if defined(__linux__)
+    {
+        struct crypt_data data;
+
+        memset(&data, 0, sizeof(data));
+        computed = crypt_r(password, stored, &data);
+        if (computed == NULL) {
+            return 0;
+        }
+        snprintf(local, sizeof(local), "%s", computed);
+        computed = local;
+    }
+#else
+    computed = crypt(password, stored);
+    if (computed == NULL) {
+        return 0;
+    }
+    snprintf(local, sizeof(local), "%s", computed);
+    computed = local;
+#endif
+    length = strlen(stored);
+    if (strlen(computed) != length) {
+        return 0;
+    }
+    for (size_t index = 0; index < length; index++) {
+        difference |= (unsigned char)(stored[index] ^ computed[index]);
+    }
+    return difference == 0;
+}
+#endif
+
+static int reunix_verify_stored(const char *password, const char *stored)
+{
+    if (strncmp(stored, "$r1$", 4) == 0) {
+        return reunix_verify_password(password, stored);
+    }
+#if !REUNIX_FREESTANDING
+    return reunix_verify_crypt_password(password, stored);
+#else
+    return 0;
+#endif
+}
+
 int reunix_check_login(const char *name, const char *password)
 {
     struct reunix_account account;
@@ -772,10 +836,111 @@ int reunix_check_login(const char *name, const char *password)
         if (!reunix_get_shadow_hash(name, stored, sizeof(stored))) {
             return 0;
         }
-    } else if (strncmp(account.password, "$r1$", 4) == 0) {
+    } else if (strncmp(account.password, "$r1$", 4) == 0 ||
+               account.password[0] == '$' || strlen(account.password) == 13) {
         snprintf(stored, sizeof(stored), "%s", account.password);
     } else {
         return 0;
     }
-    return reunix_verify_password(password, stored);
+    return reunix_verify_stored(password, stored);
+}
+
+int reunix_list_accounts(struct reunix_account *out, int max_accounts)
+{
+    char path[AUTH_LINE_CAPACITY];
+    char database[AUTH_DB_CAPACITY];
+    const char *cursor;
+    int count = 0;
+
+    if (out == NULL || max_accounts <= 0) {
+        return 0;
+    }
+    snprintf(path, sizeof(path), "%s/passwd", etc_dir());
+    if (read_file(path, database, sizeof(database)) < 0) {
+        return 0;
+    }
+    cursor = database;
+    while (*cursor != '\0' && count < max_accounts) {
+        size_t length = line_length(cursor);
+        char line[AUTH_LINE_CAPACITY];
+        struct reunix_account account;
+
+        copy_field(cursor, length, line, sizeof(line));
+        if (line[0] != '#' && line[0] != '\0' && parse_passwd_line(line, &account)) {
+            out[count++] = account;
+        }
+        cursor += length;
+        if (*cursor == '\n') {
+            cursor++;
+        }
+    }
+    return count;
+}
+
+int reunix_add_account(const char *name, int uid, int gid, const char *home,
+                       const char *shell)
+{
+    char path[AUTH_LINE_CAPACITY];
+    char database[AUTH_DB_CAPACITY];
+    char updated[AUTH_DB_CAPACITY];
+    struct reunix_account existing;
+    size_t length;
+    int written;
+
+    if (name == NULL || name[0] == '\0' || uid < 0 || gid < 0) {
+        return -1;
+    }
+    if (reunix_find_account(name, &existing)) {
+        return 0;
+    }
+    snprintf(path, sizeof(path), "%s/passwd", etc_dir());
+    if (read_file(path, database, sizeof(database)) < 0) {
+        database[0] = '\0';
+    }
+    length = strlen(database);
+    if (length > 0 && database[length - 1] != '\n' && length + 1 < sizeof(database)) {
+        database[length++] = '\n';
+        database[length] = '\0';
+    }
+    written = snprintf(updated, sizeof(updated), "%s%s:x:%d:%d:ReUnix Account:%s:%s\n",
+                       database, name, uid, gid, home != NULL ? home : "/",
+                       shell != NULL ? shell : "/bin/sh");
+    if (written < 0 || (size_t)written >= sizeof(updated)) {
+        return -1;
+    }
+    if (write_file(path, updated, (size_t)written) != 0) {
+        return -1;
+    }
+    if (reunix_set_shadow_hash(name, "!locked") != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+int reunix_set_password(const char *name, const char *password)
+{
+    unsigned char salt[REUNIX_AUTH_SALT_BYTES];
+    char hash[160];
+    uint32_t state;
+
+    if (name == NULL || password == NULL || password[0] == '\0') {
+        return -1;
+    }
+#if REUNIX_FREESTANDING
+    state = (uint32_t)v7_time(NULL);
+    state ^= (uint32_t)v7_getpid() << 16;
+#else
+    state = (uint32_t)time(NULL);
+    state ^= (uint32_t)getpid() << 16;
+#endif
+    state ^= (uint32_t)((uintptr_t)&state);
+    state += 0x9e3779b9U;
+    for (size_t index = 0; index < REUNIX_AUTH_SALT_BYTES; index++) {
+        state = state * 1664525U + 1013904223U;
+        salt[index] = (unsigned char)(state >> 24);
+    }
+    if (reunix_make_password_hash(password, salt, hash, sizeof(hash)) != 0) {
+        return -1;
+    }
+    return reunix_set_shadow_hash(name, hash);
 }

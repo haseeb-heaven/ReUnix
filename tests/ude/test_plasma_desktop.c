@@ -325,6 +325,8 @@ static void test_lock_screen(void)
     ude_desktop desktop;
     ude_event event;
 
+    ude_test_reset_accounts();
+    UDE_CHECK(ude_test_add_account("root", "root", 1));
     UDE_CHECK(ude_fb_create(&framebuffer, 1024, 768, UDE_PIXEL_FORMAT_RGB888));
     ude_desktop_init(&desktop, &framebuffer, ".");
 
@@ -353,7 +355,15 @@ static void test_lock_screen(void)
     UDE_CHECK(desktop.lock_error[0] != '\0');
     UDE_CHECK(desktop.lock_password[0] == '\0');
 
+    /* Escape does not dismiss the lock screen; only the account password does. */
     event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ESCAPE, ' ', 0);
+    UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    UDE_CHECK(desktop.lock_active);
+    for (const char *cursor = "root"; *cursor != '\0'; cursor++) {
+        event = ude_event_make_key(UDE_EVENT_KEY_DOWN, *cursor, *cursor, 0);
+        UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
+    }
+    event = ude_event_make_key(UDE_EVENT_KEY_DOWN, UDE_KEY_ENTER, '\r', 0);
     UDE_CHECK(ude_desktop_handle_event(&desktop, &event));
     UDE_CHECK(!desktop.lock_active);
 

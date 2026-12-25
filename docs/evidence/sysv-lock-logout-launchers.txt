@@ -1,0 +1,50 @@
+ReUnix issue #25 — System V KDE 1.1.2 / Xfce 3.8 lock and logout hooks
+AT&T UnixWare 1.0 (SVR4.2-derived), i386, QEMU (LEMU QEMU fork)
+Date: 2026-12-26 (Asia/Kolkata)
+
+Guest hook inventory (KDE 1.1.2 image, copied to a private working directory):
+  $ ls -l /usr/X/bin/xlock /usr/X/bin/xdm
+  -rwxr-xr-x   1 bin      bin       112700 Nov  1  1992 /usr/X/bin/xdm
+  -r-sr-xr-x   1 root     sys        71508 Nov  1  1992 /usr/X/bin/xlock
+  $ ls /etc/rc2.d/S69xdm /etc/rc2.d/xdm.disabled
+  UX:ls: ERROR: Cannot access /etc/rc2.d/S69xdm: No such file or directory
+  -rw-r--r--   1 root     sys          723 Jan  1  1980 /etc/rc2.d/xdm.disabled
+
+KDE 1.1.2 has no klock (/work/kde/bin has no lock binary), so the verified
+hooks are the original UnixWare X11R5 xlock (setuid root, unlocks through the
+account password in /etc/shadow) and xdm (AT&T System V display manager).
+No kdisplaymanager or KDE 1.x lock daemon exists in this KDE 1.1.2 build.
+
+tools/sysv/stage8-kde-session.sh now generates two labelled KDE desktop
+entries when those binaries exist (verified by running the updated script in
+the guest):
+  /work/kdehome/Desktop/ORIGINAL-xlock.kdelnk
+    Name=ORIGINAL Lock Screen (xlock)
+    Exec=/usr/X/bin/xlock
+    Comment=ORIGINAL AT and T System V X11R5 xlock; unlock with the account password
+  /work/kdehome/Desktop/ORIGINAL-xdm-logout.kdelnk
+    Name=ORIGINAL Log Out (xdm login)
+    Exec=/work/reunix/bin/reunix-logout.sh
+    Comment=ORIGINAL AT and T System V xdm login after ending the KDE session
+
+/work/reunix/bin/reunix-logout.sh (installed 0755):
+  #!/bin/sh
+  # ReUnix SVR4 KDE logout: end the KDE 1.1.2 desktop session and hand :0 to AT&T xdm.
+  for p in `ps -ef | awk '$8 == "kwm" || $8 == "kpanel" || $8 == "krootwm" || $8 == "kfm" || $8 == "kvt" || $8 == "kedit" || $8 == "kcalc" || $8 == "kfind" {print $2}'`; do
+      kill $p 2>/dev/null
+  done
+  sleep 1
+  if ! ps -ef | grep xdm | grep -v grep >/dev/null 2>&1; then
+      /usr/X/bin/xdm > /work/xdm-logout.log 2>&1 &
+  fi
+
+Xfce 3.8 session (tools/sysv/stage8-xfce-session.sh) installs the same hooks
+as labelled helper launchers /usr/local/bin/reunix-lock (ORIGINAL X11R5 xlock)
+and /usr/local/bin/reunix-logout (ends xfwm/xfce/xftree/xterm and starts the
+ORIGINAL AT&T xdm login). Xfce 3.8 has no native lock action; these wrappers
+are the clean hook.
+
+User switching on this track is not exposed: the rc2 autostart starts the
+graphical session directly without a session manager, and the SVR4 guest has
+no isolated per-user concurrent graphical session model enabled. Log Out
+hands :0 back to xdm, which is the supported login boundary.

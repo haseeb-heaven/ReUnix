@@ -33,7 +33,7 @@ void ude_session_capture(ude_session *session, ude_window_manager *manager);
 bool ude_session_save(ude_session *session);
 bool ude_session_load(ude_session *session);
 void ude_session_lock(ude_session *session, const char *user);
-bool ude_session_unlock(ude_session *session, const char *password, const char *expected);
+bool ude_session_unlock(ude_session *session, const char *password);
 bool ude_session_is_locked(const ude_session *session);
 
 #endif

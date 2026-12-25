@@ -15,9 +15,10 @@ The `ude-tests` binary also accepts a single suite name, for example
 `./build/tests/ude/ude-tests desktop`.
 
 Suites: `compositor`, `customization`, `desktop`, `end-to-end`, `framebuffer`,
-`kde-style`, `mem-discovery`, `multitasking`, `plasma-desktop`,
-`platform-file-manager`, `rtc`, `shell-features`, `system-experience`,
-`terminal`, `utrash`, `version`, `windows`, `window-manager`, `input-queue`.
+`kde-style`, `lock-session`, `mem-discovery`, `multitasking`,
+`plasma-desktop`, `platform-file-manager`, `rtc`, `shell-features`,
+`system-experience`, `terminal`, `utrash`, `version`, `windows`,
+`window-manager`, `input-queue`.
 
 `kde-style` tests the KDE-style UDE models: Breeze theme values and default,
 Kickoff launcher categories/favourites/search/Leave actions, KRunner

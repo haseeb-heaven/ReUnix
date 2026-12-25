@@ -173,11 +173,11 @@ void ude_session_lock(ude_session *session, const char *user)
              user != NULL ? user : "root");
 }
 
-bool ude_session_unlock(ude_session *session, const char *password, const char *expected)
+bool ude_session_unlock(ude_session *session, const char *password)
 {
     if (session == NULL || !session->locked)
         return false;
-    if (password == NULL || expected == NULL || strcmp(password, expected) != 0)
+    if (!ude_platform_authenticate(session->locked_user, password))
         return false;
     session->locked = false;
     session->locked_user[0] = '\0';
