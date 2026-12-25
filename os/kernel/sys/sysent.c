@@ -72,7 +72,7 @@ void	utime(void);
 void	wait(void);
 void	write(void);
 
-struct sysent sysent[64] =
+struct sysent sysent[128] =
 {
 	{ 0, 0, nullsys },			/*  0 = indir */
 	{ 1, 1, rexit },			/*  1 = exit */
@@ -137,5 +137,14 @@ struct sysent sysent[64] =
 	{ 1, 0, umask },			/* 60 = umask */
 	{ 1, 0, chroot },			/* 61 = chroot */
 	{ 2, 0, setprio },			/* 62 = setprio (ReUnix extension) */
-	{ 3, 0, sys_futex }			/* 63 = futex (ReUnix sync) */
+	{ 3, 0, sys_futex },			/* 63 = futex (ReUnix sync) */
+	{ 0, 0, sys_getpgrp },			/* 64 = getpgrp (POSIX) */
+	{ 2, 0, sys_setpgid },			/* 65 = setpgid (POSIX) */
+	{ 0, 0, sys_setsid },			/* 66 = setsid (POSIX) */
+	{ 3, 0, sys_sigprocmask },		/* 67 = sigprocmask (POSIX) */
+	{ 3, 0, sys_fcntl },			/* 68 = fcntl (POSIX) */
+	{ 2, 0, sys_symlink },			/* 69 = symlink (POSIX) */
+	{ 1, 0, sys_ipccall },			/* 70 = SysV IPC multiplexed */
+	{ 3, 0, sys_readlink },			/* 71 = readlink (POSIX) */
+	{ 2, 0, sys_lstat }			/* 72 = lstat (POSIX) */
 };

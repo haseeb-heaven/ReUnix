@@ -1,7 +1,7 @@
 {
-  "commit": "0cba1c3ca8bab76a345c75415a0af1f6f6ffd78d",
+  "commit": "72c827b213b4461f77019009b614cd58aab8d447",
   "image": "build-x86/reunix-0.0.4-x86.img",
-  "image_sha256": "fe1094acd5fdfa74bfe1fee38bdab9417f9a1a9fa4fbff153b890630d82e0ece",
+  "image_sha256": "2a77f75cfa197bf475b67b2855d255317adbaaed40a3defe750d9432a96c4a30",
   "qemu": "QEMU emulator version 11.2.0",
   "target": "ReUnix IA-32 V7 guest (QEMU pc, 1024 MiB, headless serial)",
   "suite": "tests/conformance (reunix-conformance-1)"

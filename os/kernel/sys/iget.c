@@ -208,7 +208,7 @@ void itrunc(register struct inode *ip)
 	daddr_t bn;
 
 	i = ip->i_mode & IFMT;
-	if (i!=IFREG && i!=IFDIR)
+	if (i!=IFREG && i!=IFDIR && i!=IFLNK)
 		return;
 	dev = ip->i_dev;
 	for(i=NADDR-1; i>=0; i--) {

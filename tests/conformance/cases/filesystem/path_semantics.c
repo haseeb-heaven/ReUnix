@@ -12,7 +12,7 @@ int main(void)
     if (fd >= 0)
         close(fd);
     CONF_CHECK(access("/tmp/cfpath/./p1", F_OK) == 0, "path with /./ resolves");
-    CONF_CHECK(access("/tmp/cfpath/../confpath/p1", F_OK) == 0,
+    CONF_CHECK(access("/tmp/cfpath/../cfpath/p1", F_OK) == 0,
                "path with /../ resolves");
     CONF_CHECK(chdir("/tmp/cfpath") == 0, "chdir relative setup");
     CONF_CHECK(access("p1", F_OK) == 0, "relative path resolves");

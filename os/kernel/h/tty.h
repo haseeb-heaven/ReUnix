@@ -153,6 +153,8 @@ struct	ttiocb {
 #define	TIOCFLUSH	(('t'<<8)|16)
 #define	TIOCSETC	(('t'<<8)|17)
 #define	TIOCGETC	(('t'<<8)|18)
+#define	TIOCGPGRP	(('t'<<8)|19)	/* ReUnix: get foreground pgrp */
+#define	TIOCSPGRP	(('t'<<8)|20)	/* ReUnix: set foreground pgrp */
 #define	DIOCLSTN	(('d'<<8)|1)
 #define	DIOCNTRL	(('d'<<8)|2)
 #define	DIOCMPX		(('d'<<8)|3)

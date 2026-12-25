@@ -53,6 +53,27 @@ V7_SYSCALL v7_mprotect, 57
 V7_SYSCALL v7_socketcall, 58
 V7_SYSCALL v7_poll, 45
 V7_SYSCALL v7_futex, 63
+V7_SYSCALL v7_signal, 48
+V7_SYSCALL v7_getpgrp, 64
+V7_SYSCALL v7_setpgid, 65
+V7_SYSCALL v7_setsid, 66
+V7_SYSCALL v7_sigprocmask, 67
+V7_SYSCALL v7_fcntl, 68
+V7_SYSCALL v7_symlink, 69
+V7_SYSCALL v7_ipccall, 70
+V7_SYSCALL v7_readlink, 71
+V7_SYSCALL v7_lstat, 72
+
+/* V7 dup2 encoding: syscall 41 with fd|0100 and the target descriptor. */
+.globl v7_dup2
+v7_dup2:
+    mov $41, %eax
+    mov 4(%esp), %ecx
+    or $0100, %ecx
+    mov %ecx, 4(%esp)
+    int $0x30
+    jc cerror
+    ret
 
 /*
  * V7 fork() returns to int+2 in the child process and int+4 in the parent.

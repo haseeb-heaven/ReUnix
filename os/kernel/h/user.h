@@ -62,6 +62,7 @@ struct	user
 	label_t	u_qsav;			/* label variable for quits and interrupts */
 	label_t	u_ssav;			/* label variable for swapping */
 	int	u_signal[NSIG];		/* disposition of signals */
+	unsigned int u_sigmask;		/* blocked signal mask (ReUnix POSIX) */
 	time_t	u_utime;		/* this process user time */
 	time_t	u_stime;		/* this process system time */
 	time_t	u_cutime;		/* sum of childs' utimes */
@@ -132,6 +133,10 @@ extern struct user u;
 #define	ENOTDIR	20
 #define	EISDIR	21
 #define	EINVAL	22
+#define	ELOOP	40
+#define	ENOLCK	37
+#define	ENAMETOOLONG 36
+#define	ENOMSG	42
 #define	ENFILE	23
 #define	EMFILE	24
 #define	ENOTTY	25

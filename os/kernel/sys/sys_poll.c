@@ -56,11 +56,15 @@ static int scan_pollfds(struct k_pollfd *fds, unsigned int nfds)
 			rev = (short)sock_poll_ready(fp, fds[i].events);
 		} else if (fp->f_flag & FPIPE) {
 			struct inode *ip = fp->f_inode;
+			/* A V7 pipe inode is referenced by both ends while the
+			 * peer is open, so i_count drops below 2 once the writer
+			 * (or reader) closes. Readable means buffered data or
+			 * writer closed; writable means space and a live reader. */
 			if ((fds[i].events & K_POLLIN) && ip != NULL &&
-			    (ip->i_size > 0 || (fp->f_flag & FWRITE) == 0))
+			    (ip->i_size > 0 || ip->i_count < 2))
 				rev |= K_POLLIN;
 			if ((fds[i].events & K_POLLOUT) && ip != NULL &&
-			    ip->i_size < K_PIPSIZ)
+			    ip->i_size < K_PIPSIZ && ip->i_count >= 2)
 				rev |= K_POLLOUT;
 		} else if (fp->f_inode != NULL &&
 		    (fp->f_inode->i_mode & IFMT) == IFCHR &&
