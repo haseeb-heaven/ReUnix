@@ -8,7 +8,7 @@
 #define FORMAT_CAPACITY 1024
 #define SPEC_CAPACITY 24
 
-static void unescape(const char *src, char *dst, size_t capacity)
+static size_t unescape(const char *src, char *dst, size_t capacity)
 {
     size_t out = 0;
 
@@ -47,6 +47,7 @@ static void unescape(const char *src, char *dst, size_t capacity)
         }
     }
     dst[out] = '\0';
+    return out;
 }
 
 static const char *next_arg(int argc, char **argv, int *argi)
@@ -60,21 +61,24 @@ static const char *next_arg(int argc, char **argv, int *argi)
 int main(int argc, char **argv)
 {
     char format[FORMAT_CAPACITY];
+    size_t format_len;
 
     if (argc < 2) {
         return 1;
     }
-    unescape(argv[1], format, sizeof(format));
+    format_len = unescape(argv[1], format, sizeof(format));
 
-    for (int argi = 2; format[0] != '\0';) {
+    for (int argi = 2; format_len > 0;) {
+        const char *end = format + format_len;
         const char *cursor = format;
         int used_arg = 0;
-        while (*cursor != '\0') {
+
+        while (cursor < end) {
             if (*cursor != '%') {
-                putchar(*cursor++);
+                putchar((unsigned char)*cursor++);
                 continue;
             }
-            if (cursor[1] == '%') {
+            if (cursor + 1 < end && cursor[1] == '%') {
                 putchar('%');
                 cursor += 2;
                 continue;
@@ -87,7 +91,8 @@ int main(int argc, char **argv)
 
                 spec[n++] = '%';
                 cursor++;
-                while (*cursor != '\0' && strchr("-+ #0123456789.*", *cursor) != NULL &&
+                while (cursor < end && *cursor != '\0' &&
+                       strchr("-+ #0123456789.*", *cursor) != NULL &&
                        n + 2 < sizeof(spec)) {
                     if (*cursor == '*') {
                         const char *width = next_arg(argc, argv, &argi);
@@ -101,14 +106,13 @@ int main(int argc, char **argv)
                         spec[n++] = *cursor++;
                     }
                 }
-                if (*cursor == 'l' || *cursor == 'h') {
+                if (cursor < end && (*cursor == 'l' || *cursor == 'h')) {
                     cursor++;
                 }
-                conv = *cursor;
-                if (conv == '\0') {
+                if (cursor >= end) {
                     break;
                 }
-                cursor++;
+                conv = *cursor++;
                 spec[n++] = conv;
                 spec[n] = '\0';
                 value = next_arg(argc, argv, &argi);

@@ -600,6 +600,14 @@ int vsnprintf(char *buffer, size_t capacity, const char *format, va_list args)
             format_emit_unsigned(buffer, capacity, &written, val, 10, false, width, pad_char);
             break;
         }
+        case 'o': {
+            uint64_t val = is_long_long ? va_arg(args, uint64_t)
+                         : is_long      ? (uint64_t)va_arg(args, unsigned long)
+                                        : (uint64_t)va_arg(args, unsigned int);
+            format_emit_unsigned(buffer, capacity, &written, val, 8, false,
+                                 width, pad_char);
+            break;
+        }
         case 'x':
         case 'X': {
             uint64_t val = is_long_long ? va_arg(args, uint64_t)
