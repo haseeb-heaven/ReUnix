@@ -8,6 +8,9 @@
 #include "../h/seg.h"
 #include "../h/buf.h"
 #include "../h/conf.h"
+#include "../h/dir.h"
+#include "../h/user.h"
+#include "../h/proc.h"
 
 /*
  * In case console is off,
@@ -28,15 +31,21 @@ const char *panicstr;
  * Printf should not be used for chit-chat.
  */
 /* VARARGS 1 */
+static void uart_wait(void)
+{
+	int spin = 100000;
+
+	while ((inb(0x3f8 + 5) & 0x20) == 0 && --spin > 0)
+		;
+}
+
 static void kputchar(int c)
 {
 	if (c == '\n') {
-		while ((inb(0x3f8 + 5) & 0x20) == 0)
-			;
+		uart_wait();
 		outb(0x3f8, '\r');
 	}
-	while ((inb(0x3f8 + 5) & 0x20) == 0)
-		;
+	uart_wait();
 	outb(0x3f8, c);
 	putchar(c);
 }
@@ -98,11 +107,20 @@ void printn(unsigned long n, int b)
  */
 void panic(const char *s)
 {
+	char comm[DIRSIZ + 1];
+	int i;
+
 	panicstr = s;
 	printf("panic: %s\n", s);
+	if (u.u_procp != NULL) {
+		for (i = 0; i < DIRSIZ && u.u_procp->p_comm[i] != '\0'; i++)
+			comm[i] = u.u_procp->p_comm[i];
+		comm[i] = '\0';
+		printf("panic: pid=%d comm=%s\n", u.u_procp->p_pid, comm);
+	}
 	update();
-	for(;;)
-		idle();
+	printf("panic: halted\n");
+	halt();
 }
 
 /*
