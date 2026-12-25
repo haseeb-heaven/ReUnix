@@ -278,7 +278,10 @@ static int32_t alloc_block(struct v7_fs_handle *fs)
         return -1;
     }
     bno = fs->superblock.s_free[--fs->superblock.s_nfree];
-    if (bno <= 0 || bno >= fs->superblock.s_fsize) {
+    if (bno == 0) {
+        return -1;
+    }
+    if (bno < (int32_t)fs->superblock.s_isize || bno >= fs->superblock.s_fsize) {
         return -1;
     }
     if (fs->superblock.s_nfree <= 0) {
@@ -287,6 +290,9 @@ static int32_t alloc_block(struct v7_fs_handle *fs)
             return -1;
         }
         memcpy(&fblk, block_buf, sizeof(fblk));
+        if (fblk.df_nfree <= 0 || fblk.df_nfree > (int16_t)V7_NICFREE) {
+            return -1;
+        }
         fs->superblock.s_nfree = fblk.df_nfree;
         memcpy(fs->superblock.s_free, fblk.df_free, sizeof(fs->superblock.s_free));
     }
@@ -305,8 +311,13 @@ static int free_block(struct v7_fs_handle *fs, int32_t bno)
 {
     uint8_t block_buf[V7_BSIZE];
 
-    if (bno <= (int32_t)fs->superblock.s_isize || bno >= fs->superblock.s_fsize) {
+    if (bno < (int32_t)fs->superblock.s_isize || bno >= fs->superblock.s_fsize) {
         return 0;
+    }
+    if (fs->superblock.s_nfree <= 0) {
+        /* Keep the V7 sentinel entry so a drained list stops at zero. */
+        fs->superblock.s_nfree = 1;
+        fs->superblock.s_free[0] = 0;
     }
     if (fs->superblock.s_nfree >= (int16_t)V7_NICFREE) {
         struct v7_fblk fblk;
@@ -609,6 +620,270 @@ static int add_dir_entry(struct v7_fs_handle *fs, uint16_t dir_ino, const char *
         dir_inode.di_size += (int32_t)sizeof(struct v7_direct);
         return write_dinode(fs, dir_ino, &dir_inode);
     }
+}
+
+
+struct v7_check_ctx {
+    struct v7_fs_handle *fs;
+    uint8_t *used_blocks;
+    uint8_t *used_inodes;
+    uint32_t max_ino;
+    uint32_t used_block_count;
+    uint32_t used_inode_count;
+    uint32_t errors;
+};
+
+static void check_mark_block(struct v7_check_ctx *ctx, int32_t bno, uint16_t owner)
+{
+    if (bno == 0) {
+        return;
+    }
+    if (bno < (int32_t)ctx->fs->superblock.s_isize || bno >= ctx->fs->superblock.s_fsize) {
+        fprintf(stderr, "check: inode %u references out-of-range block %d\n",
+                (unsigned)owner, (int)bno);
+        ctx->errors++;
+        return;
+    }
+    if (ctx->used_blocks[bno] != 0U) {
+        fprintf(stderr, "check: block %d referenced by multiple inodes (inode %u)\n",
+                (int)bno, (unsigned)owner);
+        ctx->errors++;
+        return;
+    }
+    ctx->used_blocks[bno] = 1U;
+    ctx->used_block_count++;
+}
+
+static void check_walk_tree(struct v7_check_ctx *ctx, int32_t bno, int depth, uint16_t owner)
+{
+    uint8_t block_buf[V7_BSIZE];
+    int32_t entries[V7_NINDIR];
+    uint32_t i;
+
+    if (bno == 0) {
+        return;
+    }
+    check_mark_block(ctx, bno, owner);
+    if (depth <= 0) {
+        return;
+    }
+    if (bno < (int32_t)ctx->fs->superblock.s_isize || bno >= ctx->fs->superblock.s_fsize) {
+        return;
+    }
+    if (read_block(ctx->fs, (uint32_t)bno, block_buf) != 0) {
+        fprintf(stderr, "check: cannot read indirect block %d for inode %u\n",
+                (int)bno, (unsigned)owner);
+        ctx->errors++;
+        return;
+    }
+    memcpy(entries, block_buf, sizeof(entries));
+    for (i = 0U; i < V7_NINDIR; i++) {
+        if (entries[i] != 0) {
+            check_walk_tree(ctx, entries[i], depth - 1, owner);
+        }
+    }
+}
+
+static void check_validate_dir(struct v7_check_ctx *ctx, uint16_t ino, const struct v7_dinode *din)
+{
+    uint32_t num_blocks = ((uint32_t)din->di_size + V7_BSIZE - 1U) / V7_BSIZE;
+    uint32_t b;
+
+    for (b = 0U; b < num_blocks; b++) {
+        uint8_t block_buf[V7_BSIZE];
+        int32_t phys = bmap_inode(ctx->fs, din, b);
+        const struct v7_direct *entries = (const struct v7_direct *)block_buf;
+        uint32_t slot;
+
+        if (phys <= 0) {
+            continue;
+        }
+        if (read_block(ctx->fs, (uint32_t)phys, block_buf) != 0) {
+            fprintf(stderr, "check: cannot read directory %u block %u\n", (unsigned)ino, b);
+            ctx->errors++;
+            continue;
+        }
+        for (slot = 0U; slot < V7_BSIZE / sizeof(struct v7_direct); slot++) {
+            uint32_t global = b * (V7_BSIZE / sizeof(struct v7_direct)) + slot;
+            if (global * sizeof(struct v7_direct) >= (uint32_t)din->di_size) {
+                break;
+            }
+            if (entries[slot].d_ino == 0U) {
+                continue;
+            }
+            if (entries[slot].d_ino > ctx->max_ino ||
+                ctx->used_inodes[entries[slot].d_ino] == 0U) {
+                fprintf(stderr, "check: directory %u entry references invalid inode %u\n",
+                        (unsigned)ino, (unsigned)entries[slot].d_ino);
+                ctx->errors++;
+            }
+            if (entries[slot].d_name[0] == '\0') {
+                fprintf(stderr, "check: directory %u has an empty name for inode %u\n",
+                        (unsigned)ino, (unsigned)entries[slot].d_ino);
+                ctx->errors++;
+            }
+        }
+    }
+}
+
+static int cmd_check(const char *image_path, const char *part)
+{
+    struct v7_fs_handle fs;
+    struct v7_check_ctx ctx;
+    uint32_t ino;
+    int32_t nfree;
+    int32_t free_list[V7_NICFREE];
+    uint8_t *free_seen = NULL;
+    uint32_t free_count = 0U;
+    struct v7_dinode *inode_copy = NULL;
+    uint8_t *inode_dir = NULL;
+    int32_t isize;
+    int32_t fsize;
+    uint32_t expected_blocks;
+
+    if (open_v7_fs(image_path, part, false, &fs) != 0) {
+        return 1;
+    }
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.fs = &fs;
+    isize = fs.superblock.s_isize;
+    fsize = fs.superblock.s_fsize;
+    if (isize < 2 || fsize <= isize || (uint32_t)fsize > fs.part_sectors) {
+        fprintf(stderr, "check: invalid geometry isize=%d fsize=%d part_sectors=%u\n",
+                (int)isize, (int)fsize, fs.part_sectors);
+        close_v7_fs(&fs);
+        return 1;
+    }
+    if (fs.superblock.s_nfree < 0 || fs.superblock.s_nfree > (int16_t)V7_NICFREE ||
+        fs.superblock.s_ninode < 0 || fs.superblock.s_ninode > (int16_t)V7_NICINOD) {
+        fprintf(stderr, "check: invalid superblock free/ninode counts nfree=%d ninode=%d\n",
+                (int)fs.superblock.s_nfree, (int)fs.superblock.s_ninode);
+        close_v7_fs(&fs);
+        return 1;
+    }
+    ctx.max_ino = (uint32_t)((isize - 2) * (int32_t)V7_INOPB);
+    ctx.used_blocks = calloc((size_t)fsize, 1U);
+    ctx.used_inodes = calloc((size_t)ctx.max_ino + 1U, 1U);
+    free_seen = calloc((size_t)fsize, 1U);
+    inode_copy = calloc((size_t)ctx.max_ino + 1U, sizeof(struct v7_dinode));
+    inode_dir = calloc((size_t)ctx.max_ino + 1U, 1U);
+    if (ctx.used_blocks == NULL || ctx.used_inodes == NULL || free_seen == NULL ||
+        inode_copy == NULL || inode_dir == NULL) {
+        fprintf(stderr, "check: out of memory\n");
+        free(ctx.used_blocks);
+        free(ctx.used_inodes);
+        free(free_seen);
+        free(inode_copy);
+        free(inode_dir);
+        close_v7_fs(&fs);
+        return 1;
+    }
+
+    for (ino = 1U; ino <= ctx.max_ino; ino++) {
+        struct v7_dinode din;
+        int32_t addrs[V7_NADDR];
+        int i;
+
+        if (read_dinode(&fs, (uint16_t)ino, &din) != 0) {
+            fprintf(stderr, "check: cannot read inode %u\n", (unsigned)ino);
+            ctx.errors++;
+            continue;
+        }
+        if (din.di_mode == 0U) {
+            continue;
+        }
+        ctx.used_inodes[ino] = 1U;
+        ctx.used_inode_count++;
+        inode_copy[ino] = din;
+        v7_l3tol(addrs, din.di_addr, V7_NADDR);
+        if ((din.di_mode & V7_IFMT) == V7_IFREG || (din.di_mode & V7_IFMT) == V7_IFDIR) {
+            if ((din.di_mode & V7_IFMT) == V7_IFDIR) {
+                inode_dir[ino] = 1U;
+            }
+            for (i = 0; i < 10; i++) {
+                check_walk_tree(&ctx, addrs[i], 0, (uint16_t)ino);
+            }
+            check_walk_tree(&ctx, addrs[10], 1, (uint16_t)ino);
+            check_walk_tree(&ctx, addrs[11], 2, (uint16_t)ino);
+            check_walk_tree(&ctx, addrs[12], 3, (uint16_t)ino);
+        }
+    }
+    for (ino = 1U; ino <= ctx.max_ino; ino++) {
+        if (inode_dir[ino] != 0U) {
+            check_validate_dir(&ctx, (uint16_t)ino, &inode_copy[ino]);
+        }
+    }
+
+    nfree = fs.superblock.s_nfree;
+    memcpy(free_list, fs.superblock.s_free, sizeof(free_list));
+    while (nfree > 0) {
+        int32_t bno;
+        nfree--;
+        if (nfree < 0 || nfree >= (int32_t)V7_NICFREE) {
+            fprintf(stderr, "check: bad free-list count %d\n", (int)nfree);
+            ctx.errors++;
+            break;
+        }
+        bno = free_list[nfree];
+        if (bno == 0) {
+            break;
+        }
+        if (bno < isize || bno >= fsize) {
+            fprintf(stderr, "check: out-of-range free block %d\n", (int)bno);
+            ctx.errors++;
+            break;
+        }
+        if (free_seen[bno] != 0U) {
+            fprintf(stderr, "check: duplicate free block %d\n", (int)bno);
+            ctx.errors++;
+            break;
+        }
+        if (ctx.used_blocks[bno] != 0U) {
+            fprintf(stderr, "check: free block %d is also referenced by an inode\n", (int)bno);
+            ctx.errors++;
+        }
+        free_seen[bno] = 1U;
+        free_count++;
+        if (free_count > (uint32_t)(fsize - isize)) {
+            fprintf(stderr, "check: free list cycle detected\n");
+            ctx.errors++;
+            break;
+        }
+        if (nfree <= 0) {
+            uint8_t chain[V7_BSIZE];
+            int16_t chain_nfree;
+            if (read_block(&fs, (uint32_t)bno, chain) != 0) {
+                fprintf(stderr, "check: cannot read free-list block %d\n", (int)bno);
+                ctx.errors++;
+                break;
+            }
+            memcpy(&chain_nfree, chain, sizeof(chain_nfree));
+            nfree = chain_nfree;
+            memcpy(free_list, chain + 4, sizeof(free_list));
+            if (nfree < 0 || nfree > (int16_t)V7_NICFREE) {
+                fprintf(stderr, "check: bad free-list chain count %d in block %d\n",
+                        (int)nfree, (int)bno);
+                ctx.errors++;
+                break;
+            }
+        }
+    }
+    expected_blocks = (uint32_t)(fsize - isize);
+    if (ctx.used_block_count + free_count != expected_blocks) {
+        fprintf(stderr, "check: block accounting mismatch used=%u free=%u total=%u\n",
+                ctx.used_block_count, free_count, expected_blocks);
+        ctx.errors++;
+    }
+    printf("check %s %s: files=%u used_blocks=%u free_blocks=%u errors=%u\n",
+           image_path, part, ctx.used_inode_count, ctx.used_block_count, free_count,
+           ctx.errors);
+    free(ctx.used_blocks);
+    free(ctx.used_inodes);
+    free(free_seen);
+    free(inode_copy);
+    free(inode_dir);
+    close_v7_fs(&fs);
+    return ctx.errors == 0U ? 0 : 1;
 }
 
 static int cmd_ls(const char *image_path, const char *part, const char *dir_path)
@@ -990,12 +1265,13 @@ static void print_usage(void)
             "  v7fs_tool ls <image> <a|e> <dir_path>\n"
             "  v7fs_tool cat <image> <a|e> <file_path>\n"
             "  v7fs_tool put <image> <a|e> <host_file> <v7_path> <octal_mode>\n"
-            "  v7fs_tool mknod <image> <a|e> <v7_path> <octal_mode> <major> <minor>\n");
+            "  v7fs_tool mknod <image> <a|e> <v7_path> <octal_mode> <major> <minor>\n"
+            "  v7fs_tool check <image> <a|e>\n");
 }
 
 int main(int argc, char **argv)
 {
-    if (argc < 5) {
+    if (argc < 4) {
         print_usage();
         return 1;
     }
@@ -1011,6 +1287,9 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "mknod") == 0 && argc == 8) {
         return cmd_mknod(argv[2], argv[3], argv[4], argv[5], argv[6], argv[7]);
+    }
+    if (strcmp(argv[1], "check") == 0 && argc == 4) {
+        return cmd_check(argv[2], argv[3]);
     }
 
     print_usage();

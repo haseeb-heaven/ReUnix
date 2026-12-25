@@ -296,3 +296,10 @@ For every changed historical file, record:
   - `user/commands/vmstat.c`: reports `detected`, `reserved`, `usable`, `free` and `allocated` from `REUNIX_FB_IOCTL_GET_MEM_INFO` instead of treating detected RAM as total.
   - `system-monitor/backends/memory_backend.c`: total/used/free now come from the kernel's usable/free/used_pages fields (matching `vmstat` and UDE); detected-minus-usable is reported as kernel/reserved.
 - Tests: host CTest `reunix-allocator-invariants` and `reunix-mem-discovery-invariants`; QEMU `tests/memory/run-qemu-memory-matrix.sh` (16, 32, 128, 512, 1024, 4096 MiB); `tools/test-boot.sh` and `tests/kernel/run-qemu-mmap-test.sh` still pass.
+
+## Directory removal bookkeeping with protected dot entries (`os/kernel/sys/sys4.c`, `os/kernel/sys/sys2.c`)
+
+- Upstream: `unlink()` in V7 `sys4.c` and `link()` in V7 `sys2.c`; pristine `kernel/` untouched.
+- Change: ReUnix's issue #54 guard refuses `unlink(".")` and `unlink("..")`. V7 `rmdir(1)` (historical `utils/rmdir.c`, unchanged) removes `name/..`, `name/.`, then `name`; with the guard the first two fail and the last call left the directory inode and its data block allocated and the parent link count high. `unlink()` now, after removing an empty directory entry, checks for a `..` entry pointing at the parent, decrements the parent link count, sets the directory link count to zero so `iput()` truncates and frees the inode, and keeps the guard on explicit dot unlinks. Non-root directory `unlink()` and `link()` now set `EPERM` instead of returning success without doing anything.
+- Classification: behavioral (restores the observable V7 `rmdir` result while preserving ReUnix's tree-protection rule; adds explicit error codes for denied directory link/unlink).
+- Tests: `tests/filesystem/run-qemu-fs-tests.sh` checks `rmdir` releases the directory inode and block (`icheck` files 252 -> 251, free blocks restored), and guest `fs_probe` `test_dir_removal` verifies parent link count, inode/block release, non-root `EPERM` for directory unlink/link, and `EEXIST` for non-empty directories. Existing `tests/kernel/run-qemu-security-tests.sh` still passes.

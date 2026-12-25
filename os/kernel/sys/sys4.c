@@ -199,6 +199,39 @@ static int reunix_dent_is(const char *name)
 }
 
 /* ReUnix project code; not part of original Research Unix V7.
+ * True when a directory contains a ".." entry that points at pp. */
+static int reunix_dir_has_parent(struct inode *ip, struct inode *pp)
+{
+	struct buf *bp = NULL;
+	struct direct dent;
+	off_t off;
+
+	for (off = 0; off < ip->i_size; off += sizeof(struct direct)) {
+		if ((off&BMASK) == 0) {
+			if (bp != NULL)
+				brelse(bp);
+			bp = bread(ip->i_dev,
+				bmap(ip, (daddr_t)(off>>BSHIFT), B_READ));
+			if (bp->b_flags & B_ERROR) {
+				brelse(bp);
+				return 0;
+			}
+		}
+		bcopy(bp->b_un.b_addr+(off&BMASK), (caddr_t)&dent,
+			sizeof(struct direct));
+		if (dent.d_ino == pp->i_number &&
+		    dent.d_name[0] == '.' && dent.d_name[1] == '.' &&
+		    dent.d_name[2] == '\0') {
+			brelse(bp);
+			return 1;
+		}
+	}
+	if (bp != NULL)
+		brelse(bp);
+	return 0;
+}
+
+/* ReUnix project code; not part of original Research Unix V7.
  * True when the directory has an entry other than "." and "..". */
 static int reunix_dir_nonempty(struct inode *ip)
 {
@@ -412,8 +445,10 @@ void unlink(void)
 		goto out;
 	}
 	if((ip->i_mode&IFMT)==IFDIR) {
-		if(!suser())
+		if(!suser()) {
+			u.u_error = EPERM;
 			goto out;
+		}
 		/* Even root must not unlink a non-empty directory. */
 		if (reunix_dir_nonempty(ip)) {
 			u.u_error = EEXIST;
@@ -440,6 +475,21 @@ void unlink(void)
 	writei(pp);
 	ip->i_nlink--;
 	ip->i_flag |= ICHG;
+	/*
+	 * ReUnix project code; not part of original Research Unix V7.
+	 * rmdir(1) unlinks ".." and "." inside the directory before the
+	 * directory entry itself. Those dot unlinks are refused to protect
+	 * the tree, so an empty directory removal finishes the V7 bookkeeping
+	 * here: drop the parent link held by ".." and release the inode.
+	 */
+	if(u.u_error == 0 && (ip->i_mode&IFMT) == IFDIR && ip->i_nlink == 1) {
+		if (reunix_dir_has_parent(ip, pp) && pp->i_nlink > 0) {
+			pp->i_nlink--;
+			pp->i_flag |= ICHG;
+		}
+		ip->i_nlink = 0;
+		ip->i_flag |= ICHG;
+	}
 
 out:
 	iput(ip);
