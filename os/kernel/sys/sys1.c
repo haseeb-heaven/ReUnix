@@ -568,7 +568,7 @@ static void setregs(void)
 	register int i;
 
 	for(rp = &u.u_signal[0]; rp < &u.u_signal[NSIG]; rp++)
-		if((*rp & 1) == 0)
+		if(*rp != 1)
 			*rp = 0;
 	for(cp = &regloc[0]; cp < &regloc[7];)
 		u.u_ar0[*cp++] = 0;

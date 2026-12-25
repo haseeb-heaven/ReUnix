@@ -356,6 +356,16 @@ int tputs(const char *cp, int affcnt, int (*outc)(int))
     if (cp == NULL || outc == NULL) {
         return 0;
     }
+    /* V7 termcap encodes padding as a leading decimal count. */
+    while (*cp >= '0' && *cp <= '9') {
+        cp++;
+    }
+    if (*cp == '.') {
+        cp++;
+        while (*cp >= '0' && *cp <= '9') {
+            cp++;
+        }
+    }
     while (*cp != '\0') {
         if (cp[0] == '$' && cp[1] == '<') {
             cp += 2;

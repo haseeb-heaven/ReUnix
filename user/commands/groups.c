@@ -9,8 +9,8 @@
 #include <v7_sys.h>
 #define platform_getuid() v7_getuid()
 #define platform_getgid() v7_getgid()
-#define platform_geteuid() v7_geteuid()
-#define platform_getegid() v7_getegid()
+#define platform_geteuid() v7_getuid()
+#define platform_getegid() v7_getgid()
 #else
 #include <unistd.h>
 #define platform_getuid() ((int)getuid())
