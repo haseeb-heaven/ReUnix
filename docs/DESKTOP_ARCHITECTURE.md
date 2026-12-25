@@ -6,12 +6,47 @@ on the V7 framebuffer and input character devices and does not require X11,
 MATE, GTK, D-Bus, or Microwindows. See ADR-001 and ADR-002 in
 `docs/ARCHITECTURE_DECISIONS.md`.
 
+## KDE-style direction
+
+Per ADR-005 ("KDE-styled UDE now"), the V7/IA-32 desktop is styled after KDE
+Plasma using only native C11 code. It is labelled **KDE-style UDE** / **ReUnix
+UDE** in the UI and docs; it is not KDE software and contains no Qt, KDE, C++
+or X11 code. The System V track is not used.
+
+- **Breeze theme**: `ude_theme_breeze_dark()` ("Breeze Dark") is the desktop
+  default and `ude_theme_breeze_light()` ("Breeze") is the light palette, both
+  with the KDE Breeze accent blue `#3daee9` (61, 174, 233), 4 px corner radius
+  and Breeze spacing. `Midnight`/`Paper` remain the historical index-0/index-1
+  themes for compatibility.
+- **Breeze window decoration**: when `theme->corner_radius > 0`, the
+  compositor rounds window corners (restoring the pixels behind them) and draws
+  round Breeze-style minimize, maximize and red close buttons with glyphs.
+- **Bottom panel** (KDE Plasma layout): Kickoff-style application launcher on
+  the left, four pinned favourites (Terminal, Files, Editor, Settings),
+  task-manager buttons for every open window (click to minimise/restore,
+  right-click for Minimize/Maximize/Close), system tray (clipboard,
+  notifications, Quick Settings), KRunner search pill, digital clock (click
+  opens Calendar) and a Show Desktop strip.
+- **Kickoff launcher**: categories sidebar (Favorites, Applications, System,
+  Utilities, Graphics, Office, Games), search field, app list, and Leave
+  buttons (Lock, Log Out, Shut Down), plus keyboard navigation (type to filter,
+  Up/Down, Enter, Esc).
+- **KRunner global search** (`Alt+Space` or `Ctrl+Alt+Space`, or the panel
+  Search pill): ranks Application, Action and File results deterministically,
+  supports Up/Down selection and Enter to launch.
+- **App set reachable from the launcher**: Terminal (Konsole-style), Files
+  (Dolphin-style file manager), Editor (Kate-style editor), System Settings,
+  System Monitor (UMonitor), Calculator, Calendar, Paint, Trash, Games, Devices
+  and the Unix utilities browser. No image viewer app was present in the
+  restored UDE catalog.
+
 ## Layers
 
 | Layer | Sources | Responsibility |
 |---|---|---|
-| Core primitives | `gui/ude/{font,fb,style,compositor,input,theme,wm}.c` | Pixel buffer, drawing primitives, compositor/clip regions, input event queue, theming, window manager model. |
-| Desktop shell | `gui/ude/desktop.c`, `gui/ude/desktop.c` helpers (`panel`, launcher, lock screen, notifications, search, session, settings, shortcuts) | Panel/dock, launcher, desktop icons, window decorations, lock screen, quick settings, overview, taskbar, desktop widgets. |
+| Core primitives | `gui/ude/{font,fb,style,compositor,input,theme,wm}.c` | Pixel buffer, drawing primitives, compositor/clip regions, Breeze decorations and rounded corners, input event queue, theming, window manager model. |
+| KDE-style models | `gui/ude/kde.c`, `gui/ude/include/ude/ude_kde.h` | Pure C11 Kickoff category/menu filtering, KRunner query ranking (apps/actions/files), Leave actions, and task-manager window list/activate/minimise/close logic. Host-testable without a framebuffer. |
+| Desktop shell | `gui/ude/desktop.c` helpers (`panel`, Kickoff launcher, KRunner overlay, lock screen, notifications, session, settings, shortcuts) | Bottom panel with tray/clock/show-desktop, Kickoff launcher UI, KRunner overlay, desktop icons, lock screen, quick settings, overview, taskbar, desktop widgets. |
 | Applications | `gui/ude/{UApps,UGames,UEditor,UFiles,UTerminal,terminal,fileman,vi_mode,utrash,widgets,ude_nuklear,catalog}.c` | Built-in UDE apps: app manager, calculator, calendar, system monitor, UEditor, UFiles/file manager, terminal, games, settings, Nuklear overlay, trash/restore. |
 | Platform abstraction | `gui/ude/{platform_host,platform_v7}.c`, `gui/ude/include/ude/ude_platform.h` | Host-side POSIX implementation used by tests and V7 syscall/device implementation used in the guest. |
 | System monitor | `system-monitor/core/`, `system-monitor/backends/`, `system-monitor/ui/` | Kernel-backed telemetry backend and UMonitor UI window. |
@@ -88,16 +123,42 @@ ctest --test-dir build --output-on-failure
 
 The `ude-tests` binary accepts a suite name (or `all`) and is registered as
 individual CTest cases (`reunix-version`, `ude-desktop`, `ude-window-manager`,
-`ude-input-queue`, `ude-compositor`, `ude-framebuffer`, `ude-terminal`,
-`ude-platform-file-manager`, `ude-plasma-desktop`, `ude-shell-features`,
-`ude-system-experience`, `ude-customization`, `ude-multitasking`,
-`ude-mem-discovery`, `ude-rtc`, `ude-utrash`, `ude-windows`,
-`ude-end-to-end`). Tests exercise the real C11 desktop modules through the
-host platform adapter.
+`ude-input-queue`, `ude-compositor`, `ude-framebuffer`, `ude-kde-style`,
+`ude-terminal`, `ude-platform-file-manager`, `ude-plasma-desktop`,
+`ude-shell-features`, `ude-system-experience`, `ude-customization`,
+`ude-multitasking`, `ude-mem-discovery`, `ude-rtc`, `ude-utrash`,
+`ude-windows`, `ude-end-to-end`). Tests exercise the real C11 desktop modules
+through the host platform adapter.
 
-Guest/QEMU desktop verification requires a built disk image; it is recorded as
-**BLOCKED** in this environment when the untracked V7/x86 baseline image
-(`reunix-materials/extracted/v7x86-vm/v7x86-0.8a-vm/hd0.img`) is absent.
+The `ude-kde-style` suite covers the Breeze theme values/default, Kickoff
+launcher categories/favourites/search/Leave logic, KRunner app/action/file
+ranking and selection, task-manager window list/activate/minimise/close, and a
+host desktop integration run (Alt+Space KRunner, panel clicks, Kickoff typing,
+Leave lock). It also writes host-rendered PPM screenshots to the test build
+directory (`ude_kde_kickoff.ppm`, `ude_kde_krunner.ppm`,
+`ude_kde_desktop.ppm`).
+
+## Starting and verifying the guest desktop
+
+```sh
+cmake -S . -B build && cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+./tools/build-ude.sh
+export REUNIX_MATERIALS=/path/to/reunix-materials
+./tools/build-reunix-image.sh
+./tools/run-qemu.sh --profile headless --timeout 45
+```
+
+`tools/build-reunix-image.sh` installs `/bin/ude` on `/usr` and adds
+`/usr/bin/ude </dev/console >/dev/console 2>&1` to `/etc/rc` and `/.profile`,
+so UDE auto-starts on boot (it shows the Account Setup overlay on a fresh
+image; root/root logs in). QEMU boot was verified with QEMU 11.2.0 on
+`reunix-0.0.4-x86.img`; screenshots and the exact commands are recorded in
+`docs/screenshots/README.md`.
+
+Guest/QEMU desktop verification requires the untracked V7/x86 baseline image
+(`reunix-materials/extracted/v7x86-vm/v7x86-0.8a-vm/hd0.img`); the harness
+reports **BLOCKED** when those materials are absent.
 
 ## Explicitly out of scope
 
