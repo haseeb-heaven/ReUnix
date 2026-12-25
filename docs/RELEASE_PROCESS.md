@@ -33,8 +33,9 @@ finished release.
   as a live CD. Boot the `.img` directly in QEMU. The release gate extracts the
   disk image from the ISO and boots that copy to prove the packaged image is
   good.
-- The System V / UnixWare 1.0 + KDE 1.1.2 track is an evaluation in a scratch
-  guest, not a shipped product image.
+- The System V / UnixWare 1.0 + KDE 1.1.2 and Xfce 3.8 track is a separate
+  release train with its own tags, artifacts and prerelease status; see
+  section 7 below.
 - Networking is loopback-only (`AF_UNIX` + `AF_INET` loopback).
 
 ## 2. Required host tools and materials
@@ -158,3 +159,89 @@ into `master` (or cherry-pick the release commits), repeat the verify-all gate
 on the promoted commit, and note the promotion in `CHANGELOG.md`. `master` and
 `develop` share the same tag scheme; the release artifact is the one attached
 to the tag.
+
+## 7. System V track releases (UnixWare 1.0, KDE 1.1.2, Xfce 3.8)
+
+The System V track publishes three prereleases alongside the V7/x86 release,
+each with a bootable qcow2 disk image (`.img`) and an ISO-9660 carrier
+(`.iso`):
+
+| Kind | Tag | Image content |
+|---|---|---|
+| `base` | `v0.1.0-sysv-uw` | Pristine UnixWare 1.0 Personal Edition (AT&T SVR4.2, Univel 1992) from the LEMU kit; boots to the stock Univel graphical login. |
+| `kde112` | `v0.1.0-kde112` | UnixWare 1.0 + Qt 1.44 + KDE 1.1.2 (`kwm`, `kpanel`, `kfm`, `krootwm`, `kvt`, `kedit`, `kcalc`, `kfind`) + hybrid C11 apps; autostarts the KDE session at boot. |
+| `xfce38` | `v0.1.0-xfce38` | UnixWare 1.0 + glib/GTK+ 1.2.10 + Xfce 3.8.18 (`xfwm`, `xfce`, `xftree`, `xterm`); autostarts the Xfce session at boot. |
+
+### Artifact format (honest description)
+
+- The guests are installed SVR4.2 qcow2 disk images that must boot under
+  Tenox's **LEMU QEMU fork** (it adds the UnixWare 1.0 `cmd-during-drq` IDE fix
+  and the `wd8003` NIC). Standard QEMU does not boot them reliably.
+- `.img` is the bootable qcow2 disk (486 MiB virtual disk, ~180–470 MiB file).
+- `.iso` is an **ISO-9660 archive-style carrier**, not a bootable El Torito
+  disc: it holds the same `.img`, `run-<image>.sh` (LEMU QEMU launcher),
+  `README.TXT` and a `SHA256SUMS` of the image. A bootloader for the SVR4.2
+  disk is not practical, so the ISO is documented as a carrier and is not
+  claimed to boot.
+
+### Prerequisites (host)
+
+- macOS arm64 (verified) or Linux with `xorriso`, `python3`, `nc`, `gh`, and
+  the LEMU QEMU kit unpacked at
+  `$REUNIX_SYSV_WORKDIR/unixware10/unixware10x86-lemu/` (default work dir
+  `~/.capy/work/sysv`).
+- The working images (outside git):
+  - base: extracts automatically from
+    `$REUNIX_SYSV_WORKDIR/unixware10/unixware10x86-lemu.tar.lz` into
+    `$REUNIX_SYSV_WORKDIR/unixware10-base/` (or set `REUNIX_BASE_IMAGE`).
+  - KDE: `$REUNIX_SYSV_WORKDIR/unixware10/unixware10x86-lemu/unixware10.qcow2`
+    (or `REUNIX_KDE_IMAGE`). Rebuild with `tools/sysv/kde-desktop.sh` and the
+    Stage 8 autostart scripts (`tools/sysv/stage8-guest-autostart.sh`).
+  - Xfce: `$REUNIX_SYSV_WORKDIR/cde/uxdir/unixware10.qcow2` (or
+    `REUNIX_XFCE_IMAGE`). Rebuild with `tools/sysv/stage6-*.sh` and the
+    Stage 8 autostart installer.
+- The working images are mutated by the desktop build/autostart threads, so
+  each release is a validated snapshot. Build the release when the working
+  images are quiescent; the script copies the image and never modifies the
+  source.
+
+### Rebuild and publish
+
+```sh
+export GH_TOKEN=$(gh auth token --user haseeb-heaven)
+tools/sysv/release-sysv.sh --kind all          # base + kde112 + xfce38
+tools/sysv/release-sysv.sh --kind kde112 --no-github   # build + validate only
+```
+
+Per kind, `tools/sysv/release-sysv.sh`:
+
+1. Copies the source qcow2 to `dist-sysv/<kind>/reunix-sysv-<name>.img`.
+2. Stages the ISO carrier with the launcher, README and image checksum; builds
+   the ISO twice with fixed timestamp/ownership and fails unless both builds
+   are byte-identical.
+3. Extracts the image from the ISO with `xorriso -osirrox` and fails unless its
+   SHA-256 equals the standalone `.img`.
+4. Runs `tools/sysv/release-boot-test.sh` headlessly under LEMU QEMU on a
+   temporary copy of the image: guest telnet login (`user`/`user`, then
+   `su -` with `root`/`root`), `uname -a` contains `UNIX_SV uxw 4.2`, expected
+   desktop processes are running (`kde112`: `kwm`+`kpanel`; `xfce38`:
+   `xfwm`+`xfce`; `base`: stock X graphical login), and a QEMU screendump is
+   non-blank. Output is `boot-test.log` + `boot-screen.png`.
+5. Writes `RELEASE_NOTES.md` (what it is, launch command, checksums,
+   screenshots, known limits, licensing note) and `SHA256SUMS` (img, iso,
+   notes, boot log, screenshot).
+6. Creates or updates the GitHub **prerelease** with `.img`, `.iso`,
+   `RELEASE_NOTES.md`, `SHA256SUMS`, `boot-test.log` and `boot-screen.png`,
+   then prints `gh release view` JSON for verification.
+
+### Known limits and licensing
+
+- Networking is limited to the WD8003E NIC behind QEMU user-mode NAT
+  (guest 192.168.1.112, host 192.168.1.10): no default route/DNS. The guest
+  telnet console is forwarded to `127.0.0.1:25023`.
+- The images contain USL/AT&T UnixWare 1.0 binaries and historical third-party
+  software, published for historical preservation and hobby testing only. No
+  USL/AT&T source or binaries are committed to the repository; they live only
+  on the release page. All three releases are marked prerelease.
+- Do not modify or delete the existing V7 release (`v0.0.4-alpha`) when
+  publishing System V track releases.

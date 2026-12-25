@@ -211,3 +211,21 @@ Host-side session + screenshot: `tools/sysv/run-cde-session.sh` boots the guest 
 
 Result: pure-C GTK+ 1.2 / Xfce 3.8.18 desktop running on UnixWare 1.0; evaluation and blockers in
 [docs/C_DESKTOP_EVALUATION.md](../../docs/C_DESKTOP_EVALUATION.md).
+
+## Release artifacts (System V track)
+
+The System V track publishes three prereleases built and validated by
+`tools/sysv/release-sysv.sh`:
+
+| Tag | Image | What boots |
+|---|---|---|
+| `v0.1.0-sysv-uw` | `reunix-sysv-unixware10-base.img` / `.iso` | Pristine UnixWare 1.0 base (stock Univel graphical login). |
+| `v0.1.0-kde112` | `reunix-sysv-kde112.img` / `.iso` | AT&T SVR4.2 + Qt 1.44 + KDE 1.1.2 + hybrid C11 apps (desktop autostarts). |
+| `v0.1.0-xfce38` | `reunix-sysv-xfce38.img` / `.iso` | AT&T SVR4.2 + GTK+ 1.2.10 + Xfce 3.8.18 (desktop autostarts). |
+
+Each `.img` is a bootable qcow2 disk for the LEMU QEMU fork; each `.iso` is an
+ISO-9660 archive carrier holding the image, a launcher, README and image
+checksum (not a bootable El Torito disc). `tools/sysv/release-boot-test.sh`
+performs the headless boot validation (telnet login, `UNIX_SV uxw 4.2`,
+desktop processes, non-blank screendump). Full procedure and rebuild steps:
+[../../docs/RELEASE_PROCESS.md](../../docs/RELEASE_PROCESS.md) section 7.
