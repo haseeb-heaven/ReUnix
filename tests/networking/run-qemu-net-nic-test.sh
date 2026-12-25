@@ -94,7 +94,7 @@ LOG="${WORK_DIR}/serial.log"
 
 sleep 1
 ok=1
-for marker in REUNIX_AF_INET_OK REUNIX_IFCONFIG_SET_OK \
+for marker in REUNIX_AF_INET_OK REUNIX_IFCONFIG_SET_OK REUNIX_PING_OK \
               REUNIX_NETTEST_TCP_CLIENT_OK REUNIX_NETTEST_UDP_CLIENT_OK \
               REUNIX_ARP_OK REUNIX_ROUTE_OK REUNIX_NETSTAT_OK; do
     if grep -q "${marker}" "${LOG}"; then
@@ -104,6 +104,12 @@ for marker in REUNIX_AF_INET_OK REUNIX_IFCONFIG_SET_OK \
         ok=0
     fi
 done
+if grep -q "inet 10.0.2.15 netmask 255.255.255.0 gateway 10.0.2.2" "${LOG}"; then
+    echo "OK IFCONFIG_OCTETS"
+else
+    echo "MISSING IFCONFIG_OCTETS"
+    ok=0
+fi
 if grep -q "HOST_TCP_SERVER_OK" "${WORK_DIR}/host_tcp.log" 2>/dev/null; then
     echo "OK HOST_TCP_SERVER_OK"
 else

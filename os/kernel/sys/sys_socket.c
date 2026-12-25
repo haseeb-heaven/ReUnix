@@ -366,12 +366,20 @@ static void op_accept(const struct k_sock_req *req)
 		u.u_error = EINVAL;
 		return;
 	}
-	while (socks[sidx].pending_count == 0) {
+	for (;;) {
+		int sp = spl6();
+
+		if (socks[sidx].pending_count > 0) {
+			splx(sp);
+			break;
+		}
 		if (socks[sidx].state != ST_LISTENING) {
+			splx(sp);
 			u.u_error = EINVAL;
 			return;
 		}
 		sleep((caddr_t)&socks[sidx], PPIPE);
+		splx(sp);
 	}
 	cli_srv = socks[sidx].pending[0];
 	for (i = 1; i < socks[sidx].pending_count; i++)
@@ -718,12 +726,20 @@ static void op_recvfrom(const struct k_sock_req *req, struct k_sock_req *u_req)
 		u.u_error = EINVAL;
 		return;
 	}
-	while (s->dgram_count == 0) {
+	for (;;) {
+		int sp = spl6();
+
+		if (s->dgram_count > 0) {
+			splx(sp);
+			break;
+		}
 		if (s->shut_rd) {
+			splx(sp);
 			u.u_r.r_val1 = 0;
 			return;
 		}
 		sleep((caddr_t)&s->dgram_count, PPIPE);
+		splx(sp);
 	}
 	slot = s->dgram_head;
 	n = s->dgram_len[slot];
@@ -818,12 +834,9 @@ void sys_socketcall(void)
 			u.u_error = EINVAL;
 			break;
 		}
-		if (req.a0 == 0) {
-			if (copyin((caddr_t)req.buf, (caddr_t)&c,
-			    sizeof(c))) {
-				u.u_error = EFAULT;
-				break;
-			}
+		if (copyin((caddr_t)req.buf, (caddr_t)&c, sizeof(c))) {
+			u.u_error = EFAULT;
+			break;
 		}
 		net_kernel_conf(&c, req.a0 != 0);
 		if (copyout((caddr_t)&c, (caddr_t)req.buf, sizeof(c))) {
@@ -930,10 +943,19 @@ void sock_read(struct file *fp)
 		u.u_r.r_val1 = r;
 		return;
 	}
-	while (s->rx_len == 0) {
-		if (s->shut_rd || s->state != ST_CONNECTED)
+	for (;;) {
+		int sp = spl6();
+
+		if (s->rx_len > 0) {
+			splx(sp);
+			break;
+		}
+		if (s->shut_rd || s->state != ST_CONNECTED) {
+			splx(sp);
 			return;
+		}
 		sleep((caddr_t)&s->rx_len, PPIPE);
+		splx(sp);
 	}
 	while (u.u_count > 0 && s->rx_len > 0) {
 		unsigned char c = s->rx_buf[s->rx_head];
@@ -980,15 +1002,23 @@ void sock_write(struct file *fp)
 			psignal(u.u_procp, SIGPIPE);
 			return;
 		}
-		p = &socks[s->peer];
-		while (p->rx_len >= K_SOCK_BUFSZ) {
-			if (s->shut_wr || s->state != ST_CONNECTED || s->peer < 0) {
+		for (;;) {
+			int sp = spl6();
+
+			if (s->shut_wr || s->state != ST_CONNECTED ||
+			    s->peer < 0) {
+				splx(sp);
 				u.u_error = EPIPE;
 				psignal(u.u_procp, SIGPIPE);
 				return;
 			}
-			sleep((caddr_t)&s->rx_buf, PPIPE);
 			p = &socks[s->peer];
+			if (p->rx_len < K_SOCK_BUFSZ) {
+				splx(sp);
+				break;
+			}
+			sleep((caddr_t)&s->rx_buf, PPIPE);
+			splx(sp);
 		}
 		c = cpass();
 		if (c < 0)

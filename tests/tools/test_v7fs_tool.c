@@ -337,6 +337,45 @@ int main(void)
              REUNIX_V7FS_TOOL_BIN, img_path);
     UDE_CHECK_EQUAL_INT(0, system(command));
 
+    /* Regression tests for destructive overwrites: put/mknod must refuse
+     * existing directories and put must refuse existing special nodes,
+     * leaving the image intact. */
+    snprintf(command, sizeof(command),
+             "\"%s\" put \"%s\" a \"%s\" / 0644 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img_path, payload_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(command, sizeof(command),
+             "\"%s\" put \"%s\" a \"%s\" /fb0 0644 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img_path, payload_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(command, sizeof(command),
+             "\"%s\" mknod \"%s\" a / 020666 8 0 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(command, sizeof(command),
+             "\"%s\" mknod \"%s\" a /hello.txt 020666 8 0 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img_path);
+    UDE_CHECK(system(command) != 0);
+
+    /* Re-creating an existing special node stays idempotent for image builds. */
+    snprintf(command, sizeof(command),
+             "\"%s\" mknod \"%s\" a /fb0 020666 8 0 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, img_path);
+    UDE_CHECK_EQUAL_INT(0, system(command));
+
+    /* Open failure must return an error and must not double-free. */
+    snprintf(command, sizeof(command),
+             "\"%s\" put \"%s/missing_v7.img\" a \"%s\" /x 0644 >/dev/null 2>&1",
+             REUNIX_V7FS_TOOL_BIN, REUNIX_TEST_OUTPUT_DIR, payload_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(command, sizeof(command), "\"%s\" ls \"%s\" a / > /dev/null",
+             REUNIX_V7FS_TOOL_BIN, img_path);
+    UDE_CHECK_EQUAL_INT(0, system(command));
+
     snprintf(command, sizeof(command), "\"%s\" cat \"%s\" a /hello.txt > \"%s\"",
              REUNIX_V7FS_TOOL_BIN, img_path, cat_path);
     UDE_CHECK_EQUAL_INT(0, system(command));
