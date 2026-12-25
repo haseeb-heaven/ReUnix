@@ -10,7 +10,9 @@ target_compile_definitions(reunix-allocator-invariants PRIVATE
 )
 target_compile_options(reunix-allocator-invariants PRIVATE
     -fcommon
+    -fno-builtin
     $<$<OR:$<C_COMPILER_ID:Clang>,$<C_COMPILER_ID:AppleClang>>:-Wno-incompatible-library-redeclaration>
+    $<$<C_COMPILER_ID:GNU>:-Wno-builtin-declaration-mismatch>
 )
 add_test(NAME reunix-allocator-invariants COMMAND reunix-allocator-invariants)
 
