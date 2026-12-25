@@ -57,6 +57,10 @@ if(CMAKE_C_COMPILER_ID MATCHES "Clang")
 set_property(SOURCE ude_nuklear.c PROPERTY COMPILE_OPTIONS
     "-Wno-gnu-offsetof-extensions;-Wno-c23-extensions;-Wno-incompatible-pointer-types-discards-qualifiers;-Wno-unused-function;-Wno-unused-but-set-variable;-Wno-macro-redefined"
 )
+elseif(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+set_property(SOURCE ude_nuklear.c PROPERTY COMPILE_OPTIONS
+    "-Wno-unused-function;-Wno-unused-but-set-variable"
+)
 endif()
 
 # Nuklear assertions must be disabled for the test environment (assert() aborts

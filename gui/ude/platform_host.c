@@ -688,11 +688,11 @@ bool ude_platform_get_system_information(ude_system_information *information)
 
     memset(information, 0, sizeof(*information));
     if (uname(&system_name) == 0) {
-        snprintf(information->system_name, sizeof(information->system_name), "%s",
+        snprintf(information->system_name, sizeof(information->system_name), "%.63s",
                  system_name.sysname);
-        snprintf(information->release, sizeof(information->release), "%s",
+        snprintf(information->release, sizeof(information->release), "%.63s",
                  system_name.release);
-        snprintf(information->machine, sizeof(information->machine), "%s",
+        snprintf(information->machine, sizeof(information->machine), "%.63s",
                  system_name.machine);
     } else {
         snprintf(information->system_name, sizeof(information->system_name), "unknown");
