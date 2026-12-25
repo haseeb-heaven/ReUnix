@@ -44,7 +44,7 @@ Research Unix V7 on IA-32, with the ReUnix kernel and V7 userland underneath the
 
 AT&T UnixWare 1.0 (SVR4.2-derived; `UNIX_SV uxw 4.2 1 i386 386/AT`) running real KDE 1.1.2 — `kwm`, `kpanel`, `kfm`, `krootwm`, `kvt`, `kedit`, `kcalc`, and `kfind` — on QEMU, with HYBRID C11/Xlib apps such as the ReUnix Editor driving original System V tools like `/usr/bin/ed`, every launcher entry labelled ORIGINAL, MODERN, or HYBRID.
 
-**Download:** release `v0.1.0-kde112` is being published. Its ISO/IMG assets will appear under the `v0.1.0-kde112` tag on the [ReUnix releases page](https://github.com/haseeb-heaven/ReUnix/releases).
+**Download — release `v0.1.0-kde112`:** [reunix-sysv-kde112.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-kde112/reunix-sysv-kde112.img) · [reunix-sysv-kde112.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-kde112/reunix-sysv-kde112.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-kde112)
 
 ### 3. AT&T System V (UnixWare 1.0) + Xfce 3.8.18 pure-C desktop
 
@@ -52,7 +52,11 @@ AT&T UnixWare 1.0 (SVR4.2-derived; `UNIX_SV uxw 4.2 1 i386 386/AT`) running real
 
 AT&T UnixWare 1.0 with the pure-C Xfce 3.8.18 desktop on GTK+ 1.2.10 / GLib 1.2.10 and X11R5. The session runs Xfwm, the Xfce panel, Xftree, and xterm, showing a lightweight C-only desktop over the System V base.
 
-**Download:** release `v0.1.0-xfce38` is being published. Its ISO/IMG assets will appear under the `v0.1.0-xfce38` tag on the [ReUnix releases page](https://github.com/haseeb-heaven/ReUnix/releases).
+**Download — release `v0.1.0-xfce38`:** [reunix-sysv-xfce38.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-xfce38/reunix-sysv-xfce38.img) · [reunix-sysv-xfce38.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-xfce38/reunix-sysv-xfce38.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-xfce38)
+
+**UnixWare 1.0 base image — release `v0.1.0-sysv-uw`:** [reunix-sysv-unixware10-base.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.img) · [reunix-sysv-unixware10-base.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-sysv-uw)
+
+> **Running the System V images:** entries 2, 3, and the base image need the Tenox LEMU QEMU build with the `wd8003` NIC. See [tools/sysv/README.md](tools/sysv/README.md) for the launch command and environment setup.
 
 ## Mission
 
