@@ -64,3 +64,4 @@ images, paragraphs, and download links.
   `docs/evidence/sysv-cde-eval/`.
 - The earlier Microwindows desktop is archived in release `v0.0.3-mwm-alpha`
   and is not part of the current showcase.
+| `sysv-reunix-desktop-1.0.png` | AT&T UnixWare 1.0 (SVR4.2-derived), `UNIX_SV uxw 4.2 1 i386 386/AT`, QEMU | ReUnix Desktop 1.0 (native C11/Xlib, FreeType 2.1.10, 8-bit) | QEMU `screendump` after a fresh boot of the Stage 9 image: gradient wallpaper, desktop icons, top panel with Applications menu, dock, Files (`/work/reunix`) and System Info windows. | 2026-12-26 | `docs/evidence/sysv-modern/reunix-desktop-1.0-boot.png`; see `docs/SYSV_KDE_TRACK.md` Stage 9 and `docs/C_DESKTOP_EVALUATION.md` §8. |
