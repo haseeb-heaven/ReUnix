@@ -89,6 +89,141 @@ static void create_synthetic_elf32(const char *path)
     }
 }
 
+static void copy_from_template(const char *src, const char *dst, size_t limit,
+                               long offset, const uint8_t *patch, size_t patch_len)
+{
+    uint8_t buffer[8192];
+    FILE *in = fopen(src, "rb");
+    size_t total = 0;
+    FILE *out;
+
+    UDE_CHECK(in != NULL);
+    if (in == NULL) {
+        return;
+    }
+    total = fread(buffer, 1U, sizeof(buffer), in);
+    fclose(in);
+    if (limit > 0U && limit < total) {
+        total = limit;
+    }
+    if (offset >= 0 && patch != NULL) {
+        for (size_t i = 0; i < patch_len && (size_t)offset + i < total; i++) {
+            buffer[(size_t)offset + i] = patch[i];
+        }
+    }
+    out = fopen(dst, "wb");
+    UDE_CHECK(out != NULL);
+    if (out != NULL) {
+        fwrite(buffer, 1U, total, out);
+        fclose(out);
+    }
+}
+
+static void patch_u32(const char *src, const char *dst, long offset, uint32_t value)
+{
+    uint8_t bytes[4];
+    write_u32_le(bytes, value);
+    copy_from_template(src, dst, 0U, offset, bytes, sizeof(bytes));
+}
+
+static void patch_u16(const char *src, const char *dst, long offset, uint16_t value)
+{
+    uint8_t bytes[2];
+    write_u16_le(bytes, value);
+    copy_from_template(src, dst, 0U, offset, bytes, sizeof(bytes));
+}
+
+static void test_error_paths(const char *elf_path, const char *tiny_path,
+                             const char *out_path, const char *only_path)
+{
+    char command[2560];
+    char variant[1024];
+
+    snprintf(command, sizeof(command), "\"%s\" >/dev/null 2>&1", REUNIX_ELF2AOUT_BIN);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" --magic >/dev/null 2>&1", REUNIX_ELF2AOUT_BIN);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" --magic 0999 \"%s\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, elf_path, out_path);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" \"%s\" \"%s\" extra >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, elf_path, out_path);
+    UDE_CHECK(system(command) != 0);
+    snprintf(command, sizeof(command), "\"%s\" \"%s/missing-input.elf\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, REUNIX_TEST_OUTPUT_DIR, out_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(command, sizeof(command), "\"%s\" \"%s\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, tiny_path, out_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(variant, sizeof(variant), "%s/error-magic.elf", REUNIX_TEST_OUTPUT_DIR);
+    copy_from_template(elf_path, variant, 0U, 0, (const uint8_t *)"XXXX", 4U);
+    snprintf(command, sizeof(command), "\"%s\" \"%s\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, variant, out_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(variant, sizeof(variant), "%s/error-class.elf", REUNIX_TEST_OUTPUT_DIR);
+    copy_from_template(elf_path, variant, 0U, 4, (const uint8_t *)"\x02", 1U);
+    snprintf(command, sizeof(command), "\"%s\" \"%s\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, variant, out_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(variant, sizeof(variant), "%s/error-type.elf", REUNIX_TEST_OUTPUT_DIR);
+    patch_u16(elf_path, variant, 16, 1U);
+    snprintf(command, sizeof(command), "\"%s\" \"%s\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, variant, out_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(variant, sizeof(variant), "%s/error-machine.elf", REUNIX_TEST_OUTPUT_DIR);
+    patch_u16(elf_path, variant, 18, 62U);
+    snprintf(command, sizeof(command), "\"%s\" \"%s\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, variant, out_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(variant, sizeof(variant), "%s/error-phentsize.elf", REUNIX_TEST_OUTPUT_DIR);
+    patch_u16(elf_path, variant, 42, 0U);
+    snprintf(command, sizeof(command), "\"%s\" \"%s\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, variant, out_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(variant, sizeof(variant), "%s/error-phoff.elf", REUNIX_TEST_OUTPUT_DIR);
+    patch_u32(elf_path, variant, 28, 0x1ff8U);
+    snprintf(command, sizeof(command), "\"%s\" \"%s\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, variant, out_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(variant, sizeof(variant), "%s/error-filesz.elf", REUNIX_TEST_OUTPUT_DIR);
+    patch_u32(elf_path, variant, 52 + 16, 0x3000U);
+    snprintf(command, sizeof(command), "\"%s\" \"%s\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, variant, out_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(variant, sizeof(variant), "%s/error-no-load.elf", REUNIX_TEST_OUTPUT_DIR);
+    patch_u32(elf_path, variant, 52, 0U);
+    patch_u32(variant, variant, 84, 0U);
+    snprintf(command, sizeof(command), "\"%s\" \"%s\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, variant, out_path);
+    UDE_CHECK(system(command) != 0);
+
+    snprintf(variant, sizeof(variant), "%s/error-too-many.elf", REUNIX_TEST_OUTPUT_DIR);
+    copy_from_template(elf_path, variant, 0U, -1, NULL, 0U);
+    patch_u16(variant, variant, 44, 5U);
+    patch_u32(variant, variant, 116, 1U);
+    patch_u32(variant, variant, 148, 1U);
+    patch_u32(variant, variant, 180, 1U);
+    snprintf(command, sizeof(command), "\"%s\" \"%s\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, variant, out_path);
+    UDE_CHECK(system(command) != 0);
+
+    /* Single-PT_LOAD 0410 image exercises the single-segment path and bss. */
+    patch_u16(elf_path, only_path, 44, 1U);
+    patch_u32(only_path, only_path, 52 + 20, 80U);
+    snprintf(command, sizeof(command), "\"%s\" --magic 0410 \"%s\" \"%s\" >/dev/null 2>&1",
+             REUNIX_ELF2AOUT_BIN, only_path, out_path);
+    UDE_CHECK(system(command) == 0);
+}
+
 int main(void)
 {
     char elf_path[1024];
@@ -133,6 +268,25 @@ int main(void)
         UDE_CHECK_EQUAL_INT(0, (int)read_u32_le(header + 4));
         UDE_CHECK_EQUAL_INT(4096 + 8, (int)read_u32_le(header + 8));
         UDE_CHECK_EQUAL_INT(64, (int)read_u32_le(header + 12));
+    }
+
+    {
+        char tiny_path[1024];
+        char single_path[1024];
+        char error_out[1024];
+        uint8_t tiny[20];
+
+        memset(tiny, 0, sizeof(tiny));
+        snprintf(tiny_path, sizeof(tiny_path), "%s/tiny.elf", REUNIX_TEST_OUTPUT_DIR);
+        file = fopen(tiny_path, "wb");
+        UDE_CHECK(file != NULL);
+        if (file != NULL) {
+            fwrite(tiny, 1U, sizeof(tiny), file);
+            fclose(file);
+        }
+        snprintf(single_path, sizeof(single_path), "%s/single-load.elf", REUNIX_TEST_OUTPUT_DIR);
+        snprintf(error_out, sizeof(error_out), "%s/error.aout", REUNIX_TEST_OUTPUT_DIR);
+        test_error_paths(elf_path, tiny_path, error_out, single_path);
     }
 
     return ude_test_finish("elf2aout");

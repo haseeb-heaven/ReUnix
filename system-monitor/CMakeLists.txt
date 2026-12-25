@@ -36,7 +36,7 @@ target_compile_definitions(umonitor PUBLIC
     _DARWIN_C_SOURCE=1
 )
 
-foreach(umon_test IN ITEMS cpu memory process storage network)
+foreach(umon_test IN ITEMS cpu memory process storage network monitor)
     add_executable(umonitor-test-${umon_test}
         tests/test_${umon_test}.c
     )
