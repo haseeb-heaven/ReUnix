@@ -137,8 +137,8 @@ static void test_file_manager_window_navigation(void)
     int content_x;
 
     snprintf(base_path, sizeof(base_path), "%s/ude-fileman-window", UDE_TEST_OUTPUT_DIR);
-    snprintf(directory_path, sizeof(directory_path), "%s/browse", base_path);
-    snprintf(nested_path, sizeof(nested_path), "%s/inside", directory_path);
+    snprintf(directory_path, sizeof(directory_path), "%.240s/browse", base_path);
+    snprintf(nested_path, sizeof(nested_path), "%.240s/inside", directory_path);
     create_test_directory(base_path);
     create_test_directory(directory_path);
     create_test_directory(nested_path);
@@ -180,7 +180,7 @@ static void test_file_manager_window_create_directory(void)
 
     snprintf(base_path, sizeof(base_path), "%s/ude-fileman-create", UDE_TEST_OUTPUT_DIR);
     create_test_directory(base_path);
-    snprintf(created_path, sizeof(created_path), "%s/created-by-ude", base_path);
+    snprintf(created_path, sizeof(created_path), "%.230s/created-by-ude", base_path);
     remove_test_directory(created_path);
 
     ude_fileman_window_reset();
