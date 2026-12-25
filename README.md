@@ -28,16 +28,37 @@ The project has **two distinct historical preservation tracks**. They share the 
 
 ## Showcase
 
-Screenshots below are real captures from verified running systems in QEMU on IA-32 (2026-12-25). Capture commands, hashes, and original evidence are indexed in [docs/screenshots/README.md](docs/screenshots/README.md).
+Verified full-screen captures from running systems in QEMU on IA-32 (2026-12-25). This section is refreshed for every release with 3–5 full-frame screenshots. Capture methods, hashes, and original evidence are indexed in [docs/screenshots/README.md](docs/screenshots/README.md).
 
-| System & desktop | Screenshot | What it shows |
-|---|---|---|
-| **Research Unix V7 + UDE** (QEMU, IA-32) | <img src="docs/screenshots/ude-desktop.png" width="360" alt="Research Unix V7 with native C11 UDE desktop"> | Native C11 ReUnix UDE session on Research Unix V7: top panel, desktop icons, Files and Terminal windows, system monitor, and dock. |
-| **UnixWare 1.0 (AT&T SVR4.2) + KDE 1.1.2** | <img src="docs/screenshots/sysv-kde112-session.png" width="360" alt="Real KDE 1.1.2 session on AT&T UnixWare 1.0"> | Real KDE 1.1.2 session (`kwm`, `kpanel`, `kfm`, `krootwm`, `kvt`, `kedit`, `kcalc`) on AT&T UnixWare 1.0; kvt shows `UNIX_SV uxw 4.2 1 i386 386/AT`. |
-| **KDE 1.1.2 + HYBRID editor wrapper** | <img src="docs/screenshots/sysv-hybrid-editor.png" width="360" alt="HYBRID C11/Xlib editor driving original System V ed"> | HYBRID C11/Xlib ReUnix Editor driving the original AT&T System V `/usr/bin/ed`, with the saved file and verified status shown. |
-| **KDE 1.1.2 + HYBRID launcher and files** | <img src="docs/screenshots/sysv-hybrid-launcher.png" width="360" alt="HYBRID provenance launcher on KDE 1.1.2"> <img src="docs/screenshots/sysv-hybrid-files.png" width="360" alt="HYBRID file utility driving original System V ls/cp/mv/tar/compress"> | Provenance launcher for ORIGINAL, MODERN, and HYBRID entries, and the HYBRID file utility showing live `/usr/bin/ls` output from the original System V tool. |
-| **Xfce 3.8 (GTK+ 1.2) pure-C desktop** | <img src="docs/screenshots/sysv-xfce38-gtk12-desktop.png" width="360" alt="Xfce 3.8.18 desktop on GTK+ 1.2.10 on UnixWare 1.0"> | Xfce 3.8.18 desktop (Xfwm, Xfce panel, Xftree, xterm) on GTK+ 1.2.10 and AT&T UnixWare 1.0. |
-| **Research Unix V7 boot and login** | <img src="docs/screenshots/v7-boot-login.png" width="360" alt="Research Unix V7 boot messages and ReUnix login prompt"> <img src="docs/screenshots/v7-login-shell.png" width="360" alt="Authenticated Research Unix V7 login shell"> | V7/x86 boot, ReUnix kernel init messages, and login prompt; authenticated root shell on Research Unix V7. |
+### Research Unix V7 — boot and login
+
+![Research Unix V7 boot messages and ReUnix login prompt](docs/screenshots/v7-boot-login.png)
+
+V7/x86 boot loader, ReUnix kernel init messages (RTC, rootfs, init), and the `ReUnix login:` prompt.
+
+### Research Unix V7 + native C11 UDE desktop
+
+![Research Unix V7 with native C11 UDE desktop](docs/screenshots/ude-desktop.png)
+
+Logged-in ReUnix UDE session: top panel, desktop icons, Files and Terminal windows, system monitor, and dock.
+
+### UnixWare 1.0 (AT&T SVR4.2) + real KDE 1.1.2 session
+
+![Real KDE 1.1.2 session on AT&T UnixWare 1.0](docs/screenshots/sysv-kde112-session.png)
+
+KDE 1.1.2 (`kwm`, `kpanel`, `kfm`, `krootwm`, `kvt`, `kedit`, `kcalc`) in QEMU; kvt reports `UNIX_SV uxw 4.2 1 i386 386/AT`.
+
+### KDE 1.1.2 + HYBRID C11/Xlib apps over original AT&T tools
+
+![HYBRID ReUnix Editor driving the original /usr/bin/ed](docs/screenshots/sysv-hybrid-editor.png)
+
+`reunix-ed` (C11/Xlib) driving the original AT&T System V `/usr/bin/ed`; the saved file and verified status are shown.
+
+### Xfce 3.8.18 (GTK+ 1.2) pure-C desktop
+
+![Xfce 3.8.18 pure-C desktop on AT&T UnixWare 1.0](docs/screenshots/sysv-xfce38-gtk12-desktop.png)
+
+Xfce 3.8.18 (Xfwm, Xfce panel, Xftree, xterm) on GTK+ 1.2.10 and AT&T UnixWare 1.0.
 
 ## Mission
 

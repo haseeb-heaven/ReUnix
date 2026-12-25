@@ -46,6 +46,16 @@ noted; the copies here use showcase-oriented names.
   Reproducible scripts: `tools/sysv/kde-desktop.sh`,
   `tools/sysv/hybrid-acceptance.sh`, `tools/sysv/run-cde-session.sh`.
 
+## Release maintenance
+
+The `README.md` **Showcase** section must be refreshed on every ReUnix release
+(and whenever a newer verified desktop capture replaces an older one). It keeps
+3–5 full-frame, full-screen captures (no window crops) spanning the verified
+tracks: Research Unix V7 boot/login, V7 + UDE, AT&T UnixWare 1.0 + KDE 1.1.2,
+HYBRID apps, and the Xfce 3.8 pure-C desktop. On each release, confirm the
+captures still match the shipped systems, update this index with the new dates
+and evidence sources, and update the Showcase image list and captions.
+
 ## Not included
 
 - Unverified or non-running desktop images are excluded. Raw install/login and
