@@ -1,0 +1,8 @@
+# ReUnix hybrid application entry
+[KDE Desktop Entry]
+Type=Application
+Exec=/work/hybrid/bin/reunix-files.sh
+Name=HYBRID - ReUnix Files (ls/cp/mv)
+Comment=HYBRID: KDE 1.1.2 front-end driving original AT&T System V ls/cp/mv/tar/compress
+MiniIcon=kvt.xpm
+Terminal=0

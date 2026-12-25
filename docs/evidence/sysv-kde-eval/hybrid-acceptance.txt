@@ -1,0 +1,20 @@
+KDE_ALREADY_RUNNING
+BEFORE_FILE:
+original AT&T System V note line one
+second original line
+ED_TOOL:
+-r-xr-xr-x   2 bin      bin        34464 Nov  2  1992 /usr/bin/ed
+LAUNCHED_HYBRID_EDITOR
+__RC=0__
+# 
+AFTER_FILE:
+original AT&T System V note line one
+second original line
+HYBRID_ACCEPTANCE: edited through original /usr/bin/ed
+AFTER_SIZE:
+-rw-r--r--   1 root     sys          113 Dec 25 12:03 /work/hybrid/acceptance.txt
+VERIFY_MARKER=PRESENT
+VERIFY_ORIGINAL_LINE=RETAINED
+__RC=0__
+# 
+HYBRID_ACCEPTANCE_RESULT=PASS

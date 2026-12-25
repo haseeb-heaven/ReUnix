@@ -1,0 +1,453 @@
+=== uname
+UNIX_SV uxw 4.2 1 i386 386/AT
+=== which paths
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING ed
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING vi
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING ex
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING sed
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING awk
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING sh
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING csh
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING tar
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING cpio
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING compress
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING uncompress
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING pack
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING uucp
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING uux
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING uustat
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING ls
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING cp
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING mv
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING rm
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING mkdir
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING cat
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING more
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING grep
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING sort
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING find
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING file
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING ar
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING make
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING cc
+UX:sh (/tmp/hy.sh): ERROR: command: Not found
+MISSING mail
+=== /usr/bin candidates
+-r-xr-xr-x   2 bin      bin        58484 Nov  2  1992 /usr/bin/awk
+-r-xr-xr-x   3 bin      bin        13656 Nov  2  1992 /usr/bin/compress
+-r-xr-xr-x   1 bin      bin       110180 Nov  2  1992 /usr/bin/cpio
+-r-xr-xr-x   2 bin      bin        34464 Nov  2  1992 /usr/bin/ed
+-r-xr-xr-x   5 bin      bin       161260 Nov  2  1992 /usr/bin/ex
+-r-xr-xr-x   1 bin      bin        54712 Nov  2  1992 /usr/bin/sed
+-r-xr-xr-x   5 root     root       95000 Jan  1  1980 /usr/bin/sh
+lrwxrwxrwx   1 root     root          13 Jan  1  1980 /usr/bin/tar -> /usr/sbin/tar
+---s--s--x   1 uucp     uucp       63680 Nov  2  1992 /usr/bin/uucp
+-r-xr-xr-x   5 bin      bin       161260 Nov  2  1992 /usr/bin/vi
+=== /bin
+-r-xr-xr-x   2 bin      bin        34464 Nov  2  1992 /bin/ed
+-r-xr-xr-x   5 root     root       95000 Jan  1  1980 /bin/sh
+-r-xr-xr-x   5 bin      bin       161260 Nov  2  1992 /bin/vi
+=== runtime probes
+--- ed
+ed_rc=2
+alpha
+beta
+--- sed
+hello unix
+sed_rc=0
+--- awk
+7
+awk_rc=0
+--- sh
+sh_ok
+sh_rc=0
+--- tar
+tar_rc=0
+d
+d/a
+--- cpio
+cpio_rc=0
+-rw-r--r--   1 root     sys         8192 Dec 25 11:26 c.cpio
+--- compress
+ -- file unchanged
+compress_rc=2
+-rw-r--r--   1 root     sys           11 Dec 25 11:26 cf.txt
+cf.txt.Z: No such file or directory
+uncompress_rc=1
+alpha
+beta
+--- uucp
+UX:sh (/tmp/hy.sh): ERROR: head: Not found
+--- ed version strings
+UX:sh (/tmp/hy.sh): ERROR: strings: Not found
+UX:grep: ERROR: Illegal option -- UX:sh (/tmp/hy.sh): ERROR: head: Not found
+=== done
+__RC=0__
+# E
+UX:grep: TO FIX: Usage: grep [-hblcnsvi] [-e special_expression] [-f file] regular_expression [file . . .]
+PATH=/sbin:/usr/sbin:/usr/bin:/etc:/usr/ccs/bin:/usr/dbin:/usr/ldbin:/opt/bin:/usr/frame/bin:/usr/local/bin:/usr/X/bin
+--- ed proper
+11
+?
+ed_rc=2
+alpha
+beta
+--- ed pipeline (no filename)
+8
+8
+ed2_rc=0
+ONE
+two
+--- compress -f
+c_rc=0
+-rw-r--r--   1 root     sys           15 Dec 25 11:27 cf.txt.Z
+u_rc=0
+alpha
+beta
+--- what versions
+/usr/bin/ed:
+        /usr/bin/ed.sl 1.1 1.0 10/31/92 3162 Univel
+/usr/bin/vi:
+         printf.c:2.2 6/5/79
+        /usr/bin/vi.sl 1.1 1.0 10/31/92 11909 Univel
+/usr/bin/ex:
+         printf.c:2.2 6/5/79
+        /usr/bin/vi.sl 1.1 1.0 10/31/92 11909 Univel
+/usr/bin/sed:
+        /usr/bin/sed.sl 1.1 1.0 10/31/92 44189 Univel
+/usr/bin/awk:
+        /usr/bin/oawk.sl 1.1 1.0 10/31/92 3748 Univel
+/usr/bin/sh:
+        /sbin/sh.sl 1.1 1.0 10/31/92 318 Univel
+/usr/sbin/tar:
+        /usr/sbin/tar.sl 1.1 1.0 10/31/92 16890 Univel
+/usr/bin/cpio:
+        /usr/bin/cpio.sl 1.1 1.0 10/31/92 49675 Univel
+/usr/bin/compress:
+        /usr/bin/compress.sl 1.1 1.0 10/31/92 19059 Univel
+/usr/bin/uucp:
+        /usr/bin/uucp.sl 1.1 1.0 10/31/92 31627 Univel
+--- wc /usr/bin
+    284 
+--- /usr/bin list sample
+STTY
+X11
+admi role
+admi user
+ar
+awk
+backup
+base ame
+bash
+ca cel
+captoi fo
+cat
+charco v
+chgrp
+chkey
+chmod
+chow 
+chroot
+ckgid
+ckitem
+ckpath
+ckra ge
+ckuid
+ckyor 
+clear
+cmp
+cof2elf
+col
+comm
+compress
+copy
+cp
+cpio
+cro tab
+cryptkey
+cu
+cut
+cvtomf
+cvtomflib
+date
+dc
+dd
+ddbco v
+defadm
+devattr
+df
+diff
+dir ame
+disable
+displaypkg
+domai  ame
+dos
+dos2u ix
+dosboot
+doscat
+doscp
+dosdir
+dosformat
+dosi stall
+dosls
+dosmkdir
+dosopt
+dosrm
+dosrmdir
+dosslice
+du
+echo
+ed
+edit
+egrep
+e able
+ex
+expr
+false
+fdetach
+fgrep
+file
+fi d
+fi ger
+fmtmsg
+ftp
+getdev
+getgid
+getopt
+getpath
+getra ge
+gettxt
+getuid
+getyor 
+grep
+gzip
+hd
+i286
+i286emul
+iAPX286
+iAPX386
+ico v
+id
+idas
+idcc
+idld
+i focmp
+i stallpkg
+ipcrm
+ipcs
+ipxtli.com
+ipxtli.msg
+jsh
+kb_remap
+keylogi 
+keylogout
+kill
+kmac tl
+kmamkdb
+kmapr
+lc
+lfmt
+lice se
+li e
+lmfmsg
+l 
+logi 
+lp
+lpi stall
+lpr
+lpstat
+ls
+machi e_type
+mail
+mailalias
+mailcheck
+mailx
+mapcha 
+mapkey
+maplocale
+mapscr 
+mapstr
+mc68k
+mcs
+message
+mipxserver
+mkdir
+mkimg
+mouseadmi 
+mv
+ etstat
+ etx.com
+ ewgrp
+ ews
+ ewvt
+ lsadmi 
+ wlogi 
+ wlogout
+ wmp
+ wservers
+ wvolumes
+ wwhoami
+oawk
+pack
+passwd
+pcat
+pcfo t
+pdp11
+pfmt
+pg
+pkgi fo
+pkgparam
+pr
+pri te v
+pri tf
+prioc tl
+ps
+pseudo
+putdev
+putdgrp
+pwco v
+pwd
+pwdme u
+quit.com
+ra dom
+rcc
+rcp
+rdate
+red
+removepkg
+restore
+rexec
+rksh
+rl
+rlogi 
+rm
+rmail
+rmdir
+rpci fo
+rquery
+rsh
+ruptime
+rusers
+rwho
+rx
+scompat
+sed
+setcolor
+setcolour
+setkey
+setpgrp
+settime
+setu ame
+sh
+shserv
+sleep
+slist
+sort
+strace
+strclea 
+strerr
+stty
+su
+sulogi 
+sy c
+tail
+talk
+tape
+tapec tl
+tar
+tee
+tel et
+tftp
+tic
+touch
+tput
+tr
+trcha 
+true
+tset
+tty
+u370
+u3b
+u3b15
+u3b2
+u3b5
+uidadmi 
+ulist
+u ame
+u compress
+u iq
+u ix2dos
+u pack
+uptime
+uucp
+uudecode
+uue code
+uugetty
+uulog
+uu ame
+uupick
+uustat
+uuto
+uux
+vax
+vedit
+vi
+vidi
+view
+vme able
+vtlmgr
+w
+wc
+what
+who
+whodo
+whois
+wksh
+x286
+x286emul
+xargs
+xrestor
+xrestore
+xtract
+yes
+ypcat
+ypmatch
+ypwhich
+zcat
+
+--- vi/ex test
+ex_rc=0
+alpha
+beta
+=== done
+__RC=0__
+# 
