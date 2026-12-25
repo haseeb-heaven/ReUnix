@@ -1,7 +1,9 @@
 #!/bin/sh
-# Hybrid application build for UnixWare 1.0 (SVR4.2) inside QEMU.
-# Expects the sources from tools/sysv/hybrid/ in /work/hybrid/src and the
-# Stage 3 Qt 1.44 / KDE 1.1.2 installation under /work/src and /work/kde.
+# ReUnix hybrid application build for UnixWare 1.0 (SVR4.2) inside QEMU.
+# Expects the C11 sources from tools/sysv/hybrid/ in /work/reunix/src and the
+# Stage 3 KDE 1.1.2 installation under /work/src and /work/kde.
+# The ReUnix wrappers are pure C11 built with gcc 2.95.3 against plain Xlib;
+# upstream KDE 1.1.2 / Qt 1.44 (kvt) remains third-party C++ built with g++.
 set -x
 ulimit -f 100000
 ulimit -d unlimited
@@ -10,15 +12,16 @@ export PATH
 QTDIR=/work/src/qt-1.44
 export QTDIR
 
-mkdir -p /work/hybrid/bin /work/hybrid/src
-cd /work/hybrid/src
+mkdir -p /work/reunix/bin /work/reunix/src
+cd /work/reunix/src
 
-QTCXX="g++ -D_UNIXWARE -I/work/src/qt-1.44/include -I/usr/X/include"
-QTLD="-L/work/src/qt-1.44/lib -L/usr/X/lib -lqt -lX11 -lXext -lXpm -lsocket -lnsl -lcompat"
+CC=/opt/gcc295/bin/gcc
+CFLAGS="-O2 -D_UNIXWARE -I/work/reunix/src -I/usr/X/include"
+XLD="-L/usr/X/lib -lX11 -lsocket -lnsl -lcompat"
 
-$QTCXX -o /work/hybrid/bin/reunix-ed reunix-ed.cpp $QTLD
-$QTCXX -o /work/hybrid/bin/reunix-fm reunix-fm.cpp $QTLD
-$QTCXX -o /work/hybrid/bin/reunix-apps reunix-apps.cpp $QTLD
+$CC $CFLAGS -o /work/reunix/bin/reunix-ed reunix-ed.c $XLD
+$CC $CFLAGS -o /work/reunix/bin/reunix-fm reunix-fm.c $XLD
+$CC $CFLAGS -o /work/reunix/bin/reunix-apps reunix-apps.c $XLD
 
 # kvt (KDE 1.1.2 terminal) built from kdebase-1.1.2. Patch its Help/About text
 # so the HYBRID terminal names the KDE layer and the original AT&T System V sh.
@@ -48,16 +51,16 @@ q
 ZZEOF
     fi
     /opt/bin/gmake > /work/kvt-build.log 2>&1
-    cd /work/hybrid/src
+    cd /work/reunix/src
 fi
 if [ -x /work/src/kdebase-1.1.2/kvt/kvt ]; then
-    cp /work/src/kdebase-1.1.2/kvt/kvt /work/hybrid/bin/kvt
+    cp /work/src/kdebase-1.1.2/kvt/kvt /work/reunix/bin/kvt
 fi
 
 # Launcher scripts and KDE panel/rootwm menu entries.
 for f in reunix-editor.sh reunix-files.sh reunix-term.sh reunix-orig-ed.sh reunix-orig-vi.sh reunix-orig-sh.sh; do
-    cp launchers/$f /work/hybrid/bin/$f
-    chmod +x /work/hybrid/bin/$f
+    cp launchers/$f /work/reunix/bin/$f
+    chmod +x /work/reunix/bin/$f
 done
 
 mkdir -p /work/kde/share/applnk/ReUnix
@@ -78,6 +81,6 @@ if [ -f /work/kde/share/applnk/.directory ]; then
     fi
 fi
 
-ls -l /work/hybrid/bin
+ls -l /work/reunix/bin
 ls -l /work/kde/share/applnk/ReUnix
 echo "HYBRID_BUILD_OK"

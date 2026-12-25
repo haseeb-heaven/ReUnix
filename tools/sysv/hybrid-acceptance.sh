@@ -114,7 +114,7 @@ def run_guest(script, timeout=120, name='/tmp/hybrid_accept.sh'):
     return out
 
 setup_script = r'''
-cd /work/hybrid
+cd /work/reunix
 KWMPID=`ps -ef | /usr/bin/awk '/\/work\/kde\/bin\/kwm/ {print $2}'`
 if [ -n "$KWMPID" ]; then
     echo "KDE_ALREADY_RUNNING"
@@ -125,7 +125,7 @@ else
     DISPLAY=:0
     KDEDIR=/work/kde
     HOME=/work/kdehome
-    PATH=/work/kde/bin:/work/hybrid/bin:/opt/gcc295/bin:/work/src/qt-1.44/bin:$PATH
+    PATH=/work/kde/bin:/work/reunix/bin:/opt/gcc295/bin:/work/src/qt-1.44/bin:$PATH
     LD_LIBRARY_PATH=/work/kde/lib:/work/src/qt-1.44/lib:/usr/X/lib
     export DISPLAY KDEDIR HOME PATH LD_LIBRARY_PATH
     mkdir -p /work/kdehome/Desktop /work/kdehome/.kde
@@ -139,19 +139,19 @@ else
     sleep 2
     echo "KDE_STARTED"
 fi
-printf 'original AT&T System V note line one\nsecond original line\n' > /work/hybrid/acceptance.txt
+printf 'original AT&T System V note line one\nsecond original line\n' > /work/reunix/acceptance.txt
 echo "BEFORE_FILE:"
-cat /work/hybrid/acceptance.txt
+cat /work/reunix/acceptance.txt
 echo "ED_TOOL:"
 ls -l /usr/bin/ed
 DISPLAY=:0
 KDEDIR=/work/kde
 HOME=/work/kdehome
-PATH=/work/kde/bin:/work/hybrid/bin:/opt/gcc295/bin:/work/src/qt-1.44/bin:$PATH
+PATH=/work/kde/bin:/work/reunix/bin:/opt/gcc295/bin:/work/src/qt-1.44/bin:$PATH
 LD_LIBRARY_PATH=/work/kde/lib:/work/src/qt-1.44/lib:/usr/X/lib
 export DISPLAY KDEDIR HOME PATH LD_LIBRARY_PATH
 trap '' HUP
-/work/hybrid/bin/reunix-ed /work/hybrid/acceptance.txt --auto-edit "HYBRID_ACCEPTANCE: edited through original /usr/bin/ed" --auto-exit 9000 > /work/hybrid/reunix-ed.log 2>&1 &
+/work/reunix/bin/reunix-ed /work/reunix/acceptance.txt --auto-edit "HYBRID_ACCEPTANCE: edited through original /usr/bin/ed" --auto-exit 9000 > /work/reunix/reunix-ed.log 2>&1 &
 sleep 2
 echo "LAUNCHED_HYBRID_EDITOR"
 '''
@@ -170,15 +170,15 @@ time.sleep(8)
 
 verify_script = r'''
 echo "AFTER_FILE:"
-cat /work/hybrid/acceptance.txt
+cat /work/reunix/acceptance.txt
 echo "AFTER_SIZE:"
-ls -l /work/hybrid/acceptance.txt
-if grep 'HYBRID_ACCEPTANCE: edited through original /usr/bin/ed' /work/hybrid/acceptance.txt > /dev/null; then
+ls -l /work/reunix/acceptance.txt
+if grep 'HYBRID_ACCEPTANCE: edited through original /usr/bin/ed' /work/reunix/acceptance.txt > /dev/null; then
     echo "VERIFY_MARKER=PRESENT"
 else
     echo "VERIFY_MARKER=MISSING"
 fi
-if grep 'original AT&T System V note line one' /work/hybrid/acceptance.txt > /dev/null; then
+if grep 'original AT&T System V note line one' /work/reunix/acceptance.txt > /dev/null; then
     echo "VERIFY_ORIGINAL_LINE=RETAINED"
 else
     echo "VERIFY_ORIGINAL_LINE=LOST"
