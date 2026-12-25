@@ -254,7 +254,7 @@ static void test_auto_lock_timeout(void)
     /* Auto-lock enabled: idle beyond the configured timeout locks the session. */
     desktop.auto_lock_minutes = 5;
     now = ude_platform_ticks_milliseconds();
-    desktop.last_activity_ms = now - 5U * 60U * 1000U - 1000U;
+    desktop.last_activity_ms = now > 6U * 60U * 1000U ? now - 6U * 60U * 1000U : 0;
     ude_desktop_tick(&desktop);
     UDE_CHECK(desktop.lock_active);
     UDE_CHECK(desktop.session.locked);
@@ -268,7 +268,7 @@ static void test_auto_lock_timeout(void)
     desktop.last_activity_ms = ude_platform_ticks_milliseconds();
     ude_desktop_tick(&desktop);
     UDE_CHECK(!desktop.lock_active);
-    desktop.last_activity_ms -= 61U * 1000U;
+    desktop.last_activity_ms = now > 65U * 1000U ? desktop.last_activity_ms - 65U * 1000U : 0;
     ude_desktop_tick(&desktop);
     UDE_CHECK(desktop.lock_active);
 

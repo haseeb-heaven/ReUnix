@@ -18,7 +18,7 @@ static char ude_test_etc_root[160];
 
 void ude_test_reset_accounts(void)
 {
-    char template[] = "/tmp/reunix-ude-auth-XXXXXX";
+    char template[] = "reunix-ude-auth-XXXXXX";
     char *created = mkdtemp(template);
 
     memset(ude_test_etc_root, 0, sizeof(ude_test_etc_root));

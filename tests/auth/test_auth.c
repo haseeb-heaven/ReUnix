@@ -280,7 +280,7 @@ static void test_account_management(void)
     struct reunix_account accounts[8];
     struct reunix_account account;
 
-    snprintf(root, sizeof(root), "/tmp/reunix-auth-manage-XXXXXX");
+    snprintf(root, sizeof(root), "reunix-auth-manage-XXXXXX");
     expect(mkdtemp(root) != NULL, "mkdtemp manage root");
     snprintf(passwd, sizeof(passwd), "%s/passwd", root);
     snprintf(shadow, sizeof(shadow), "%s/shadow", root);
