@@ -189,6 +189,31 @@ run_qemu_tier() {
             fi
         fi
     done
+
+    for script in "${ROOT_DIR}"/tests/userland/run-qemu-*.sh; do
+        [ -f "${script}" ] || continue
+        name="$(basename "${script}" .sh)"
+        name="${name#run-qemu-}"
+        name="${name%-test}"
+        if [ "${have_qemu}" -eq 0 ]; then
+            record BLOCKED "userland-${name}" "qemu-system-i386 not installed"
+        elif [ ! -f "${image}" ]; then
+            record BLOCKED "userland-${name}" "image not built: build-x86/reunix-${version_num}-x86.img"
+        elif [ ! -x "${ROOT_DIR}/build/v7fs_tool" ] || [ ! -x "${ROOT_DIR}/build/elf2aout" ]; then
+            record BLOCKED "userland-${name}" "host tools not built in ${ROOT_DIR}/build"
+        else
+            log="${LOG_DIR}/qemu-userland-${name}.log"
+            sh "${script}" >"${log}" 2>&1
+            rc=$?
+            if [ "${rc}" -eq 0 ]; then
+                record PASS "userland-${name}" "QEMU"
+            elif [ "${rc}" -eq 2 ]; then
+                record BLOCKED "userland-${name}" "$(tail -1 "${log}" | tr '\n' ' ')"
+            else
+                record FAIL "userland-${name}" "QEMU; $(tail -1 "${log}" | tr '\n' ' ')"
+            fi
+        fi
+    done
 }
 
 case "${TIER}" in

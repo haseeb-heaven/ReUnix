@@ -194,6 +194,16 @@ int main(int argc, char **argv)
     FILE *in = stdin;
     FILE *out = stdout;
     int rc;
+    const char *prog = argv[0] != NULL ? argv[0] : "compress";
+    const char *base = strrchr(prog, '/');
+
+    base = base != NULL ? base + 1 : prog;
+    if (strcmp(base, "uncompress") == 0 || strcmp(base, "zcat") == 0) {
+        decompress = true;
+    }
+    if (strcmp(base, "zcat") == 0) {
+        to_stdout = true;
+    }
 
     while (argi < argc && argv[argi][0] == '-' && argv[argi][1] != '\0') {
         for (int j = 1; argv[argi][j] != '\0'; j++) {
