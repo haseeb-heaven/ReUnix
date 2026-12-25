@@ -478,3 +478,46 @@ Plasma 6 requirement-by-requirement verdict are in [docs/KDE_CEILING.md](KDE_CEI
   1.1.2; SCO OpenServer 6 (SVR5) shipped KDE 3.5; SCO OpenServer 5.0.7 (SVR3.2/Xenix) Update Pack 3
   release notes contain no KDE. See `docs/KDE_CEILING.md` for lineage, media availability and
   licence status.
+
+---
+
+## Stage 7 — Scripted end-to-end verification (2026-12-25)
+
+**Outcome:** the two desktop tracks and the original AT&T System V toolchain are
+now verified by scripted, repeatable end-to-end suites on fresh working copies
+of the out-of-tree UnixWare 1.0 (SVR4.2) images. Every suite boots QEMU
+headless, drives the guest over the telnet console and QEMU monitor, captures
+real screendumps and asserts concrete evidence (running processes, files
+changed on disk through the real tools, non-blank/non-login pixels). Raw
+transcripts and session screenshots are committed under
+`docs/evidence/sysv-e2e/`.
+
+| Suite | Result | Evidence | Asserted |
+| --- | --- | --- | --- |
+| `sysv-e2e-kde` — `tests/sysv/run-e2e-kde.sh` | **PASS** (20/20 checks) | `docs/evidence/sysv-e2e/kde112-e2e.txt`, `docs/evidence/sysv-e2e/kde112-e2e-session.png` | fresh copy of the Stage 4 KDE 1.1.2 image (`unixware10/unixware10x86-lemu/unixware10.qcow2`) on mon 4485 / telnet 25523; C11 `reunix-ed`/`reunix-fm` built in-guest with gcc 2.95.3 from `tools/sysv/hybrid/`; X :0 + `kwm`, `kpanel`, `kfm`, `krootwm` running; `reunix-ed` launched and `/usr/bin/ed` rewrote `/work/reunix/e2e.txt` (marker present, original line retained); `reunix-fm` running and its real `/usr/bin/ls -la /work/reunix` window mapped; screendumps 1280x1024 non-blank (final session non-black ~0.75, >25 colours) and 44% of pixels changed vs. the pre-session login screen |
+| `sysv-e2e-xfce` — `tests/sysv/run-e2e-xfce.sh` | **PASS** (16/16 checks) | `docs/evidence/sysv-e2e/xfce38-e2e.txt`, `docs/evidence/sysv-e2e/xfce38-e2e-session.png` | fresh copy of the Stage 6 Xfce image (`cde/uxdir/unixware10.qcow2`) on mon 4495 / telnet 25533; `xfwm -version` = Xfwm 3.8.18, glib/gtk 1.2.10; X :0 + `xfwm`, `xfce` panel, `xftree`, `xterm` running; `xsetroot` rc 0; xterm launched `/bin/sh` in the guest and wrote `UNIX_SV ... 4.2`; screendumps 1280x1024 non-blank (non-black ~0.98, 33 colours) and 24% of pixels changed vs. the login screen |
+| `sysv-e2e-att-tools` — `tests/sysv/run-e2e-att-tools.sh` | **PASS** (12/12 checks) | `docs/evidence/sysv-e2e/att-tools-e2e.txt` | original AT&T tools work inside the guest on real files: `ed` (append + retained line), `ex`/`vi` (substitution on disk, plus interactive `/usr/bin/vi` on the telnet pty), `sed`, `awk`, `sh`, tar archive/list, cpio archive/list, `compress`/`uncompress` round trip |
+| `sysv-scripts-parse` — `tests/sysv/run-sysv-script-check.sh` | **PASS** (35 scripts) | manifest log | `bash -n` on every `tools/sysv/**/*.sh` and `tests/sysv/*.sh` |
+
+Notes and root causes found while running the suites for real:
+
+- **Two different KDE images existed.** The Stage 4 image
+  (`unixware10/unixware10x86-lemu/unixware10.qcow2`) has the complete KDE 1.1.2
+  application set (`kfm`, `kvt`, `kedit`, `kcalc`) but no `/work/reunix`; the
+  Stage 3-derived hybrid image (`hybrid/unixware10.qcow2`) has the C11 hybrid
+  wrappers but no `kfm`. The e2e suite therefore uses the Stage 4 image and
+  builds `reunix-ed` / `reunix-fm` in-guest from the repository's C11 sources
+  via TFTP + `/opt/gcc295/bin/gcc` (~20 s), giving one image that proves both
+  the full desktop and the HYBRID applications.
+- **Stock xdm/X session race.** UnixWare 1.0 boots into the stock UnixWare X
+  login (`xdm` on `:0`), and the telnet login's `Display Desktop (y/n)?`
+  prompt can also start a desktop tied to that pty. The suites are idempotent
+  on a fresh copy: they answer `n`, kill `xdm` and any `/usr/X/bin/X` (twice,
+  in case init respawns `xdm`), then start their own X `:0` and WM/panel
+  directly. They also set `trap '' HUP` and hold the telnet connection open
+  until the final screendump because UnixWare SIGHUPs foreground children when
+  the telnet session closes.
+- **Media remains out-of-tree.** The suites never modify the source images
+  (fresh copies in `~/.capy/work/sysv/e2e/`) and exit 2 (`BLOCKED`) when the
+  UnixWare image or LEMU QEMU binary is missing, which is the expected state on
+  machines without the media.

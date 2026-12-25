@@ -257,11 +257,34 @@ Key facets:
 | auth | `auth-acceptance` | getty/login/logout, shadow protection, permissions |
 | userland | `userland-qemu`, `kernel-sysroot-posix` | shell, V7/V10 commands, libc, a.out/ELF32, dev tools |
 | desktop | `kernel-x11-fb` | Xorg framebuffer + libX11 client; UDE host path in CTest |
-| sysv | `sysv-track-tooling`, `sysv-unixware-media`, `sysv-svr4v21-media` | script syntax/evidence, local media presence |
+| sysv | `sysv-track-tooling`, `sysv-unixware-media`, `sysv-svr4v21-media`, `sysv-scripts-parse`, `sysv-e2e-att-tools`, `sysv-e2e-kde`, `sysv-e2e-xfce` | script syntax/evidence, local media presence, real KDE 1.1.2 / Xfce 3.8 / AT&T tool e2e runs |
 
 The System V track (`tools/sysv/`) is isolated from the V7 image and pipeline;
 its checks verify tooling syntax, stage-3 evidence, and out-of-tree media
 presence, reporting `BLOCKED` when media is absent.
+
+### System V desktop end-to-end suites
+
+New in `tests/sysv/` (registered in `tests/suites.manifest`):
+
+| Suite | Script | Checks | Evidence |
+| --- | --- | --- | --- |
+| `sysv-scripts-parse` | `tests/sysv/run-sysv-script-check.sh` | `bash -n` on every `tools/sysv/**/*.sh` and `tests/sysv/*.sh` | manifest log |
+| `sysv-e2e-att-tools` | `tests/sysv/run-e2e-att-tools.sh` | boots a fresh copy, logs in over telnet, runs `ed`, `vi`/`ex`, `sed`, `awk`, `sh`, `tar`, `cpio`, `compress`/`uncompress` on real files | `docs/evidence/sysv-e2e/att-tools-e2e.txt` |
+| `sysv-e2e-kde` | `tests/sysv/run-e2e-kde.sh` | boots a fresh copy of the Stage 4 KDE 1.1.2 image, builds the HYBRID C11 apps in-guest from `tools/sysv/hybrid/`, starts X :0 + `kwm`/`kpanel`/`kfm`/`krootwm`, asserts the processes, `reunix-ed` rewriting a file through `/usr/bin/ed`, `reunix-fm` mapping its real `ls -la` window, and non-blank/not-login screenshots | `docs/evidence/sysv-e2e/kde112-e2e.txt`, `docs/evidence/sysv-e2e/kde112-e2e-session.png` |
+| `sysv-e2e-xfce` | `tests/sysv/run-e2e-xfce.sh` | boots a fresh copy of the Stage 6 Xfce 3.8.18 image, starts X :0 + `xfwm`/`xfce`/`xftree`/`xterm`, asserts the processes, `xfwm -version` 3.8.18, GTK/GLib 1.2.10, an X client shell command and non-blank/not-login screenshots | `docs/evidence/sysv-e2e/xfce38-e2e.txt`, `docs/evidence/sysv-e2e/xfce38-e2e-session.png` |
+
+The QEMU suites copy the source image to a fresh working copy under
+`~/.capy/work/sysv/e2e/` (never modifying the source images) and use private ports: KDE monitor 4485 /
+telnet 25523, Xfce 4495 / 25533, AT&T tools 4505 / 25543 (override with the
+`E2E_*_MON_PORT` and `E2E_*_TELNET_PORT` env vars; source images with
+`REUNIX_SYSV_E2E_KDE_IMAGE`, `REUNIX_SYSV_E2E_XFCE_IMAGE`,
+`REUNIX_SYSV_E2E_TOOLS_IMAGE`). They exit 2 (`BLOCKED`) when the out-of-tree
+UnixWare image is absent, which is expected on machines without the media. Each
+session kills the stock `xdm`/X server and starts X :0 itself (twice, in case
+`xdm` respawns), traps `HUP`, and keeps the telnet connection open until the
+final screendump. Run one suite with `sh tests/run-tests.sh sysv-e2e-kde` or
+directly with `bash tests/sysv/run-e2e-kde.sh`.
 
 ## Known failures and gaps
 
