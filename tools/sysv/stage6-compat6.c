@@ -108,8 +108,9 @@ static int s6_glob_walk(const char *prefix, const char *rest, struct s6_glist *g
     if (seglen >= (int)sizeof(seg)) return GLOB_NOMATCH;
     memcpy(seg, rest, seglen); seg[seglen] = 0;
     plen = strlen(prefix);
-    if (prefix[0] && prefix[plen - 1] != '/') { strcpy(prefixbuf, prefix); strcat(prefixbuf, "/"); strcat(prefixbuf, seg); }
-    else { strcpy(prefixbuf, prefix); strcat(prefixbuf, seg); }
+    if (plen + seglen + 2 >= (int)sizeof(prefixbuf)) return GLOB_NOMATCH;
+    if (prefix[0] && prefix[plen - 1] != '/') sprintf(prefixbuf, "%s/%s", prefix, seg);
+    else sprintf(prefixbuf, "%s%s", prefix, seg);
     if (!s6_has_meta(seg)) {
         struct stat st;
         if (stat(prefixbuf, &st) != 0) return GLOB_NOMATCH;
@@ -120,21 +121,19 @@ static int s6_glob_walk(const char *prefix, const char *rest, struct s6_glist *g
         struct dirent *de;
         if (!dp) return (flags & GLOB_ERR) ? GLOB_ABORTED : GLOB_NOMATCH;
         while ((de = readdir(dp)) != 0) {
-            char child[1024];
+            char base[1024];
+            int l = strlen(prefix);
             if (de->d_name[0] == '.' && seg[0] != '.') continue;
             if (fnmatch(seg, de->d_name, 0) != 0) continue;
-            if (prefix[0]) sprintf(child, "%s%s", prefix[plen - 1] == '/' ? prefix : prefixbuf, prefix[plen - 1] == '/' ? de->d_name : "");
-            else sprintf(child, "%s", de->d_name);
-            {
-                char base[1024];
-                int l = strlen(prefix);
-                if (prefix[0]) {
-                    if (prefix[l-1] == '/') sprintf(base, "%s%s", prefix, de->d_name);
-                    else sprintf(base, "%s/%s", prefix, de->d_name);
-                } else sprintf(base, "%s", de->d_name);
-                rc = s6_glob_walk(base, slash + 1, g, flags);
+            if (prefix[0]) {
+                if (l + (int)strlen(de->d_name) + 3 >= (int)sizeof(base)) continue;
+                if (prefix[l - 1] == '/') sprintf(base, "%s%s", prefix, de->d_name);
+                else sprintf(base, "%s/%s", prefix, de->d_name);
+            } else {
+                if (strlen(de->d_name) + 1 >= sizeof(base)) continue;
+                sprintf(base, "%s", de->d_name);
             }
-            (void)child;
+            rc = s6_glob_walk(base, slash + 1, g, flags);
         }
         closedir(dp);
     }
