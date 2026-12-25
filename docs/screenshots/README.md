@@ -62,5 +62,6 @@ images, paragraphs, and download links.
 - Unverified or non-running desktop images are excluded. Raw install/login and
   failure evidence stays under `docs/evidence/sysv-kde-eval/` and
   `docs/evidence/sysv-cde-eval/`.
-- The earlier Microwindows desktop is archived in release `v0.0.3-mwm-alpha`
-  and is not part of the current showcase.
+- The earlier Microwindows desktop (`reunix-0.0.3-mwm-alpha.iso`) is not part
+  of the current showcase; its `v0.0.3-mwm-alpha` release was withdrawn in the
+  release consolidation (see [CHANGELOG.md](../../CHANGELOG.md)).
