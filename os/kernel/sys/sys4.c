@@ -482,7 +482,7 @@ void unlink(void)
 	 * the tree, so an empty directory removal finishes the V7 bookkeeping
 	 * here: drop the parent link held by ".." and release the inode.
 	 */
-	if(u.u_error == 0 && (ip->i_mode&IFMT) == IFDIR) {
+	if(u.u_error == 0 && (ip->i_mode&IFMT) == IFDIR && ip->i_nlink == 1) {
 		if (reunix_dir_has_parent(ip, pp) && pp->i_nlink > 0) {
 			pp->i_nlink--;
 			pp->i_flag |= ICHG;
