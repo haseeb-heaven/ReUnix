@@ -1,0 +1,41 @@
+Stage 5 — Qt 3.3.8 attempt on UnixWare 1.0 (SVR4.2, 32-bit i386, QEMU guest)
+===========================================================================
+Guest: private copy of the UnixWare 1.0 LEMU image (~/.capy/work/sysv/stage5/uxdir3).
+Toolchain: gcc/g++ 2.95.3 + binutils 2.9.1 (/opt/gcc295), X11R5 headers.
+
+Source (host SHA-256):
+  e8c3f703d00a4e2ab9ba63fd474caa8a9d0aa3d7f1d5451dd162bec9d778a449  qt-x11-free-3.3.8.tar.bz2
+
+Commands / configuration
+------------------------
+$ echo yes | ./configure -platform unixware-g++ -shared -no-xft -no-thread -qt-gif \
+      -no-sm -no-xkb -no-xcursor -no-xrandr -no-xrender -no-xinerama -no-tablet \
+      -disable-opengl -disable-network
+
+This is the Qt/X11 Open Source Edition.
+
+You are licensed to use this software under the terms of either
+the Q Public License (QPL) or the GNU General Public License (GPL).
+...
+Do you accept the terms of either license?
+Creating qmake. Please wait...
+g++ -c -o project.o ... project.cpp
+g++ -c -o property.o ... property.cpp
+g++ -c -o main.o ... main.cpp
+g++ -c -o makefile.o ... makefile.cpp
+g++ -c -o unixmake2.o ... generators/unix/unixmake2.cpp
+generators/unix/unixmake2.cpp: In method `void UnixMakefileGenerator::writeMakeParts(QTextStream &)':
+generators/unix/unixmake2.cpp:990: virtual memory exhausted
+gmake: *** [unixmake2.o] Error 1
+qmake failed to build. Aborting.
+(configure exit code 2)
+
+Guest memory probe (same image, QEMU -m 64):
+max=25 MB user-space allocation
+
+Conclusion
+----------
+Qt 3.3.8 cannot even build its qmake host tool under the 64 MiB UnixWare 1.0 guest:
+g++ 2.95.3 runs out of virtual memory in unixmake2.cpp. KDE 3.5 also requires pthreads
+(absent on UnixWare 1.0) and X11R6-era Xft/fontconfig/freetype/XRender support that the
+SVR4.2 X11R5 stack does not ship, so KDE 3.x is not reachable on this base.

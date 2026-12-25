@@ -312,3 +312,36 @@ Acceptance evidence for every milestone = exact command, exit code, raw output, 
 - Stage 2 QEMU helpers (committed): `tools/sysv/run-svr4v21.sh`, `tools/sysv/run-unixware10.sh`, `tools/sysv/monitor.sh`, `tools/sysv/README.md` (media URLs + SHA-256 manifest).
 - Stage 2 evidence: `docs/evidence/sysv-kde-eval/*.png` and `docs/evidence/sysv-kde-eval/unixware10-toolchain.txt`. The Stage 1 helper `~/.capy/work/sysv/qemu_boot_test.py` remains only as scratch.
 - No SVR4 source or USL media was committed; evidence under `docs/evidence/sysv-kde-eval/` contains only screenshots and text transcripts of QEMU captures.
+
+---
+
+## Stage 5 — KDE 2.x / 3.x ceiling on UnixWare 1.0 (2026-12-25)
+
+**Outcome:** KDE 1.1.2 on Qt 1.44 (Stage 3) remains the newest KDE that builds and runs on AT&T
+Unix (UnixWare 1.0 / SVR4.2, i386). The next generations were attempted in a private copy of the
+UnixWare 1.0 image on separate QEMU ports (Stage 3/4 work untouched). Full analysis and the
+Plasma 6 requirement-by-requirement verdict are in [docs/KDE_CEILING.md](KDE_CEILING.md).
+
+- **Qt 2.3.1 / KDE 2.2.2:** Qt 2.3.1 configures on SVR4.2 with the `unixware-g++` config
+  (`Thread support no`, `Xft no`, `JPEG yes`, `GIF yes`) and all its library translation units
+  compile at `-O0 -DQT_NO_CODECS` after guest-side fixes (stub the CJK codec tables; `<sys/filio.h>`
+  for `FIONREAD`; `res_init` prototype; qpsprinter at `-O0`; jpeg include path). The final
+  `libqt.so.2.3.1` link fails: the Makefile recipe hits `execve: /bin/sh: Arg list too long`, and an
+  archive-based link fails with `/opt/gcc295/bin/ld: failed to set dynamic section sizes: Memory
+  exhausted`. The UnixWare 1.0 guest has a 64 MiB memory ceiling (~25 MiB allocatable user space
+  even with QEMU `-m 192`). KDE 2.2.2 was therefore not built; it also embeds aRTS which needs
+  pthreads, absent on SVR4.2.
+- **Qt 3.3.8 / KDE 3.5.10:** Qt 3.3.8 has a `unixware-g++` mkspec and accepts the Open Source
+  licence, but building its own `qmake` aborts with `generators/unix/unixmake2.cpp:990: virtual
+  memory exhausted` in the 64 MiB guest. KDE 3.5 additionally needs pthreads and an
+  X11R6-era Xft/fontconfig/freetype/XRender stack that the SVR4.2 X11R5 base does not have.
+- **Scripts (new, stage-5 only):** `tools/sysv/stage5-fetch.sh` (downloads/verifies Qt 2.3.1,
+  KDE 2.2.2, Qt 3.3.8, KDE 3.5.10 and stages split TFTP parts),
+  `tools/sysv/stage5-guest-qt2.sh`, `tools/sysv/stage5-guest-qt3.sh`.
+- **Evidence:** `docs/evidence/sysv-kde-eval/unixware10-qt2-attempt.txt`,
+  `docs/evidence/sysv-kde-eval/unixware10-qt3-attempt.txt`. Media/SHA-256 values are recorded in
+  `docs/KDE_CEILING.md`; nothing is committed from the downloaded archives.
+- **Other AT&T-lineage systems (scope note):** UnixWare 7 (SVR5) Skunkware only packages KDE
+  1.1.2; SCO OpenServer 6 (SVR5) shipped KDE 3.5; SCO OpenServer 5.0.7 (SVR3.2/Xenix) Update Pack 3
+  release notes contain no KDE. See `docs/KDE_CEILING.md` for lineage, media availability and
+  licence status.
