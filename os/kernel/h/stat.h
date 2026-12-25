@@ -22,6 +22,8 @@ struct	stat
 #define		S_IFREG	0100000	/* regular */
 #define		S_IFMPC	0030000	/* multiplexed char special */
 #define		S_IFMPB	0070000	/* multiplexed block special */
+#define		S_IFIFO	0010000	/* named pipe (ReUnix POSIX extension) */
+#define		S_IFLNK	0120000	/* symbolic link (ReUnix POSIX extension) */
 #define	S_ISUID	0004000		/* set user id on execution */
 #define	S_ISGID	0002000		/* set group id on execution */
 #define	S_ISVTX	0001000		/* save swapped text even after use */

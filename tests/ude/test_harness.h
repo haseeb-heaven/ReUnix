@@ -10,6 +10,9 @@ extern int ude_test_failure_count;
 void ude_test_record_failure(const char *file, int line, const char *expression);
 int ude_test_finish(const char *suite_name);
 
+void ude_test_reset_accounts(void);
+int ude_test_add_account(const char *username, const char *password, int is_admin);
+
 #define UDE_CHECK(expression)                                                                    \
     do {                                                                                         \
         if (!(expression))                                                                       \

@@ -132,7 +132,7 @@ void trap(struct trap tr)
 		u.u_error = 0;
 		tr.efl &= ~EBIT;
 		a = (int *)(tr.esp + 4);
-		callp = &sysent[tr.eax & 077];
+		callp = &sysent[tr.eax & 0177];
 		for(i = 0; i<callp->sy_narg; i++)
 			u.u_arg[i] = fuword((caddr_t)a++);
 		u.u_dirp = (caddr_t)u.u_arg[0];

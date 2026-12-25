@@ -33,6 +33,12 @@ extern int errno;
 #define ESPIPE  29
 #define EROFS   30
 #define EPIPE   32
+#define EDOM    33
+#define ERANGE  34
+#define ENAMETOOLONG 36
+#define ENOLCK  37
+#define ELOOP   40
+#define ENOMSG  42
 #define ENOSYS  38
 #define EAFNOSUPPORT 97
 #define EADDRINUSE   98

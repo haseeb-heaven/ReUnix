@@ -10,6 +10,7 @@ noted; the copies here use showcase-oriented names.
 | `v7-boot-login.png` | Research Unix V7 on IA-32 (`reunix-0.0.4-x86.img`) | None (console) | QEMU 11.2.0 `screendump` after ~6 s boot: V7/x86 boot loader, ReUnix kernel messages (RTC, rootfs, init) and the `ReUnix login:` prompt. | 2026-12-25 | In-repo QEMU capture; base image SHA-256 `d6b34ec940a39cbc38b4efb2a73b2b2004a09e5c398ba4739651aa694c22c0d3`. |
 | `v7-login-shell.png` | Research Unix V7 on IA-32 (`reunix-0.0.4-x86.img`) | None (console) | QEMU monitor `sendkey` (`root` + Return twice), then `screendump`: authenticated login, ReUnix 0.0.4 banner and the V7 `#` shell prompt. | 2026-12-25 | In-repo QEMU capture, same image. |
 | `ude-account-setup.png` | Research Unix V7 on IA-32 (`reunix-0.0.4-x86.img`) | Native C11 UDE (Breeze Dark) | At the `#` prompt sent `ude` + Return, waited ~6 s, `screendump` (1280×720×32): first-run Account Setup overlay. | 2026-12-25 | In-repo QEMU capture, same image; UDE binary installed by `tools/build-reunix-image.sh`. |
+| `ude-lock-screen.png` | Research Unix V7 on IA-32 (`reunix-0.0.4-x86.img` with `feat/lock-screen-session` UDE) | Native C11 UDE (Breeze Dark) | QEMU 11.2.0 `screendump` after `Ctrl+Alt+L`, typing a wrong password and pressing Return: the lock card shows "Locked user: root", the running Files/Terminal windows stay open behind it, and the red status reads "Incorrect password - session stays locked". | 2026-12-26 | `docs/evidence/ude-lock-session-e2e.txt`, serial log `docs/evidence/ude-lock-session-serial.txt` (REUNIX_SESSION_LOCKED → DENIED → UNLOCKED → LOGOUT). |
 | `ude-desktop.png` | Research Unix V7 on IA-32 (`reunix-0.0.4-x86.img`) | Native C11 UDE (Breeze Dark) | From Account Setup chose Sign In, entered `root`/`root`, waited ~5 s, `screendump`: logged-in UDE session with top panel, desktop icons, Files and Terminal windows, system monitor and bottom dock. | 2026-12-25 | In-repo QEMU capture, same image. |
 | `kde-ude-qemu-desktop.png` | Research Unix V7 on IA-32 (earlier image family) | KDE-style UDE (`feat/kde-style-ude`) | QEMU 11.2.0 `screendump` of the booted disk image after Account Setup: Breeze Dark, panel, Kickoff, task list, clock. | 2026-12-25 | In-repo QEMU capture; see UDE desktop branch history. |
 | `kde-ude-qemu-setup.png` | Research Unix V7 on IA-32 (earlier image family) | KDE-style UDE (`feat/kde-style-ude`) | QEMU 11.2.0 `screendump` of the booted disk image on first boot: Account Setup overlay. | 2026-12-25 | In-repo QEMU capture. |
@@ -21,6 +22,7 @@ noted; the copies here use showcase-oriented names.
 | `sysv-hybrid-launcher.png` | AT&T UnixWare 1.0 (SVR4.2-derived), QEMU | KDE 1.1.2 session + HYBRID C11/Xlib launcher | QEMU `screendump` of the C11/Xlib provenance launcher listing ORIGINAL (AT&T System V), MODERN (KDE 1.1.2) and HYBRID entries. | 2026-12-25 | Copy of `docs/evidence/sysv-kde-eval/hybrid-launcher.png`; see `docs/HYBRID_APPS.md`. |
 | `sysv-hybrid-files.png` | AT&T UnixWare 1.0 (SVR4.2-derived), QEMU | KDE 1.1.2 session + HYBRID C11/Xlib file utility | QEMU `screendump` of the C11/Xlib file utility showing live `/usr/bin/ls -la /work/reunix` output from the original System V tool. | 2026-12-25 | Copy of `docs/evidence/sysv-kde-eval/hybrid-files.png`; see `docs/HYBRID_APPS.md`. |
 | `sysv-xfce38-gtk12-desktop.png` | AT&T UnixWare 1.0 (SVR4.2-derived), `UNIX_SV uxw 4.2 1 i386 386/AT`, QEMU | Xfce 3.8.18 pure-C desktop on GTK+ 1.2.10 / GLib 1.2.10 | QEMU `screendump` of the Stage 6 session: Xfwm, Xfce panel, Xftree and xterm on X11R5. | 2026-12-25 | Copy of `docs/evidence/sysv-cde-eval/unixware10-xfce38-gtk12-desktop.png`; see `docs/C_DESKTOP_EVALUATION.md`. |
+| `sysv-reunix-desktop-1.0.png` | AT&T UnixWare 1.0 (SVR4.2-derived), `UNIX_SV uxw 4.2 1 i386 386/AT`, QEMU | ReUnix Desktop 1.0 (native C11/Xlib, FreeType 2.1.10, 8-bit) | QEMU `screendump` after a fresh boot of the Stage 9 image: gradient wallpaper, desktop icons, top panel with Applications menu, dock, Files (`/work/reunix`) and System Info windows. | 2026-12-26 | `docs/evidence/sysv-modern/reunix-desktop-1.0-boot.png`; see `docs/SYSV_KDE_TRACK.md` Stage 9 and `docs/C_DESKTOP_EVALUATION.md` §8. |
 
 ## Capture environment
 
@@ -62,6 +64,7 @@ images, paragraphs, and download links.
 - Unverified or non-running desktop images are excluded. Raw install/login and
   failure evidence stays under `docs/evidence/sysv-kde-eval/` and
   `docs/evidence/sysv-cde-eval/`.
-- The earlier Microwindows desktop is archived in release `v0.0.3-mwm-alpha`
-  and is not part of the current showcase.
-| `sysv-reunix-desktop-1.0.png` | AT&T UnixWare 1.0 (SVR4.2-derived), `UNIX_SV uxw 4.2 1 i386 386/AT`, QEMU | ReUnix Desktop 1.0 (native C11/Xlib, FreeType 2.1.10, 8-bit) | QEMU `screendump` after a fresh boot of the Stage 9 image: gradient wallpaper, desktop icons, top panel with Applications menu, dock, Files (`/work/reunix`) and System Info windows. | 2026-12-26 | `docs/evidence/sysv-modern/reunix-desktop-1.0-boot.png`; see `docs/SYSV_KDE_TRACK.md` Stage 9 and `docs/C_DESKTOP_EVALUATION.md` §8. |
+- The earlier Microwindows desktop (`reunix-0.0.3-mwm-alpha.iso`) is not part
+  of the current showcase; its `v0.0.3-mwm-alpha` release was withdrawn in the
+  release consolidation (see [CHANGELOG.md](../../CHANGELOG.md)).
+

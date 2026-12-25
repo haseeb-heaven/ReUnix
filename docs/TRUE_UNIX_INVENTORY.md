@@ -47,7 +47,7 @@ All 19 desktop applications registered in `src/desktop/app_registry.c` use stric
 
 - Host CMake + CTest: `16/16` tests pass (`reunix-info-smoke`, `reunix-accounts`, `v10-userland-commands`, `vendor-v7-sources`, `tool-elf2aout`, `tool-v7fs`, `umonitor-{cpu,memory,process,storage,network}`, `v10-curses`, `svr4-elf`, `svr4-vm`, `svr4-ipc`, `desktop-registry`).
 - QEMU Kernel Security: `PASS kernel-security-guard`.
-- Archived Microwindows Desktop release (`reunix-0.0.3-mwm-alpha.iso`): published at GitHub tag `v0.0.3-mwm-alpha`.
+- Archived Microwindows Desktop release (`reunix-0.0.3-mwm-alpha.iso`): was published at GitHub tag `v0.0.3-mwm-alpha`; that release was later withdrawn in the release consolidation (see [CHANGELOG.md](../CHANGELOG.md)).
 
 ## 7. Remaining Defects / Next Milestones
 

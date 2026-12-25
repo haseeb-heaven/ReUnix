@@ -19,6 +19,7 @@ target_include_directories(ude_core PUBLIC
 
 add_library(ude_host STATIC
     UApps.c
+    accounts.c
     UGames.c
     catalog.c
     kde.c
@@ -43,7 +44,9 @@ add_library(ude_host STATIC
     utrash.c
 )
 
-target_link_libraries(ude_host PUBLIC ude_core umonitor)
+target_include_directories(ude_host PRIVATE ${CMAKE_SOURCE_DIR}/os/user/libauth)
+target_sources(ude_host PRIVATE ${CMAKE_SOURCE_DIR}/os/user/v7_auth.c)
+target_link_libraries(ude_host PUBLIC ude_core umonitor reunix_crypt)
 target_compile_definitions(ude_host PUBLIC
     _POSIX_C_SOURCE=200809L
     _DARWIN_C_SOURCE=1

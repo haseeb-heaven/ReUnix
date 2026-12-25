@@ -6,6 +6,16 @@ string(REGEX REPLACE "-[^-]*$" "" REUNIX_VERSION_NUMERIC "${REUNIX_VERSION_LINE}
 
 project(ReUnix VERSION ${REUNIX_VERSION_NUMERIC} LANGUAGES C)
 
+add_library(reunix_crypt INTERFACE)
+if(UNIX AND NOT APPLE)
+    find_library(REUNIX_CRYPT_LIBRARY crypt)
+    if(REUNIX_CRYPT_LIBRARY)
+        target_link_libraries(reunix_crypt INTERFACE ${REUNIX_CRYPT_LIBRARY})
+    else()
+        target_link_libraries(reunix_crypt INTERFACE crypt)
+    endif()
+endif()
+
 set(REUNIX_IMAGE_NAME "reunix-${REUNIX_VERSION_NUMERIC}-x86.iso")
 message(STATUS "ReUnix version ${REUNIX_VERSION_LINE} (image ${REUNIX_IMAGE_NAME})")
 
@@ -86,6 +96,7 @@ add_executable(reunix-pwhash
 )
 target_include_directories(reunix-pwhash PRIVATE os/user/libauth)
 target_compile_options(reunix-pwhash PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(reunix-pwhash PRIVATE reunix_crypt)
 
 # The IA-32 userland is assembled by the AT&T True Unix cross build script.
 add_custom_target(v7-userland

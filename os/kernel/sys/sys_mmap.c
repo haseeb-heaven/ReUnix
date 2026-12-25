@@ -22,6 +22,7 @@
 #define V7_MAP_PRIVATE 0x02
 #define V7_MAP_FIXED   0x10
 #define V7_MAP_ANON    0x20
+#define V7_MAP_SYSV    0x40	/* ReUnix SysV shmat mapping */
 
 #define MMAP_BASE_PAGE 512U
 #define K_MAX_SHM      16
@@ -74,6 +75,16 @@ static void free_mmap_slot(int slot)
 	unsigned short npages = u.u_mmaps[slot].npages;
 	int do_free = 1;
 
+	if (u.u_mmaps[slot].flags & V7_MAP_SYSV) {
+		/* SysV shared memory pages belong to the segment and are
+		 * freed by shmctl(IPC_RMID), not by munmap. */
+		u.u_mmaps[slot].vpage = 0;
+		u.u_mmaps[slot].npages = 0;
+		u.u_mmaps[slot].prot = 0;
+		u.u_mmaps[slot].flags = 0;
+		u.u_mmaps[slot].paddr = 0;
+		return;
+	}
 	if (u.u_mmaps[slot].flags & V7_MAP_SHARED) {
 		int i;
 		for (i = 0; i < K_MAX_SHM; i++) {
@@ -273,6 +284,62 @@ void sys_mmap(void)
 	u.u_mmaps[slot].prot = (unsigned short)req.prot;
 	sureg();
 	u.u_r.r_val1 = (int)(vpage * PGSZ);
+}
+
+/*
+ * ReUnix POSIX/SysV extension: map an existing physical shared-memory
+ * region into the current process address space (used by shmat()).
+ */
+int mmap_attach_phys(unsigned int paddr, unsigned int npages, int prot)
+{
+	unsigned int vpage = 0;
+	int slot = -1;
+	int i;
+
+	for (i = 0; i < U_MAX_MMAPS; i++) {
+		if (u.u_mmaps[i].npages == 0) {
+			slot = i;
+			break;
+		}
+	}
+	if (slot < 0)
+		return -1;
+	if (find_free_vrange(npages, &vpage) < 0)
+		return -1;
+	if (extra_pt_ensure(vpage, npages) < 0)
+		return -1;
+	u.u_mmaps[slot].vpage = (unsigned short)vpage;
+	u.u_mmaps[slot].npages = (unsigned short)npages;
+	u.u_mmaps[slot].prot = (unsigned short)(prot | V7_PROT_WRITE);
+	u.u_mmaps[slot].flags = V7_MAP_SYSV;
+	u.u_mmaps[slot].paddr = paddr;
+	sureg();
+	u.u_mmaps[slot].prot = (unsigned short)prot;
+	sureg();
+	return (int)(vpage * PGSZ);
+}
+
+/*
+ * ReUnix POSIX/SysV extension: detach a shmat mapping by address.
+ */
+int mmap_detach_phys(unsigned int addr)
+{
+	unsigned int vpage;
+	int i;
+
+	if ((addr & (PGSZ - 1U)) != 0)
+		return -1;
+	vpage = addr / PGSZ;
+	for (i = 0; i < U_MAX_MMAPS; i++) {
+		if (u.u_mmaps[i].npages != 0 &&
+		    u.u_mmaps[i].vpage == (unsigned short)vpage &&
+		    (u.u_mmaps[i].flags & V7_MAP_SYSV)) {
+			free_mmap_slot(i);
+			sureg();
+			return 0;
+		}
+	}
+	return -1;
 }
 
 void sys_munmap(void)

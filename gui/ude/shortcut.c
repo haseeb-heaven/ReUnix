@@ -80,7 +80,8 @@ bool ude_shortcuts_match(const ude_shortcut_table *table, const ude_event *event
             binding_character = (char)(binding_character - 'A' + 'a');
         if (binding->keycode != event->data.key.keycode)
             continue;
-        if (binding_character != '\0' && binding_character != character)
+        if (binding_character != '\0' && binding_character != character &&
+            (binding->modifiers & (UDE_MODIFIER_CONTROL | UDE_MODIFIER_ALT)) == 0)
             continue;
         if ((event->data.key.modifiers & binding->modifiers) != binding->modifiers)
             continue;

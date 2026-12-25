@@ -601,3 +601,32 @@ Evidence: `docs/evidence/sysv-modern/limits-and-session.txt`, `xprobe.txt`,
 `reunix-desktop-1.0-boot.png`; showcase screenshot `docs/screenshots/sysv-reunix-desktop-1.0.png`.
 Final image copy: `~/.capy/artifacts/captain-unix-captain/handoffs/REUN-38/reunix-sysv-desktop-1.0.img`
 (qcow2, 472,711,168 bytes; load with the LEMU QEMU command above).
+
+---
+
+## Stage 7 — retry KDE 2/3 on the SVMMLIM-fixed guest (2026-12-25)
+
+- Status: Qt 2.3.1 **PASS** (build + link + moc/uic); KDE 2.2.2 kdelibs **PARTIAL/BLOCKED**
+  at kdecore `kextsock.cpp`; Qt 3.3.8 **PASS configure/qmake + compile, FAIL link**
+  (`ld: failed to set dynamic section sizes: Memory exhausted`); KDE 3.5 not attempted.
+- Guest: private copies of the Stage 4 image under `~/.capy/work/sysv/stage7/` and
+  `stage7q3/`, booted with 128 MiB RAM (`UNIXWARE_RAM=128`). Kernel limits verified:
+  `idtune -g SVMMLIM` → `0x7FFFFFFF`, `MAXUMEM` 32768, `MAXPMEM` 16384, `ARG_MAX` 51200.
+  Usable user memory still caps at ~25 MB per process (malloc probe).
+- Qt 2.3.1: same configure and codec stubs as Stage 5; `qjpunicode.cpp` restored and
+  compiled; lib linked from a GNU `ar` archive → `libqt.so.2.3.1` (8,700,426 B);
+  `moc` 534,386 B; `uic` 329,855 B built at `-O0`.
+- kdelibs 2.2.2: configured with `--disable-threading --without-ssl`, `arts` removed from
+  `subdirs` (aRTS/pthreads not built), zlib built from Qt's bundled zlib, compat shims for
+  gethostname/usleep/strtoll/X_GETTIMEOFDAY/XInternAtoms + SM/ICE stubs, X11R6 keysym
+  defines, `sa_family_t`. dcop and libltdl built; kdecore stops at `kextsock.cpp` (g++
+  exits 1 after warnings, no object; memory ceiling).
+- Qt 3.3.8: `qmake` now builds (SVMMLIM fix), configure completes, all library objects
+  compile at `-O0`; final `libqt.so.3.3.8` link fails with GNU ld memory exhaustion in
+  the ~25 MB user-memory guest. Configure's project discovery also needed a `split`
+  utility (C, added in the guest) and direct `qmake` invocation for `src/qt.pro`/`moc.pro`.
+- Hybrid apps: KDE 2 `.desktop` wrappers prepared under `tools/sysv/hybrid/desktop-kde2/`
+  (not deployed; no KDE 2 session reached).
+- Evidence: `docs/evidence/sysv-kde-eval/unixware10-stage7-{qt2,kdelibs2,qt3}.txt`;
+  ceiling table updated in `docs/KDE_CEILING.md`.
+

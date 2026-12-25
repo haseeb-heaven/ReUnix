@@ -49,3 +49,5 @@ version: 1
 review:
   reviewers:
     - tool: claude
+      model: opus
+      effort: medium

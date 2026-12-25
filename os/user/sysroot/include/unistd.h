@@ -34,8 +34,20 @@ int dup(int oldfd);
 int dup2(int oldfd, int newfd);
 int chdir(const char *path);
 int unlink(const char *pathname);
+int rmdir(const char *pathname);
+int link(const char *oldpath, const char *newpath);
+int symlink(const char *target, const char *linkpath);
+ssize_t readlink(const char *pathname, char *buf, size_t bufsiz);
 int execve(const char *pathname, char *const argv[], char *const envp[]);
 void _exit(int status);
 void *sbrk(int32_t increment);
+char *getcwd(char *buf, size_t size);
+pid_t getpgrp(void);
+pid_t getpgid(pid_t pid);
+int setpgid(pid_t pid, pid_t pgid);
+pid_t setsid(void);
+int getopt(int argc, char *const argv[], const char *optstring);
+extern char *optarg;
+extern int optind, opterr, optopt;
 
 #endif

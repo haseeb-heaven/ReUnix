@@ -126,7 +126,7 @@ void writei(register struct inode *ip)
 		else
 			bdwrite(bp);
 		if(u.u_offset > ip->i_size &&
-		   (type==IFDIR || type==IFREG))
+		   (type==IFDIR || type==IFREG || type==IFLNK))
 			ip->i_size = u.u_offset;
 		ip->i_flag |= IUPD|ICHG;
 	} while(u.u_error==0 && u.u_count!=0);

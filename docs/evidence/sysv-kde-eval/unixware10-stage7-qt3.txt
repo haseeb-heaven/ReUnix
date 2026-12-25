@@ -1,0 +1,44 @@
+Stage 7 — Qt 3.3.8 on the SVMMLIM-fixed UnixWare 1.0 guest (attempt)
+==================================================================
+
+Guest: second copy of the Stage 4 image (~/.capy/work/sysv/stage7q3), QEMU -m 128,
+SVMMLIM/HVMMLIM 0x7FFFFFFF.  Old KDE 1.1.2 sources/KDE installed tree were removed to
+free disk; libcompat got the same Stage 7 shims (strtoll, gettimeofday, gethostname
+prototypes) and a small `split` utility (C) was added because SVR4.2 has no split(1),
+which Qt 3's configure uses for project discovery.
+
+Configure
+---------
+$ echo yes | ./configure -platform unixware-g++ -shared -no-xft -no-thread -qt-gif \
+      -no-sm -no-xkb -no-xcursor -no-xrandr -no-xrender -no-xinerama -no-tablet \
+      -disable-opengl -disable-network
+
+* qmake now builds.  Stage 5 aborted at
+    generators/unix/unixmake2.cpp:990: virtual memory exhausted
+  with the 16 MiB SVMMLIM limit; with the Stage 4 kernel qmake compiles and links.
+  Additional fixes needed in the guest: strtoll prototype/implementation and
+  gettimeofday prototype.
+* configure reports the library configuration (JPEG plugin, PNG/zlib yes, OpenGL no,
+  XShape/Xinerama/Tablet/Xcursor/XRandR/XRender/Xft/XKB/SM all no) and prints
+  "Qt is now configured for building".
+* The configure "Finding project files" awk step produces no .projects output on this
+  guest (old SVR4 awk despite split chunks), so Makefiles were generated directly:
+    cd src/moc && ../../bin/qmake moc.pro -o Makefile && gmake   # moc built
+    cd src && ../bin/qmake qt.pro -o Makefile
+  The mkspec QMAKE_INCDIR_X11 was set to /usr/X/include and QMAKE_CFLAGS_RELEASE to
+  -O0 (the -O2 default exhausts memory on kernel/qrichtext.cpp).
+
+Build outcome
+-------------
+* Every Qt 3.3.8 library translation unit compiled at -O0 into .obj/release-shared.
+* Final link by qmake's makefile: gmake: execve: /opt/gcc295/bin/g++: Arg list too long.
+* Archive link retry (GNU ar over the release-shared objects, 21,814,706 bytes):
+    /opt/gcc295/bin/ld: failed to set dynamic section sizes: Memory exhausted
+    collect2: ld returned 1 exit status
+  (the archive also contains duplicate QDataStream operator definitions because the
+  glob picked up more than one copy; the same ld memory error that hit Qt 2.3.1 in Stage 5
+  before the SVMMLIM fix now happens here because GNU ld needs more than the guest's
+  ~25 MB user memory headroom for Qt 3's symbol/dynamic section size).
+
+Qt 3.3.8 therefore builds its tools and all library objects but does not link libqt.so.
+KDE 3.5 was not attempted.

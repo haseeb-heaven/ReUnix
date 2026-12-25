@@ -154,3 +154,76 @@ Update Pack 3 release notes; the KDE 3.5 desktop belongs to **SCO OpenServer 6**
 - SCO OpenServer 5.0.7 Update Pack 3 notes: <https://ftp.sco.com/openserver5/507/scoupdate/up3/osr507up3.html>
 - UnixWare 7.1.4 media reference: <https://archive.org/details/SCO-UnixWare-7.1.4>
 - SCO OpenServer 5.0.7 media reference: <https://archive.org/details/OpenServer5.0.7Hw10Jun051800>
+
+## Stage 7 — retry on the SVMMLIM-fixed guest (2026-12-25)
+
+Stage 5 concluded that Qt 2.3.1 could not link and Qt 3.3.8 could not build `qmake`,
+blaming the 64 MiB guest. Stage 4 then found the real cause of the same build failures
+on `kfm`: the SVR4.2 kernel ships a **16 MiB per-process virtual-memory limit**
+(`SVMMLIM`/`HVMMLIM` `0x1000000`), fixed with `idtune` + `idbuild -B`. Stage 7 retried
+the newer-KDE work on a private copy of that fixed Stage 4 guest (g++ 2.95.3, Qt 1.44,
+KDE 1.1.2, SVMMLIM/HVMMLIM `0x7FFFFFFF`, MAXUMEM 32768, MAXPMEM 16384, ARG_MAX 51200)
+booted with 128 MiB.
+
+**New verified results**
+
+| Item | Stage 5 (16 MiB limit) | Stage 7 (SVMMLIM fixed) |
+|---|---|---|
+| Qt 2.3.1 configure + all objects | PASS (with codec stubs) | **PASS** |
+| Qt 2.3.1 link `libqt.so.2.3.1` | FAIL `ld: failed to set dynamic section sizes: Memory exhausted` | **PASS** — `libqt.so.2.3.1` 8,700,426 bytes, archive link with GNU `ar`; `moc` (534,386 B) and `uic` (329,855 B, built at `-O0`) link against it |
+| Qt 2.3.1 `QJpUnicodeConv` | stubbed out | restored and compiled (`qjpunicode.cpp`) |
+| KDE 2.2.2 kdelibs configure | not attempted | **PASS** with `--disable-threading --without-ssl`, aRTS omitted from `subdirs` (aRTS/pthreads excluded) |
+| KDE 2.2.2 kdelibs build | not attempted | **PARTIAL / BLOCKED** — dcop (`libDCOP`, `dcopserver`, `dcopclient`) and libltdl build; kdecore stops at `kextsock.cpp` (g++ exits 1 after warnings at `-O0` with no object — the guest's ~25 MB user-memory ceiling is still too small for that template-heavy TU) |
+| Qt 3.3.8 `qmake` | FAIL `unixmake2.cpp:990: virtual memory exhausted` | **PASS** — configure completes and `qmake` builds |
+| Qt 3.3.8 library objects | not reached | **PASS** — every library TU compiles at `-O0` |
+| Qt 3.3.8 link `libqt.so.3.3.8` | not reached | **FAIL** — GNU `ld: failed to set dynamic section sizes: Memory exhausted` in the ~25 MB user-memory guest (not SVMMLIM) |
+| KDE 3.5 | not attempted | not attempted (needs Qt 3 + pthreads/X11R6) |
+
+**Guest memory reality.** A malloc probe on the 128 MiB guest still tops out at ~25 MB
+per process with `ulimit -d unlimited; ulimit -v unlimited`, even with SVMMLIM unlimited.
+The SVMMLIM fix removed the *virtual-address-space* wall (Qt 2.3.1 now links and qmake
+runs), but real-memory-heavy compile/link units (kdelibs `kextsock.cpp`, Qt 3 `libqt.so`
+link) still exceed the guest's usable memory. The kernel tunables were verified in the
+guest (`idtune -g SVMMLIM` → `0x7FFFFFFF`, `MAXUMEM` 32768, `MAXPMEM` 16384).
+
+**Hybrid apps.** The KDE 2 desktop entries and launchers were adapted for KDE 2
+(`tools/sysv/hybrid/desktop-kde2/`: `.desktop` files, HYBRID/ORIGINAL/MODERN labels,
+`konsole` terminal wrapper), reusing the existing C11 Xlib wrappers
+(`reunix-ed`, `reunix-fm`, `reunix-apps`). They were **not deployed or screenshotted**
+because no KDE 2 session was reached.
+
+**Verdict.** The newest KDE verified to build **and run** on AT&T Unix remains **KDE 1.1.2**
+on Qt 1.44. The newest Qt that builds, links and installs on AT&T Unix (UnixWare 1.0,
+SVMMLIM fixed) is now **Qt 2.3.1** (with `moc`/`uic`). KDE 2.2.2 remains blocked by
+per-process memory ceilings and by the X11R6/threads gap; Qt 3.3.8 gets as far as compiling
+every library object but its final link still exceeds the guest's real memory.
+
+Evidence: `docs/evidence/sysv-kde-eval/unixware10-stage7-qt2.txt`,
+`unixware10-stage7-kdelibs2.txt`, `unixware10-stage7-qt3.txt`.
+Scripts: `tools/sysv/stage7-fetch.sh`, `stage7-guest-qt2.sh`,
+`stage7-guest-kdelibs2.sh`, `stage7-guest-qt3.sh`.
+
+## Bounded memory-ceiling pass (QEMU -m 256 / -m 512, 2026-12-25)
+
+After Stage 7, a bounded check tested whether the ~25 MB per-process user-memory
+ceiling was only a QEMU RAM size / paging artifact:
+
+| Guest RAM (-m) | idtune SVMMLIM | MAXUMEM | MAXPMEM | malloc probe (touch 1 MiB pages) |
+|---|---|---|---|---|
+| 128 MiB | 0x7FFFFFFF | 32768 | 16384 | max = 25 MB |
+| 256 MiB | 0x7FFFFFFF | 32768 | 16384 | max = 25 MB |
+| 512 MiB | 0x7FFFFFFF | 32768 | 16384 | max = 25 MB |
+
+- `idtune -g MAXPMEM` prints `16384 0 0 16384` — the fourth field is the tunable
+  maximum, i.e. the UnixWare 1.0 kernel caps physical memory at **16384 pages
+  (64 MiB)**; adding QEMU RAM does not raise it.
+- No swap utility is installed on the UnixWare 1.0 base image: `/sbin/swap`,
+  `/usr/sbin/swap`, `/usr/bin/swap`, `/usr/etc/swap` and `/etc/init.d/swap*` do not
+  exist (`/dev/swap` device node 47,2 exists but there is no tool to activate it).
+- `kextsock.cpp` at `-O0` as a single-TU build exits 1 with only signedness warnings
+  and no object file at both 256 MiB and 512 MiB (same failure as at 128 MiB).
+
+**Conclusion:** the ~25 MiB usable-memory ceiling is a hard UnixWare 1.0 kernel limit
+(64 MiB physical-memory cap + no swap), not a QEMU RAM setting. KDE 2 exploration
+stops here: no KDE 2 desktop is reachable on this base; the newest KDE that builds
+and runs on AT&T Unix remains KDE 1.1.2.

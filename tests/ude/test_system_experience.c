@@ -57,11 +57,13 @@ void ude_test_system_experience(void)
     UDE_CHECK(ude_session_load(&session));
     UDE_CHECK_EQUAL_INT(1, session.count);
 
+    ude_test_reset_accounts();
+    UDE_CHECK(ude_test_add_account("root", "root", 1));
     ude_session_lock(&session, "root");
     UDE_CHECK(ude_session_is_locked(&session));
-    UDE_CHECK(!ude_session_unlock(&session, "wrong", "root"));
+    UDE_CHECK(!ude_session_unlock(&session, "wrong"));
     UDE_CHECK(ude_session_is_locked(&session));
-    UDE_CHECK(ude_session_unlock(&session, "root", "root"));
+    UDE_CHECK(ude_session_unlock(&session, "root"));
     UDE_CHECK(!ude_session_is_locked(&session));
 
     /* #45: Removable and mounted devices */

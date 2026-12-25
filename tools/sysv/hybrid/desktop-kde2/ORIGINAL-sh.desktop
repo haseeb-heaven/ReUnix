@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Exec=/work/reunix/bin/reunix-orig-sh.sh
+Name=ORIGINAL - AT&T System V /bin/sh
+Comment=ORIGINAL: AT&T UNIX System V /bin/sh (Univel sh.sl 1.1 1.0, 10/31/92) in konsole
+Icon=konsole
+Terminal=0

@@ -94,6 +94,19 @@ void ude_platform_process_close(ude_process *process);
 
 bool ude_platform_get_system_information(ude_system_information *information);
 
+#define UDE_PLATFORM_MAX_ACCOUNTS 16
+
+typedef struct ude_account_entry {
+    char username[32];
+    bool is_admin;
+} ude_account_entry;
+
+bool ude_platform_authenticate(const char *username, const char *password);
+int ude_platform_list_accounts(ude_account_entry *accounts, int max_accounts);
+bool ude_platform_set_password(const char *username, const char *password);
+bool ude_platform_create_account(const char *username, const char *password,
+                                 bool is_admin);
+
 void ude_clipboard_set(const char *text);
 const char *ude_clipboard_get(void);
 

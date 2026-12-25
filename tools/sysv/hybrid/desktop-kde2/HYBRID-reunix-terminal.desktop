@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Exec=/work/reunix/bin/reunix-term.sh
+Name=HYBRID - ReUnix Terminal (konsole + AT&T sh)
+Comment=HYBRID: KDE 2 konsole terminal running the original AT&T System V /bin/sh
+Icon=konsole
+Terminal=0

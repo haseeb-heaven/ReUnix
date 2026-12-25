@@ -133,7 +133,7 @@ committed.
 ## 5. Verify a downloaded release
 
 ```sh
-gh release download v0.0.4-alpha -R haseeb-heaven/reunix
+gh release download v0.1.0-v7 -R haseeb-heaven/reunix
 shasum -a 256 -c SHA256SUMS        # macOS
 sha256sum -c SHA256SUMS            # Linux
 ```
@@ -142,7 +142,7 @@ Boot the image headlessly and interact on VGA, or run the automated boot test:
 
 ```sh
 qemu-system-i386 -M pc -m 32M -rtc base=utc \
-  -drive file=reunix-0.0.4-x86.img,format=raw,media=disk \
+  -drive file=reunix-v7-0.1.0-x86.img,format=raw,media=disk \
   -vga std -display none -serial file:serial.log \
   -monitor unix:/tmp/reunix-mon.sock,server,nowait
 ```
@@ -243,5 +243,5 @@ Per kind, `tools/sysv/release-sysv.sh`:
   software, published for historical preservation and hobby testing only. No
   USL/AT&T source or binaries are committed to the repository; they live only
   on the release page. All three releases are marked prerelease.
-- Do not modify or delete the existing V7 release (`v0.0.4-alpha`) when
+- Do not modify or delete the consolidated V7 release (`v0.1.0-v7`) when
   publishing System V track releases.

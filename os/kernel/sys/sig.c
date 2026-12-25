@@ -86,7 +86,18 @@ int issig(void)
 
 	p = u.u_procp;
 	while(p->p_sig) {
-		n = fsig(p);
+		int pending = p->p_sig & ~(int)u.u_sigmask;
+		int i;
+		if (pending == 0)
+			return(0);
+		n = 0;
+		for (i = 1; i < NSIG; i++)
+			if (pending & (1 << (i-1))) {
+				n = i;
+				break;
+			}
+		if (n == 0)
+			return(0);
 		if(u.u_signal[n] != 1 || (p->p_flag&STRC))
 			return(n);
 		p->p_sig &= ~(1<<(n-1));

@@ -165,7 +165,7 @@ static const kde_action_entry kde_actions[] = {
     {"Lock Session", "Lock the screen", UDE_DESKTOP_ACTION_LOCK_SESSION},
     {"Switch Window", "Focus the next open window", UDE_DESKTOP_ACTION_SWITCHER_NEXT},
     {"Overview", "Show all open windows", UDE_DESKTOP_ACTION_OPEN_OVERVIEW},
-    {"Sign Out", "End the current session", UDE_DESKTOP_ACTION_SIGN_OUT},
+    {"Log Out", "Close all apps and end the desktop session", UDE_DESKTOP_ACTION_SIGN_OUT},
 };
 
 static int kde_match_rank(const char *text, const char *query)

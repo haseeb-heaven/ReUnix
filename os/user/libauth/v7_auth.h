@@ -48,4 +48,17 @@ int reunix_remove_shadow_entry(const char *name);
 /* 1 = accepted, 0 = rejected (missing account, locked, wrong password). */
 int reunix_check_login(const char *name, const char *password);
 
+/* Classic crypt(3) hash verification (hosted builds only). */
+int reunix_verify_crypt_password(const char *password, const char *stored);
+
+/* Lists passwd accounts; returns the number stored (never more than max_accounts). */
+int reunix_list_accounts(struct reunix_account *out, int max_accounts);
+
+/* Adds a locked account (passwd + shadow) if it is missing. 0 = success. */
+int reunix_add_account(const char *name, int uid, int gid, const char *home,
+                       const char *shell);
+
+/* Generates a fresh salted hash and stores it in shadow. 0 = success. */
+int reunix_set_password(const char *name, const char *password);
+
 #endif

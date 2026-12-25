@@ -382,3 +382,47 @@ For every changed historical file, record:
   `tests/networking/run-qemu-net-nic-test.sh` and
   `tests/networking/run-qemu-net-inbound-test.sh`; `tests/kernel/run-qemu-inet-test.sh`;
   full `ctest` 38/38.
+
+## POSIX conformance remediation — phase 2 (os/kernel, os/user, user/commands) — 2026-12-26
+
+- Upstream: V7/x86 kernel sources (`sys/nami.c`, `sys/rdwri.c`, `sys/sys_poll.c`,
+  `sys/sys_mmap.c`, `sys/sysent.c`, `sys/trap.c`, `sys/sig.c`, `sys/slp.c`,
+  `sys/sys1.c`, `sys/iget.c`, `dev/tty.c`, `h/{proc,user,inode,stat,tty}.h`),
+  plus ReUnix userland (`os/user/posix_shim.c`, `os/user/v7_syscalls.S`,
+  `os/user/sysroot/include/*`).
+- Changes:
+  - `sys/nami.c`: added symbolic-link (`IFLNK`) traversal with target+remainder
+    path splicing, `namei_nofollow`, and an 8-level `ELOOP` guard. Directory
+    lookup semantics for ordinary paths are unchanged.
+  - `sys/rdwri.c`: `writei()` updates `i_size` for `IFLNK` inodes as it does for
+    `IFREG`/`IFDIR`.
+  - `sys/iget.c`: `itrunc()` frees data blocks for `IFLNK` inodes.
+  - `sys/sys_poll.c`: V7 pipe readiness checks `i_count < 2` (peer closed)
+    instead of testing the file's own `FWRITE` flag, which made the read end
+    report `POLLIN` forever.
+  - `h/proc.h`, `h/user.h`, `sys/slp.c`, `sys/sig.c`, `sys/sys1.c`:
+    added `p_sess` session id and `u_sigmask` blocked-signal mask; `issig()`
+    skips masked signals; `exit()` releases fcntl locks.
+  - `dev/tty.c`, `h/tty.h`: added `TIOCGPGRP`/`TIOCSPGRP` foreground process
+    group ioctls on the existing `tty.t_pgrp` field.
+  - `sys/sysent.c`, `sys/trap.c`: syscall table extended to 128 entries and
+    dispatch mask widened from `077` to `0177`; new POSIX syscalls 64-72
+    (`getpgrp`, `setpgid`, `setsid`, `sigprocmask`, `fcntl`, `symlink`,
+    `ipccall`, `readlink`, `lstat`). Existing V7 call numbers are unchanged.
+  - `os/kernel/reunix/posix_ext.c`: new C11 implementation of the above
+    syscalls, whole-file advisory record locks, and SysV IPC (shm/msg/sem).
+  - `sys/sys_mmap.c`: exported `mmap_attach_phys`/`mmap_detach_phys` for
+    SysV `shmat`/`shmdt` mappings that are freed by `shmctl(IPC_RMID)`.
+  - `user/commands/{env,locale,getconf,mkfifo,grep,od}.c`: new clean-room C11
+    utilities installed on `/usr/bin`; the historical V7 binaries in `/bin` are
+    untouched.
+  - `h/inode.h`, `h/stat.h`: new `IFIFO`/`IFLNK` mode types in the unused
+    V7 mode space.
+- Classification: behavioral kernel extensions and new userland; pristine
+  historical sources under `kernel/`, `userland/`, `utils/`, `shell/`, and
+  `vendor/` are unchanged.
+- Tests: `tests/conformance/runner/run-conformance.sh --no-build --baseline
+  docs/evidence/posix-conformance/results.json` in the QEMU guest (PASS 115,
+  FAIL 11, UNSUPPORTED 1, 0 regressions; baseline 85/18/24); host `ctest`
+  41/41; ad-hoc guest round-trip for symlink traversal, SysV shm across fork,
+  msg send/receive, semaphore ops and select (all pass).
