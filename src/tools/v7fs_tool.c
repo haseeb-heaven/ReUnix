@@ -1067,6 +1067,13 @@ static int cmd_put(const char *image_path, const char *part, const char *host_pa
             free(file_bytes);
             return 1;
         }
+        if ((din.di_mode & V7_IFMT) != V7_IFREG) {
+            fprintf(stderr, "v7fs_tool: refusing to overwrite non-regular path '%s'\n",
+                    v7_path);
+            close_v7_fs(&fs);
+            free(file_bytes);
+            return 1;
+        }
         free_inode_blocks(&fs, &din);
     } else {
         char parent_path[512];
@@ -1214,6 +1221,12 @@ static int cmd_mknod(const char *image_path, const char *part, const char *v7_pa
 
     if (resolve_path(&fs, v7_path, &target_ino) == 0) {
         if (read_dinode(&fs, target_ino, &din) != 0) {
+            close_v7_fs(&fs);
+            return 1;
+        }
+        if ((din.di_mode & V7_IFMT) == V7_IFDIR ||
+            (din.di_mode & V7_IFMT) == V7_IFREG) {
+            fprintf(stderr, "v7fs_tool: refusing to overwrite '%s'\n", v7_path);
             close_v7_fs(&fs);
             return 1;
         }
