@@ -142,6 +142,47 @@ default `ulimit -f 8192` must be raised (`ulimit -f 100000`) before large link s
 | `UNIXWARE_RAM` | `32` | Guest RAM in MB (Stage 3 used `64`) |
 | `UNIXWARE_MON_PORT` | `4445` | QEMU monitor port |
 
+## Stage 4 (2026-12-25): complete KDE 1.1.2 desktop — one command
+
+```sh
+tools/sysv/kde-desktop.sh
+```
+
+The pipeline fetches/prepares all media (`stage4-fetch.sh`, which calls
+`stage3-fetch.sh` and adds kdeutils 1.1.2 and X11R5 libXau), boots UnixWare 1.0
+in QEMU with 96 MiB RAM, logs in over the guest telnet port, installs the
+guest-side scripts via TFTP, runs the idempotent build/verify stage
+(`stage4-guest-all.sh`), starts the KDE 1.1.2 session
+(`stage4-guest-session.sh`), captures a QEMU `screendump` via the monitor, and
+writes `docs/evidence/sysv-kde-eval/unixware10-kde112-stage4-session.png`.
+Set `KEEP_QEMU=1` to leave the VM running. A built guest is ready in about a
+minute; a pristine guest rebuilds the Stage 3 stack first (2–4 hours in QEMU).
+
+Stage 4 media (kept outside the repo, fetched by `stage4-fetch.sh`):
+
+```
+7ddf2f976df123df98ed11dc472eac8228ba745d0cf08f5175d246e545c3c2eb  kdeutils-1.1.2.tar.gz  SourceForge sources-kde-1-1-2-classic
+xau-r5.tar.gz                                                   packaged from X11R5 mit-1 lib/Xau (built from the SHA-verified archive above)
+```
+
+Stage 4 guest fixes:
+- `stage4-guest-prep.sh` raises the kernel's 16 MiB per-process VM limit
+  (`SVMMLIM`/`HVMMLIM` 0x7FFFFFFF, `MAXUMEM` 32768, etc.) and runs
+  `idbuild -B`; this is the real cause of the Stage 3 `kfm` "virtual memory
+  exhausted" failure. It also adds the missing SVR4.2 header prototypes and
+  libcompat shims (`seteuid`, `index`/`rindex`, C++-guarded `bcopy`,
+  `__thr_errno`, `killpg`).
+- `stage4-guest-apps.sh` builds X11R5 libXau, kdelibs `kspell`, the KDE
+  mimetype database, `kfm`, `kvt`, `kfind`, `kcheckpass`, `kdm`, and kdeutils
+  `kedit` + `kcalc`.
+- `stage4-guest-session.sh` starts X on `:0` and launches `kfm`, `krootwm`,
+  `kpanel`, `kwm`, `kvt` (AT&T Bourne shell), `kedit`, `kcalc` and a kfm
+  directory window with desktop entries labelled ORIGINAL/MODERN/HYBRID.
+
+Verified evidence: [session screenshot](../../docs/evidence/sysv-kde-eval/unixware10-kde112-stage4-session.png),
+[app verification transcript](../../docs/evidence/sysv-kde-eval/unixware10-stage4-apps.txt),
+[Stage 4 section in docs/SYSV_KDE_TRACK.md](../../docs/SYSV_KDE_TRACK.md#stage-4--complete-kde-112-desktop-and-one-command-pipeline-2026-12-25).
+
 
 No USL/AT&T binaries or media are stored in ReUnix. Licence status remains unresolved; this track
 is evaluation-only until the owner makes the licensing decision recorded in ADR-006.
