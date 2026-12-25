@@ -48,6 +48,7 @@ printf '\xb8\x0a\x00\xc3' | dd of="${OUT_DIR}/boot" bs=1 seek=49 conv=notrunc 2>
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/fb0 020666 8 0
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/mouse 020444 9 0
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/kbd 020444 10 0
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/null 020666 1 2
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptym0 020666 11 0
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptym1 020666 11 1
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptym2 020666 11 2
@@ -79,6 +80,16 @@ printf '\xb8\x0a\x00\xc3' | dd of="${OUT_DIR}/boot" bs=1 seek=49 conv=notrunc 2>
 for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice tput ps mk useradd userdel hoc cpio compress; do
     "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/${cmd}" "/bin/${cmd}" 0755
 done
+# Authenticated login stack (C11 ReUnix userland): login, getty, passwd.
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/login" /bin/login 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/getty" /bin/getty 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/getty" /etc/getty 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/passwd" /bin/passwd 04755
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/logout" /bin/logout 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/login" /bin/login 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/getty" /bin/getty 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/passwd" /bin/passwd 04755
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/logout" /bin/logout 0755
 
 # Write ReUnix /etc/motd, /.profile (auto-launch UDE on single-user boot), and /etc/rc.
 MOTD_TMP="${OUT_DIR}/motd.tmp"
@@ -96,6 +107,8 @@ PATH=/usr/bin:/bin
 export PATH
 /etc/mount /dev/hd0e /usr >/dev/null 2>&1
 chmod 0600 /etc/shadow >/dev/null 2>&1
+mkdir /root >/dev/null 2>&1
+chmod 0700 /root >/dev/null 2>&1
 mkdir /home >/dev/null 2>&1
 chmod 0755 /home >/dev/null 2>&1
 mkdir /home/reunix >/dev/null 2>&1
@@ -106,8 +119,7 @@ chown guest /home/guest >/dev/null 2>&1
 chmod 0700 /home/guest >/dev/null 2>&1
 /etc/update
 sync
-echo "Starting ReUnix UDE Desktop..." >/dev/console
-/usr/bin/ude </dev/console >/dev/console 2>&1
+exec /etc/getty console
 EOF
 
 cat > "${RC_TMP}" << 'EOF'
@@ -119,6 +131,8 @@ rm -f /etc/mtab
 cat /dev/null >/etc/utmp
 /etc/mount /dev/hd0e /usr >/dev/null 2>&1
 chmod 0600 /etc/shadow >/dev/null 2>&1
+mkdir /root >/dev/null 2>&1
+chmod 0700 /root >/dev/null 2>&1
 mkdir /home >/dev/null 2>&1
 chmod 0755 /home >/dev/null 2>&1
 mkdir /home/reunix >/dev/null 2>&1
@@ -136,19 +150,12 @@ rm -f /tmp/*
 /etc/update
 date >/dev/console
 /etc/cron
-echo "Starting ReUnix UDE Desktop..." >/dev/console
-/usr/bin/ude </dev/console >/dev/console 2>&1
 EOF
 
-sha256_hash() {
-    salt="$1"
-    pass="$2"
-    if command -v shasum >/dev/null 2>&1; then
-        hex=$(printf '%s:%s' "${salt}" "${pass}" | shasum -a 256 | awk '{print $1}')
-    else
-        hex=$(printf '%s:%s' "${salt}" "${pass}" | sha256sum | awk '{print $1}')
-    fi
-    printf '$5$%s$%s' "${salt}" "${hex}"
+password_hash() {
+    pass="$1"
+    salt_hex="$2"
+    "${ROOT_DIR}/build/reunix-pwhash" "${pass}" "${salt_hex}"
 }
 
 PASSWD_TMP="${OUT_DIR}/passwd.tmp"
@@ -156,7 +163,7 @@ GROUP_TMP="${OUT_DIR}/group.tmp"
 SHADOW_TMP="${OUT_DIR}/shadow.tmp"
 
 cat > "${PASSWD_TMP}" << 'EOF'
-root:x:0:0:System Administrator:/:/bin/sh
+root:x:0:0:System Administrator:/root:/bin/sh
 reunix:x:1000:1000:ReUnix Desktop:/home/reunix:/bin/sh
 guest:x:1001:1001:Guest User:/home/guest:/bin/sh
 EOF
@@ -167,10 +174,11 @@ reunix:*:1000:reunix
 guest:*:1001:guest
 EOF
 
-REUNIX_HASH=$(sha256_hash "reunix01" "reunix")
-GUEST_HASH=$(sha256_hash "guest001" "guest")
+ROOT_HASH=$(password_hash "root" "000102030405060708090a0b")
+REUNIX_HASH=$(password_hash "reunix" "101112131415161718191a1b")
+GUEST_HASH=$(password_hash "guest" "202122232425262728292a2b")
 cat > "${SHADOW_TMP}" << EOF
-root:!locked:0:0:99999:7:::
+root:${ROOT_HASH}:0:0:99999:7:::
 reunix:${REUNIX_HASH}:0:0:99999:7:::
 guest:${GUEST_HASH}:0:0:99999:7:::
 EOF
@@ -212,6 +220,9 @@ verify_file "${OUT_IMG}" a / boot
 verify_file "${OUT_IMG}" a /dev console
 verify_file "${OUT_IMG}" a /bin sh
 verify_file "${OUT_IMG}" e /bin uname
+verify_file "${OUT_IMG}" a /bin login
+verify_file "${OUT_IMG}" a /etc getty
+verify_file "${OUT_IMG}" a /bin passwd
 
 if command -v sha256sum >/dev/null 2>&1; then
     SHA=$(sha256sum "${OUT_IMG}" | awk '{print $1}')

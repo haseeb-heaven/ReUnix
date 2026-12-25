@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <v7_auth.h>
+
 #if defined(__STDC_HOSTED__) && __STDC_HOSTED__ == 0
 #include <v7_sys.h>
 #else
@@ -318,7 +320,7 @@ int main(int argc, char **argv)
     if (home[0] == '\0') {
         snprintf(home, sizeof(home), "%s/%s", home_root(), name);
     }
-    written = snprintf(updated, sizeof(updated), "%s%s:*:%d:%d::%s:%s\n",
+    written = snprintf(updated, sizeof(updated), "%s%s:x:%d:%d::%s:%s\n",
                        database, name, uid, gid, home, shell);
     if (written < 0 || (size_t)written >= sizeof(updated)) {
         fprintf(stderr, "useradd: account database is full\n");
@@ -329,6 +331,10 @@ int main(int argc, char **argv)
     }
     if (write_accounts(passwd_path, updated, (size_t)written) != 0) {
         fprintf(stderr, "useradd: cannot write %s\n", passwd_path);
+        return 1;
+    }
+    if (reunix_set_shadow_hash(name, "!locked") != 0) {
+        fprintf(stderr, "useradd: cannot update /etc/shadow\n");
         return 1;
     }
     printf("Added %s (uid %d, gid %d, home %s). Set a password with passwd.\n",

@@ -284,3 +284,37 @@ For every changed historical file, record:
 - Upstream: the ReUnix V7 runtime exposed `v7_mount`/`v7_umount` but no `v7_chroot` wrapper.
 - Change: added `v7_chroot` (syscall 61) for the security acceptance tests. No other ABI changes.
 - Tests: linked and exercised by `tests/security/sec_acceptance.c` in QEMU.
+
+## Authenticated login, shadow passwords and session drop (`user/commands/`, `os/user/v7_auth.c`)
+
+- Upstream: no historical source file was modified. The historical V7/x86
+  image originally reached a single-user root shell reading `/.profile` and
+  auto-launched the UDE desktop as root from `/.profile`/`/etc/rc`.
+- Downstream image/startup behavior changes:
+  - `/.profile` now prepares `/usr`, `/etc/shadow` (`0600`), `/root` and
+    `/home/*`, then `exec`s the ReUnix C11 `/etc/getty console` instead of
+    launching `/usr/bin/ude` as root. `/etc/rc` no longer auto-launches UDE.
+  - The image installs ReUnix C11 `/bin/login`, `/bin/getty` (`/etc/getty`),
+    setuid-root `/bin/passwd`, and `/bin/logout`, replacing the historical
+    `/bin/login`, `/etc/getty`, and `/bin/passwd` binaries shipped in the
+    base image. The historical commands in `utils/` remain untouched.
+  - `/etc/passwd` now marks passwords `x`; `/etc/shadow` stores
+    PBKDF2-HMAC-SHA256 `$r1$5000$<salthex>$<hashhex>` hashes (replacing the
+    earlier `$5$salt$sha256(salt:password)` bring-up format). Root's home is
+    `/root` so the login shell does not execute the boot `/.profile`.
+  - `/dev/null` is recreated as mode `0666` (the base image had `0664`), so a
+    non-root login shell can redirect to `/dev/null`.
+  - Non-root sessions run with the account's UID/GID and primary group;
+    `/home/<user>` is mode `0700` and owned by that user. `useradd`/`userdel`
+    now maintain `/etc/shadow` alongside `/etc/passwd`; new accounts are
+    locked until root runs `passwd name`.
+  - Single-user mode is selected by creating `/etc/single-user` before boot;
+    `getty` then execs a root shell without authentication.
+- Classification: downstream image/startup and new userland implementation;
+  historical sources under `kernel/`, `userland/`, `utils/`, `shell/` and
+  `vendor/` remain unchanged.
+- Tests and regression results: host `ctest` (`reunix-auth`,
+  `reunix-accounts`), `tests/auth/run-qemu-auth-acceptance.sh` (authenticated
+  login/logout, UID/GID drop, shadow/passwd protection, password change,
+  single-user marker), and the existing
+  `tests/security/run-qemu-security-acceptance.sh` suite.

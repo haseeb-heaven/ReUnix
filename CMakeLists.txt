@@ -59,6 +59,13 @@ add_executable(v7fs_tool
     src/tools/v7fs_tool.c
 )
 
+add_executable(reunix-pwhash
+    src/reunix_pwhash.c
+    os/user/v7_auth.c
+)
+target_include_directories(reunix-pwhash PRIVATE os/user/libauth)
+target_compile_options(reunix-pwhash PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
 # The IA-32 userland is assembled by the AT&T True Unix cross build script.
 add_custom_target(v7-userland
     COMMAND ${CMAKE_SOURCE_DIR}/tools/build-v7-userland.sh
@@ -78,6 +85,7 @@ add_subdirectory(tests/ude)
 add_subdirectory(tests/v10)
 add_subdirectory(tests/svr4)
 add_subdirectory(tests/desktop)
+add_subdirectory(tests/auth)
 
 add_test(NAME reunix-info-smoke COMMAND reunix-info)
 add_test(NAME reunix-accounts
