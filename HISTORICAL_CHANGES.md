@@ -254,3 +254,33 @@ For every changed historical file, record:
 - Upstream: V7/x86 had no GTK dialog/image/button widgets or GDK event types.
 - Change: Added `GtkDialog`/`GtkImage`/`GtkButton`/`GtkBuilder`/`GtkBuildable`/`GtkBindingSet` aliases with `GtkDialogClass`/`GtkBoxClass` and registered `GtkDialogBase`/`GtkBoxBase` types; `GtkResponseType`, `GtkDirectionType`, `GtkIconSize`; dialog content/run/action helpers, `gtk_button_new_with_mnemonic`, `gtk_button_set_image`, `gtk_image_new_from_icon_name`, widget allocated-size/focus/show/window/realize/allocation setters, style-context class/focus render, binding-set helpers; GDK `GdkEventButton`/`GdkEventKey`/`GdkEventMotion`/`GdkEventGrabBroken` aliases, `GdkWindowAttr` + `gdk_window_new`, event masks, `GDK_WA_X/Y`, `GDK_TYPE_MONITOR`, cursor/keysym constants (`gdkkeysyms.h`), device/seat/monitor accessors; `atk/atk.h`; and gio sub-headers (`gsettings`, `gfile`, `gdbus`, ...).
 - Tests: `PASS kernel-gtk3` and `PASS kernel-glib-cairo` in QEMU; host CTest 16/16.
+
+## Path validation: trailing slash and chroot confinement (`os/kernel/sys/nami.c`) — issue #54
+
+- Upstream: V7 `namei()` treated `a/file/` like `a/file` and allowed `..` to climb out of a `chroot()` root through the underlying directory's parent.
+- Change: `namei()` now records whether the path ended with a slash and returns `ENOTDIR` unless the resolved inode is a directory (also refusing creation through a trailing slash and unlink of a non-directory with a trailing slash). When the component `..` is matched in the process root (`u_rdir` when set, otherwise `rootdir`), resolution stays at that root instead of following the parent entry.
+- Tests: `tests/security/run-qemu-security-acceptance.sh` in QEMU i386 — `open("/etc/passwd/")` and `creat("/tmp/sec_newslash/")` return `ENOTDIR`; a chrooted UID 1050 process gets `ENOENT` for `/../etc/passwd`, `../etc/passwd`, `/../../etc/passwd`, `../../etc/passwd`, while `/marker` inside the jail is readable.
+
+## `mknod` requires super-user (`os/kernel/sys/sys2.c`) — issue #54
+
+- Upstream: V7 `mknod()` wrapped only `namei()` in `if(suser())`, so a non-root caller skipped lookup and still called `maknode()` using the stale `u.u_pdir`.
+- Change: `mknod()` returns `EPERM` via `suser()` before any lookup or inode creation.
+- Tests: QEMU guest acceptance — UID 1050 `mknod("/tmp/sec_evil_node", 020666, 0)` returns `EPERM` and creates no file.
+
+## Raw block devices are root-only (`os/kernel/sys/fio.c`) — issue #54
+
+- Upstream: V7 `openi()` opened block devices solely on the device node's mode bits, and the reference image's `/dev/hd*` nodes are world-readable/writable.
+- Change: `openi()` requires `suser()` for `IFBLK`/`IFMPB`, so raw-disk access cannot bypass filesystem permissions.
+- Tests: QEMU guest acceptance — UID 1050 `open("/dev/hd0a")` and `open("/dev/hd0e")` return `EPERM`.
+
+## `/dev/mem` and `/dev/kmem` are root-only (`os/kernel/dev/mem.c`) — issue #54
+
+- Upstream: V7 `mmread()`/`mmwrite()` checked only the device node permissions for physical/kernel memory; the reference image has `0664` nodes.
+- Change: with the node mode changed to `0666` as a test fixture, both routines still require `suser()` for minor 0/1 and leave minor 2 (`/dev/null`) usable by all.
+- Tests: QEMU guest acceptance — UID 1050 opens `/dev/mem` and `/dev/kmem` (after root chmod 0666) and gets `EPERM` on read/write.
+
+## V7 `chroot` syscall wrapper (`os/user/v7_syscalls.S`, `os/user/include/v7_sys.h`)
+
+- Upstream: the ReUnix V7 runtime exposed `v7_mount`/`v7_umount` but no `v7_chroot` wrapper.
+- Change: added `v7_chroot` (syscall 61) for the security acceptance tests. No other ABI changes.
+- Tests: linked and exercised by `tests/security/sec_acceptance.c` in QEMU.
