@@ -13,6 +13,8 @@
 #include "sampler.h"
 #include "storage.h"
 
+#include "ude/ude_wm.h"
+
 typedef enum umon_tab {
     UMON_TAB_OVERVIEW = 0,
     UMON_TAB_CPU,
@@ -54,10 +56,27 @@ typedef struct umon_context {
     char active_user[32];
     bool caller_is_admin;
     int32_t caller_uid;
+    ude_window *window;
 } umon_context;
 
 void umonitor_init(umon_context *ctx, const char *active_user);
 bool umonitor_sample(umon_context *ctx, uint64_t now_ms, bool force);
+bool umonitor_open_window(ude_window_manager *manager, const char *active_user);
+bool umonitor_tick_window(uint64_t now_ms);
+void umonitor_reset(void);
+
+/* Internal UI hooks implemented in ui/ */
+void umon_ui_draw_bar(ude_framebuffer *fb, ude_rect area, uint16_t pct,
+                      ude_color fill_color, const char *label);
+void umon_ui_draw_graph(ude_framebuffer *fb, ude_rect area, const umon_ring_u16 *ring,
+                        uint16_t max_scale, ude_color line_color, const char *title,
+                        const char *unit);
+void umon_ui_draw_cpu(ude_framebuffer *fb, ude_rect area, const umon_context *ctx);
+void umon_ui_draw_memory(ude_framebuffer *fb, ude_rect area, const umon_context *ctx);
+void umon_ui_draw_processes(ude_framebuffer *fb, ude_rect area, const umon_context *ctx);
+bool umon_ui_handle_processes_event(ude_rect area, const ude_event *ev, umon_context *ctx);
+void umon_ui_draw_storage(ude_framebuffer *fb, ude_rect area, const umon_context *ctx);
+void umon_ui_draw_network(ude_framebuffer *fb, ude_rect area, const umon_context *ctx);
 
 /* Backend hook implemented in backends/unix_kernel.c */
 void umon_backend_read_sys_info(umon_sys_info *out_info);

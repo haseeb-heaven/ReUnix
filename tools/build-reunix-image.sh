@@ -19,6 +19,7 @@ fi
 cmake --build "${ROOT_DIR}/build" --parallel
 "${ROOT_DIR}/tools/build-kernel.sh"
 "${ROOT_DIR}/tools/build-v7-userland.sh"
+"${ROOT_DIR}/tools/build-ude.sh"
 
 mkdir -p "${OUT_DIR}"
 cp "${BASE_IMG}" "${OUT_IMG}"
@@ -49,6 +50,7 @@ fi
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptys3 020666 11 7
 
 # Install userland utilities on partition e (/usr/bin/*).
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/ude" /bin/ude 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/clear" /bin/clear 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/uname" /bin/uname 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/elfhello" /bin/elfhello 0755
@@ -78,7 +80,7 @@ RC_TMP="${OUT_DIR}/rc.tmp"
 cat > "${MOTD_TMP}" << EOF
 ReUnix ${VERSION_NUM} (AT&T / Bell Labs True Unix Lineage — IA-32)
 Strictly AT&T / Bell Labs Unix (Research Unix V1-V10, System III, System V) — not Linux.
-Target Desktop Environment: Real upstream MATE Desktop (feat/mate-att-unix).
+Primary Desktop: UDE (Unix Desktop Environment, native C11).
 EOF
 
 cat > "${PROFILE_TMP}" << 'EOF'
@@ -96,6 +98,8 @@ chown guest /home/guest >/dev/null 2>&1
 chmod 0700 /home/guest >/dev/null 2>&1
 /etc/update
 sync
+echo "Starting ReUnix UDE Desktop..." >/dev/console
+/usr/bin/ude </dev/console >/dev/console 2>&1
 EOF
 
 cat > "${RC_TMP}" << 'EOF'
@@ -124,6 +128,8 @@ rm -f /tmp/*
 /etc/update
 date >/dev/console
 /etc/cron
+echo "Starting ReUnix UDE Desktop..." >/dev/console
+/usr/bin/ude </dev/console >/dev/console 2>&1
 EOF
 
 sha256_hash() {

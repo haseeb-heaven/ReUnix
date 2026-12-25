@@ -70,7 +70,7 @@ its script.
 
 ## Test inventory
 
-### Registered host tests (CTest, 16)
+### Registered host tests (CTest, 34)
 
 | Test name | Source | Tier | Fidelity |
 | --- | --- | --- | --- |
@@ -90,6 +90,25 @@ its script.
 | `svr4-vm` | `tests/svr4/test_svr4_vm.c` | host | Host-side VMA bookkeeping model in `src/svr4`; not linked into the V7 kernel. |
 | `svr4-ipc` | `tests/svr4/test_svr4_ipc.c` | host | Host-side AF_UNIX-style IPC table model in `src/svr4`; not linked into the V7 kernel. |
 | `desktop-registry` | `tests/desktop/test_app_registry.c` | host | Host-side registry model in `src/desktop`; not used by the OS or MATE build. |
+
+### Desktop (UDE) host tests
+
+The restored native UDE desktop adds 18 CTest targets (`reunix-version` and
+`ude-*`) built from `gui/ude/` and `tests/ude/`. They run on the host through
+the `platform_host.c` adapter and cover the compositor, window manager, input
+queue, framebuffer, desktop shell, theming/customization, terminal, file
+manager, system monitor, trash/restore, and end-to-end desktop flows. See
+`tests/ude/README.md` and `docs/DESKTOP_ARCHITECTURE.md`. Verify with:
+
+```sh
+cmake -S . -B build
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+The UDE guest binary is cross-compiled with `tools/build-ude.sh`; QEMU desktop
+evidence is BLOCKED until the untracked V7/x86 baseline disk image
+(`reunix-materials/extracted/v7x86-vm/v7x86-0.8a-vm/hd0.img`) is present.
 
 ### Other host checks
 
