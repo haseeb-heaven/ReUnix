@@ -96,7 +96,8 @@ Architecture Decision Records (ADRs) for the ReUnix V7 / IA-32 track. These deci
 
 ## ADR-005 — KDE desktop direction and base choice: V7 now vs System V track
 
-- **Status:** Proposed — pending owner decision
+- **Status:** Accepted — owner decision: **"KDE-styled UDE now"** (2026-12-25)
+- **Owner ruling:** Extend the restored native C11 UDE into a KDE Plasma-styled desktop and app set (Breeze theme, Kickoff-style panel launcher, KRunner-style search, task manager, system tray, Dolphin/System Settings-style workflows). No Qt/C++, no KDE/Qt/X11 code in the tree, and no move to System V. The optional System V path (Path B) is not pursued.
 - **Relation to prior ADRs:** Amends ADR-002 by reference for the KDE question; does **not** replace ADR-002's native C11 UDE direction or ADR-003's branch separation.
 - **Context:**
   - Issue brief: deliver "KDE desktop for ReUnix", keep it "pure Unix with AT&T code", with either Research Unix V7 or AT&T System V acceptable as the base.
