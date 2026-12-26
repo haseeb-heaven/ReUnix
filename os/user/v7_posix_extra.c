@@ -803,6 +803,12 @@ int pthread_yield(void)
     return 0;
 }
 
+int sched_yield(void)
+{
+    v7_thread_yield();
+    return 0;
+}
+
 void pthread_exit(void *result)
 {
     v7_thread_exit(result);
@@ -921,11 +927,6 @@ int atexit(void (*function)(void))
 void rewinddir(DIR *directory)
 {
     (void)directory;
-}
-
-int sched_yield(void)
-{
-    return 0;
 }
 
 int strcasecmp(const char *left, const char *right)
@@ -1538,6 +1539,7 @@ int fchown(int fd, uid_t owner, gid_t group)
 
 int h_errno;
 
+/* NOSONAR: C library rand() is required by Fontconfig/GLib; not security-sensitive. */
 static unsigned int reunix_rand_state = 1U;
 
 int rand(void)
@@ -1553,22 +1555,57 @@ void srand(unsigned int seed)
 
 long lrand48(void)
 {
-    return (long)rand();
+    return (long)rand(); /* NOSONAR: C library rand() API */
 }
 
 void srand48(long seed)
 {
-    srand((unsigned int)seed);
+    srand((unsigned int)seed); /* NOSONAR: C library srand() API */
 }
 
 int utimes(const char *path, const struct timeval times[2])
 {
-    struct utimbuf buf;
-    if (times == NULL)
-        return utime(path, NULL);
-    buf.actime = times[0].tv_sec;
-    buf.modtime = times[1].tv_sec;
-    return utime(path, &buf);
+    return utimensat(-100, path, times, 0);
+}
+
+static int v7_path_pop(char *out, char *dst)
+{
+    while (dst > out) {
+        dst--;
+        if (*dst == '/')
+            break;
+    }
+    return (int)(dst - out);
+}
+
+static void v7_path_normalize(const char *combined, char *out, size_t cap)
+{
+    const char *src = combined;
+    char *dst = out;
+    char *end = out + cap - 1U;
+
+    while (*src != '\0' && dst < end) {
+        if (*src == '/') {
+            src++;
+            continue;
+        }
+        if (src[0] == '.' && (src[1] == '/' || src[1] == '\0')) {
+            src++;
+            continue;
+        }
+        if (src[0] == '.' && src[1] == '.' && (src[2] == '/' || src[2] == '\0')) {
+            dst = out + v7_path_pop(out, dst);
+            src += 2;
+            continue;
+        }
+        if (dst > out && dst[-1] != '/')
+            *dst++ = '/';
+        while (*src != '\0' && *src != '/' && dst < end)
+            *dst++ = *src++;
+    }
+    if (dst == out)
+        *dst++ = '/';
+    *dst = '\0';
 }
 
 char *realpath(const char *path, char *resolved)
@@ -1595,82 +1632,45 @@ char *realpath(const char *path, char *resolved)
         strcpy(combined + len, path);
     }
     out = resolved != NULL ? resolved : fallback;
-    {
-        const char *src = combined;
-        char *dst = out;
-        char *end = out + 1023;
-        while (*src != '\0' && dst < end) {
-            if (*src == '/') {
-                src++;
-                continue;
-            }
-            if (src[0] == '.' && (src[1] == '/' || src[1] == '\0')) {
-                src++;
-                continue;
-            }
-            if (src[0] == '.' && src[1] == '.' && (src[2] == '/' || src[2] == '\0')) {
-                while (dst > out && *--dst != '/') {
-                }
-                src += 2;
-                continue;
-            }
-            if (dst > out && dst[-1] != '/')
-                *dst++ = '/';
-            while (*src != '\0' && *src != '/' && dst < end)
-                *dst++ = *src++;
-        }
-        if (dst == out)
-            *dst++ = '/';
-        *dst = '\0';
-    }
+    v7_path_normalize(combined, out, 1024U);
     if (stat(out, &st) < 0)
         return NULL;
     return out;
 }
 
-int mkstemp(char *template)
+int mkstemp(char *tmpl)
 {
-    static int counter = 0;
-    char *end;
-    int tries;
-    if (template == NULL)
+    static unsigned int counter = 0;
+    size_t len;
+    size_t pos;
+    size_t idx;
+
+    if (tmpl == NULL)
         return -1;
-    end = template + strlen(template);
-    while (end > template && end[-1] == 'X')
-        end--;
-    if (end == template + strlen(template))
+    len = strlen(tmpl);
+    pos = len;
+    while (pos > 0 && tmpl[pos - 1U] == 'X')
+        pos--;
+    if (len - pos < 6U)
         return -1;
-    for (tries = 0; tries < 1000; tries++) {
+    for (idx = 0; idx < 1000U; idx++) {
         int fd;
-        snprintf(end, (size_t)(template + strlen(template) - end), "%d", ++counter);
-        {
-            size_t tl = strlen(template);
-            /* pad back to original template length with X */
-            static const char pad[] = "XXXXXXXXXXXXXXXXXX";
-            size_t want = (size_t)(template + strlen(template) - end);
-            (void)want;
-            if (tl < (size_t)(end - template) + 6U) {
-                /* ensure at least 6 chars */
-            }
-        }
-        fd = v7_open(template, 2);
+        char suffix[7];
+        size_t n = (size_t)snprintf(suffix, sizeof(suffix), "%06u", counter % 1000000U);
+        counter++;
+        if (n != 6U)
+            return -1;
+        memcpy(tmpl + len - 6U, suffix, 6U);
+        fd = v7_open(tmpl, 2);
         if (fd < 0) {
-            fd = v7_creat(template, 0600);
+            fd = v7_creat(tmpl, 0600);
             if (fd >= 0) {
                 v7_close(fd);
-                fd = v7_open(template, 2);
+                fd = v7_open(tmpl, 2);
             }
         }
         if (fd >= 0)
             return fd;
-        /* restore trailing X with counter digits */
-        {
-            char digits[16];
-            size_t n = (size_t)snprintf(digits, sizeof(digits), "%d", counter);
-            size_t i;
-            for (i = 0; i < n && template[i] != '\0'; i++)
-                template[strlen(template) - n + i] = digits[i];
-        }
     }
     return -1;
 }
@@ -1678,6 +1678,223 @@ int mkstemp(char *template)
 static int v7_isspace(int c)
 {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v';
+}
+
+static const char *v7_skip_ws(const char *s)
+{
+    while (v7_isspace((unsigned char)*s))
+        s++;
+    return s;
+}
+
+struct v7_scan_spec {
+    int width;
+    int suppress;
+    int lmod;
+    char conv;
+};
+
+static int v7_parse_scan_spec(const char **pf, struct v7_scan_spec *sp)
+{
+    const char *f = *pf;
+
+    sp->width = 0;
+    sp->suppress = 0;
+    sp->lmod = 0;
+    while (*f >= '0' && *f <= '9') {
+        sp->width = sp->width * 10 + (*f - '0');
+        f++;
+    }
+    if (*f == '*') {
+        sp->suppress = 1;
+        f++;
+    }
+    while (*f == 'h' || *f == 'l' || *f == 'L' || *f == 'j' || *f == 'z' || *f == 't') {
+        if (*f == 'l' || *f == 'j' || *f == 'z' || *f == 't' || *f == 'L')
+            sp->lmod++;
+        f++;
+    }
+    sp->conv = *f;
+    if (*f != '\0')
+        f++;
+    *pf = f;
+    return 1;
+}
+
+static int v7_scan_integer(const char **ps, const struct v7_scan_spec *sp, va_list *ap)
+{
+    char *end = NULL;
+    int base = 10;
+
+    if (sp->conv == 'x' || sp->conv == 'X')
+        base = 16;
+    else if (sp->conv == 'o')
+        base = 8;
+    else if (sp->conv == 'i')
+        base = 0;
+    if (sp->conv == 'u' || sp->conv == 'x' || sp->conv == 'X' || sp->conv == 'o') {
+        unsigned long uv = strtoul(*ps, &end, base);
+        if (end == *ps)
+            return 0;
+        if (!sp->suppress) {
+            if (sp->lmod > 0)
+                *va_arg(*ap, unsigned long *) = uv;
+            else
+                *va_arg(*ap, unsigned int *) = (unsigned int)uv;
+        }
+    } else {
+        long sv = strtol(*ps, &end, base);
+        if (end == *ps)
+            return 0;
+        if (!sp->suppress) {
+            if (sp->lmod > 0)
+                *va_arg(*ap, long *) = sv;
+            else
+                *va_arg(*ap, int *) = (int)sv;
+        }
+    }
+    *ps = end;
+    return 1;
+}
+
+static int v7_scan_float(const char **ps, const struct v7_scan_spec *sp, va_list *ap)
+{
+    char *end = NULL;
+    double d = strtod(*ps, &end);
+
+    if (end == *ps)
+        return 0;
+    if (!sp->suppress) {
+        if (sp->lmod > 0)
+            *va_arg(*ap, double *) = d;
+        else
+            *va_arg(*ap, float *) = (float)d;
+    }
+    *ps = end;
+    return 1;
+}
+
+static int v7_scan_string(const char **ps, const struct v7_scan_spec *sp, va_list *ap)
+{
+    const char *s = *ps;
+    char *out = sp->suppress ? NULL : va_arg(*ap, char *);
+    int n = 0;
+
+    while (*s != '\0' && !v7_isspace((unsigned char)*s) && (sp->width == 0 || n < sp->width)) {
+        if (out != NULL)
+            out[n] = *s;
+        n++;
+        s++;
+    }
+    if (n == 0)
+        return 0;
+    if (out != NULL)
+        out[n] = '\0';
+    *ps = s;
+    return 1;
+}
+
+static int v7_scan_chars(const char **ps, const struct v7_scan_spec *sp, va_list *ap)
+{
+    const char *s = *ps;
+    char *out = sp->suppress ? NULL : va_arg(*ap, char *);
+    int width = sp->width > 0 ? sp->width : 1;
+    int n = 0;
+
+    while (n < width && *s != '\0') {
+        if (out != NULL)
+            out[n] = *s;
+        n++;
+        s++;
+    }
+    if (n == 0)
+        return 0;
+    *ps = s;
+    return 1;
+}
+
+static int v7_scan_set(const char **ps, const char **pf, const struct v7_scan_spec *sp, va_list *ap)
+{
+    const char *f = *pf;
+    const char *s = *ps;
+    char setbuf[256];
+    int setlen = 0;
+    int negate = 0;
+    int n = 0;
+    char *out = sp->suppress ? NULL : va_arg(*ap, char *);
+
+    if (*f == '^') {
+        negate = 1;
+        f++;
+    }
+    if (*f == ']')
+        setbuf[setlen++] = *f++;
+    while (*f != '\0' && *f != ']' && setlen < 255)
+        setbuf[setlen++] = *f++;
+    if (*f == ']')
+        f++;
+    *pf = f;
+    while (*s != '\0' && (sp->width == 0 || n < sp->width)) {
+        int in_set = 0;
+        int i;
+        for (i = 0; i < setlen; i++) {
+            if (*s == setbuf[i]) {
+                in_set = 1;
+                break;
+            }
+        }
+        if (negate)
+            in_set = !in_set;
+        if (!in_set)
+            break;
+        if (out != NULL)
+            out[n] = *s;
+        n++;
+        s++;
+    }
+    if (n == 0)
+        return 0;
+    if (out != NULL)
+        out[n] = '\0';
+    *ps = s;
+    return 1;
+}
+
+static int v7_scan_one(const char **ps, const char **pf, struct v7_scan_spec *sp, va_list *ap)
+{
+    if (sp->conv == 'n') {
+        if (!sp->suppress) {
+            int *out = va_arg(*ap, int *);
+            if (out != NULL)
+                *out = (int)(*ps - *pf);
+        }
+        return 1;
+    }
+    if (sp->conv != 'c' && sp->conv != '[')
+        *ps = v7_skip_ws(*ps);
+    switch (sp->conv) {
+    case 'd':
+    case 'i':
+    case 'u':
+    case 'x':
+    case 'X':
+    case 'o':
+        return v7_scan_integer(ps, sp, ap);
+    case 'f':
+    case 'e':
+    case 'g':
+    case 'E':
+    case 'G':
+        return v7_scan_float(ps, sp, ap);
+    case 's':
+        return v7_scan_string(ps, sp, ap);
+    case 'c':
+        return v7_scan_chars(ps, sp, ap);
+    case '[':
+        return v7_scan_set(ps, pf, sp, ap);
+    default:
+        return 0;
+    }
 }
 
 int vsscanf(const char *str, const char *format, va_list ap)
@@ -1689,9 +1906,9 @@ int vsscanf(const char *str, const char *format, va_list ap)
     if (str == NULL || format == NULL)
         return 0;
     while (*f != '\0') {
+        struct v7_scan_spec sp;
         if (v7_isspace((unsigned char)*f)) {
-            while (v7_isspace((unsigned char)*s))
-                s++;
+            s = v7_skip_ws(s);
             f++;
             continue;
         }
@@ -1705,181 +1922,29 @@ int vsscanf(const char *str, const char *format, va_list ap)
             continue;
         }
         f++;
-        {
-            int width = 0;
-            int suppress = 0;
-            int lmod = 0;
-            char conv;
-            while (*f >= '0' && *f <= '9') {
-                width = width * 10 + (*f - '0');
-                f++;
-            }
-            if (*f == '*') {
-                suppress = 1;
-                f++;
-            }
-            while (*f == 'h' || *f == 'l' || *f == 'L' || *f == 'j' || *f == 'z' || *f == 't') {
-                if (*f == 'l' || *f == 'j' || *f == 'z' || *f == 't' || *f == 'L')
-                    lmod++;
-                f++;
-            }
-            conv = *f++;
-            if (conv == 'n') {
-                if (!suppress) {
-                    int *out = va_arg(ap, int *);
-                    if (out != NULL)
-                        *out = (int)(s - str);
-                }
-                continue;
-            }
-            if (conv != 'c' && conv != '[') {
-                while (v7_isspace((unsigned char)*s))
-                    s++;
-            }
-            if (conv == 'd' || conv == 'i' || conv == 'u' || conv == 'x' || conv == 'X' || conv == 'o') {
-                char *end = NULL;
-                int base = (conv == 'x' || conv == 'X') ? 16 : (conv == 'o' ? 8 : 10);
-                if (conv == 'i')
-                    base = 0;
-                if (conv == 'u' || conv == 'x' || conv == 'X' || conv == 'o') {
-                    unsigned long v = strtoul(s, &end, base);
-                    if (end == s)
-                        break;
-                    if (!suppress) {
-                        if (lmod > 0)
-                            *va_arg(ap, unsigned long *) = v;
-                        else if (conv == 'd')
-                            *va_arg(ap, int *) = (int)v;
-                        else
-                            *va_arg(ap, unsigned int *) = (unsigned int)v;
-                    }
-                    s = end;
-                    matched++;
-                } else {
-                    long v = strtol(s, &end, base);
-                    if (end == s)
-                        break;
-                    if (!suppress) {
-                        if (lmod > 0)
-                            *va_arg(ap, long *) = v;
-                        else
-                            *va_arg(ap, int *) = (int)v;
-                    }
-                    s = end;
-                    matched++;
-                }
-            } else if (conv == 'f' || conv == 'e' || conv == 'g' || conv == 'E' || conv == 'G') {
-                char *end = NULL;
-                double v = strtod(s, &end);
-                if (end == s)
-                    break;
-                if (!suppress) {
-                    if (lmod > 0)
-                        *va_arg(ap, double *) = v;
-                    else
-                        *va_arg(ap, float *) = (float)v;
-                }
-                s = end;
-                matched++;
-            } else if (conv == 's') {
-                char *out = suppress ? NULL : va_arg(ap, char *);
-                int n = 0;
-                while (*s != '\0' && !v7_isspace((unsigned char)*s) && (width == 0 || n < width)) {
-                    if (out != NULL)
-                        out[n] = *s;
-                    n++;
-                    s++;
-                }
-                if (n == 0)
-                    break;
+        v7_parse_scan_spec(&f, &sp);
+        if (sp.conv == 'n') {
+            if (!sp.suppress) {
+                int *out = va_arg(ap, int *);
                 if (out != NULL)
-                    out[n] = '\0';
-                matched++;
-            } else if (conv == 'c') {
-                int n = width > 0 ? width : 1;
-                char *out = suppress ? NULL : va_arg(ap, char *);
-                int i;
-                for (i = 0; i < n; i++) {
-                    if (*s == '\0')
-                        break;
-                    if (out != NULL)
-                        out[i] = *s;
-                    s++;
-                }
-                if (i == 0)
-                    break;
-                matched++;
-            } else if (conv == '[') {
-                char setbuf[256];
-                int setlen = 0;
-                int negate = 0;
-                char *out = suppress ? NULL : va_arg(ap, char *);
-                int n = 0;
-                if (*f == '^') {
-                    negate = 1;
-                    f++;
-                }
-                if (*f == ']') {
-                    setbuf[setlen++] = ']';
-                    f++;
-                }
-                while (*f != '\0' && *f != ']' && setlen < 255)
-                    setbuf[setlen++] = *f++;
-                if (*f == ']')
-                    f++;
-                while (*s != '\0' && (width == 0 || n < width)) {
-                    int in_set = 0;
-                    int i;
-                    for (i = 0; i < setlen; i++) {
-                        if (*s == setbuf[i]) {
-                            in_set = 1;
-                            break;
-                        }
-                    }
-                    if (negate)
-                        in_set = !in_set;
-                    if (!in_set)
-                        break;
-                    if (out != NULL)
-                        out[n] = *s;
-                    n++;
-                    s++;
-                }
-                if (n == 0)
-                    break;
-                if (out != NULL)
-                    out[n] = '\0';
-                matched++;
-            } else {
-                break;
+                    *out = (int)(s - str);
             }
+            continue;
         }
+        if (!v7_scan_one(&s, &f, &sp, (va_list *)&ap))
+            break;
+        matched++;
     }
     return matched;
 }
 
-int sscanf(const char *str, const char *format, ...)
+int sscanf(const char *str, const char *format, ...) /* NOSONAR: POSIX variadic API */
 {
     va_list ap;
     int result;
+
     va_start(ap, format);
     result = vsscanf(str, format, ap);
     va_end(ap);
     return result;
-}
-
-ldiv_t ldiv(long x, long y)
-{
-    ldiv_t r;
-    r.quot = x / y;
-    r.rem = x % y;
-    return r;
-}
-
-lldiv_t lldiv(long long x, long long y)
-{
-    lldiv_t r;
-    r.quot = x / y;
-    r.rem = x % y;
-    return r;
 }

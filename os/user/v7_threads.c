@@ -75,7 +75,6 @@ void v7_thread_yield(void)
 {
     int cur;
     int next = -1;
-    int i;
 
     v7_thread_init_locked();
     cur = v7_current;
@@ -85,7 +84,7 @@ void v7_thread_yield(void)
     if (setjmp(v7_threads[cur].env) != 0)
         return;
 
-    for (i = 1; i < V7_THREAD_MAX; i++) {
+    for (int i = 1; i < V7_THREAD_MAX; i++) {
         int j = (cur + i) % V7_THREAD_MAX;
         if (v7_threads[j].used && v7_threads[j].state == V7_THREAD_RUNNABLE) {
             next = j;
@@ -94,14 +93,8 @@ void v7_thread_yield(void)
     }
     if (next < 0) {
         /* No other runnable thread: if we are still runnable continue. */
-        if (v7_threads[cur].state == V7_THREAD_RUNNABLE) {
+        if (v7_threads[cur].state == V7_THREAD_RUNNABLE)
             v7_threads[cur].state = V7_THREAD_RUNNING;
-            return;
-        }
-        if (v7_threads[cur].state == V7_THREAD_DONE) {
-            /* Only blocked/done threads remain; idle with poll on the main loop. */
-            return;
-        }
         return;
     }
     if (v7_threads[cur].state == V7_THREAD_RUNNING)

@@ -5,8 +5,6 @@
 
 #define V7_MAX_TLS_KEYS 16
 
-static void *tls_slots[V7_MAX_TLS_KEYS];
-
 void v7_mutex_init(v7_mutex_t *m)
 {
 	__atomic_store_n(&m->state, 0U, __ATOMIC_SEQ_CST);
