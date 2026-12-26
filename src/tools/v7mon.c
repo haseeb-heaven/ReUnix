@@ -39,35 +39,35 @@ static int monitor_send(int fd, const char *command)
 
     ignored = write(fd, buffer, (size_t)length);
     (void)ignored;
-    for (;;) {
-        struct timeval tv;
-        fd_set readfds;
-        ssize_t got;
-        char *prompt;
+    {
+        bool done = false;
 
-        tv.tv_sec = 2;
-        tv.tv_usec = 0;
-        FD_ZERO(&readfds);
-        FD_SET(fd, &readfds);
-        if (select(fd + 1, &readfds, NULL, NULL, &tv) <= 0) {
-            break;
-        }
-        got = read(fd, response, sizeof(response) - 1);
-        if (got <= 0) {
-            break;
-        }
-        if (used + (size_t)got >= sizeof(accum) - 1) {
-            break;
-        }
-        memcpy(accum + used, response, (size_t)got);
-        used += (size_t)got;
-        accum[used] = '\0';
-        prompt = strstr(accum, "(qemu)");
-        if (prompt != NULL && prompt + 6 < accum + used) {
-            break;
-        }
-        if (prompt != NULL && used > 6) {
-            break;
+        while (!done) {
+            struct timeval tv;
+            fd_set readfds;
+            ssize_t got;
+            const char *prompt;
+
+            tv.tv_sec = 2;
+            tv.tv_usec = 0;
+            FD_ZERO(&readfds);
+            FD_SET(fd, &readfds);
+            if (select(fd + 1, &readfds, NULL, NULL, &tv) <= 0) {
+                done = true;
+                continue;
+            }
+            got = read(fd, response, sizeof(response) - 1);
+            if (got <= 0 || used + (size_t)got >= sizeof(accum) - 1) {
+                done = true;
+                continue;
+            }
+            memcpy(accum + used, response, (size_t)got);
+            used += (size_t)got;
+            accum[used] = '\0';
+            prompt = strstr(accum, "(qemu)");
+            if (prompt != NULL && (prompt + 6 < accum + used || used > 6)) {
+                done = true;
+            }
         }
     }
     return 0;
@@ -116,6 +116,107 @@ static const char *sendkey_name(char ch, char *buffer, size_t capacity)
     return buffer;
 }
 
+static void script_key(int fd, const char *argument)
+{
+    char command[512];
+
+    snprintf(command, sizeof(command), "sendkey %s", argument);
+    monitor_send(fd, command);
+    sleep_ms(120);
+}
+
+static void script_type(int fd, const char *argument)
+{
+    char command[512];
+
+    for (const char *cursor = argument; *cursor != '\0'; cursor++) {
+        char key_buffer[32];
+        const char *key = sendkey_name(*cursor, key_buffer, sizeof(key_buffer));
+
+        if (key != NULL) {
+            snprintf(command, sizeof(command), "sendkey %s", key);
+            monitor_send(fd, command);
+            sleep_ms(30);
+        }
+    }
+}
+
+static void script_move(int fd, const char *argument)
+{
+    int dx = 0;
+    int dy = 0;
+    char command[512];
+
+    if (sscanf(argument, "%d %d", &dx, &dy) == 2) {
+        snprintf(command, sizeof(command), "mouse_move %d %d", dx, dy);
+        monitor_send(fd, command);
+        sleep_ms(120);
+    }
+}
+
+static void script_click(int fd, const char *argument)
+{
+    int x = 0;
+    int y = 0;
+    char command[512];
+
+    if (sscanf(argument, "%d %d", &x, &y) != 2) {
+        return;
+    }
+    monitor_send(fd, "mouse_move -2000 -2000");
+    sleep_ms(120);
+    snprintf(command, sizeof(command), "mouse_move %d %d", x, y);
+    monitor_send(fd, command);
+    sleep_ms(120);
+    monitor_send(fd, "mouse_button 1");
+    sleep_ms(120);
+    monitor_send(fd, "mouse_button 0");
+    sleep_ms(160);
+}
+
+static void script_button(int fd, const char *argument)
+{
+    char command[512];
+
+    snprintf(command, sizeof(command), "mouse_button %d", atoi(argument));
+    monitor_send(fd, command);
+    sleep_ms(120);
+}
+
+static void script_shot(int fd, const char *argument)
+{
+    char command[512];
+
+    snprintf(command, sizeof(command), "screendump %s", argument);
+    monitor_send(fd, command);
+    sleep_ms(300);
+}
+
+static bool run_script_line(int fd, const char *line)
+{
+    if (strncmp(line, "wait ", 5) == 0) {
+        sleep_ms(atoi(line + 5));
+    } else if (strncmp(line, "key ", 4) == 0) {
+        script_key(fd, line + 4);
+    } else if (strncmp(line, "type ", 5) == 0) {
+        script_type(fd, line + 5);
+    } else if (strncmp(line, "move ", 5) == 0) {
+        script_move(fd, line + 5);
+    } else if (strncmp(line, "click ", 6) == 0) {
+        script_click(fd, line + 6);
+    } else if (strncmp(line, "button ", 7) == 0) {
+        script_button(fd, line + 7);
+    } else if (strncmp(line, "shot ", 5) == 0) {
+        script_shot(fd, line + 5);
+    } else if (strncmp(line, "raw ", 4) == 0) {
+        monitor_send(fd, line + 4);
+        sleep_ms(120);
+    } else {
+        return false;
+    }
+    return true;
+}
+
 static int run_script_driver(const char *socket_path, const char *script_path)
 {
     int fd;
@@ -145,8 +246,6 @@ static int run_script_driver(const char *socket_path, const char *script_path)
     }
     while (fgets(line, sizeof(line), script) != NULL) {
         size_t length = strlen(line);
-        char command[512];
-        int value = 0;
 
         while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r')) {
             line[--length] = '\0';
@@ -154,57 +253,7 @@ static int run_script_driver(const char *socket_path, const char *script_path)
         if (length == 0 || line[0] == '#') {
             continue;
         }
-        if (strncmp(line, "wait ", 5) == 0) {
-            sleep_ms(atoi(line + 5));
-        } else if (strncmp(line, "key ", 4) == 0) {
-            snprintf(command, sizeof(command), "sendkey %s", line + 4);
-            monitor_send(fd, command);
-            sleep_ms(120);
-        } else if (strncmp(line, "type ", 5) == 0) {
-            for (const char *cursor = line + 5; *cursor != '\0'; cursor++) {
-                char key_buffer[32];
-                const char *key = sendkey_name(*cursor, key_buffer, sizeof(key_buffer));
-                if (key != NULL) {
-                    snprintf(command, sizeof(command), "sendkey %s", key);
-                    monitor_send(fd, command);
-                    sleep_ms(30);
-                }
-            }
-        } else if (strncmp(line, "move ", 5) == 0) {
-            int dx = 0;
-            int dy = 0;
-            if (sscanf(line + 5, "%d %d", &dx, &dy) == 2) {
-                snprintf(command, sizeof(command), "mouse_move %d %d", dx, dy);
-                monitor_send(fd, command);
-                sleep_ms(120);
-            }
-        } else if (strncmp(line, "click ", 6) == 0) {
-            int x = 0;
-            int y = 0;
-            if (sscanf(line + 6, "%d %d", &x, &y) == 2) {
-                monitor_send(fd, "mouse_move -2000 -2000");
-                sleep_ms(120);
-                snprintf(command, sizeof(command), "mouse_move %d %d", x, y);
-                monitor_send(fd, command);
-                sleep_ms(120);
-                monitor_send(fd, "mouse_button 1");
-                sleep_ms(120);
-                monitor_send(fd, "mouse_button 0");
-                sleep_ms(160);
-            }
-        } else if (strncmp(line, "button ", 7) == 0) {
-            value = atoi(line + 7);
-            snprintf(command, sizeof(command), "mouse_button %d", value);
-            monitor_send(fd, command);
-            sleep_ms(120);
-        } else if (strncmp(line, "shot ", 5) == 0) {
-            snprintf(command, sizeof(command), "screendump %s", line + 5);
-            monitor_send(fd, command);
-            sleep_ms(300);
-        } else if (strncmp(line, "raw ", 4) == 0) {
-            monitor_send(fd, line + 4);
-            sleep_ms(120);
-        } else {
+        if (!run_script_line(fd, line)) {
             fprintf(stderr, "v7mon: unknown directive: %s\n", line);
         }
     }

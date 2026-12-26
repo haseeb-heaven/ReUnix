@@ -644,14 +644,51 @@ bool ude_platform_process_is_pty(const ude_process *process)
     return process != NULL && process->is_pty;
 }
 
+static void run_command_append(char *output, size_t capacity, size_t *total, const char *data,
+                               int bytes)
+{
+    size_t copy = (size_t)bytes;
+
+    if (*total + copy >= capacity) {
+        copy = capacity - *total - 1U;
+    }
+    if (copy == 0U) {
+        return;
+    }
+    memcpy(output + *total, data, copy);
+    *total += copy;
+    output[*total] = '\0';
+}
+
+static void run_command_collect(ude_process *process, char *output, size_t capacity,
+                                size_t *total)
+{
+    char buffer[256];
+    int attempts = 600;
+
+    while (attempts-- > 0) {
+        int bytes = ude_platform_process_read(process, buffer, sizeof(buffer));
+        bool done = false;
+
+        if (bytes > 0) {
+            run_command_append(output, capacity, total, buffer, bytes);
+            done = strstr(output, "__UDE_CMD_DONE__") != NULL || *total + 1U >= capacity;
+        } else {
+            ude_platform_sleep_milliseconds(2);
+        }
+        if (done) {
+            break;
+        }
+    }
+}
+
 bool ude_platform_run_command(const char *command, char *output, size_t capacity)
 {
     ude_process process;
     char err[UDE_ERROR_CAPACITY] = {0};
     char line[192];
-    char buffer[256];
     size_t total = 0;
-    int sentinel_attempts = 600;
+    char *done;
 
     if (output == NULL || capacity == 0) {
         return false;
@@ -669,31 +706,10 @@ bool ude_platform_run_command(const char *command, char *output, size_t capacity
         ude_platform_process_close(&process);
         return false;
     }
-    while (sentinel_attempts-- > 0) {
-        int bytes = ude_platform_process_read(&process, buffer, sizeof(buffer));
-        if (bytes > 0) {
-            size_t copy = (size_t)bytes;
-            if (total + copy >= capacity) {
-                copy = capacity - total - 1U;
-            }
-            if (copy > 0U) {
-                memcpy(output + total, buffer, copy);
-                total += copy;
-                output[total] = '\0';
-            }
-            if (strstr(output, "__UDE_CMD_DONE__") != NULL) {
-                break;
-            }
-            if (total + 1U >= capacity) {
-                break;
-            }
-        } else {
-            ude_platform_sleep_milliseconds(2);
-        }
-    }
+    run_command_collect(&process, output, capacity, &total);
     ude_platform_process_close(&process);
 
-    char *done = strstr(output, "__UDE_CMD_DONE__");
+    done = strstr(output, "__UDE_CMD_DONE__");
     if (done != NULL) {
         *done = '\0';
     }
@@ -703,8 +719,7 @@ bool ude_platform_run_command(const char *command, char *output, size_t capacity
     return true;
 }
 
-bool ude_platform_write_ppm_scaled(const char *path, const uint8_t *rgb, int width, int height,
-                                   int pitch, int bytes_per_pixel, int scale, char *error,
+bool ude_platform_write_ppm_scaled(const char *path, const ude_ppm_surface *surface, char *error,
                                    size_t error_capacity)
 {
     char header[64];
@@ -713,13 +728,26 @@ bool ude_platform_write_ppm_scaled(const char *path, const uint8_t *rgb, int wid
     int out_height;
     int fd;
     unsigned char row_buffer[320 * 3];
+    const uint8_t *rgb;
+    int width;
+    int height;
+    int pitch;
+    int bytes_per_pixel;
+    int scale;
 
-    if (path == NULL || rgb == NULL || width <= 0 || height <= 0 ||
-        (bytes_per_pixel != 2 && bytes_per_pixel != 3) ||
-        pitch < width * bytes_per_pixel || scale < 1) {
+    if (path == NULL || surface == NULL || surface->pixels == NULL ||
+        surface->width <= 0 || surface->height <= 0 ||
+        (surface->bytes_per_pixel != 2 && surface->bytes_per_pixel != 3) ||
+        surface->pitch < surface->width * surface->bytes_per_pixel || surface->scale < 1) {
         set_error_message(error, error_capacity, "invalid ppm request");
         return false;
     }
+    rgb = surface->pixels;
+    width = surface->width;
+    height = surface->height;
+    pitch = surface->pitch;
+    bytes_per_pixel = surface->bytes_per_pixel;
+    scale = surface->scale;
     out_width = width / scale;
     out_height = height / scale;
     if (out_width <= 0 || out_height <= 0 || out_width > 320) {
@@ -778,8 +806,15 @@ bool ude_platform_write_ppm_scaled(const char *path, const uint8_t *rgb, int wid
 bool ude_platform_write_ppm(const char *path, const uint8_t *rgb, int width, int height, int pitch,
                             char *error, size_t error_capacity)
 {
-    return ude_platform_write_ppm_scaled(path, rgb, width, height, pitch, 3, 1, error,
-                                         error_capacity);
+    ude_ppm_surface surface;
+
+    surface.pixels = rgb;
+    surface.width = width;
+    surface.height = height;
+    surface.pitch = pitch;
+    surface.bytes_per_pixel = 3;
+    surface.scale = 1;
+    return ude_platform_write_ppm_scaled(path, &surface, error, error_capacity);
 }
 
 bool ude_platform_http_get(const char *host, int port, const char *path, char *response,

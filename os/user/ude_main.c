@@ -204,6 +204,67 @@ static void present_full_framebuffer(int fb_fd, const ude_framebuffer *framebuff
     present_cursor_patch(fb_fd, framebuffer, cursor_x, cursor_y, true, cursor_shape);
 }
 
+static bool cursor_moved(int pointer_x, int pointer_y, ude_cursor_shape want_shape,
+                         int presented_x, int presented_y, ude_cursor_shape presented_shape)
+{
+    return pointer_x != presented_x || pointer_y != presented_y ||
+           want_shape != presented_shape;
+}
+
+static void refresh_presentation(int fb_fd, ude_framebuffer *framebuffer, ude_desktop *desktop,
+                                 int pointer_x, int pointer_y, ude_cursor_shape want_shape,
+                                 int *presented_x, int *presented_y,
+                                 ude_cursor_shape *presented_shape)
+{
+    bool was_full = desktop->dirty_full;
+    bool was_has_rect = desktop->has_dirty_rect;
+    ude_rect was_rect = desktop->dirty_rect;
+    bool moved = cursor_moved(pointer_x, pointer_y, want_shape, *presented_x, *presented_y,
+                              *presented_shape);
+
+    desktop->scene_dirty = false;
+    desktop->dirty_full = false;
+    desktop->has_dirty_rect = false;
+    ude_desktop_render(desktop);
+    if (desktop->dirty_full) {
+        was_full = true;
+        desktop->scene_dirty = false;
+        desktop->dirty_full = false;
+        desktop->has_dirty_rect = false;
+        ude_desktop_render(desktop);
+    }
+    if (was_full || !was_has_rect) {
+        present_full_framebuffer(fb_fd, framebuffer, pointer_x, pointer_y, want_shape);
+    } else {
+        if (moved) {
+            present_cursor_patch(fb_fd, framebuffer, *presented_x, *presented_y, false,
+                                 *presented_shape);
+        }
+        present_rect(fb_fd, framebuffer, was_rect, pointer_x, pointer_y, want_shape);
+        if (moved) {
+            present_cursor_patch(fb_fd, framebuffer, pointer_x, pointer_y, true, want_shape);
+        }
+    }
+    *presented_x = pointer_x;
+    *presented_y = pointer_y;
+    *presented_shape = want_shape;
+}
+
+static void update_cursor_only(int fb_fd, ude_framebuffer *framebuffer, int pointer_x,
+                               int pointer_y, ude_cursor_shape want_shape, int *presented_x,
+                               int *presented_y, ude_cursor_shape *presented_shape)
+{
+    if (!cursor_moved(pointer_x, pointer_y, want_shape, *presented_x, *presented_y,
+                      *presented_shape)) {
+        return;
+    }
+    present_cursor_patch(fb_fd, framebuffer, *presented_x, *presented_y, false, *presented_shape);
+    present_cursor_patch(fb_fd, framebuffer, pointer_x, pointer_y, true, want_shape);
+    *presented_x = pointer_x;
+    *presented_y = pointer_y;
+    *presented_shape = want_shape;
+}
+
 static int load_user_accounts(ude_user_account *accounts, int max_accounts)
 {
     ude_account_entry entries[UDE_PLATFORM_MAX_ACCOUNTS];
@@ -571,55 +632,19 @@ int main(int argc, char **argv, char **envp)
         }
 
         if (desktop.scene_dirty) {
-            bool was_full = desktop.dirty_full;
-            bool was_has_rect = desktop.has_dirty_rect;
-            ude_rect was_rect = desktop.dirty_rect;
             ude_cursor_shape want_shape = (ude_cursor_shape)desktop.pointer_shape;
-            desktop.scene_dirty = false;
-            desktop.dirty_full = false;
-            desktop.has_dirty_rect = false;
-            ude_desktop_render(&desktop);
-            if (desktop.dirty_full) {
-                was_full = true;
-                desktop.scene_dirty = false;
-                desktop.dirty_full = false;
-                desktop.has_dirty_rect = false;
-                ude_desktop_render(&desktop);
-            }
-            if (was_full || !was_has_rect) {
-                present_full_framebuffer(fb_fd, &framebuffer, pointer_x, pointer_y, want_shape);
-            } else {
-                if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y ||
-                    want_shape != presented_cursor_shape) {
-                    present_cursor_patch(fb_fd, &framebuffer, presented_cursor_x,
-                                         presented_cursor_y, false, presented_cursor_shape);
-                }
-                present_rect(fb_fd, &framebuffer, was_rect, pointer_x, pointer_y, want_shape);
-                if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y ||
-                    want_shape != presented_cursor_shape) {
-                    present_cursor_patch(fb_fd, &framebuffer, pointer_x, pointer_y, true,
-                                         want_shape);
-                }
-            }
-            presented_cursor_x = pointer_x;
-            presented_cursor_y = pointer_y;
-            presented_cursor_shape = want_shape;
+
+            refresh_presentation(fb_fd, &framebuffer, &desktop, pointer_x, pointer_y, want_shape,
+                                 &presented_cursor_x, &presented_cursor_y,
+                                 &presented_cursor_shape);
             if (desktop.anim_active) {
                 int one = 1;
                 v7_ioctl(fb_fd, REUNIX_FB_IOCTL_WAIT_TICK, &one);
             }
         } else {
-            ude_cursor_shape want_shape = (ude_cursor_shape)desktop.pointer_shape;
-            if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y ||
-                want_shape != presented_cursor_shape) {
-                present_cursor_patch(fb_fd, &framebuffer, presented_cursor_x, presented_cursor_y,
-                                     false, presented_cursor_shape);
-                present_cursor_patch(fb_fd, &framebuffer, pointer_x, pointer_y, true,
-                                     want_shape);
-                presented_cursor_x = pointer_x;
-                presented_cursor_y = pointer_y;
-                presented_cursor_shape = want_shape;
-            }
+            update_cursor_only(fb_fd, &framebuffer, pointer_x, pointer_y,
+                               (ude_cursor_shape)desktop.pointer_shape, &presented_cursor_x,
+                               &presented_cursor_y, &presented_cursor_shape);
         }
 
         if (!had_event && !desktop.scene_dirty && !desktop.anim_active) {

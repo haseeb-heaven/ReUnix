@@ -112,10 +112,18 @@ bool ude_platform_process_is_pty(const ude_process *process);
 bool ude_platform_run_command(const char *command, char *output, size_t capacity);
 int ude_platform_get_mounts(ude_mount_info *mounts, int capacity);
 bool ude_platform_get_display_info(ude_display_info *information);
+typedef struct ude_ppm_surface {
+    const uint8_t *pixels;
+    int width;
+    int height;
+    int pitch;
+    int bytes_per_pixel;
+    int scale;
+} ude_ppm_surface;
+
 bool ude_platform_write_ppm(const char *path, const uint8_t *rgb, int width, int height, int pitch,
                             char *error, size_t error_capacity);
-bool ude_platform_write_ppm_scaled(const char *path, const uint8_t *rgb, int width, int height,
-                                   int pitch, int bytes_per_pixel, int scale, char *error,
+bool ude_platform_write_ppm_scaled(const char *path, const ude_ppm_surface *surface, char *error,
                                    size_t error_capacity);
 bool ude_platform_http_get(const char *host, int port, const char *path, char *response,
                            size_t capacity, char *error, size_t error_capacity);

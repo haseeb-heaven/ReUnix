@@ -95,6 +95,82 @@ static void ude_fileman_window_draw_icon(ude_framebuffer *framebuffer, int x, in
     ude_fb_draw_hline(framebuffer, x + 2, y + 7, 5, color);
 }
 
+static void ude_fileman_window_draw_row(ude_framebuffer *framebuffer, ude_rect list_area,
+                                        int row, const ude_directory_entry *entry, bool selected)
+{
+    ude_color row_text = {30, 38, 50};
+    ude_rect row_area = ude_rect_make(list_area.x,
+                                      list_area.y + row * ude_fileman_window_row_height(),
+                                      list_area.width - 1, ude_fileman_window_row_height());
+    char size_text[32];
+    char perm_text[8];
+    int size_width;
+    int text_baseline;
+
+    if (selected)
+        ude_fb_fill_rect(framebuffer, row_area, (ude_color){176, 208, 238});
+    ude_fileman_window_draw_icon(framebuffer, row_area.x + 4, row_area.y + 3,
+                                 entry->is_directory, row_text);
+    text_baseline = row_area.y + (row_area.height - ude_font_text_height(1)) / 2;
+    ude_fb_draw_text(framebuffer, row_area.x + 20, text_baseline, entry->name, row_text, 1,
+                     row_area);
+
+    if (entry->is_directory)
+        snprintf(size_text, sizeof(size_text), "<DIR>");
+    else
+        snprintf(size_text, sizeof(size_text), "%u", (unsigned)entry->size);
+    size_width = ude_font_text_width(size_text, 1);
+    snprintf(perm_text, sizeof(perm_text), "%c%o%o%o", entry->is_directory ? 'd' : '-',
+             (entry->mode >> 6) & 7U, (entry->mode >> 3) & 7U, entry->mode & 7U);
+    ude_fb_draw_text(framebuffer, row_area.x + row_area.width - size_width - 68, text_baseline,
+                     perm_text, (ude_color){120, 132, 150}, 1, row_area);
+    ude_fb_draw_text(framebuffer, row_area.x + row_area.width - size_width - 4, text_baseline,
+                     size_text, (ude_color){86, 98, 116}, 1, row_area);
+}
+
+static void ude_fileman_window_draw_prompt(ude_framebuffer *framebuffer, ude_rect content_area,
+                                           const ude_file_manager *manager, int status_y)
+{
+    const char *prompt_label = "Name:";
+    ude_rect prompt_area = ude_rect_make(content_area.x + 8, status_y - 26,
+                                         content_area.width - 16, 24);
+
+    if (manager->prompt_action == UDE_FILE_MANAGER_PROMPT_DELETE)
+        prompt_label = "Confirm:";
+    else if (manager->prompt_action == UDE_FILE_MANAGER_PROMPT_SEARCH)
+        prompt_label = "Find:";
+    else if (manager->prompt_action == UDE_FILE_MANAGER_PROMPT_CHMOD)
+        prompt_label = "Mode:";
+    ude_fb_fill_rect(framebuffer, prompt_area, (ude_color){255, 248, 214});
+    ude_fb_draw_outline(framebuffer, prompt_area, 1, (ude_color){160, 140, 70});
+    ude_fb_draw_text(framebuffer, prompt_area.x + 4, prompt_area.y + 8, prompt_label,
+                     (ude_color){60, 48, 20}, 1, prompt_area);
+    ude_fb_draw_text(framebuffer, prompt_area.x + 52, prompt_area.y + 8, manager->prompt_text,
+                     (ude_color){30, 24, 8}, 1, prompt_area);
+}
+
+static void ude_fileman_window_draw_context_menu(ude_framebuffer *framebuffer,
+                                                 const ude_fileman_window *fileman_window,
+                                                 ude_rect content_area)
+{
+    ude_rect menu_box = ude_rect_make(fileman_window->context_menu_x,
+                                      fileman_window->context_menu_y, 128,
+                                      FILEMAN_CONTEXT_ITEM_COUNT * 22 + 4);
+
+    if (menu_box.x + menu_box.width > content_area.x + content_area.width)
+        menu_box.x = content_area.x + content_area.width - menu_box.width - 2;
+    if (menu_box.y + menu_box.height > content_area.y + content_area.height)
+        menu_box.y = content_area.y + content_area.height - menu_box.height - 2;
+    ude_fb_fill_rect(framebuffer, menu_box, (ude_color){246, 248, 252});
+    ude_fb_draw_outline(framebuffer, menu_box, 1, (ude_color){60, 76, 98});
+    for (int idx = 0; idx < FILEMAN_CONTEXT_ITEM_COUNT; idx++) {
+        ude_rect item_rect = ude_rect_make(menu_box.x + 2, menu_box.y + 2 + idx * 22,
+                                           menu_box.width - 4, 22);
+        ude_fb_draw_text(framebuffer, item_rect.x + 8, item_rect.y + 6,
+                         fileman_context_labels[idx], (ude_color){24, 30, 42}, 1, item_rect);
+    }
+}
+
 static void ude_fileman_window_draw(ude_window *window, ude_framebuffer *framebuffer,
                                     ude_rect content_area, void *context)
 {
@@ -104,7 +180,6 @@ static void ude_fileman_window_draw(ude_window *window, ude_framebuffer *framebu
     ude_rect list_area;
     ude_rect status_area;
     int visible_rows;
-    int text_baseline;
 
     (void)window;
     if (fileman_window == NULL)
@@ -137,7 +212,6 @@ static void ude_fileman_window_draw(ude_window *window, ude_framebuffer *framebu
                               content_area.width - 4,
                               content_area.height - ude_fileman_window_toolbar_height() -
                                   ude_fileman_window_status_height());
-
     ude_fb_fill_rect(framebuffer, list_area, (ude_color){252, 253, 255});
     visible_rows = list_area.height / ude_fileman_window_row_height();
     if (visible_rows < 0)
@@ -152,41 +226,11 @@ static void ude_fileman_window_draw(ude_window *window, ude_framebuffer *framebu
 
     for (int row = 0; row < visible_rows; row++) {
         int entry_index = manager->scroll_offset + row;
-        ude_directory_entry *entry;
-        ude_rect row_area;
-        ude_color row_text = {30, 38, 50};
 
         if (entry_index >= manager->entry_count)
             break;
-
-        entry = &manager->entries[entry_index];
-        row_area = ude_rect_make(list_area.x, list_area.y + row * ude_fileman_window_row_height(),
-                                 list_area.width - 1, ude_fileman_window_row_height());
-
-        if (entry_index == manager->selected_index)
-            ude_fb_fill_rect(framebuffer, row_area, (ude_color){176, 208, 238});
-
-        ude_fileman_window_draw_icon(framebuffer, row_area.x + 4, row_area.y + 3,
-                                     entry->is_directory, row_text);
-        text_baseline = row_area.y + (row_area.height - ude_font_text_height(1)) / 2;
-        ude_fb_draw_text(framebuffer, row_area.x + 20, text_baseline, entry->name, row_text, 1,
-                         row_area);
-
-        char size_text[32];
-        if (entry->is_directory)
-            snprintf(size_text, sizeof(size_text), "<DIR>");
-        else
-            snprintf(size_text, sizeof(size_text), "%u", (unsigned)entry->size);
-        int size_width = ude_font_text_width(size_text, 1);
-        char perm_text[8];
-        snprintf(perm_text, sizeof(perm_text), "%c%o%o%o",
-                 entry->is_directory ? 'd' : '-',
-                 (unsigned)((entry->mode >> 6) & 7U), (unsigned)((entry->mode >> 3) & 7U),
-                 (unsigned)(entry->mode & 7U));
-        ude_fb_draw_text(framebuffer, row_area.x + row_area.width - size_width - 68,
-                         text_baseline, perm_text, (ude_color){120, 132, 150}, 1, row_area);
-        ude_fb_draw_text(framebuffer, row_area.x + row_area.width - size_width - 4,
-                         text_baseline, size_text, (ude_color){86, 98, 116}, 1, row_area);
+        ude_fileman_window_draw_row(framebuffer, list_area, row, &manager->entries[entry_index],
+                                    entry_index == manager->selected_index);
     }
 
     ude_fb_fill_rect(framebuffer, status_area, (ude_color){232, 238, 246});
@@ -196,42 +240,10 @@ static void ude_fileman_window_draw(ude_window *window, ude_framebuffer *framebu
                      status_area.y + (status_area.height - ude_font_text_height(1)) / 2,
                      manager->status, (ude_color){54, 66, 84}, 1, status_area);
 
-    if (manager->prompt_active) {
-        const char *prompt_label = "Name:";
-        ude_rect prompt_area = ude_rect_make(content_area.x + 8,
-                                             status_area.y - 26, content_area.width - 16, 24);
-
-        if (manager->prompt_action == UDE_FILE_MANAGER_PROMPT_DELETE)
-            prompt_label = "Confirm:";
-        else if (manager->prompt_action == UDE_FILE_MANAGER_PROMPT_SEARCH)
-            prompt_label = "Find:";
-        else if (manager->prompt_action == UDE_FILE_MANAGER_PROMPT_CHMOD)
-            prompt_label = "Mode:";
-        ude_fb_fill_rect(framebuffer, prompt_area, (ude_color){255, 248, 214});
-        ude_fb_draw_outline(framebuffer, prompt_area, 1, (ude_color){160, 140, 70});
-        ude_fb_draw_text(framebuffer, prompt_area.x + 4, prompt_area.y + 8, prompt_label,
-                         (ude_color){60, 48, 20}, 1, prompt_area);
-        ude_fb_draw_text(framebuffer, prompt_area.x + 52, prompt_area.y + 8, manager->prompt_text,
-                         (ude_color){30, 24, 8}, 1, prompt_area);
-    }
-
-    if (fileman_window->context_menu_open) {
-        ude_rect menu_box = ude_rect_make(fileman_window->context_menu_x,
-                                          fileman_window->context_menu_y, 128,
-                                          FILEMAN_CONTEXT_ITEM_COUNT * 22 + 4);
-        if (menu_box.x + menu_box.width > content_area.x + content_area.width)
-            menu_box.x = content_area.x + content_area.width - menu_box.width - 2;
-        if (menu_box.y + menu_box.height > content_area.y + content_area.height)
-            menu_box.y = content_area.y + content_area.height - menu_box.height - 2;
-        ude_fb_fill_rect(framebuffer, menu_box, (ude_color){246, 248, 252});
-        ude_fb_draw_outline(framebuffer, menu_box, 1, (ude_color){60, 76, 98});
-        for (int idx = 0; idx < FILEMAN_CONTEXT_ITEM_COUNT; idx++) {
-            ude_rect item_rect = ude_rect_make(menu_box.x + 2, menu_box.y + 2 + idx * 22,
-                                               menu_box.width - 4, 22);
-            ude_fb_draw_text(framebuffer, item_rect.x + 8, item_rect.y + 6,
-                             fileman_context_labels[idx], (ude_color){24, 30, 42}, 1, item_rect);
-        }
-    }
+    if (manager->prompt_active)
+        ude_fileman_window_draw_prompt(framebuffer, content_area, manager, status_area.y);
+    if (fileman_window->context_menu_open)
+        ude_fileman_window_draw_context_menu(framebuffer, fileman_window, content_area);
 }
 
 static void ude_fileman_window_activate(ude_fileman_window *fileman_window)

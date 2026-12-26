@@ -208,6 +208,70 @@ static int find_installed(const char *name)
 	return -1;
 }
 
+static uint32_t parse_hex32(const char *text)
+{
+	uint32_t value = 0;
+
+	for (const char *h = text; *h; h++) {
+		char c = *h;
+		uint32_t d;
+
+		if (c >= '0' && c <= '9')
+			d = (uint32_t)(c - '0');
+		else if (c >= 'a' && c <= 'f')
+			d = (uint32_t)(c - 'a' + 10);
+		else if (c >= 'A' && c <= 'F')
+			d = (uint32_t)(c - 'A' + 10);
+		else
+			continue;
+		value = (value << 4) | d;
+	}
+	return value;
+}
+
+static int32_t parse_int32(const char *text)
+{
+	int32_t value = 0;
+	int negative = 0;
+	const char *d = text;
+
+	if (*d == '-') {
+		negative = 1;
+		d++;
+	}
+	while (*d >= '0' && *d <= '9') {
+		value = value * 10 + (*d - '0');
+		d++;
+	}
+	return negative ? -value : value;
+}
+
+static void load_repo_line(const char *line, int slot)
+{
+	const char *p = line;
+	char tok[64];
+	struct repo_entry *e = &repo[slot];
+
+	if (line[0] == '#' || line[0] == '\0' || slot >= MAX_REPO)
+		return;
+	e->used = 1;
+	e->size = 0;
+	e->crc = 0;
+	e->deps[0] = '\0';
+	p = read_token(p, tok, sizeof(tok));
+	copy_str(e->name, tok, sizeof(e->name));
+	p = read_token(p, tok, sizeof(tok));
+	copy_str(e->version, tok, sizeof(e->version));
+	p = read_token(p, tok, sizeof(tok));
+	copy_str(e->path, tok, sizeof(e->path));
+	p = read_token(p, tok, sizeof(tok));
+	e->crc = (int32_t)parse_hex32(tok);
+	p = read_token(p, tok, sizeof(tok));
+	e->size = parse_int32(tok);
+	(void)read_token(p, tok, sizeof(tok));
+	copy_str(e->deps, tok, sizeof(e->deps));
+}
+
 static void load_repo(void)
 {
 	int fd = v7_open(UPKG_INDEX, 0);
@@ -222,53 +286,11 @@ static void load_repo(void)
 		return;
 	while (v7_read(fd, &ch, 1) == 1) {
 		if (ch == '\n' || pos >= MAX_LINE - 1) {
-			const char *p = line;
-			char tok[64];
-			struct repo_entry *e = &repo[slot];
 			line[pos] = '\0';
 			pos = 0;
 			if (line[0] == '#' || line[0] == '\0' || slot >= MAX_REPO)
 				continue;
-			e->used = 1;
-			e->size = 0;
-			e->crc = 0;
-			e->deps[0] = '\0';
-			p = read_token(p, tok, sizeof(tok));
-			copy_str(e->name, tok, sizeof(e->name));
-			p = read_token(p, tok, sizeof(tok));
-			copy_str(e->version, tok, sizeof(e->version));
-			p = read_token(p, tok, sizeof(tok));
-			copy_str(e->path, tok, sizeof(e->path));
-			p = read_token(p, tok, sizeof(tok));
-			e->crc = (int32_t)0;
-			{
-				uint32_t v = 0;
-				const char *h = tok;
-				while (*h) {
-					char c = *h++;
-					uint32_t d;
-					if (c >= '0' && c <= '9') d = (uint32_t)(c - '0');
-					else if (c >= 'a' && c <= 'f') d = (uint32_t)(c - 'a' + 10);
-					else if (c >= 'A' && c <= 'F') d = (uint32_t)(c - 'A' + 10);
-					else continue;
-					v = (v << 4) | d;
-				}
-				e->crc = (int32_t)v;
-			}
-			p = read_token(p, tok, sizeof(tok));
-			{
-				int32_t v = 0;
-				int neg = 0;
-				const char *d = tok;
-				if (*d == '-') { neg = 1; d++; }
-				while (*d >= '0' && *d <= '9') {
-					v = v * 10 + (*d - '0');
-					d++;
-				}
-				e->size = neg ? -v : v;
-			}
-			p = read_token(p, tok, sizeof(tok));
-			copy_str(e->deps, tok, sizeof(e->deps));
+			load_repo_line(line, slot);
 			slot++;
 			continue;
 		}
@@ -337,25 +359,20 @@ static int check_seal(void)
 	fd = v7_open(UPKG_SEAL, 0);
 	if (fd < 0)
 		return -1;
-	while (pos < (int)sizeof(buf) - 1) {
-		n = v7_read(fd, buf + pos, 1);
-		if (n != 1)
-			break;
-		if (buf[pos] == '\n')
-			break;
-		pos++;
+	{
+		int done = 0;
+
+		while (!done && pos < (int)sizeof(buf) - 1) {
+			n = v7_read(fd, buf + pos, 1);
+			if (n != 1 || buf[pos] == '\n')
+				done = 1;
+			else
+				pos++;
+		}
 	}
 	v7_close(fd);
 	buf[pos] = '\0';
-	for (int i = 0; buf[i]; i++) {
-		char c = buf[i];
-		uint32_t d;
-		if (c >= '0' && c <= '9') d = (uint32_t)(c - '0');
-		else if (c >= 'a' && c <= 'f') d = (uint32_t)(c - 'a' + 10);
-		else if (c >= 'A' && c <= 'F') d = (uint32_t)(c - 'A' + 10);
-		else break;
-		sealed = (sealed << 4) | d;
-	}
+	sealed = parse_hex32(buf);
 	return sealed == crc ? 0 : -1;
 }
 
@@ -363,6 +380,60 @@ static struct repo_entry *find_repo(const char *name)
 {
 	for (int i = 0; i < MAX_REPO; i++) {
 		if (repo[i].used && streq(repo[i].name, name))
+			return &repo[i];
+	}
+	return 0;
+}
+
+static int check_dependencies(const char *deps)
+{
+	int pos = 0;
+
+	if (deps == NULL || deps[0] == '\0' || streq(deps, "-"))
+		return 0;
+	while (deps[pos]) {
+		char dep[24];
+		int n = 0;
+
+		while (deps[pos] && deps[pos] != ',' && n < 23)
+			dep[n++] = deps[pos++];
+		dep[n] = '\0';
+		if (deps[pos] == ',')
+			pos++;
+		if (dep[0] && find_installed(dep) < 0) {
+			put_str(2, "UPKG_DEP_MISSING ");
+			put_str(2, dep);
+			put_str(2, "\n");
+			return -1;
+		}
+	}
+	return 0;
+}
+
+static int resolve_payload(const char *path, int32_t known_size, int32_t known_crc,
+			   int32_t *size_out, uint32_t *crc_out)
+{
+	if (file_crc32(path, size_out, crc_out) < 0) {
+		if (known_size <= 0) {
+			put_str(2, "upkg: file not found\n");
+			return -1;
+		}
+		*size_out = known_size;
+		*crc_out = (uint32_t)known_crc;
+	}
+	return 0;
+}
+
+static void zero_entry(struct upkg_entry *entry)
+{
+	for (int i = 0; i < (int)sizeof(*entry); i++)
+		((char *)entry)[i] = 0;
+}
+
+static struct repo_entry *find_free_repo(void)
+{
+	for (int i = 0; i < MAX_REPO; i++) {
+		if (!repo[i].used)
 			return &repo[i];
 	}
 	return 0;
@@ -387,34 +458,10 @@ static int install_from_record(const char *name, const char *version, const char
 	}
 	if (slot < 0)
 		return -1;
-	/* Dependency check from repo manifests. */
-	if (deps != NULL && deps[0] != '\0' && !streq(deps, "-")) {
-		int pos = 0;
-		while (deps[pos]) {
-			char dep[24];
-			int n = 0;
-			while (deps[pos] && deps[pos] != ',' && n < 23)
-				dep[n++] = deps[pos++];
-			dep[n] = '\0';
-			if (deps[pos] == ',')
-				pos++;
-			if (dep[0] && find_installed(dep) < 0) {
-				put_str(2, "UPKG_DEP_MISSING ");
-				put_str(2, dep);
-				put_str(2, "\n");
-				return -1;
-			}
-		}
-	}
-	if (file_crc32(path, &size, &crc) < 0) {
-		/* A manifest may only declare metadata when the payload is absent. */
-		if (known_size <= 0) {
-			put_str(2, "upkg: file not found\n");
-			return -1;
-		}
-		size = known_size;
-		crc = known_crc;
-	}
+	if (check_dependencies(deps) < 0)
+		return -1;
+	if (resolve_payload(path, known_size, known_crc, &size, &crc) < 0)
+		return -1;
 	if (known_crc != 0 && crc != (uint32_t)known_crc) {
 		put_str(2, "UPKG_INTEGRITY_MISMATCH ");
 		put_str(2, name);
@@ -422,15 +469,13 @@ static int install_from_record(const char *name, const char *version, const char
 		return -1;
 	}
 	if (existing >= 0) {
-		/* Keep the previous manifest for rollback. */
 		fresh = pkgs[existing];
 		copy_str(fresh.prev_version, pkgs[existing].version, sizeof(fresh.prev_version));
 		fresh.prev_size = pkgs[existing].size;
 		fresh.prev_crc = pkgs[existing].crc;
 		copy_str(fresh.prev_path, pkgs[existing].path, sizeof(fresh.prev_path));
 	} else {
-		for (int i = 0; i < (int)sizeof(fresh); i++)
-			((char *)&fresh)[i] = 0;
+		zero_entry(&fresh);
 		fresh.used = 1;
 	}
 	copy_str(fresh.name, name, sizeof(fresh.name));
@@ -460,7 +505,7 @@ int main(int argc, char **argv)
 
 	if (streq(argv[1], "install")) {
 		if (argc == 3) {
-			struct repo_entry *r;
+			const struct repo_entry *r;
 			if (check_seal() != 0) {
 				put_str(2, "UPKG_SEAL_FAIL\n");
 				return 1;
@@ -502,7 +547,7 @@ int main(int argc, char **argv)
 	}
 
 	if (streq(argv[1], "upgrade")) {
-		struct repo_entry *r;
+		const struct repo_entry *r;
 		if (argc < 3) {
 			put_str(2, "usage: upkg upgrade <name>\n");
 			return 1;
@@ -613,7 +658,9 @@ int main(int argc, char **argv)
 				put_str(1, "\n");
 			}
 		}
-		return failed ? 1 : (checked ? 0 : 1);
+		if (failed)
+			return 1;
+		return checked ? 0 : 1;
 	}
 
 	if (streq(argv[1], "remove")) {
@@ -646,14 +693,8 @@ int main(int argc, char **argv)
 			return 1;
 		}
 		r = find_repo(argv[2]);
-		if (r == 0) {
-			for (i = 0; i < MAX_REPO; i++) {
-				if (!repo[i].used) {
-					r = &repo[i];
-					break;
-				}
-			}
-		}
+		if (r == 0)
+			r = find_free_repo();
 		if (r == 0) {
 			put_str(2, "upkg: repository full\n");
 			return 1;

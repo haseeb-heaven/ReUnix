@@ -597,7 +597,7 @@ bool ude_platform_spawn_shell_pty(ude_process *process, const char *working_dire
     int master;
     int sync_pipe[2] = {-1, -1};
     char sync_byte;
-    char *slave_name;
+    const char *slave_name;
     pid_t child_identifier;
 
     if (process == NULL) {
@@ -605,11 +605,16 @@ bool ude_platform_spawn_shell_pty(ude_process *process, const char *working_dire
         return false;
     }
     master = posix_openpt(O_RDWR | O_NOCTTY);
-    if (master < 0 || grantpt(master) != 0 || unlockpt(master) != 0 ||
-        (slave_name = ptsname(master)) == NULL) {
-        if (master >= 0) {
-            close(master);
-        }
+    if (master < 0) {
+        return ude_platform_spawn_shell(process, working_directory, error, error_capacity);
+    }
+    if (grantpt(master) != 0 || unlockpt(master) != 0) {
+        close(master);
+        return ude_platform_spawn_shell(process, working_directory, error, error_capacity);
+    }
+    slave_name = ptsname(master);
+    if (slave_name == NULL) {
+        close(master);
         return ude_platform_spawn_shell(process, working_directory, error, error_capacity);
     }
 
@@ -993,8 +998,7 @@ bool ude_platform_write_ppm(const char *path, const uint8_t *rgb, int width, int
     return true;
 }
 
-bool ude_platform_write_ppm_scaled(const char *path, const uint8_t *rgb, int width, int height,
-                                   int pitch, int bytes_per_pixel, int scale, char *error,
+bool ude_platform_write_ppm_scaled(const char *path, const ude_ppm_surface *surface, char *error,
                                    size_t error_capacity)
 {
     FILE *file;
@@ -1002,13 +1006,26 @@ bool ude_platform_write_ppm_scaled(const char *path, const uint8_t *rgb, int wid
     int out_width;
     int out_height;
     unsigned char row_buffer[320 * 3];
+    const uint8_t *rgb;
+    int width;
+    int height;
+    int pitch;
+    int bytes_per_pixel;
+    int scale;
 
-    if (path == NULL || rgb == NULL || width <= 0 || height <= 0 ||
-        (bytes_per_pixel != 2 && bytes_per_pixel != 3) ||
-        pitch < width * bytes_per_pixel || scale < 1) {
+    if (path == NULL || surface == NULL || surface->pixels == NULL ||
+        surface->width <= 0 || surface->height <= 0 ||
+        (surface->bytes_per_pixel != 2 && surface->bytes_per_pixel != 3) ||
+        surface->pitch < surface->width * surface->bytes_per_pixel || surface->scale < 1) {
         ude_platform_set_error(error, error_capacity, "invalid ppm request");
         return false;
     }
+    rgb = surface->pixels;
+    width = surface->width;
+    height = surface->height;
+    pitch = surface->pitch;
+    bytes_per_pixel = surface->bytes_per_pixel;
+    scale = surface->scale;
     out_width = width / scale;
     out_height = height / scale;
     if (out_width <= 0 || out_height <= 0 || out_width > 320) {
@@ -1024,6 +1041,7 @@ bool ude_platform_write_ppm_scaled(const char *path, const uint8_t *rgb, int wid
     fwrite(header, 1, strlen(header), file);
     for (int out_y = 0; out_y < out_height; out_y++) {
         const uint8_t *src = rgb + (size_t)(out_y * scale) * (size_t)pitch;
+
         for (int out_x = 0; out_x < out_width; out_x++) {
             const uint8_t *pixel = src + (size_t)(out_x * scale) * (size_t)bytes_per_pixel;
 
@@ -1048,7 +1066,7 @@ bool ude_platform_write_ppm_scaled(const char *path, const uint8_t *rgb, int wid
     return true;
 }
 
-bool ude_platform_http_get(const char *host, int port, const char *path, char *response,
+bool ude_platform_http_get(const char *host, int port, const char *path, char *response, /* NOSONAR: shared platform API */
                            size_t capacity, char *error, size_t error_capacity)
 {
     (void)host;

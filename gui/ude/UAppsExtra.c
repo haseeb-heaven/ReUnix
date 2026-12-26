@@ -69,10 +69,9 @@ static void extra_draw_multiline(ude_framebuffer *fb, ude_rect area, const char 
 static void extra_format_size(char *buffer, size_t capacity, uint32_t kib)
 {
     if (kib >= 1024U) {
-        snprintf(buffer, capacity, "%u.%u MiB", (unsigned)(kib / 1024U),
-                 (unsigned)((kib % 1024U) * 10U / 1024U));
+        snprintf(buffer, capacity, "%u.%u MiB", kib / 1024U, (kib % 1024U) * 10U / 1024U);
     } else {
-        snprintf(buffer, capacity, "%u KiB", (unsigned)kib);
+        snprintf(buffer, capacity, "%u KiB", kib);
     }
 }
 
@@ -83,7 +82,11 @@ static void extra_sanitize_path(const char *input, char *output, size_t capacity
     if (output == NULL || capacity == 0) {
         return;
     }
-    for (size_t index = 0; input != NULL && input[index] != '\0' && out + 2 < capacity; index++) {
+    if (input == NULL) {
+        output[0] = '\0';
+        return;
+    }
+    for (size_t index = 0; input[index] != '\0' && out + 2 < capacity; index++) {
         char ch = input[index];
         if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
             (ch >= '0' && ch <= '9') || ch == '.' || ch == '_' || ch == '-' || ch == '/') {
@@ -156,7 +159,7 @@ static ude_rect archive_button_rect(ude_rect area, int index)
     return ude_rect_make(area.x + 8 + index * (width + 4), area.y + area.height - 86, width, 22);
 }
 
-static void archive_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context)
+static void archive_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     archive_state *state = (archive_state *)context;
     char header[160];
@@ -180,7 +183,7 @@ static void archive_draw(ude_window *window, ude_framebuffer *fb, ude_rect area,
     for (int row = 0; row < rows && first + row < state->count; row++) {
         int index = first + row;
         ude_rect line = ude_rect_make(area.x + 6, list_top + row * 16, area.width - 12, 15);
-        ude_directory_entry *entry = &state->entries[index];
+        const ude_directory_entry *entry = &state->entries[index];
         if (index == state->selected) {
             ude_fb_fill_rect(fb, line, extra_panel_hi);
         }
@@ -214,87 +217,94 @@ static void archive_draw(ude_window *window, ude_framebuffer *fb, ude_rect area,
                      area);
 }
 
-static bool archive_event(ude_window *window, const ude_event *event, void *context)
+static int archive_select_at(archive_state *state, ude_rect area, int x, int y)
+{
+    int rows = (area.height - 126) / 16;
+    int first = state->selected >= rows ? state->selected - rows + 1 : 0;
+
+    for (int row = 0; row < rows && first + row < state->count; row++) {
+        ude_rect line = ude_rect_make(area.x + 6, area.y + 26 + row * 16, area.width - 12, 15);
+
+        if (extra_point_in_rect(x, y, line)) {
+            return first + row;
+        }
+    }
+    return -1;
+}
+
+static void archive_press_button(archive_state *state, int index)
+{
+    static const char *const commands[5] = {
+        "cd '%s' && /bin/compress < '%s' > '%s.Z' && ls -l '%s.Z'",
+        "cd '%s' && /bin/compress -d < '%s.Z' > '%s.out' && ls -l '%s.out'",
+        "cd '%s' && /bin/ls | /bin/cpio -o > archive.cpio && ls -l archive.cpio",
+        "cd '%s' && /bin/cpio -t < %s",
+        "mkdir /tmp/ude-extract; cd /tmp/ude-extract && /bin/cpio -i < %s/%s"
+    };
+    static const char *const statuses[5] = {
+        "Compressed (file.Z written)",
+        "Uncompressed (file.out written)",
+        "Created archive.cpio",
+        "Listed cpio archive",
+        "Extracted to /tmp/ude-extract"
+    };
+    const char *name;
+    char quoted[UDE_PATH_CAPACITY];
+    char command[512];
+    const char *source = "archive.cpio";
+
+    if (index == 5) {
+        archive_refresh();
+        return;
+    }
+    if (state->count == 0) {
+        snprintf(state->status, sizeof(state->status), "Select a file first");
+        return;
+    }
+    name = state->entries[state->selected].name;
+    extra_sanitize_path(name, quoted, sizeof(quoted));
+    if (index == 1) {
+        size_t len = strlen(quoted);
+
+        if (len <= 2 || strcmp(quoted + len - 2, ".Z") != 0) {
+            snprintf(state->status, sizeof(state->status), "Select a .Z file");
+            return;
+        }
+        quoted[len - 2] = '\0';
+    }
+    if (strstr(quoted, ".cpio") != NULL) {
+        source = quoted;
+    }
+    if (index >= 3) {
+        snprintf(command, sizeof(command), commands[index], state->directory, source);
+    } else {
+        snprintf(command, sizeof(command), commands[index], state->directory, quoted, quoted,
+                 quoted);
+    }
+    archive_run(command, statuses[index]);
+}
+
+static bool archive_event(ude_window *window, const ude_event *event, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     archive_state *state = (archive_state *)context;
     ude_rect area = ude_wm_window_content_area(window);
-    char quoted[UDE_PATH_CAPACITY];
-    char command[512];
+    int selected;
 
     if (event->type != UDE_EVENT_MOUSE_DOWN ||
         event->data.mouse.button != UDE_MOUSE_BUTTON_LEFT) {
         return false;
     }
-    {
-        int list_top = area.y + 26;
-        int rows = (area.height - 126) / 16;
-        int first = 0;
-        if (state->selected >= first + rows) {
-            first = state->selected - rows + 1;
-        }
-        for (int row = 0; row < rows && first + row < state->count; row++) {
-            ude_rect line = ude_rect_make(area.x + 6, list_top + row * 16, area.width - 12, 15);
-            if (extra_point_in_rect(event->data.mouse.x, event->data.mouse.y, line)) {
-                state->selected = first + row;
-                return true;
-            }
-        }
+    selected = archive_select_at(state, area, event->data.mouse.x, event->data.mouse.y);
+    if (selected >= 0) {
+        state->selected = selected;
+        return true;
     }
     for (int index = 0; index < archive_button_count(); index++) {
-        if (!extra_point_in_rect(event->data.mouse.x, event->data.mouse.y,
+        if (extra_point_in_rect(event->data.mouse.x, event->data.mouse.y,
                                  archive_button_rect(area, index))) {
-            continue;
-        }
-        if (index == 5) {
-            archive_refresh();
+            archive_press_button(state, index);
             return true;
         }
-        if (state->count == 0) {
-            snprintf(state->status, sizeof(state->status), "Select a file first");
-            return true;
-        }
-        {
-            const char *name = state->entries[state->selected].name;
-            char path[UDE_PATH_CAPACITY];
-            extra_sanitize_path(name, quoted, sizeof(quoted));
-            ude_platform_join_path(path, sizeof(path), state->directory, quoted);
-            if (index == 0) {
-                snprintf(command, sizeof(command),
-                         "cd '%s' && /bin/compress < '%s' > '%s.Z' && ls -l '%s.Z'",
-                         state->directory, quoted, quoted, quoted);
-                archive_run(command, "Compressed (file.Z written)");
-            } else if (index == 1) {
-                size_t len = strlen(quoted);
-                if (len > 2 && strcmp(quoted + len - 2, ".Z") == 0) {
-                    quoted[len - 2] = '\0';
-                } else {
-                    snprintf(state->status, sizeof(state->status), "Select a .Z file");
-                    return true;
-                }
-                snprintf(command, sizeof(command),
-                         "cd '%s' && /bin/compress -d < '%s.Z' > '%s.out' && ls -l '%s.out'",
-                         state->directory, quoted, quoted, quoted);
-                archive_run(command, "Uncompressed (file.out written)");
-            } else if (index == 2) {
-                snprintf(command, sizeof(command),
-                         "cd '%s' && /bin/ls | /bin/cpio -o > archive.cpio && ls -l archive.cpio",
-                         state->directory);
-                archive_run(command, "Created archive.cpio");
-            } else if (index == 3) {
-                snprintf(command, sizeof(command),
-                         "cd '%s' && /bin/cpio -t < %s",
-                         state->directory,
-                         (strstr(quoted, ".cpio") != NULL) ? quoted : "archive.cpio");
-                archive_run(command, "Listed cpio archive");
-            } else {
-                snprintf(command, sizeof(command),
-                         "mkdir /tmp/ude-extract; cd /tmp/ude-extract && /bin/cpio -i < %s/%s",
-                         state->directory,
-                         (strstr(quoted, ".cpio") != NULL) ? quoted : "archive.cpio");
-                archive_run(command, "Extracted to /tmp/ude-extract");
-            }
-        }
-        return true;
     }
     return true;
 }
@@ -345,9 +355,9 @@ typedef struct screenshot_state {
 
 static screenshot_state screenshot_ctx;
 
-static void screenshot_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context)
+static void screenshot_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
-    screenshot_state *state = (screenshot_state *)context;
+    const screenshot_state *state = (const screenshot_state *)context;
     const char *status = state->local_status;
 
     (void)window;
@@ -367,7 +377,7 @@ static void screenshot_draw(ude_window *window, ude_framebuffer *fb, ude_rect ar
                      "Open via Files or Viewer.", extra_muted, 1, area);
 }
 
-static bool screenshot_event(ude_window *window, const ude_event *event, void *context)
+static bool screenshot_event(ude_window *window, const ude_event *event, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     screenshot_state *state = (screenshot_state *)context;
     ude_rect area = ude_wm_window_content_area(window);
@@ -447,7 +457,6 @@ static diskusage_state diskusage_ctx;
 static void diskusage_refresh(void)
 {
     char error[UDE_ERROR_CAPACITY] = {0};
-    ude_directory_entry *list;
     static ude_directory_entry listing[UDE_DIRECTORY_ENTRY_CAPACITY];
     int count;
 
@@ -481,11 +490,9 @@ static void diskusage_refresh(void)
             }
         }
     }
-    list = listing;
-    (void)list;
 }
 
-static void diskusage_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context)
+static void diskusage_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     diskusage_state *state = (diskusage_state *)context;
     char line[160];
@@ -549,7 +556,7 @@ static void diskusage_draw(ude_window *window, ude_framebuffer *fb, ude_rect are
                  "Refresh", true);
 }
 
-static bool diskusage_event(ude_window *window, const ude_event *event, void *context)
+static bool diskusage_event(ude_window *window, const ude_event *event, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     ude_rect area = ude_wm_window_content_area(window);
     ude_rect button = ude_rect_make(area.x + area.width - 92, area.y + area.height - 34, 84, 24);
@@ -609,14 +616,64 @@ typedef struct package_state {
 
 static package_state package_ctx;
 
-static void package_refresh(void)
+static void package_add_field(int *entry, int field, const char *token)
 {
-    char raw[1024];
-    const char *cursor;
+    if (field == 0) {
+        if (package_ctx.count >= 16) {
+            *entry = -1;
+            return;
+        }
+        *entry = package_ctx.count++;
+        memset(&package_ctx.entries[*entry], 0, sizeof(package_ctx.entries[*entry]));
+        snprintf(package_ctx.entries[*entry].name, sizeof(package_ctx.entries[*entry].name),
+                 "%s", token);
+        return;
+    }
+    if (*entry < 0) {
+        return;
+    }
+    if (field == 1) {
+        snprintf(package_ctx.entries[*entry].version,
+                 sizeof(package_ctx.entries[*entry].version), "%s", token);
+    } else if (field == 2) {
+        snprintf(package_ctx.entries[*entry].path, sizeof(package_ctx.entries[*entry].path),
+                 "%s", token);
+    }
+}
+
+static void package_parse_list(const char *raw)
+{
     int entry = -1;
     int field = 0;
     char token[96];
     int token_len = 0;
+
+    for (const char *cursor = raw;; cursor++) {
+        char ch = *cursor;
+
+        if (ch != ' ' && ch != '\n' && ch != '\0') {
+            if (token_len < (int)sizeof(token) - 1) {
+                token[token_len++] = ch;
+            }
+            continue;
+        }
+        if (token_len > 0) {
+            token[token_len] = '\0';
+            package_add_field(&entry, field, token);
+            token_len = 0;
+            field = (ch == '\n') ? 0 : field + 1;
+        } else if (ch == '\n') {
+            field = 0;
+        }
+        if (ch == '\0') {
+            break;
+        }
+    }
+}
+
+static void package_refresh(void)
+{
+    char raw[1024];
 
     package_ctx.count = 0;
     package_ctx.selected = 0;
@@ -626,47 +683,7 @@ static void package_refresh(void)
                  "Unable to invoke /usr/bin/upkg");
         return;
     }
-    cursor = raw;
-    for (;; cursor++) {
-        char ch = *cursor;
-        if (ch != ' ' && ch != '\n' && ch != '\0') {
-            if (token_len < (int)sizeof(token) - 1) {
-                token[token_len++] = ch;
-            }
-            continue;
-        }
-        if (token_len > 0) {
-            token[token_len] = '\0';
-            if (field == 0) {
-                if (package_ctx.count < 16) {
-                    entry = package_ctx.count++;
-                    memset(&package_ctx.entries[entry], 0,
-                           sizeof(package_ctx.entries[entry]));
-                    snprintf(package_ctx.entries[entry].name,
-                             sizeof(package_ctx.entries[entry].name), "%s", token);
-                } else {
-                    entry = -1;
-                }
-            } else if (field == 1 && entry >= 0) {
-                snprintf(package_ctx.entries[entry].version,
-                         sizeof(package_ctx.entries[entry].version), "%s", token);
-            } else if (field == 2 && entry >= 0) {
-                snprintf(package_ctx.entries[entry].path,
-                         sizeof(package_ctx.entries[entry].path), "%s", token);
-            }
-            token_len = 0;
-            if (ch == '\n') {
-                field = 0;
-            } else {
-                field++;
-            }
-        } else if (ch == '\n') {
-            field = 0;
-        }
-        if (ch == '\0') {
-            break;
-        }
-    }
+    package_parse_list(raw);
     if (package_ctx.count == 0) {
         snprintf(package_ctx.status, sizeof(package_ctx.status),
                  "No packages registered - use /usr/bin/upkg install");
@@ -695,10 +712,10 @@ static ude_rect package_button_rect(ude_rect area, int index)
     return ude_rect_make(area.x + 8 + index * (width + 4), area.y + area.height - 52, width, 22);
 }
 
-static void package_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context)
+static void package_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     static const char *const labels[3] = {"Refresh", "Verify", "Remove"};
-    package_state *state = (package_state *)context;
+    const package_state *state = (const package_state *)context;
 
     (void)window;
     ude_fb_fill_rect(fb, area, extra_bg);
@@ -737,7 +754,7 @@ static void package_draw(ude_window *window, ude_framebuffer *fb, ude_rect area,
                      area);
 }
 
-static bool package_event(ude_window *window, const ude_event *event, void *context)
+static bool package_event(ude_window *window, const ude_event *event, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     package_state *state = (package_state *)context;
     ude_rect area = ude_wm_window_content_area(window);
@@ -825,11 +842,11 @@ static ude_rect menueditor_row_rect(ude_rect area, int index)
     return ude_rect_make(area.x + 8, area.y + 36 + index * 19, area.width - 16, 18);
 }
 
-static void menueditor_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context)
+static void menueditor_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     const ude_app_catalog_entry *entries = ude_catalog_entries();
     int count = ude_catalog_count();
-    menueditor_state *state = (menueditor_state *)context;
+    const menueditor_state *state = (const menueditor_state *)context;
 
     (void)window;
     ude_fb_fill_rect(fb, area, extra_bg);
@@ -862,7 +879,7 @@ static void menueditor_draw(ude_window *window, ude_framebuffer *fb, ude_rect ar
                      area);
 }
 
-static bool menueditor_event(ude_window *window, const ude_event *event, void *context)
+static bool menueditor_event(ude_window *window, const ude_event *event, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     const ude_app_catalog_entry *entries = ude_catalog_entries();
     int count = ude_catalog_count();
@@ -951,9 +968,9 @@ static ude_rect clock_button_rect(ude_rect area, int index)
     return ude_rect_make(area.x + 8 + index * (width + 4), area.y + area.height - 36, width, 26);
 }
 
-static void clock_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context)
+static void clock_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
-    clock_state *state = (clock_state *)context;
+    const clock_state *state = (const clock_state *)context;
     char time_text[32];
     char date_text[64];
     char elapsed_text[32];
@@ -997,7 +1014,7 @@ static void clock_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, v
                  (clock_24h_flag != NULL && *clock_24h_flag) ? "12-Hour" : "24-Hour", false);
 }
 
-static bool clock_event(ude_window *window, const ude_event *event, void *context)
+static bool clock_event(ude_window *window, const ude_event *event, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     clock_state *state = (clock_state *)context;
     ude_rect area = ude_wm_window_content_area(window);
@@ -1071,15 +1088,49 @@ typedef struct browser_state {
 } browser_state;
 
 static browser_state browser_ctx;
-static char browser_initial_url[128] = "http://10.0.2.2:8000/";
+static char browser_initial_url[128] = "http://10.0.2.2:8000/"; /* NOSONAR: QEMU host gateway on the plain-HTTP text browser */
+
+static bool browser_block_tag(const char *cursor)
+{
+    char next = cursor[1];
+
+    return next == 'p' || next == 'P' || next == 'b' || next == 'B' || next == 'l' ||
+           next == 'L' || next == 'h' || next == 'H' || next == 'd' || next == 'D' ||
+           next == '/';
+}
+
+static bool browser_emit_entity(const char **cursor, char *output, size_t *used,
+                                size_t capacity)
+{
+    static const struct {
+        const char *entity;
+        char replacement;
+    } entities[] = {
+        {"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'}, {"&nbsp;", ' '}
+    };
+
+    for (size_t index = 0; index < sizeof(entities) / sizeof(entities[0]); index++) {
+        size_t length = strlen(entities[index].entity);
+
+        if (strncmp(*cursor, entities[index].entity, length) == 0) {
+            if (*used + 2 < capacity) {
+                output[(*used)++] = entities[index].replacement;
+            }
+            *cursor += length - 1;
+            return true;
+        }
+    }
+    return false;
+}
 
 static void browser_strip_html(const char *input, char *output, size_t capacity)
 {
     size_t out = 0;
     bool in_tag = false;
     bool skip_script = false;
+    const char *cursor = input;
 
-    for (const char *cursor = input; *cursor != '\0' && out + 2 < capacity; cursor++) {
+    while (*cursor != '\0' && out + 2 < capacity) {
         if (*cursor == '<') {
             if (strncmp(cursor, "<script", 7) == 0 || strncmp(cursor, "<style", 6) == 0) {
                 skip_script = true;
@@ -1087,58 +1138,63 @@ static void browser_strip_html(const char *input, char *output, size_t capacity)
             if (strncmp(cursor, "</script", 8) == 0 || strncmp(cursor, "</style", 7) == 0) {
                 skip_script = false;
             }
-            if (cursor[1] == 'p' || cursor[1] == 'P' || cursor[1] == 'b' || cursor[1] == 'B' ||
-                cursor[1] == 'l' || cursor[1] == 'L' || cursor[1] == 'h' || cursor[1] == 'H' ||
-                cursor[1] == 'd' || cursor[1] == 'D' || cursor[1] == '/') {
-                if (out > 0 && output[out - 1] != '\n') {
-                    output[out++] = '\n';
-                }
+            if (browser_block_tag(cursor) && out > 0 && output[out - 1] != '\n') {
+                output[out++] = '\n';
             }
             in_tag = true;
+            cursor++;
             continue;
         }
         if (in_tag) {
-            if (*cursor == '>') {
-                in_tag = false;
-            }
+            in_tag = *cursor != '>';
+            cursor++;
             continue;
         }
         if (skip_script) {
+            cursor++;
             continue;
         }
-        if (*cursor == '&') {
-            if (strncmp(cursor, "&amp;", 5) == 0) {
-                output[out++] = '&';
-                cursor += 4;
-                continue;
-            }
-            if (strncmp(cursor, "&lt;", 4) == 0) {
-                output[out++] = '<';
-                cursor += 3;
-                continue;
-            }
-            if (strncmp(cursor, "&gt;", 4) == 0) {
-                output[out++] = '>';
-                cursor += 3;
-                continue;
-            }
-            if (strncmp(cursor, "&quot;", 6) == 0) {
-                output[out++] = '"';
-                cursor += 5;
-                continue;
-            }
-            if (strncmp(cursor, "&nbsp;", 6) == 0) {
-                output[out++] = ' ';
-                cursor += 5;
-                continue;
-            }
-        }
-        if (*cursor == '\r') {
+        if (*cursor == '&' && browser_emit_entity(&cursor, output, &out, capacity)) {
+            cursor++;
             continue;
         }
-        output[out++] = *cursor;
+        if (*cursor != '\r') {
+            output[out++] = *cursor;
+        }
+        cursor++;
     }
     output[out] = '\0';
+}
+
+static bool browser_parse_url(const char *url, char *host, size_t host_capacity, int *port,
+                              char *path, size_t path_capacity)
+{
+    const char *cursor = url;
+    int host_len = 0;
+
+    if (strncmp(cursor, "http://", 7) != 0) { /* NOSONAR: plain-HTTP browser is the documented transport */
+        return false;
+    }
+    cursor += 7;
+    while (*cursor != '\0' && *cursor != ':' && *cursor != '/' &&
+           host_len < (int)host_capacity - 1) {
+        host[host_len++] = *cursor++;
+    }
+    host[host_len] = '\0';
+    if (*cursor == ':') {
+        int value = 0;
+
+        cursor++;
+        while (*cursor >= '0' && *cursor <= '9') {
+            value = value * 10 + (*cursor - '0');
+            cursor++;
+        }
+        if (value > 0) {
+            *port = value;
+        }
+    }
+    snprintf(path, path_capacity, "%s", *cursor == '/' ? cursor : "/");
+    return host[0] != '\0';
 }
 
 static void browser_go(void)
@@ -1148,40 +1204,11 @@ static void browser_go(void)
     char body[2048];
     char error[UDE_ERROR_CAPACITY] = {0};
     int port = 80;
-    const char *cursor = browser_ctx.url;
+    const char *html;
 
-    if (strncmp(cursor, "http://", 7) != 0) {
+    if (!browser_parse_url(browser_ctx.url, host, sizeof(host), &port, path, sizeof(path))) {
         snprintf(browser_ctx.status, sizeof(browser_ctx.status),
-                 "Only http:// URLs are supported");
-        return;
-    }
-    cursor += 7;
-    {
-        int host_len = 0;
-        while (*cursor != '\0' && *cursor != ':' && *cursor != '/' &&
-               host_len < (int)sizeof(host) - 1) {
-            host[host_len++] = *cursor++;
-        }
-        host[host_len] = '\0';
-        if (*cursor == ':') {
-            int value = 0;
-            cursor++;
-            while (*cursor >= '0' && *cursor <= '9') {
-                value = value * 10 + (*cursor - '0');
-                cursor++;
-            }
-            if (value > 0) {
-                port = value;
-            }
-        }
-        if (*cursor == '/') {
-            snprintf(path, sizeof(path), "%s", cursor);
-        } else {
-            snprintf(path, sizeof(path), "/");
-        }
-    }
-    if (host[0] == '\0') {
-        snprintf(browser_ctx.status, sizeof(browser_ctx.status), "Missing host in URL");
+                 "Only http:// URLs with a host are supported");
         return;
     }
     snprintf(browser_ctx.status, sizeof(browser_ctx.status), "Fetching %s:%d%s...", host, port,
@@ -1192,21 +1219,23 @@ static void browser_go(void)
         snprintf(browser_ctx.page_text, sizeof(browser_ctx.page_text), "%s", error);
         return;
     }
-    {
-        const char *html = strstr(body, "\r\n\r\n");
-        if (html == NULL) {
-            html = strstr(body, "\n\n");
-        }
-        browser_strip_html(html != NULL ? html + (html[0] == '\r' ? 4 : 2) : body,
-                           browser_ctx.page_text, sizeof(browser_ctx.page_text));
+    html = strstr(body, "\r\n\r\n");
+    if (html == NULL) {
+        html = strstr(body, "\n\n");
     }
+    if (html != NULL) {
+        html += (html[0] == '\r') ? 4 : 2;
+    } else {
+        html = body;
+    }
+    browser_strip_html(html, browser_ctx.page_text, sizeof(browser_ctx.page_text));
     snprintf(browser_ctx.status, sizeof(browser_ctx.status),
              "Fetched %d bytes from %s:%d", (int)strlen(body), host, port);
 }
 
-static void browser_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context)
+static void browser_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
-    browser_state *state = (browser_state *)context;
+    const browser_state *state = (const browser_state *)context;
     ude_rect url_box = ude_rect_make(area.x + 8, area.y + 8, area.width - 90, 24);
     ude_rect go = ude_rect_make(area.x + area.width - 78, area.y + 8, 70, 24);
 
@@ -1226,7 +1255,7 @@ static void browser_draw(ude_window *window, ude_framebuffer *fb, ude_rect area,
                          state->page_text, extra_text, (area.height - 62) / 14);
 }
 
-static bool browser_event(ude_window *window, const ude_event *event, void *context)
+static bool browser_event(ude_window *window, const ude_event *event, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     browser_state *state = (browser_state *)context;
     ude_rect area = ude_wm_window_content_area(window);
@@ -1355,9 +1384,9 @@ static void document_load(const char *path)
     }
 }
 
-static void document_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context)
+static void document_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
-    document_state *state = (document_state *)context;
+    const document_state *state = (const document_state *)context;
 
     (void)window;
     ude_fb_fill_rect(fb, area, extra_bg);

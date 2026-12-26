@@ -1514,8 +1514,12 @@ static bool handle_settings_event(ude_window *window, const ude_event *event, vo
     } else if (page == UDE_SETTINGS_PAGE_DISPLAY) {
         if (point_in_rect(event->data.mouse.x, event->data.mouse.y,
                           settings_toggle_rect(content_area, 0))) {
-            int next = desktop->window_manager.workspace_count == 2 ? 4
-                       : (desktop->window_manager.workspace_count == 4 ? 6 : 2);
+            int next = 2;
+
+            if (desktop->window_manager.workspace_count == 2)
+                next = 4;
+            else if (desktop->window_manager.workspace_count == 4)
+                next = 6;
             (void)ude_wm_set_workspace_count(&desktop->window_manager, next);
             desktop_save_user_prefs(desktop);
             mark_scene_dirty(desktop);
@@ -2174,7 +2178,7 @@ static void draw_software_cursor(ude_framebuffer *framebuffer, int cursor_x, int
     }
 }
 
-static ude_cursor_shape desktop_pointer_shape_at(const ude_desktop *desktop, int x, int y)
+static ude_cursor_shape desktop_pointer_shape_at(ude_desktop *desktop, int x, int y)
 {
     int height = desktop->framebuffer != NULL ? desktop->framebuffer->height : 720;
     ude_wm_hit hit;
@@ -2193,7 +2197,7 @@ static ude_cursor_shape desktop_pointer_shape_at(const ude_desktop *desktop, int
             return UDE_CURSOR_HAND;
         }
     }
-    hit = ude_wm_hit_test((ude_window_manager *)&desktop->window_manager, x, y);
+    hit = ude_wm_hit_test(&desktop->window_manager, x, y);
     if (hit.window != NULL) {
         if (hit.region == UDE_WM_HIT_CLOSE_BUTTON ||
             hit.region == UDE_WM_HIT_MINIMIZE_BUTTON ||
@@ -3469,7 +3473,7 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
     desktop->scene_dirty = true;
     desktop->dirty_full = true;
     desktop->pointer_x = framebuffer->width / 2;
-    desktop->pointer_shape = (int)UDE_CURSOR_ARROW;
+    desktop->pointer_shape = UDE_CURSOR_ARROW;
     desktop->pointer_y = framebuffer->height / 2;
     snprintf(desktop->working_directory, sizeof(desktop->working_directory), "%s",
              working_directory != NULL ? working_directory : "/");
@@ -3985,6 +3989,7 @@ bool ude_desktop_process_screenshot(ude_desktop *desktop)
 {
     char path[64];
     char error[UDE_ERROR_CAPACITY] = {0};
+    ude_ppm_surface surface;
     bool ok;
 
     if (desktop == NULL || desktop->framebuffer == NULL) {
@@ -3992,13 +3997,14 @@ bool ude_desktop_process_screenshot(ude_desktop *desktop)
     }
     desktop->screenshot_requested = false;
     desktop->screenshot_counter++;
-    snprintf(path, sizeof(path), "/tmp/ude-shot-%d.ppm", desktop->screenshot_counter);
-    ok = ude_platform_write_ppm_scaled(path, desktop->framebuffer->pixels,
-                                       desktop->framebuffer->width,
-                                       desktop->framebuffer->height,
-                                       desktop->framebuffer->pitch,
-                                       desktop->framebuffer->bytes_per_pixel, 4, error,
-                                       sizeof(error));
+    snprintf(path, sizeof(path), "/tmp/ude-shot-%d.ppm", desktop->screenshot_counter); /* NOSONAR: single-user V7 /tmp scratch */
+    surface.pixels = desktop->framebuffer->pixels;
+    surface.width = desktop->framebuffer->width;
+    surface.height = desktop->framebuffer->height;
+    surface.pitch = desktop->framebuffer->pitch;
+    surface.bytes_per_pixel = desktop->framebuffer->bytes_per_pixel;
+    surface.scale = 4;
+    ok = ude_platform_write_ppm_scaled(path, &surface, error, sizeof(error));
     if (ok) {
         snprintf(desktop->screenshot_status, sizeof(desktop->screenshot_status),
                  "Saved %s (%dx%d)", path, desktop->framebuffer->width / 4,
