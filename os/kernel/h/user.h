@@ -63,6 +63,9 @@ struct	user
 	label_t	u_ssav;			/* label variable for swapping */
 	int	u_signal[NSIG];		/* disposition of signals */
 	unsigned int u_sigmask;		/* blocked signal mask (ReUnix POSIX) */
+	unsigned int u_rlim_nofile;	/* ReUnix open-file limit (0 = NOFILE) */
+	unsigned int u_rlim_nproc;	/* ReUnix process limit (0 = historical) */
+	unsigned int u_rlim_fsize;	/* ReUnix file-size limit (0 = unlimited) */
 	time_t	u_utime;		/* this process user time */
 	time_t	u_stime;		/* this process system time */
 	time_t	u_cutime;		/* sum of childs' utimes */

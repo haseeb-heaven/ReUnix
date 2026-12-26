@@ -86,6 +86,9 @@ int v7_fcntl(int fd, int cmd, int arg);
 int v7_symlink(const char *target, const char *linkname);
 int v7_readlink(const char *path, char *buf, int bufsiz);
 int v7_lstat(const char *path, struct v7_stat *st);
+int v7_stime(int32_t t);
+int v7_sync(void);
+int v7_w5sys(void *req);
 
 struct v7_ipc_req {
     int op;

@@ -161,6 +161,14 @@ static int fb_find_mode(unsigned int width, unsigned int height, unsigned int bp
     return -1;
 }
 
+
+int fb_present(void)
+{
+    if (fb_phys_addr == 0U)
+        fb_phys_addr = discover_bochs_vga_bar0();
+    return fb_phys_addr != 0U;
+}
+
 int fbopen(dev_t dev, int flag)
 {
     (void)flag;
