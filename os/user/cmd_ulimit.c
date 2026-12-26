@@ -100,18 +100,23 @@ int main(int argc, char **argv)
         show_all();
         return 0;
     }
-    for (int i = 1; i < argc; i++) {
-        if (argv[i][0] != '-' || !is_limit_option(argv[i][1])) {
-            printf("usage: ulimit [-a] [-n fd] [-u procs] [-f fsize]\n");
-            return 1;
-        }
-        if (i + 1 < argc) {
-            char opt = argv[i][1];
-            i++;
-            if (apply_option(opt, atoi(argv[i])) < 0)
+    {
+        int i = 1;
+        while (i < argc) {
+            char opt;
+            if (argv[i][0] != '-' || !is_limit_option(argv[i][1])) {
+                printf("usage: ulimit [-a] [-n fd] [-u procs] [-f fsize]\n");
                 return 1;
-        } else {
-            show(option_label(argv[i][1]), (unsigned int)option_limit(argv[i][1]));
+            }
+            opt = argv[i][1];
+            if (i + 1 < argc) {
+                if (apply_option(opt, atoi(argv[i + 1])) < 0)
+                    return 1;
+                i += 2;
+            } else {
+                show(option_label(opt), (unsigned int)option_limit(opt));
+                i++;
+            }
         }
     }
     printf("ULIMIT_OK\n");

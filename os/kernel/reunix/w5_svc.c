@@ -245,9 +245,8 @@ void sys_w5sys(void)
         break;
     case W5_OP_GETPROCS: {
         unsigned int count = 0;
-        const struct proc *p;
 
-        for (p = &proc[0]; p < &proc[NPROC]; p++) {
+        for (const struct proc *p = &proc[0]; p < &proc[NPROC]; p++) {
             if (p->p_stat != NULL && p->p_uid == u.u_uid)
                 count++;
         }

@@ -30,7 +30,7 @@ void write(void)
  * check permissions, set base, count, and offset,
  * and switch out to readi, writei, or pipe code.
  */
-static int rdwr_fsize_trim(struct inode *ip, int mode)
+static int rdwr_fsize_trim(const struct inode *ip, int mode)
 {
 	unsigned int orig;
 
@@ -52,7 +52,7 @@ void rdwr(register int mode)
 {
 	register struct file *fp;
 	register struct inode *ip;
-	int clamped_delta;
+	int clamped_delta = 0;
 	int trim;
 	register struct a {
 		int	fdes;

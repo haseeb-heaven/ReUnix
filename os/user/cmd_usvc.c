@@ -134,7 +134,7 @@ static void parse_deps(struct svc *s, const char *v)
     }
 }
 
-static void apply_field(struct svc *s, const char *kv, char *val)
+static void apply_field(struct svc *s, const char *kv, const char *val)
 {
     if (strcmp(kv, "type") == 0) {
         if (strcmp(val, "oneshot") == 0)
@@ -157,14 +157,21 @@ static void apply_field(struct svc *s, const char *kv, char *val)
     }
 }
 
-static void parse_field_token(struct svc *s, char *kv)
+static void parse_field_token(struct svc *s, const char *kv)
 {
-    char *val = strchr(kv, '=');
+    const char *val = strchr(kv, '=');
+    char key[32];
+    int i = 0;
 
     if (val == NULL)
         return;
-    *val++ = '\0';
-    apply_field(s, kv, val);
+    while (*kv && *kv != '=' && i + 1 < 32) {
+        key[i] = *kv;
+        kv++;
+        i++;
+    }
+    key[i] = '\0';
+    apply_field(s, key, val + 1);
 }
 
 static char *trim_spaces(char *p)
@@ -1030,15 +1037,22 @@ static int cmd_supervise_args(int argc, char **argv)
     int cycles = -1;
     int interval = 200;
 
-    for (int i = 2; i < argc; i++) {
-        if (strcmp(argv[i], "--all") == 0) {
-            target = NULL;
-        } else if (strcmp(argv[i], "--cycles") == 0 && i + 1 < argc) {
-            cycles = atoi(argv[++i]);
-        } else if (strcmp(argv[i], "--interval") == 0 && i + 1 < argc) {
-            interval = atoi(argv[++i]);
-        } else {
-            target = argv[i];
+    {
+        int i = 2;
+        while (i < argc) {
+            if (strcmp(argv[i], "--all") == 0) {
+                target = NULL;
+                i++;
+            } else if (strcmp(argv[i], "--cycles") == 0 && i + 1 < argc) {
+                cycles = atoi(argv[i + 1]);
+                i += 2;
+            } else if (strcmp(argv[i], "--interval") == 0 && i + 1 < argc) {
+                interval = atoi(argv[i + 1]);
+                i += 2;
+            } else {
+                target = argv[i];
+                i++;
+            }
         }
     }
     return cmd_supervise(target, cycles, interval);

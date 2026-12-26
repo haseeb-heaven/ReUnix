@@ -56,13 +56,22 @@ int main(int argc, char **argv)
     struct v7_sock_req req;
     char buf[MSG_MAX + 1];
 
-    for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "-n") == 0 && i + 1 < argc)
-            max_msgs = atoi(argv[++i]);
-        else if (strcmp(argv[i], "-p") == 0 && i + 1 < argc)
-            sock_path = argv[++i];
-        else if (strcmp(argv[i], "-f") == 0 && i + 1 < argc)
-            log_path = argv[++i];
+    {
+        int i = 1;
+        while (i < argc) {
+            if (strcmp(argv[i], "-n") == 0 && i + 1 < argc) {
+                max_msgs = atoi(argv[i + 1]);
+                i += 2;
+            } else if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
+                sock_path = argv[i + 1];
+                i += 2;
+            } else if (strcmp(argv[i], "-f") == 0 && i + 1 < argc) {
+                log_path = argv[i + 1];
+                i += 2;
+            } else {
+                i++;
+            }
+        }
     }
     ensure_dir("/var");
     ensure_dir("/var/log");

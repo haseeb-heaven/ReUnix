@@ -51,13 +51,20 @@ int main(int argc, char **argv)
     long now;
     long offset;
 
-    for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "-p") == 0 && i + 1 < argc)
-            port = atoi(argv[++i]);
-        else if (strcmp(argv[i], "-q") == 0)
-            query_only = 1;
-        else
-            server = argv[i];
+    {
+        int i = 1;
+        while (i < argc) {
+            if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
+                port = atoi(argv[i + 1]);
+                i += 2;
+            } else if (strcmp(argv[i], "-q") == 0) {
+                query_only = 1;
+                i++;
+            } else {
+                server = argv[i];
+                i++;
+            }
+        }
     }
     if (server == NULL) {
         printf("usage: ntpdate [-p port] [-q] <server-ip>\n");

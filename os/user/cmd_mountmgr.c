@@ -137,10 +137,9 @@ static int mtab_has(const char *mtab, const char *dir, const char *dev)
             memcpy(line, p, (size_t)len);
             line[len] = '\0';
             if (parse_line(line, e_dev, (int)sizeof(e_dev), e_dir, (int)sizeof(e_dir),
-                           e_mode, (int)sizeof(e_mode))) {
-                if (strcmp(e_dev, dev) == 0 || strcmp(e_dir, dir) == 0)
-                    return 1;
-            }
+                           e_mode, (int)sizeof(e_mode)) &&
+                (strcmp(e_dev, dev) == 0 || strcmp(e_dir, dir) == 0))
+                return 1;
         }
         p = *eol ? eol + 1 : eol;
     }
@@ -289,10 +288,9 @@ static int mtab_find(const char *mtab, const char *target, char *dev, char *dir)
             len = (int)sizeof(line) - 1;
         memcpy(line, p, (size_t)len);
         line[len] = '\0';
-        if (parse_line(line, dev, 32, dir, 32, mode, (int)sizeof(mode))) {
-            if (strcmp(target, dir) == 0 || strcmp(target, dev) == 0)
-                return 1;
-        }
+        if (parse_line(line, dev, 32, dir, 32, mode, (int)sizeof(mode)) &&
+            (strcmp(target, dir) == 0 || strcmp(target, dev) == 0))
+            return 1;
         p = *eol ? eol + 1 : eol;
     }
     return 0;
@@ -317,10 +315,9 @@ static void rebuild_mtab_without(const char *mtab, const char *skip_dev,
         memcpy(line, p, (size_t)len);
         line[len] = '\0';
         if (strncmp(line, skip_dev, strlen(skip_dev)) != 0 &&
-            strstr(line, skip_dir) == NULL) {
-            if (append_line(out, cap, line) == 0)
-                append_line(out, cap, "\n");
-        }
+            strstr(line, skip_dir) == NULL &&
+            append_line(out, cap, line) == 0)
+            append_line(out, cap, "\n");
         p = *eol ? eol + 1 : eol;
     }
 }

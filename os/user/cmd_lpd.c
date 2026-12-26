@@ -16,11 +16,11 @@
 
 static int copy_span(char *dst, int cap, const char *src, int len)
 {
-    int i;
-
+    if (len < 0)
+        len = 0;
     if (len >= cap)
         len = cap - 1;
-    for (i = 0; i < len; i++)
+    for (int i = 0; i < len; i++)
         dst[i] = src[i];
     dst[len] = '\0';
     return len;
@@ -170,11 +170,19 @@ int main(int argc, char **argv)
     int printed = 0;
 
     snprintf(device, sizeof(device), "/dev/lp");
-    for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "-n") == 0 && i + 1 < argc)
-            cycles = atoi(argv[++i]);
-        else if (strcmp(argv[i], "-d") == 0 && i + 1 < argc)
-            snprintf(device, sizeof(device), "%s", argv[++i]);
+    {
+        int i = 1;
+        while (i < argc) {
+            if (strcmp(argv[i], "-n") == 0 && i + 1 < argc) {
+                cycles = atoi(argv[i + 1]);
+                i += 2;
+            } else if (strcmp(argv[i], "-d") == 0 && i + 1 < argc) {
+                snprintf(device, sizeof(device), "%s", argv[i + 1]);
+                i += 2;
+            } else {
+                i++;
+            }
+        }
     }
     read_printcap(device, (int)sizeof(device));
     printf("LPD_STARTED device=%s\n", device);
