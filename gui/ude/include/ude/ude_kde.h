@@ -18,7 +18,7 @@
 #include "ude/ude_search.h"
 #include "ude/ude_wm.h"
 
-#define UDE_KDE_LAUNCHER_MAX_ITEMS 24
+#define UDE_KDE_LAUNCHER_MAX_ITEMS 32
 #define UDE_KDE_KRUNNER_MAX_RESULTS 12
 #define UDE_KDE_TASK_MAX UDE_MAX_WINDOWS
 
