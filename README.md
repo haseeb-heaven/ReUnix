@@ -58,6 +58,27 @@ AT&T UnixWare 1.0 (SVR4.2) running ReUnix Desktop 1.0, a native C11/Xlib desktop
 
 > **Running the System V images:** entries 2, 3, and the base image need the Tenox LEMU QEMU build with the `wd8003` NIC. See [tools/sysv/README.md](tools/sysv/README.md) for the launch command and environment setup.
 
+## 🧩 Which Unix is which — release comparison
+
+Four ReUnix downloads across two distinct Unix lineages. The V7 image ships our own IA-32 kernel and V7 userland; the three System V images are the same unmodified AT&amp;T SVR4.2 guest, each with a different desktop layer on top.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/ude-desktop.png" alt="Research Unix V7 with native C11 UDE desktop" width="300"><br><sub><b>v0.1.0-v7</b> — Research Unix V7 + C11 UDE</sub></td>
+    <td align="center"><img src="docs/screenshots/sysv-reunix-desktop-1.0.png" alt="ReUnix Desktop 1.0 on AT&amp;T UnixWare 1.0" width="300"><br><sub><b>v0.1.1-sysv-desktop</b> — SVR4.2 + ReUnix Desktop 1.0</sub></td>
+    <td align="center"><img src="docs/screenshots/sysv-kde112-session.png" alt="Real KDE 1.1.2 on AT&amp;T UnixWare 1.0" width="300"><br><sub><b>v0.1.0-kde112</b> — SVR4.2 + real KDE 1.1.2</sub></td>
+  </tr>
+</table>
+
+| Release | Unix lineage | Kernel &amp; userland | Desktop | Graphics | POSIX / conformance | Needs | Screenshot |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [`v0.1.0-v7`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-v7) | AT&amp;T / Bell Labs Research Unix V7 (IA-32) | V7 lineage: 377 files byte-identical to TUHS V7, 824 V7/x86-modified, 70 new (~201,938 lines), running on the ReUnix IA-32 kernel with a `/dev/fb0` framebuffer | Native C11 UDE desktop (no X) | `/dev/fb0` framebuffer; C11 X11 wire-protocol server + built-in ICCCM WM in progress on a feature branch (PR #111) | Own C11 layer: 115 PASS / 11 FAIL / 1 UNSUPPORTED of 127 probes (the 11 fails are the preserved authentic V7 Bourne shell; pthreads unsupported — no kernel threads) | Stock `qemu-system-i386` | [ude-desktop.png](docs/screenshots/ude-desktop.png) |
+| [`v0.1.1-sysv-desktop`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.1-sysv-desktop) | AT&amp;T System V Release 4.2 (UnixWare 1.0, 1992 USL) | Unmodified USL guest; `uname` = `UNIX_SV uxw 4.2 1 i386 386/AT` | ReUnix Desktop 1.0 — our C11/Xlib desktop: 212-colour dithered canvas, SHAPE rounded windows, WM, panel/dock, Files/Editor/System Info, FreeType 2.1.10 anti-aliased Type 1 text, original AT&amp;T `vi`/`ed` launchers | USL XWIN WGS VGA256 r4 — X11 protocol 11.0, SHAPE + XIdle only, 8-bit PseudoColor 1280×1024 | Genuine AT&amp;T userland; gcc 2.95.3 C89, 64 MiB kernel memory cap, no pthreads/iconv; GTK 2/3 and Xfce 4 are not possible on this guest | LEMU QEMU fork (`wd8003` NIC) | [sysv-reunix-desktop-1.0.png](docs/screenshots/sysv-reunix-desktop-1.0.png) |
+| [`v0.1.0-kde112`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-kde112) | AT&amp;T System V Release 4.2 (UnixWare 1.0) — same guest as `v0.1.1-sysv-desktop` | Unmodified USL guest; `uname` = `UNIX_SV uxw 4.2 1 i386 386/AT` | Real upstream KDE 1.1.2 on Qt 1.44 (`kwm`, `kpanel`, `kfm`, `krootwm`, `kvt`, `kedit`, `kcalc`, `kfind`) + HYBRID C11/Xlib wrappers (`reunix-ed`, `reunix-fm`) driving AT&amp;T `/usr/bin/ed`, `ls`, `cp`, `tar` | USL XWIN WGS VGA256 r4 — X11 protocol 11.0, SHAPE + XIdle only, 8-bit PseudoColor 1280×1024 | Genuine AT&amp;T userland; newest real KDE that runs on this base (KDE 2/3 blocked at kdelibs 2.2.2 by the 64 MiB cap — [docs/KDE_CEILING.md](docs/KDE_CEILING.md)) | LEMU QEMU fork (`wd8003` NIC) | [sysv-kde112-session.png](docs/screenshots/sysv-kde112-session.png) |
+| [`v0.1.0-sysv-uw`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-sysv-uw) | AT&amp;T System V Release 4.2 (UnixWare 1.0) | Plain UnixWare 1.0 base image, no desktop session — the reference SVR4.2 base both System V releases build on | None (base image) | — (no desktop session) | Genuine AT&amp;T SVR4.2 base — the same unmodified guest both desktop releases run on | LEMU QEMU fork (`wd8003` NIC) | — |
+
+_V7 = AT&amp;T Research Unix, our own kernel; SVR4.2 = genuine AT&amp;T System V R4.2 guest._
+
 ## 🎯 Mission
 
 ReUnix has two complementary goals:
