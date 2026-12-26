@@ -1,0 +1,161 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+/*
+ * AT&T System V Release 4.2 (UnixWare 1.0) i386 syscall backend.
+ *
+ * Same C-facing symbol names as the V7/x86 kernel backend
+ * (os/user/v7_syscalls.S) so the ReUnix C11 userland library can be linked
+ * against an AT&T SVR4.2 target.  Syscall numbers and the `lcall $0x7,$0`
+ * gate match the USL SVR4.2 source tree (vendor/sysv/usl-svr42,
+ * i386/uts/svc/syscall.h, i386/lib/libc/i386/sys/*.s).
+ */
+
+.text
+.globl v7_errno
+.globl cerror
+
+cerror:
+    cmp $91, %eax
+    jne 1f
+    mov $4, %eax
+1:
+    mov %eax, v7_errno
+    mov $-1, %eax
+    ret
+
+.macro S4_SYSCALL name, num
+.globl \name
+\name:
+    mov $\num, %eax
+    lcall $0x7, $0
+    jc cerror
+    ret
+.endm
+
+.macro S4_UNSUPPORTED name
+.globl \name
+\name:
+    mov $38, %eax
+    mov %eax, v7_errno
+    mov $-1, %eax
+    ret
+.endm
+
+S4_SYSCALL v7_exit, 1
+S4_SYSCALL v7_fork, 2
+S4_SYSCALL v7_read, 3
+S4_SYSCALL v7_write, 4
+S4_SYSCALL v7_open, 5
+S4_SYSCALL v7_close, 6
+S4_SYSCALL v7_wait, 7
+S4_SYSCALL v7_creat, 8
+S4_SYSCALL v7_link, 9
+S4_SYSCALL v7_unlink, 10
+S4_SYSCALL v7_chdir, 12
+S4_SYSCALL v7_time, 13
+S4_SYSCALL v7_mknod, 14
+S4_SYSCALL v7_chmod, 15
+S4_SYSCALL v7_chown, 16
+S4_SYSCALL v7_brk, 17
+S4_SYSCALL v7_stat, 18
+S4_SYSCALL v7_lseek, 19
+S4_SYSCALL v7_getpid, 20
+S4_SYSCALL v7_mount, 21
+S4_SYSCALL v7_umount, 22
+S4_SYSCALL v7_setuid, 23
+S4_SYSCALL v7_getuid, 24
+S4_SYSCALL v7_fstat, 28
+S4_SYSCALL v7_nice, 34
+S4_SYSCALL v7_kill, 37
+S4_SYSCALL v7_dup, 41
+S4_SYSCALL v7_pipe, 42
+S4_SYSCALL v7_setgid, 46
+S4_SYSCALL v7_getgid, 47
+S4_SYSCALL v7_signal, 48
+S4_SYSCALL v7_ioctl, 54
+S4_SYSCALL v7_execve, 59
+S4_SYSCALL v7_umask, 60
+S4_SYSCALL v7_chroot, 61
+S4_SYSCALL v7_fcntl, 62
+S4_SYSCALL v7_rmdir, 79
+S4_SYSCALL v7_mkdir, 80
+S4_SYSCALL v7_poll, 87
+S4_SYSCALL v7_lstat, 88
+S4_SYSCALL v7_symlink, 89
+S4_SYSCALL v7_readlink, 90
+S4_SYSCALL v7_sigprocmask, 95
+S4_SYSCALL v7_statvfs, 103
+S4_SYSCALL v7_mmap_raw, 115
+S4_SYSCALL v7_mprotect, 116
+S4_SYSCALL v7_munmap, 117
+S4_SYSCALL v7_fchdir, 120
+S4_SYSCALL v7_readv, 121
+S4_SYSCALL v7_writev, 122
+S4_SYSCALL v7_setrlimit, 128
+S4_SYSCALL v7_getrlimit, 129
+S4_SYSCALL v7_lchown, 130
+S4_SYSCALL v7_rename, 134
+S4_SYSCALL v7_uname, 135
+S4_SYSCALL v7_access, 33
+S4_SYSCALL v7_alarm, 27
+S4_SYSCALL v7_utime, 30
+S4_SYSCALL v7_setgroups, 91
+S4_SYSCALL v7_getgroups, 92
+S4_SYSCALL v7_fchmod, 93
+S4_SYSCALL v7_fchown, 94
+
+/* pgrpsys(39, subcode, ...) wrappers */
+.globl v7_getpgrp
+v7_getpgrp:
+    push $0
+    mov $39, %eax
+    lcall $0x7, $0
+    add $4, %esp
+    jc cerror
+    ret
+
+.globl v7_setpgid
+v7_setpgid:
+    mov $39, %eax
+    lcall $0x7, $0
+    jc cerror
+    ret
+
+.globl v7_setsid
+v7_setsid:
+    push $3
+    mov $39, %eax
+    lcall $0x7, $0
+    add $4, %esp
+    jc cerror
+    ret
+
+/* dup2 via fcntl F_DUPFD (SVR4 has no dup2 syscall) */
+.globl v7_dup2
+v7_dup2:
+    push %ebx
+    push %esi
+    mov 12(%esp), %ebx
+    mov 16(%esp), %esi
+    push %esi
+    push $0
+    push %ebx
+    mov $62, %eax
+    lcall $0x7, $0
+    add $12, %esp
+    jc 1f
+    pop %esi
+    pop %ebx
+    ret
+1:
+    mov %eax, %eax
+    pop %esi
+    pop %ebx
+    jmp cerror
+
+S4_UNSUPPORTED v7_socketcall
+S4_UNSUPPORTED v7_futex
+S4_UNSUPPORTED v7_ipccall
+S4_UNSUPPORTED v7_setprio
+
+.comm v7_errno, 4, 4
+.comm v7_par_uid, 4, 4

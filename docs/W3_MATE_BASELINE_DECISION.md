@@ -161,3 +161,37 @@ kernel ABI; an SVR4.2 target needs an SVR4 ABI syscall backend (UnixWare int 0x8
 `lcall`), an ELF/SVR4 loader-compatible layout, and an X server with RENDER (the W2 C11
 wire-protocol server, PR #111) because the shipped XWIN WGS server lacks RENDER. Working the
 next steps in order.
+
+## 9. SVR4.2 syscall backend — first piece running on the AT&T System V guest
+
+Per the owner correction (§8) the next step was the System V side of the shared C11
+userland: a syscall backend for AT&T System V Release 4.2 (UnixWare 1.0).
+
+- **Backend:** `os/user/svr4/s4_syscalls.S` — same C symbols as the V7 backend
+  (`v7_read/write/open/close/stat/lseek/brk/mmap/poll/signal/…`), issuing SVR4.2
+  syscalls with `lcall $0x7,$0` and the SVR4 numbers from the vendored USL source
+  (`vendor/sysv/usl-svr42` `i386/uts/svc/syscall.h`), with the SVR4 error convention
+  (carry set → positive errno in `%eax`, `ERESTART`→`EINTR`, `i386/lib/libc/i386/crt/cerror.s`).
+- **ELF layout:** `os/user/svr4/svr4.ld` (image base `0x08049000`). Two constraints found
+  empirically against the real UnixWare 1.0 kernel:
+  - no `PT_PHDR` segment — SVR4.2 rejects `PT_PHDR` without `PT_INTERP`
+    (`i386/uts/proc/obj/elf.c`: `if (uphdr != NULL && dyphdr == NULL) goto bad;` →
+    `psignal(SIGKILL)`), so the ELF headers must not be inside a `PT_LOAD`;
+  - a `PT_LOAD` with `p_filesz == 0` (a separate `.bss` segment) is rejected too; linking
+    with `-z norelro` merges `.bss` into the RW `PT_LOAD`.
+- **Verified in the real UnixWare 1.0 (SVR4.2) guest** (`tests/sysv/w3-s4-probe.py`,
+  LEMU QEMU fork, TFTP upload, own ports 4695/26623):
+
+  ```
+  REUNIX_S4_PROBE uid=0 pid=332
+  REUNIX_S4_PROBE_OK
+  W3_S4_RC=0
+  ```
+
+  The probe (`os/user/cmd_w3_s4_probe.c`) is the full ReUnix C11 libc (`v7_libc.c`,
+  `posix_shim.c`, `v7_pthread.c`, `v7_dl.c`) linked with the S4 syscall backend.
+  Build: `tools/w3/build-svr4-probe.sh` (clang i386 freestanding + `ld.lld`).
+
+Next: link the upstream dependency chain (zlib, libffi, GLib/GIO, then GTK 3) against this
+SVR4.2 backend (freestanding static, no glibc), test under the 64 MiB kernel cap, and port
+the W2 C11 RENDER-capable X server to SVR4.2.
