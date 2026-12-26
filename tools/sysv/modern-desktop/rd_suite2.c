@@ -421,7 +421,7 @@ static int ppm_load(const char *path, unsigned char **rgb_out, int *w_out, int *
     return 0;
 }
 
-static void img_scan(Desktop *dt, Win *w)
+static void img_scan(const Desktop *dt, Win *w)
 {
     DIR *dp;
     const struct dirent *de;
@@ -441,7 +441,7 @@ static void img_scan(Desktop *dt, Win *w)
     (void)dt;
 }
 
-static void img_reload(Desktop *dt, Win *w)
+static void img_reload(const Desktop *dt, Win *w)
 {
     char path[400];
     if (w->img_rgb) {
@@ -585,7 +585,7 @@ void app_img_key(Desktop *dt, int idx, XKeyEvent *ev)
 /* Disk usage analyzer                                                 */
 /* ------------------------------------------------------------------ */
 
-static void disk_scan(Desktop *dt, Win *w)
+static void disk_scan(const Desktop *dt, Win *w)
 {
     FILE *fp;
     char line[256];
@@ -716,7 +716,7 @@ void app_disk_click(Desktop *dt, int idx, int x, int y, int button)
 /* Archive manager (real AT&T tar / cpio / compress)                   */
 /* ------------------------------------------------------------------ */
 
-static void arch_scan(Desktop *dt, Win *w)
+static void arch_scan(const Desktop *dt, Win *w)
 {
     FILE *fp;
     char cmd[640];
@@ -1104,7 +1104,7 @@ static void pkg_add_line(Win *w, const char *name)
     w->pkg_n++;
 }
 
-static void pkg_scan(Desktop *dt, Win *w)
+static void pkg_scan(const Desktop *dt, Win *w)
 {
     DIR *dp;
     const struct dirent *de;
