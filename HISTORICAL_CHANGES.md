@@ -487,3 +487,26 @@ For every changed historical file, record:
 - Tests: `tests/kernel/run-qemu-w5-{core,supervisor,boot,net-time}-test.sh`
   (new, all PASS in QEMU); `kernel-os-services` PASS (legacy `usvc run` kept);
   host `ctest` unchanged.
+
+## Research Unix V10 userland integration (`v0.2.0-v10`)
+
+- Upstream source: `Alhadis/Research-Unix-v10` commit
+  `59b9cdae24725c9832d4ff615cf22507d26796f3`, `v10/cmd/*.c` (41 commands);
+  pristine copies preserved verbatim under `vendor/research-unix-v10/v10/cmd/`
+  with `vendor/research-unix-v10/v10/MANIFEST.sha256`.
+- Downstream build: `tools/build-v10-userland.sh` compiles the unmodified V10
+  sources for IA-32 against the ReUnix V7 runtime and the new
+  `os/user/v10_userland_shim.c`; installed in `/usr/bin` by
+  `tools/build-reunix-image.sh`.
+- Runtime additions (new ReUnix code, not historical V7 source): stdio
+  one-character pushback (`FILE.unget`, `ungetc`) in `os/user/v7_libc.c`
+  (now also sets `unget` on `fopen`), `v7_sync` syscall wrapper
+  (`os/user/v7_syscalls.S`), and compatibility helpers (`fileno`, `freopen`,
+  `getopt`, `getwd`, `sprintf`, `putc`, `rewind`, `cfree`, `signal`, `system`,
+  `execvp`, `nice`, `sleep`, `sync`, `mknod`, `ttyname`, `atof`,
+  `srand`/`nrand`/`frand`, `sys_errlist`).
+- UDE startup: `os/user/ude_main.c` boot splash reduced from 21 full-screen
+  redraws with 12 ms sleeps to 4 redraws with no delay (boot-to-UDE marker
+  3.19 s -> 1.93 s in QEMU).
+- Tests: host `ctest` 42/42; QEMU guest smoke tests with the 41 V10 commands
+  (see `docs/evidence/reunix-original-v10.md`).

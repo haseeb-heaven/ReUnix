@@ -286,8 +286,8 @@ static bool run_boot_splash(int fb_fd, int kbd_fd, ude_framebuffer *framebuffer)
     while (kbd_fd >= 0 && v7_read(kbd_fd, &kbd_evt, sizeof(kbd_evt)) == (int)sizeof(kbd_evt)) {
     }
 
-    for (int step = 0; step <= 20; step++) {
-        int fill_w = (bar_w - 4) * step / 20;
+    for (int step = 0; step <= 4; step++) {
+        int fill_w = (bar_w - 4) * step / 4;
 
         ude_fb_fill_gradient(framebuffer,
                              ude_rect_make(0, 0, framebuffer->width, framebuffer->height),
@@ -332,7 +332,7 @@ static bool run_boot_splash(int fb_fd, int kbd_fd, ude_framebuffer *framebuffer)
                 kbd_evt.pressed) {
                 return false;
             }
-            ude_platform_sleep_milliseconds(12);
+            ude_platform_sleep_milliseconds(0);
         }
     }
     return true;
