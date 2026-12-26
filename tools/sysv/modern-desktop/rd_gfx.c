@@ -472,6 +472,70 @@ void cv_draw_icon(Canvas *c, int kind, int x, int y, int s)
         cv_round_rect_alpha(c, x + s * 40 / 100, y + s * 10 / 100, s * 20 / 100, s * 10 / 100, s * 4 / 100, RD_RGB(203, 213, 225), 255);
         break;
     }
+    case ICON_CALC: {
+        int i;
+        cv_round_rect_grad(c, x + s * 10 / 100, y + s * 12 / 100, s * 80 / 100, s * 76 / 100, s * 16 / 100, RD_RGB(148, 163, 184), RD_RGB(71, 85, 105));
+        cv_round_rect_alpha(c, x + s * 20 / 100, y + s * 22 / 100, s * 60 / 100, s * 20 / 100, s * 4 / 100, RD_RGB(15, 23, 42), 255);
+        for (i = 0; i < 3; i++) { /* NOSONAR */
+            cv_round_rect_alpha(c, x + s * (20 + i * 22) / 100, y + s * 52 / 100, s * 16 / 100, s * 14 / 100, s * 3 / 100, RD_RGB(30, 64, 120), 255);
+            cv_round_rect_alpha(c, x + s * (20 + i * 22) / 100, y + s * 72 / 100, s * 16 / 100, s * 12 / 100, s * 3 / 100, RD_RGB(30, 64, 120), 255);
+        }
+        break;
+    }
+    case ICON_CLOCK: {
+        cv_circle(c, x + s / 2, y + s / 2, s * 42 / 100, RD_RGB(59, 130, 246));
+        cv_circle_alpha(c, x + s / 2, y + s / 2, s * 32 / 100, RD_RGB(15, 23, 42), 255);
+        cv_line_alpha(c, x + s / 2, y + s / 2, x + s / 2, y + s * 28 / 100, s * 6 / 100, RD_RGB(226, 232, 240), 245);
+        cv_line_alpha(c, x + s / 2, y + s / 2, x + s * 66 / 100, y + s * 58 / 100, s * 6 / 100, RD_RGB(96, 165, 250), 245);
+        cv_circle(c, x + s / 2, y + s / 2, s * 6 / 100, RD_RGB(96, 165, 250));
+        break;
+    }
+    case ICON_PROC: {
+        cv_round_rect_grad(c, x + s * 10 / 100, y + s * 14 / 100, s * 80 / 100, s * 72 / 100, s * 12 / 100, RD_RGB(30, 41, 59), RD_RGB(15, 23, 42));
+        cv_round_rect_border(c, x + s * 10 / 100, y + s * 14 / 100, s * 80 / 100, s * 72 / 100, s * 12 / 100, RD_RGB(96, 165, 250), 200, 1);
+        cv_line_alpha(c, x + s * 18 / 100, y + s * 66 / 100, x + s * 18 / 100, y + s * 48 / 100, s * 6 / 100, RD_RGB(46, 194, 126), 255);
+        cv_line_alpha(c, x + s * 34 / 100, y + s * 66 / 100, x + s * 34 / 100, y + s * 34 / 100, s * 6 / 100, RD_RGB(96, 165, 250), 255);
+        cv_line_alpha(c, x + s * 50 / 100, y + s * 66 / 100, x + s * 50 / 100, y + s * 44 / 100, s * 6 / 100, RD_RGB(254, 188, 46), 255);
+        cv_line_alpha(c, x + s * 66 / 100, y + s * 66 / 100, x + s * 66 / 100, y + s * 28 / 100, s * 6 / 100, RD_RGB(255, 95, 87), 255);
+        cv_line_alpha(c, x + s * 82 / 100, y + s * 66 / 100, x + s * 82 / 100, y + s * 52 / 100, s * 6 / 100, RD_RGB(148, 163, 184), 255);
+        break;
+    }
+    case ICON_IMG: {
+        cv_round_rect_grad(c, x + s * 10 / 100, y + s * 14 / 100, s * 80 / 100, s * 72 / 100, s * 12 / 100, RD_RGB(45, 55, 72), RD_RGB(15, 23, 42));
+        cv_round_rect_border(c, x + s * 10 / 100, y + s * 14 / 100, s * 80 / 100, s * 72 / 100, s * 12 / 100, RD_RGB(96, 165, 250), 180, 1);
+        cv_circle(c, x + s * 68 / 100, y + s * 36 / 100, s * 8 / 100, RD_RGB(254, 188, 46));
+        tri_alpha(c, (float)x + s * 0.30f, (float)y + s * 0.70f, (float)x + s * 0.48f, (float)y + s * 0.42f,
+                  (float)x + s * 0.66f, (float)y + s * 0.70f, RD_RGB(46, 194, 126), 255);
+        tri_alpha(c, (float)x + s * 0.52f, (float)y + s * 0.70f, (float)x + s * 0.66f, (float)y + s * 0.52f,
+                  (float)x + s * 0.80f, (float)y + s * 0.70f, RD_RGB(30, 144, 96), 255);
+        break;
+    }
+    case ICON_DISK: {
+        cv_round_rect_grad(c, x + s * 12 / 100, y + s * 20 / 100, s * 76 / 100, s * 60 / 100, s * 10 / 100, RD_RGB(148, 163, 184), RD_RGB(71, 85, 105));
+        cv_circle(c, x + s * 50 / 100, y + s * 50 / 100, s * 20 / 100, RD_RGB(203, 213, 225));
+        cv_circle(c, x + s * 50 / 100, y + s * 50 / 100, s * 7 / 100, RD_RGB(30, 41, 59));
+        cv_round_rect_alpha(c, x + s * 16 / 100, y + s * 28 / 100, s * 16 / 100, s * 6 / 100, s * 3 / 100, RD_RGB(15, 23, 42), 200);
+        break;
+    }
+    case ICON_SETTINGS: {
+        cv_round_rect_grad(c, x + s * 14 / 100, y + s * 14 / 100, s * 72 / 100, s * 72 / 100, s * 18 / 100, RD_RGB(148, 163, 184), RD_RGB(71, 85, 105));
+        cv_circle(c, x + s * 50 / 100, y + s * 50 / 100, s * 16 / 100, RD_RGB(15, 23, 42));
+        cv_circle(c, x + s * 50 / 100, y + s * 50 / 100, s * 7 / 100, RD_RGB(203, 213, 225));
+        break;
+    }
+    case ICON_PKG: {
+        cv_round_rect_grad(c, x + s * 18 / 100, y + s * 24 / 100, s * 64 / 100, s * 56 / 100, s * 8 / 100, RD_RGB(251, 191, 36), RD_RGB(180, 83, 9));
+        cv_round_rect_alpha(c, x + s * 18 / 100, y + s * 42 / 100, s * 64 / 100, s * 8 / 100, s * 2 / 100, RD_RGB(120, 53, 15), 220);
+        cv_round_rect_alpha(c, x + s * 50 / 100, y + s * 24 / 100, s * 6 / 100, s * 56 / 100, s * 1 / 100, RD_RGB(120, 53, 15), 220);
+        break;
+    }
+    case ICON_SHOT: {
+        cv_round_rect_grad(c, x + s * 12 / 100, y + s * 26 / 100, s * 76 / 100, s * 54 / 100, s * 12 / 100, RD_RGB(96, 165, 250), RD_RGB(30, 64, 180));
+        cv_circle(c, x + s * 50 / 100, y + s * 53 / 100, s * 17 / 100, RD_RGB(15, 23, 42));
+        cv_circle(c, x + s * 50 / 100, y + s * 53 / 100, s * 9 / 100, RD_RGB(96, 165, 250));
+        cv_round_rect_alpha(c, x + s * 34 / 100, y + s * 18 / 100, s * 32 / 100, s * 12 / 100, s * 4 / 100, RD_RGB(148, 163, 184), 255);
+        break;
+    }
     default: {
         cv_round_rect_grad(c, x + s * 12 / 100, y + s * 12 / 100, s * 76 / 100, s * 76 / 100, s * 18 / 100, RD_RGB(96, 165, 250), RD_RGB(37, 99, 235));
         cv_round_rect_alpha(c, x + s * 30 / 100, y + s * 30 / 100, s * 40 / 100, s * 40 / 100, s * 10 / 100, RD_RGB(255, 255, 255), 230);
@@ -790,4 +854,98 @@ void rd_done(RApp *a)
         XFreeGC(a->dpy, a->gc);
         XCloseDisplay(a->dpy);
     }
+}
+
+static const char *rd_tz_string(char *tzbuf, int sz)
+{
+    const char *tz = getenv("TZ");
+    FILE *fp;
+    if (tz && tz[0]) return tz;
+    fp = fopen("/etc/TZ", "r");
+    if (!fp) return 0;
+    if (fgets(tzbuf, sz, fp)) {
+        size_t l = strlen(tzbuf);
+        while (l > 0 && (tzbuf[l - 1] == '\n' || tzbuf[l - 1] == '\r' || tzbuf[l - 1] == ' ')) tzbuf[--l] = 0;
+        fclose(fp);
+        return tzbuf;
+    }
+    fclose(fp);
+    return 0;
+}
+
+static long rd_tz_parse(const char *tz)
+{
+    int i = 0;
+    int sign = 1;
+    int hh = 0;
+    int mm = 0;
+    while (tz[i] && !(tz[i] >= '0' && tz[i] <= '9') && tz[i] != '+' && tz[i] != '-') i++;
+    if (tz[i] == '+') { sign = -1; i++; }
+    else if (tz[i] == '-') { sign = 1; i++; }
+    if (!(tz[i] >= '0' && tz[i] <= '9')) return 0;
+    while (tz[i] >= '0' && tz[i] <= '9') { hh = hh * 10 + (tz[i] - '0'); i++; }
+    if (tz[i] == ':') {
+        i++;
+        while (tz[i] >= '0' && tz[i] <= '9') { mm = mm * 10 + (tz[i] - '0'); i++; }
+    }
+    return (long)sign * (long)(hh * 3600 + mm * 60);
+}
+
+static long rd_tz_east_secs(void)
+{
+    char tzbuf[64];
+    const char *tz = rd_tz_string(tzbuf, (int)sizeof(tzbuf));
+    if (!tz) return 0;
+    return rd_tz_parse(tz);
+}
+
+static void rd_days_to_date(long days, int *yy, int *mm, int *dd)
+{
+    long z = days + 719468L;
+    long era = (z >= 0 ? z : z - 146096L) / 146097L;
+    long doe = z - era * 146097L;
+    long yoe = (doe - doe / 1460L + doe / 36524L - doe / 146096L) / 365L;
+    long y = yoe + era * 400L;
+    long doy = doe - (365L * yoe + yoe / 4L - yoe / 100L);
+    long mp = (5L * doy + 2L) / 153L;
+    long d = doy - (153L * mp + 2L) / 5L + 1L;
+    long m = mp < 10L ? mp + 3L : mp - 9L;
+    if (m <= 2L) y++;
+    *yy = (int)y;
+    *mm = (int)m;
+    *dd = (int)d;
+}
+
+static int rd_day_of_year(int y, int m, int d)
+{
+    static const int cum[12] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
+    int n = cum[m - 1] + d - 1;
+    if (m > 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0)) n++;
+    return n;
+}
+
+void rd_localtime(time_t t, struct tm *out)
+{
+    long secs = (long)t + rd_tz_east_secs();
+    long days = secs / 86400L;
+    long rem = secs % 86400L;
+    int y = 0;
+    int mo = 1;
+    int d = 1;
+    if (rem < 0) {
+        rem += 86400L;
+        days -= 1L;
+    }
+    memset(out, 0, sizeof(*out));
+    rd_days_to_date(days, &y, &mo, &d);
+    out->tm_hour = (int)(rem / 3600L);
+    out->tm_min = (int)((rem % 3600L) / 60L);
+    out->tm_sec = (int)(rem % 60L);
+    out->tm_mday = d;
+    out->tm_mon = mo - 1;
+    out->tm_year = y - 1900;
+    out->tm_wday = (int)((days + 4L) % 7L);
+    if (out->tm_wday < 0) out->tm_wday += 7;
+    out->tm_yday = rd_day_of_year(y, mo, d);
+    out->tm_isdst = 0;
 }

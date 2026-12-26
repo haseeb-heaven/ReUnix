@@ -9,6 +9,7 @@
 #define RD_BORDER 5
 #define RD_MAX_WINS 24
 #define RD_MAX_FILES 96
+#define RD_MAX_WORKSPACES 4
 
 #define RD_ACTION_FILES 1
 #define RD_ACTION_EDITOR 2
@@ -16,13 +17,39 @@
 #define RD_ACTION_TERM 4
 #define RD_ACTION_VI 5
 #define RD_ACTION_ED 6
-#define RD_NUM_ACTIONS 6
+#define RD_ACTION_CALC 7
+#define RD_ACTION_CLOCK 8
+#define RD_ACTION_PROC 9
+#define RD_ACTION_TERM2 10
+#define RD_ACTION_IMG 11
+#define RD_ACTION_ARCH 12
+#define RD_ACTION_DISK 13
+#define RD_ACTION_SETTINGS 14
+#define RD_ACTION_PKG 15
+#define RD_ACTION_MENUED 16
+#define RD_ACTION_SHOT 17
+#define RD_NUM_ACTIONS 17
 
 #define RD_APP_NONE 0
 #define RD_APP_FILES 1
 #define RD_APP_EDITOR 2
 #define RD_APP_INFO 3
-#define RD_APP_EXT 9
+#define RD_APP_CALC 4
+#define RD_APP_CLOCK 5
+#define RD_APP_PROC 6
+#define RD_APP_TERM2 7
+#define RD_APP_IMG 8
+#define RD_APP_ARCH 9
+#define RD_APP_DISK 10
+#define RD_APP_SETTINGS 11
+#define RD_APP_PKG 12
+#define RD_APP_MENUED 13
+#define RD_APP_EXT 20
+
+#define RD_MAX_PROCS 64
+#define RD_PROC_LINE 112
+#define RD_MAX_LINES 32
+#define RD_MAX_IMG 32
 
 #define C_BG_DARK RD_RGB(10, 15, 24)
 #define C_PANEL_TOP RD_RGB(19, 26, 39)
@@ -51,6 +78,7 @@ typedef struct { /* NOSONAR */
     int used;
     int internal;
     int app;
+    int ws;
     Window frame;
     Window client;
     int x;
@@ -76,6 +104,9 @@ typedef struct { /* NOSONAR */
     int last_sel;
     long last_click_ms;
     int scroll;
+    int fprompt;
+    char fbuf[128];
+    char fsearch[64];
     /* editor app */
     char ebuf[16384];
     int elen;
@@ -84,6 +115,68 @@ typedef struct { /* NOSONAR */
     int edirty;
     char epath[512];
     char status[192];
+    int eprompt;
+    char ebuf2[128];
+    int ematch;
+    /* calculator app */
+    char calc_disp[24];
+    int calc_op;
+    int calc_enter;
+    int calc_err;
+    double calc_acc;
+    /* clock & calendar app */
+    int clock_month;
+    /* system monitor app */
+    char procs[RD_MAX_PROCS][RD_PROC_LINE];
+    int nprocs;
+    int proc_scroll;
+    long proc_tick;
+    int proc_sel;
+    long prev_cpu[5];
+    long prev_valid;
+    int cpu_user;
+    int cpu_kern;
+    int cpu_idle;
+    long memfree_kb;
+    long swapfree_kb;
+    /* terminal app */
+    int tfd;
+    int tpid;
+    int tesc;
+    int tscroll;
+    int trow;
+    int tcol;
+    int trows;
+    int tcols;
+    int tlen[64];
+    char tlines[64][128];
+    int tdirty;
+    /* image viewer */
+    char img_path[256];
+    int img_idx;
+    int img_count;
+    char img_names[RD_MAX_IMG][64];
+    int img_w;
+    int img_h;
+    unsigned char *img_rgb;
+    /* disk usage */
+    char disk_lines[RD_MAX_LINES][RD_PROC_LINE];
+    int disk_n;
+    int disk_scroll;
+    /* archive manager */
+    char arch_path[256];
+    char arch_lines[RD_MAX_LINES][RD_PROC_LINE];
+    int arch_n;
+    int arch_scroll;
+    char arch_state[160];
+    /* package manager */
+    int pkg_sel;
+    int pkg_scroll;
+    char pkg_lines[RD_MAX_LINES][RD_PROC_LINE];
+    int pkg_n;
+    char pkg_state[160];
+    /* menu editor */
+    int me_sel;
 } Win;
 
 typedef struct { /* NOSONAR */
@@ -124,16 +217,80 @@ typedef struct { /* NOSONAR */
     int drag_h;
     int clicked_win;
     int last_clock_min;
+    int last_clock_sec;
+    Cursor pointer;
+    /* workspaces */
+    int workspace;
+    int ws_x[RD_MAX_WORKSPACES];
+    /* menu editor persistence */
+    int menu_hidden[RD_NUM_ACTIONS];
+    /* settings */
+    int theme;
+    int accent;
+    /* file clipboard */
+    char clip_path[512];
+    char clip_name[128];
+    /* archive handoff */
+    char arch_req[512];
+    /* notifications */
+    Window notif_win;
+    Canvas notif_cv;
+    char notif_text[192];
+    long notif_until;
+    int notif_active;
 } Desktop;
 
 /* rd_apps.c */
 void app_files_init(Win *w);
 void app_files_draw(Desktop *dt, int idx);
 void app_files_click(Desktop *dt, int idx, int x, int y, int button);
+void app_files_key(Desktop *dt, int idx, XKeyEvent *ev);
 void app_editor_init(Win *w);
 void app_editor_draw(Desktop *dt, int idx);
 void app_editor_key(Desktop *dt, int idx, XKeyEvent *ev);
 void app_info_draw(Desktop *dt, int idx);
+
+/* rd_suite.c - calculator, clock & calendar, system monitor */
+void app_calc_init(Win *w);
+void app_calc_draw(Desktop *dt, int idx);
+void app_calc_click(Desktop *dt, int idx, int x, int y, int button);
+void app_calc_key(Desktop *dt, int idx, XKeyEvent *ev);
+void app_clock_init(Win *w);
+void app_clock_draw(Desktop *dt, int idx);
+void app_clock_click(Desktop *dt, int idx, int x, int y, int button);
+void app_proc_init(Win *w);
+void app_proc_draw(Desktop *dt, int idx);
+void app_proc_click(Desktop *dt, int idx, int x, int y, int button);
+void app_proc_key(Desktop *dt, int idx, XKeyEvent *ev);
+
+/* rd_suite2.c - terminal, image viewer, disk usage, archive, settings, packages, menu editor */
+void app_term_init(Win *w);
+void app_term_draw(Desktop *dt, int idx);
+void app_term_click(Desktop *dt, int idx, int x, int y, int button);
+void app_term_key(Desktop *dt, int idx, XKeyEvent *ev);
+void app_term_poll(Desktop *dt);
+void app_term_close(Win *w);
+void app_img_init(Win *w);
+void app_img_draw(Desktop *dt, int idx);
+void app_img_click(Desktop *dt, int idx, int x, int y, int button);
+void app_img_key(Desktop *dt, int idx, XKeyEvent *ev);
+void app_disk_init(Win *w);
+void app_disk_draw(Desktop *dt, int idx);
+void app_disk_click(Desktop *dt, int idx, int x, int y, int button);
+void app_arch_init(Win *w);
+void app_arch_draw(Desktop *dt, int idx);
+void app_arch_click(Desktop *dt, int idx, int x, int y, int button);
+void app_arch_key(Desktop *dt, int idx, XKeyEvent *ev);
+void app_arch_refresh(Desktop *dt, int idx);
+void app_settings_init(Win *w);
+void app_settings_draw(Desktop *dt, int idx);
+void app_settings_click(Desktop *dt, int idx, int x, int y, int button);
+void app_pkg_init(Win *w);
+void app_pkg_draw(Desktop *dt, int idx);
+void app_pkg_click(Desktop *dt, int idx, int x, int y, int button);
+void app_menu_ed_init(Win *w);
+void app_menu_ed_draw(Desktop *dt, int idx);
+void app_menu_ed_click(Desktop *dt, int idx, int x, int y, int button);
 
 /* rd_desktop.c */
 long rd_now_ms(void);
@@ -145,5 +302,16 @@ void rd_draw_panel(Desktop *dt);
 void rd_draw_dock(Desktop *dt);
 void rd_draw_menu(Desktop *dt);
 void rd_raise_overlays(Desktop *dt);
+void rd_notify(Desktop *dt, const char *text);
+void rd_screenshot(Desktop *dt);
+void rd_settings_save(const Desktop *dt);
+void rd_menu_save(const Desktop *dt);
+rd_color rd_accent_color(const Desktop *dt);
+rd_color rd_accent2_color(const Desktop *dt);
+void rd_redraw_desktop(Desktop *dt);
+int rd_menu_icon(int i);
+const char *rd_menu_title(int i);
+const char *rd_menu_badge(int i);
+int rd_menu_visible_count(const Desktop *dt);
 
 #endif

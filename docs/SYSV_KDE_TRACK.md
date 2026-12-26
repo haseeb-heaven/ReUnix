@@ -609,6 +609,62 @@ carries `reunix-sysv-desktop-1.0.img`, `reunix-sysv-desktop-1.0.iso` and
 
 ---
 
+## Stage 9b — ReUnix Desktop 1.0 Preview: full C11 app suite (2026-12-26)
+
+**Outcome:** PASS. The Stage 9 desktop now ships as **ReUnix Desktop 1.0 Preview** for the
+**ReUnix Modern** line (AT&T System V Release 4.2 / UnixWare 1.0), still a pure C11/Xlib
+binary built in-guest with gcc 2.95.3 and rendered on the real X11R5 8-bit XWIN server.
+
+### Apps (all in `tools/sysv/modern-desktop/`, no C++/scripts in the OS code)
+
+- **Pointer cursor** — `XC_left_ptr` via `XCreateFontCursor` on every window, with a bitmap
+  fallback; visible in every capture.
+- **Calculator** — native keypad with + - * / % = C CE handling.
+- **Clock & Calendar** — analog clock with second hand, digital time and a month calendar.
+- **Terminal** — `/dev/ptmx` pty, `/bin/sh` (AT&T Bourne shell) child, typed input and output.
+- **System Monitor** — SVR4 `sysinfo` CPU states and kernel counters, `ps -ef` process list and
+  Kill PID.
+- **Image Viewer** — PPM P6/P3 viewer with scaling, reading the root screenshots.
+- **Archive Manager** — tar / cpio / compress listing of `/work/reunix/demo.tar`.
+- **Disk Usage** — `df -k` and `du -sk` analyzer.
+- **Settings** — wallpaper and accent selection persisted to `/work/reunix/desktop.conf`.
+- **Package Manager** — offline repo `/work/reunix/repo` (`hello` 1.0 / 2.0 with MANIFEST
+  FNV-1a hashes): Install (verified `hello 2.0`), Verify (`verified hello 2.0: 1 files OK`),
+  Rollback (`rolled back hello to 1.0`) and Remove, state under `/work/reunix/pkg`.
+- **Menu Editor** — show/hide each Applications entry, live update, saved to
+  `/work/reunix/menu.conf`.
+- **Take Screenshot** — root capture to `/work/reunix/screenshots/shot-*.ppm` (verified file).
+- **Files / Editor / System Info** — retained from Stage 9, plus Files copy / paste / rename /
+  delete / permissions actions and Editor Ctrl+O/W/F prompts.
+
+### Shell features
+
+- **Workspaces** — 4 workspaces, panel switcher buttons and Ctrl+Alt+Left/Right shortcuts;
+  switching unmaps the other workspace's windows and shows a notification toast.
+- **Alt+Tab** — cycling through the current workspace's windows (global `XGrabKey`).
+- **Notifications** — `rd_notify` toast window (top-right, 3.6 s).
+- **Applications menu** — 17 entries with ORIGINAL/MODERN/LEGACY badges.
+
+### Fixes from live guest testing
+
+- Menu and notification windows are mapped before `rd_present` so the 8-bit X server keeps the
+  drawn pixels on the first frame.
+- Workspace buttons use a fixed right-anchored geometry so the hit test matches the drawn
+  buttons.
+- Package version detection skips non-version entries (e.g. `VERSIONS`) and tolerates the
+  in-guest `snprintf` that ignores the `%-` flag.
+- Clock repaints every 5 s instead of every second, keeping interaction responsive on the
+  emulated CPU.
+
+### Evidence
+
+`docs/evidence/sysv-modern/desktop-preview-hero.png`, `apps-menu.png`, `calculator.png`,
+`clock-calendar.png`, `terminal.png`, `settings.png`, `menu-editor.png`, `package-verify.png`,
+`workspace-2.png`, `image-viewer.png`, `archive-manager.png`, `disk-usage.png`; showcase
+screenshot `docs/screenshots/sysv-reunix-desktop-1.0.png`.
+
+---
+
 ## Stage 7 — retry KDE 2/3 on the SVMMLIM-fixed guest (2026-12-25)
 
 - Status: Qt 2.3.1 **PASS** (build + link + moc/uic); KDE 2.2.2 kdelibs **PARTIAL/BLOCKED**

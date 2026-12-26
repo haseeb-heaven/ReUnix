@@ -1,5 +1,5 @@
 #!/bin/sh
-# Stage 9 guest build: FreeType 2.1.10 (minimal Type 1 build) + ReUnix Desktop 1.0
+# Stage 9 guest build: FreeType 2.1.10 (minimal Type 1 build) + ReUnix Desktop 1.0 Preview
 # Runs as root inside the UnixWare 1.0 (AT&T SVR4.2) guest with gcc 2.95.3.
 set -x
 TFTP_HOST=${TFTP_HOST:-192.168.1.10}
@@ -10,7 +10,7 @@ ulimit -d unlimited
 [ -d /work/modern9 ] || mkdir /work/modern9
 cd /work/modern9 || exit 1
 
-for f in freetype-2.1.10.tar.gz rd.h rd_ui.h rd_gfx.c rd_apps.c rd_desktop.c ftconfig.h ftmodule.h stage9-modern-session.sh; do
+for f in freetype-2.1.10.tar.gz rd.h rd_ui.h rd_gfx.c rd_apps.c rd_suite.c rd_suite2.c rd_desktop.c ftconfig.h ftmodule.h stage9-modern-session.sh; do
     ( echo binary; echo "get $f"; echo quit ) | tftp $TFTP_HOST
 done
 
@@ -27,9 +27,11 @@ cp ftmodule.h ftcfg/freetype/config/ftmodule.h
 CC=/opt/gcc295/bin/gcc
 FTINC="-I/work/modern9/ftcfg -Ifreetype/include -DFT_CONFIG_CONFIG_H=<ftconfig.h> -DFT2_BUILD_LIBRARY"
 ok=1
-for f in src/base/ftsystem.c src/base/ftinit.c src/base/ftdebug.c src/base/ftbase.c src/base/ftbbox.c src/base/ftglyph.c src/base/ftbitmap.c src/base/fttype1.c src/type1/*.c src/psaux/*.c src/psnames/*.c src/pshinter/*.c src/raster/ftraster.c src/raster/ftrend1.c src/smooth/ftgrays.c src/smooth/ftsmooth.c; do
-    o=/work/modern9/ftobj/$(basename "$f" .c).o
-    $CC -O2 $FTINC -c "freetype/$f" -o "$o" || { ok=0; break; }
+for f in freetype/src/base/ftsystem.c freetype/src/base/ftinit.c freetype/src/base/ftdebug.c freetype/src/base/ftbase.c freetype/src/base/ftbbox.c freetype/src/base/ftglyph.c freetype/src/base/ftbitmap.c freetype/src/base/fttype1.c freetype/src/type1/*.c freetype/src/psaux/*.c freetype/src/psnames/*.c freetype/src/pshinter/*.c freetype/src/raster/ftraster.c freetype/src/raster/ftrend1.c freetype/src/smooth/ftgrays.c freetype/src/smooth/ftsmooth.c; do
+    basename "$f" .c > /tmp/reunix_obj_name
+    read base < /tmp/reunix_obj_name
+    o=/work/modern9/ftobj/$base.o
+    $CC -O2 $FTINC -c "$f" -o "$o" || { ok=0; break; }
 done
 if [ "$ok" != "1" ]; then echo "REUNIX_FREETYPE_BUILD_FAILED"; exit 1; fi
 
@@ -38,10 +40,10 @@ rm -f /usr/local/ft2/libfreetype.a
 ar rcv /usr/local/ft2/libfreetype.a /work/modern9/ftobj/*.o > /work/modern9/ft-ar.log 2>&1
 
 DINC="-I/usr/X/include -I/work/modern9/ftcfg -I/work/modern9/freetype/include -DFT_CONFIG_CONFIG_H=<ftconfig.h>"
-for f in rd_gfx rd_apps rd_desktop; do
+for f in rd_gfx rd_apps rd_suite rd_suite2 rd_desktop; do
     $CC -O2 $DINC -c $f.c -o $f.o || exit 1
 done
-$CC -O2 -o /usr/local/bin/reunix-desktop rd_desktop.o rd_apps.o rd_gfx.o /usr/local/ft2/libfreetype.a \
+$CC -O2 -o /usr/local/bin/reunix-desktop rd_desktop.o rd_apps.o rd_suite.o rd_suite2.o rd_gfx.o /usr/local/ft2/libfreetype.a \
     -L/usr/X/lib -lX11 -lXext -lsocket -lnsl -lm || exit 1
 chmod 755 /usr/local/bin/reunix-desktop
 
@@ -63,15 +65,18 @@ chmod 755 /etc/rc2.d/S99reunix-desktop
 [ -d /work/reunix ] || mkdir /work/reunix
 if [ ! -f /work/reunix/welcome.txt ]; then
     cat > /work/reunix/welcome.txt <<'EOF'
-ReUnix Desktop 1.0 on AT&T System V Release 4.2
+ReUnix Desktop 1.0 Preview (ReUnix Modern) on AT&T System V Release 4.2
 ================================================
 
 This image boots straight into a native C11/Xlib desktop on UnixWare 1.0.
 The X server is the USL XWIN WGS X11R5 server (1280x1024, 8-bit PseudoColor).
 Anti-aliased text uses FreeType 2.1.10 with the original USL Type 1 fonts.
 
-Open Applications from the panel or the dock to start Files, Editor or
-Terminal.  AT&T vi and AT&T ed are original System V programs.
+Open Applications from the panel or the dock for the full C11 suite:
+Files, Editor, Calculator, Clock & Calendar, Terminal (/bin/sh on a pty),
+Image Viewer, Archive Manager, Disk Usage, System Monitor, Screenshot,
+Settings, Package Manager and Menu Editor.  AT&T vi and AT&T ed stay
+labelled ORIGINAL.
 EOF
 fi
 if [ ! -f /work/reunix/notes.txt ]; then cp /work/reunix/welcome.txt /work/reunix/notes.txt; fi

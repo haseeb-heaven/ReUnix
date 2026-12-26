@@ -1,5 +1,5 @@
 #!/bin/sh
-# Stage 9 boot-time ReUnix Desktop 1.0 session for UnixWare 1.0 (AT&T SVR4.2).
+# Stage 9 boot-time ReUnix Desktop 1.0 Preview session for UnixWare 1.0 (AT&T SVR4.2).
 # Installed as /usr/local/sbin/reunix-desktop and launched at boot from
 # /etc/rc2.d/S99reunix-desktop (S69xdm stays disabled).  The stock xdm login is
 # not used; the X11R5 server and the native C11/Xlib desktop start directly.
@@ -18,26 +18,35 @@ export PATH HOME LD_LIBRARY_PATH DISPLAY
 [ -d /work/reunix ] || mkdir /work/reunix
 if [ ! -f /work/reunix/welcome.txt ]; then
     cat > /work/reunix/welcome.txt <<'EOF'
-ReUnix Desktop 1.0 on AT&T System V Release 4.2
+ReUnix Desktop 1.0 Preview (ReUnix Modern) on AT&T System V Release 4.2
 ================================================
 
 This image boots straight into a native C11/Xlib desktop on UnixWare 1.0.
 The X server is the USL XWIN WGS X11R5 server (1280x1024, 8-bit PseudoColor).
 Anti-aliased text uses FreeType 2.1.10 with the original USL Type 1 fonts.
 
-Open Applications from the panel or the dock to start Files, Editor or
-Terminal.  AT&T vi and AT&T ed are original System V programs.
+Open Applications from the panel or the dock for the full C11 suite:
+Files, Editor, Calculator, Clock & Calendar, Terminal (/bin/sh on a pty),
+Image Viewer, Archive Manager, Disk Usage, System Monitor, Screenshot,
+Settings, Package Manager and Menu Editor.  AT&T vi and AT&T ed stay
+labelled ORIGINAL.
 EOF
 fi
 if [ ! -f /work/reunix/notes.txt ]; then
     cp /work/reunix/welcome.txt /work/reunix/notes.txt
 fi
 
+kill_matching() {
+    ps -ef | grep "$1" | grep -v grep | awk '{print $2}' > /tmp/reunix_kill_pids
+    while read p; do
+        if [ -n "$p" ]; then kill "$p" 2>/dev/null; fi
+    done < /tmp/reunix_kill_pids
+}
 for pat in xdm dtsession olwm xfwm xfce xftree; do
-    for p in $(ps -ef | grep "$pat" | grep -v grep | awk '{print $2}'); do kill "$p" 2>/dev/null; done
+    kill_matching "$pat"
 done
-for p in $(ps -ef | grep "/usr/local/bin/reunix-desktop" | grep -v grep | awk '{print $2}'); do kill "$p" 2>/dev/null; done
-for p in $(ps -ef | grep "/usr/X/bin/X" | grep -v grep | awk '{print $2}'); do kill "$p" 2>/dev/null; done
+kill_matching "/usr/local/bin/reunix-desktop"
+kill_matching "/usr/X/bin/X"
 sleep 2
 
 /usr/X/bin/X :0 -xnetaccess on </dev/null > /work/reunix-x-s9.log 2>&1 &

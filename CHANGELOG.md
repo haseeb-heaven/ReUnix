@@ -43,6 +43,24 @@ Published as `reunix-v10-0.2.0-x86.img`, `reunix-v10-0.2.0-x86.iso` and
 - 40 stray `reunix-ude-auth-*` temporary directories (80 files) accidentally
   committed to the repository root.
 
+## [Unreleased] — ReUnix Desktop 1.0 Preview (app suite)
+
+### Added
+
+- **ReUnix Desktop 1.0 Preview** app suite for the AT&T System V Release 4.2 / UnixWare 1.0
+  track (`tools/sysv/modern-desktop/`, pure C11 built in-guest with gcc 2.95.3): Image Viewer,
+  Archive Manager, Disk Usage, System Monitor (CPU ticks, kernel counters, process list, kill),
+  Settings (wallpaper/accent), Package Manager (offline MANIFEST install / FNV-1a verify /
+  rollback), Menu Editor, Clock & Calendar, Calculator, Terminal on a pty, and a visible pointer
+  cursor.
+- Desktop shell features: 4 workspaces with panel switcher and Ctrl+Alt+Left/Right, Alt+Tab
+  window cycling, notification toasts, root screenshot action, and Files copy / paste / rename /
+  delete / permissions actions.
+- Menu geometry and window paint ordering fixes (map before present) so the Applications menu,
+  workspace switcher and notifications repaint reliably on the 8-bit X11R5 server.
+- Verified screenshots under `docs/evidence/sysv-modern/`.
+
+
 ## [0.1.1-sysv-desktop] — 2026-12-26
 
 System V track stable release: **AT&T UnixWare 1.0 (SVR4.2) + ReUnix Desktop 1.0**,
