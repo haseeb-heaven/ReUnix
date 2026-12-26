@@ -223,7 +223,8 @@ static int test_fsize(void)
         return 1;
     }
     {
-        unsigned int gc = 0, gm = 0;
+        unsigned int gc = 0;
+        unsigned int gm = 0;
         memset(&req, 0, sizeof(req));
         req.op = W5_OP_GETRLIMIT;
         req.a0 = W5_RLIMIT_FSIZE;
@@ -233,7 +234,7 @@ static int test_fsize(void)
             printf("W5_FSIZE_LIMIT cur=%u max=%u\n", gc, gm);
         }
     }
-    fd = v7_creat("/tmp/.w5fsize", 0644);
+    fd = v7_creat("/etc/.w5probe_fsize", 0644);
     if (fd < 0) {
         printf("W5_FSIZE_FAIL creat errno=%d\n", v7_errno);
         return 1;
@@ -260,7 +261,7 @@ static int test_fsize(void)
     if (v7_write(fd, "x", 1) < 0)
         err = v7_errno;
     v7_close(fd);
-    v7_unlink("/tmp/.w5fsize");
+    v7_unlink("/etc/.w5probe_fsize");
     if (err != 27) {
         printf("W5_FSIZE_FAIL second write errno=%d expected=27\n", err);
         rc = 1;

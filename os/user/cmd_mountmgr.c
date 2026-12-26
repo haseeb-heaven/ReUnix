@@ -13,6 +13,13 @@
 
 #define FSTAB "/etc/fstab"
 #define MTAB "/etc/mtab"
+#define LINE_MAX_LEN 1024
+
+struct mount_counts {
+    int mounted;
+    int skipped;
+    int failed;
+};
 
 static int read_file(const char *path, char *buf, int max)
 {
@@ -29,26 +36,37 @@ static int read_file(const char *path, char *buf, int max)
     return n;
 }
 
+static int has_two_fields(const char *buf)
+{
+    int fields = 0;
+    int in_field = 0;
+
+    for (const char *p = buf; *p; p++) {
+        if (*p == ' ' || *p == '\t' || *p == '\n') {
+            in_field = 0;
+        } else if (!in_field) {
+            in_field = 1;
+            fields++;
+        }
+    }
+    return fields >= 2;
+}
+
 static int read_mtab(char *buf, int cap)
 {
     int n = read_file(MTAB, buf, cap);
-    int i;
 
     if (n < 0) {
         buf[0] = '\0';
         return 0;
     }
-    /* The historical V7 /etc/mtab in the base image is a binary record;
-     * only keep text lines that start with '/'. */
-    for (i = 0; i < n; i++) {
+    for (int i = 0; i < n; i++) {
         if (buf[i] == '\0' || buf[i] == '\r') {
             buf[i] = '\0';
             break;
         }
     }
-    if (buf[0] != '/' && buf[0] != '\0')
-        buf[0] = '\0';
-    if (buf[0] != '\0' && strchr(buf, ' ') == NULL)
+    if (buf[0] != '/' || !has_two_fields(buf))
         buf[0] = '\0';
     return (int)strlen(buf);
 }
@@ -64,128 +82,164 @@ static int write_file(const char *path, const char *data)
     return 0;
 }
 
+static int parse_line(const char *line, char *dev, int dcap, char *dir, int dcap2, char *mode, int mcap)
+{
+    const char *p = line;
+    int i = 0;
+
+    while (*p == ' ' || *p == '\t')
+        p++;
+    if (*p == '#' || *p == '\n' || *p == '\0')
+        return 0;
+    while (p[i] && p[i] != ' ' && p[i] != '\t' && p[i] != '\n' && i + 1 < dcap) {
+        dev[i] = p[i];
+        i++;
+    }
+    dev[i] = '\0';
+    p += i;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    i = 0;
+    while (p[i] && p[i] != ' ' && p[i] != '\t' && p[i] != '\n' && i + 1 < dcap2) {
+        dir[i] = p[i];
+        i++;
+    }
+    dir[i] = '\0';
+    p += i;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    i = 0;
+    while (p[i] && p[i] != ' ' && p[i] != '\t' && p[i] != '\n' && i + 1 < mcap) {
+        mode[i] = p[i];
+        i++;
+    }
+    mode[i] = '\0';
+    return dev[0] != '\0' && dir[0] != '\0';
+}
+
 static int mtab_has(const char *mtab, const char *dir, const char *dev)
 {
     const char *p = mtab;
 
     while (*p) {
         const char *eol = p;
-        int i = 0;
-        const char *f1 = p;
-        const char *f2;
-        int l1, l2;
+        char e_dev[32];
+        char e_dir[32];
+        char e_mode[16];
 
         while (*eol && *eol != '\n')
             eol++;
-        while (p + i < eol && p[i] != ' ' && p[i] != '\t')
-            i++;
-        l1 = i;
-        f2 = p + i;
-        while (f2 < eol && (*f2 == ' ' || *f2 == '\t'))
-            f2++;
-        l2 = 0;
-        while (f2 + l2 < eol && f2[l2] != ' ' && f2[l2] != '\t')
-            l2++;
-        if ((l1 == (int)strlen(dev) && strncmp(f1, dev, (size_t)l1) == 0) ||
-            (l2 == (int)strlen(dir) && strncmp(f2, dir, (size_t)l2) == 0))
-            return 1;
+        {
+            int len = (int)(eol - p);
+            char line[128];
+            if (len >= (int)sizeof(line))
+                len = (int)sizeof(line) - 1;
+            memcpy(line, p, (size_t)len);
+            line[len] = '\0';
+            if (parse_line(line, e_dev, (int)sizeof(e_dev), e_dir, (int)sizeof(e_dir),
+                           e_mode, (int)sizeof(e_mode))) {
+                if (strcmp(e_dev, dev) == 0 || strcmp(e_dir, dir) == 0)
+                    return 1;
+            }
+        }
         p = *eol ? eol + 1 : eol;
     }
     return 0;
 }
 
+static int append_line(char *buf, int cap, const char *line)
+{
+    int used = (int)strlen(buf);
+    int l = (int)strlen(line);
+
+    if (used + l + 1 >= cap)
+        return -1;
+    memcpy(buf + used, line, (size_t)l);
+    buf[used + l] = '\0';
+    return 0;
+}
+
 static int add_mtab(const char *dev, const char *dir, int ro)
 {
-    char mtab[1024];
+    char mtab[LINE_MAX_LEN];
     char line[160];
+    const char *mode = ro ? "ro" : "rw";
+
     read_mtab(mtab, (int)sizeof(mtab));
-    snprintf(line, sizeof(line), "%s %s %s 0 0\n", dev, dir, ro ? "ro" : "rw");
-    if ((int)(strlen(mtab) + strlen(line)) >= (int)sizeof(mtab) - 1)
+    snprintf(line, sizeof(line), "%s %s %s 0 0\n", dev, dir, mode);
+    if (append_line(mtab, (int)sizeof(mtab), line) < 0)
         return -1;
-    strcat(mtab, line);
     return write_file(MTAB, mtab);
+}
+
+static void mount_result(const char *dev, const char *dir, int ro, struct mount_counts *ct)
+{
+    char mtab[LINE_MAX_LEN];
+
+    read_mtab(mtab, (int)sizeof(mtab));
+    if (mtab[0] != '\0' && mtab_has(mtab, dir, dev)) {
+        printf("MOUNTMGR_ALREADY dev=%s dir=%s\n", dev, dir);
+        ct->skipped++;
+        return;
+    }
+    if (v7_mount(dev, dir, ro) < 0) {
+        if (v7_errno == 16) { /* EBUSY: already mounted, not in /etc/mtab */
+            add_mtab(dev, dir, ro);
+            printf("MOUNTMGR_ALREADY dev=%s dir=%s reason=busy\n", dev, dir);
+            ct->skipped++;
+        } else {
+            printf("MOUNTMGR_FAILED dev=%s dir=%s errno=%d\n", dev, dir, v7_errno);
+            ct->failed++;
+        }
+        return;
+    }
+    add_mtab(dev, dir, ro);
+    printf("MOUNTMGR_MOUNTED dev=%s dir=%s\n", dev, dir);
+    ct->mounted++;
 }
 
 static int mount_all(void)
 {
-    char fstab[1024];
-    char mtab[1024];
+    char fstab[LINE_MAX_LEN];
+    struct mount_counts ct = { 0, 0, 0 };
     const char *p;
-    int mounted = 0, skipped = 0, failed = 0;
-    int n = read_file(FSTAB, fstab, (int)sizeof(fstab));
 
-    if (n < 0) {
+    if (read_file(FSTAB, fstab, (int)sizeof(fstab)) < 0) {
         printf("MOUNTMGR_FAIL no /etc/fstab (errno %d)\n", v7_errno);
         return 1;
     }
     p = fstab;
     while (*p) {
         const char *eol = p;
-        char dev[32], dir[32], mode[16];
-        int i = 0, j = 0, k = 0;
+        char dev[32];
+        char dir[32];
+        char mode[16];
 
         while (*eol && *eol != '\n')
             eol++;
-        while (p < eol && *p == ' ')
-            p++;
-        if (p >= eol || *p == '#') {
-            p = *eol ? eol + 1 : eol;
-            continue;
-        }
-        while (p + i < eol && p[i] != ' ' && p[i] != '\t' && i < 30)
-            i++;
-        memcpy(dev, p, (size_t)i);
-        dev[i] = '\0';
         {
-            const char *q = p + i;
-            while (q < eol && (*q == ' ' || *q == '\t'))
-                q++;
-            while (q + j < eol && q[j] != ' ' && q[j] != '\t' && j < 30)
-                j++;
-            memcpy(dir, q, (size_t)j);
-            dir[j] = '\0';
-            q += j;
-            while (q < eol && (*q == ' ' || *q == '\t'))
-                q++;
-            while (q + k < eol && q[k] != ' ' && q[k] != '\t' && k < 14) {
-                mode[k] = q[k];
-                k++;
-            }
-            mode[k] = '\0';
+            int len = (int)(eol - p);
+            char line[128];
+            if (len >= (int)sizeof(line))
+                len = (int)sizeof(line) - 1;
+            memcpy(line, p, (size_t)len);
+            line[len] = '\0';
+            if (parse_line(line, dev, (int)sizeof(dev), dir, (int)sizeof(dir),
+                           mode, (int)sizeof(mode)))
+                mount_result(dev, dir, strcmp(mode, "ro") == 0, &ct);
         }
         p = *eol ? eol + 1 : eol;
-        if (dev[0] == '\0' || dir[0] == '\0')
-            continue;
-        read_mtab(mtab, (int)sizeof(mtab));
-        if (mtab[0] != '\0' && mtab_has(mtab, dir, dev)) {
-            printf("MOUNTMGR_ALREADY dev=%s dir=%s\n", dev, dir);
-            skipped++;
-            continue;
-        }
-        if (v7_mount(dev, dir, strcmp(mode, "ro") == 0 ? 1 : 0) < 0) {
-            if (v7_errno == 16) { /* EBUSY: already mounted, not in /etc/mtab */
-                add_mtab(dev, dir, strcmp(mode, "ro") == 0);
-                printf("MOUNTMGR_ALREADY dev=%s dir=%s reason=busy\n", dev, dir);
-                skipped++;
-            } else {
-                printf("MOUNTMGR_FAILED dev=%s dir=%s errno=%d\n", dev, dir, v7_errno);
-                failed++;
-            }
-        } else {
-            add_mtab(dev, dir, strcmp(mode, "ro") == 0);
-            printf("MOUNTMGR_MOUNTED dev=%s dir=%s\n", dev, dir);
-            mounted++;
-        }
     }
-    printf("MOUNTMGR_DONE mounted=%d skipped=%d failed=%d\n", mounted, skipped, failed);
-    return failed ? 1 : 0;
+    printf("MOUNTMGR_DONE mounted=%d skipped=%d failed=%d\n", ct.mounted, ct.skipped, ct.failed);
+    return ct.failed ? 1 : 0;
 }
 
 static int show_status(void)
 {
-    char mtab[1024];
+    char mtab[LINE_MAX_LEN];
     const char *p;
     int count = 0;
+
     read_mtab(mtab, (int)sizeof(mtab));
     if (mtab[0] == '\0') {
         printf("MOUNTMGR_STATUS mounts=0\n");
@@ -194,25 +248,21 @@ static int show_status(void)
     p = mtab;
     while (*p) {
         const char *eol = p;
-        char dev[32], dir[32];
-        int i = 0, j = 0;
+        char line[128];
+        char dev[32];
+        char dir[32];
+        char mode[16];
+        int len;
 
         while (*eol && *eol != '\n')
             eol++;
-        while (p + i < eol && p[i] != ' ' && i < 30)
-            i++;
-        memcpy(dev, p, (size_t)i);
-        dev[i] = '\0';
-        {
-            const char *q = p + i;
-            while (q < eol && *q == ' ')
-                q++;
-            while (q + j < eol && q[j] != ' ' && j < 30)
-                j++;
-            memcpy(dir, q, (size_t)j);
-            dir[j] = '\0';
-        }
-        if (dev[0] && dir[0]) {
+        len = (int)(eol - p);
+        if (len >= (int)sizeof(line))
+            len = (int)sizeof(line) - 1;
+        memcpy(line, p, (size_t)len);
+        line[len] = '\0';
+        if (parse_line(line, dev, (int)sizeof(dev), dir, (int)sizeof(dir),
+                       mode, (int)sizeof(mode))) {
             printf("MOUNT %s %s\n", dev, dir);
             count++;
         }
@@ -222,61 +272,77 @@ static int show_status(void)
     return 0;
 }
 
-static int umount_target(const char *target)
+static int mtab_find(const char *mtab, const char *target, char *dev, char *dir)
 {
-    char mtab[1024];
-    char out[1024];
-    const char *p;
-    int found = 0;
-    read_mtab(mtab, (int)sizeof(mtab));
-    if (mtab[0] == '\0') {
-        printf("MOUNTMGR_NOT_MOUNTED target=%s\n", target);
-        return 1;
-    }
-    out[0] = '\0';
-    p = mtab;
+    const char *p = mtab;
+
     while (*p) {
         const char *eol = p;
-        char dev[32], dir[32];
-        int i = 0, j = 0;
-        int match;
+        char line[128];
+        char mode[16];
+        int len;
 
         while (*eol && *eol != '\n')
             eol++;
-        while (p + i < eol && p[i] != ' ' && i < 30)
-            i++;
-        memcpy(dev, p, (size_t)i);
-        dev[i] = '\0';
-        {
-            const char *q = p + i;
-            while (q < eol && *q == ' ')
-                q++;
-            while (q + j < eol && q[j] != ' ' && j < 30)
-                j++;
-            memcpy(dir, q, (size_t)j);
-            dir[j] = '\0';
-        }
-        match = (strcmp(target, dir) == 0 || strcmp(target, dev) == 0);
-        if (match && !found) {
-            found = 1;
-            if (v7_umount(dev) < 0) {
-                printf("MOUNTMGR_UMOUNT_FAILED dev=%s errno=%d\n", dev, v7_errno);
+        len = (int)(eol - p);
+        if (len >= (int)sizeof(line))
+            len = (int)sizeof(line) - 1;
+        memcpy(line, p, (size_t)len);
+        line[len] = '\0';
+        if (parse_line(line, dev, 32, dir, 32, mode, (int)sizeof(mode))) {
+            if (strcmp(target, dir) == 0 || strcmp(target, dev) == 0)
                 return 1;
-            }
-            printf("MOUNTMGR_UMOUNTED dev=%s dir=%s\n", dev, dir);
-        } else {
-            int len = (int)((eol - p));
-            if (len > 0 && (int)(strlen(out) + len + 2) < (int)sizeof(out)) {
-                memcpy(out + strlen(out), p, (size_t)len);
-                strcat(out, "\n");
-            }
         }
         p = *eol ? eol + 1 : eol;
     }
-    if (!found) {
+    return 0;
+}
+
+static void rebuild_mtab_without(const char *mtab, const char *skip_dev,
+                                 const char *skip_dir, char *out, int cap)
+{
+    const char *p = mtab;
+
+    out[0] = '\0';
+    while (*p) {
+        const char *eol = p;
+        char line[128];
+        int len;
+
+        while (*eol && *eol != '\n')
+            eol++;
+        len = (int)(eol - p);
+        if (len >= (int)sizeof(line))
+            len = (int)sizeof(line) - 1;
+        memcpy(line, p, (size_t)len);
+        line[len] = '\0';
+        if (strncmp(line, skip_dev, strlen(skip_dev)) != 0 &&
+            strstr(line, skip_dir) == NULL) {
+            if (append_line(out, cap, line) == 0)
+                append_line(out, cap, "\n");
+        }
+        p = *eol ? eol + 1 : eol;
+    }
+}
+
+static int umount_target(const char *target)
+{
+    char mtab[LINE_MAX_LEN];
+    char out[LINE_MAX_LEN];
+    char dev[32];
+    char dir[32];
+
+    read_mtab(mtab, (int)sizeof(mtab));
+    if (mtab[0] == '\0' || !mtab_find(mtab, target, dev, dir)) {
         printf("MOUNTMGR_NOT_MOUNTED target=%s\n", target);
         return 1;
     }
+    if (v7_umount(dev) < 0) {
+        printf("MOUNTMGR_UMOUNT_FAILED dev=%s errno=%d\n", dev, v7_errno);
+        return 1;
+    }
+    printf("MOUNTMGR_UMOUNTED dev=%s dir=%s\n", dev, dir);
+    rebuild_mtab_without(mtab, dev, dir, out, (int)sizeof(out));
     write_file(MTAB, out);
     return 0;
 }

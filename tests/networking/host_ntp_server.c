@@ -31,7 +31,7 @@ int main(int argc, char **argv)
     unsigned char rep[48];
     unsigned int fixed = 0;
     int port = 123;
-    int fd, i;
+    int fd;
 
     if (argc >= 3) {
         port = atoi(argv[1]);
@@ -55,7 +55,7 @@ int main(int argc, char **argv)
     }
     printf("HOST_NTP_READY port=%d epoch=%u\n", port, fixed);
     fflush(stdout);
-    for (i = 0; i < 8; i++) {
+    for (int i = 0; i < 8; i++) {
         int n;
         flen = sizeof(from);
         n = (int)recvfrom(fd, req, sizeof(req), 0, (struct sockaddr *)&from, &flen);

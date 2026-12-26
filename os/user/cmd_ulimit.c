@@ -37,7 +37,8 @@ static int update(unsigned int which, unsigned int cur, unsigned int max)
 
 static void show(const char *label, unsigned int which)
 {
-    unsigned int cur = 0, max = 0;
+    unsigned int cur = 0;
+    unsigned int max = 0;
 
     if (query(which, &cur, &max) < 0) {
         printf("%s: error\n", label);
@@ -46,47 +47,71 @@ static void show(const char *label, unsigned int which)
     printf("%s cur=%u max=%u\n", label, cur, max);
 }
 
+static void show_all(void)
+{
+    show("RLIMIT_NOFILE", W5_RLIMIT_NOFILE);
+    show("RLIMIT_NPROC", W5_RLIMIT_NPROC);
+    show("RLIMIT_FSIZE", W5_RLIMIT_FSIZE);
+}
+
+static int option_limit(char opt)
+{
+    if (opt == 'n')
+        return W5_RLIMIT_NOFILE;
+    if (opt == 'u')
+        return W5_RLIMIT_NPROC;
+    return W5_RLIMIT_FSIZE;
+}
+
+static const char *option_label(char opt)
+{
+    if (opt == 'n')
+        return "RLIMIT_NOFILE";
+    if (opt == 'u')
+        return "RLIMIT_NPROC";
+    return "RLIMIT_FSIZE";
+}
+
+static int apply_option(char opt, int value)
+{
+    unsigned int v = (unsigned int)value;
+    unsigned int max = 0x7fffffffU;
+
+    if (opt == 'n' && v < 20)
+        max = v;
+    else if (opt == 'u' && v < 150)
+        max = v;
+    if (update((unsigned int)option_limit(opt), v, max) < 0) {
+        printf("ulimit: cannot set -%c=%u\n", opt, v);
+        return -1;
+    }
+    show(option_label(opt), (unsigned int)option_limit(opt));
+    return 0;
+}
+
+static int is_limit_option(char opt)
+{
+    return opt == 'n' || opt == 'u' || opt == 'f';
+}
+
 int main(int argc, char **argv)
 {
-    int i;
-
     if (argc < 2 || strcmp(argv[1], "-a") == 0) {
-        show("RLIMIT_NOFILE", W5_RLIMIT_NOFILE);
-        show("RLIMIT_NPROC", W5_RLIMIT_NPROC);
-        show("RLIMIT_FSIZE", W5_RLIMIT_FSIZE);
+        show_all();
         return 0;
     }
-    for (i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "-n") == 0 && i + 1 < argc) {
-            unsigned int v = (unsigned int)atoi(argv[++i]);
-            if (update(W5_RLIMIT_NOFILE, v, v < 20 ? v : 20) < 0) {
-                printf("ulimit: cannot set RLIMIT_NOFILE=%u\n", v);
-                return 1;
-            }
-            show("RLIMIT_NOFILE", W5_RLIMIT_NOFILE);
-        } else if (strcmp(argv[i], "-u") == 0 && i + 1 < argc) {
-            unsigned int v = (unsigned int)atoi(argv[++i]);
-            if (update(W5_RLIMIT_NPROC, v, v < 150 ? v : 150) < 0) {
-                printf("ulimit: cannot set RLIMIT_NPROC=%u\n", v);
-                return 1;
-            }
-            show("RLIMIT_NPROC", W5_RLIMIT_NPROC);
-        } else if (strcmp(argv[i], "-f") == 0 && i + 1 < argc) {
-            unsigned int v = (unsigned int)atoi(argv[++i]);
-            if (update(W5_RLIMIT_FSIZE, v, 0x7fffffffU) < 0) {
-                printf("ulimit: cannot set RLIMIT_FSIZE=%u\n", v);
-                return 1;
-            }
-            show("RLIMIT_FSIZE", W5_RLIMIT_FSIZE);
-        } else if (strcmp(argv[i], "-n") == 0) {
-            show("RLIMIT_NOFILE", W5_RLIMIT_NOFILE);
-        } else if (strcmp(argv[i], "-u") == 0) {
-            show("RLIMIT_NPROC", W5_RLIMIT_NPROC);
-        } else if (strcmp(argv[i], "-f") == 0) {
-            show("RLIMIT_FSIZE", W5_RLIMIT_FSIZE);
-        } else {
+    for (int i = 1; i < argc; i++) {
+        if (argv[i][0] != '-' || !is_limit_option(argv[i][1])) {
             printf("usage: ulimit [-a] [-n fd] [-u procs] [-f fsize]\n");
             return 1;
+        }
+        if (i + 1 < argc) {
+            char opt = argv[i][1];
+            i++;
+            if (apply_option(opt, atoi(argv[i])) < 0)
+                return 1;
+        } else {
+            show(option_label(argv[i][1]), (unsigned int)option_limit(argv[i][1]));
         }
     }
     printf("ULIMIT_OK\n");

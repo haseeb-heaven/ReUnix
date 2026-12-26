@@ -7,11 +7,28 @@
 
 #define SPOOL_DIR "/usr/spool/lpd"
 
+static int read_dir_record(int fd, struct v7_direct *de)
+{
+    int n = v7_read(fd, de, (int)sizeof(*de));
+    return n == (int)sizeof(*de);
+}
+
+static int collect_name(const struct v7_direct *de, char *name, int cap)
+{
+    int i = 0;
+
+    while (i + 1 < cap && i < 14 && de->d_name[i] != '\0') {
+        name[i] = de->d_name[i];
+        i++;
+    }
+    name[i] = '\0';
+    return strncmp(name, "df", 2) == 0;
+}
+
 int main(void)
 {
     int fd;
     struct v7_direct de;
-    int n;
     int jobs = 0;
 
     fd = v7_open(SPOOL_DIR, V7_O_RDONLY);
@@ -19,16 +36,12 @@ int main(void)
         printf("lpq: cannot open %s (errno %d)\n", SPOOL_DIR, v7_errno);
         return 1;
     }
-    while ((n = v7_read(fd, &de, sizeof(de))) == (int)sizeof(de)) {
+    while (read_dir_record(fd, &de)) {
         char name[15];
         char path[48];
         struct v7_stat st;
 
-        if (de.d_ino == 0)
-            continue;
-        memcpy(name, de.d_name, 14);
-        name[14] = '\0';
-        if (strncmp(name, "df", 2) != 0)
+        if (de.d_ino == 0 || !collect_name(&de, name, (int)sizeof(name)))
             continue;
         snprintf(path, sizeof(path), "%s/%s", SPOOL_DIR, name);
         if (v7_stat(path, &st) < 0)

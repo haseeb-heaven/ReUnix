@@ -69,8 +69,9 @@ WRITER_PID=""
 
 fail=0
 check() {
-    if ! grep -a -q "$1" "${LOG}"; then
-        echo "missing marker: $1" >&2
+    pattern="$1"
+    if ! grep -a -q "$pattern" "${LOG}"; then
+        echo "missing marker: $pattern" >&2
         fail=1
     fi
 }

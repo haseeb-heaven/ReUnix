@@ -30,11 +30,30 @@ void write(void)
  * check permissions, set base, count, and offset,
  * and switch out to readi, writei, or pipe code.
  */
+static int rdwr_fsize_trim(struct inode *ip, int mode)
+{
+	unsigned int orig;
+
+	if (mode != FWRITE || u.u_rlim_fsize == 0 || (ip->i_mode&IFMT) != IFREG)
+		return 0;
+	if (u.u_offset >= (off_t)u.u_rlim_fsize) {
+		u.u_error = EFBIG;
+		return -1;
+	}
+	if (u.u_offset + (off_t)u.u_count > (off_t)u.u_rlim_fsize) {
+		orig = u.u_count;
+		u.u_count = (unsigned int)((off_t)u.u_rlim_fsize - u.u_offset);
+		return (int)(orig - u.u_count);
+	}
+	return 0;
+}
+
 void rdwr(register int mode)
 {
 	register struct file *fp;
 	register struct inode *ip;
-	unsigned int clamped_delta = 0;
+	int clamped_delta;
+	int trim;
 	register struct a {
 		int	fdes;
 		char	*cbuf;
@@ -69,19 +88,12 @@ void rdwr(register int mode)
 		else
 			u.u_offset = fp->f_un.f_offset;
 		/* ReUnix: enforce per-process RLIMIT_FSIZE on regular files. */
-		if (mode == FWRITE && u.u_rlim_fsize != 0 &&
-		    (ip->i_mode&IFMT) == IFREG) {
-			if (u.u_offset >= (off_t)u.u_rlim_fsize) {
-				u.u_error = EFBIG;
-				u.u_r.r_val1 = 0;
-				return;
-			}
-			if (u.u_offset + (off_t)u.u_count > (off_t)u.u_rlim_fsize) {
-				unsigned int orig = u.u_count;
-				u.u_count = (unsigned int)((off_t)u.u_rlim_fsize - u.u_offset);
-				clamped_delta = orig - u.u_count;
-			}
+		trim = rdwr_fsize_trim(ip, mode);
+		if (trim < 0) {
+			u.u_r.r_val1 = 0;
+			return;
 		}
+		clamped_delta = trim;
 		if((ip->i_mode&(IFCHR&IFBLK)) == 0)
 			plock(ip);
 		if(mode == FREAD)
@@ -93,7 +105,7 @@ void rdwr(register int mode)
 		if ((fp->f_flag&FMP) == 0)
 			fp->f_un.f_offset += uap->count-u.u_count;
 	}
-	u.u_r.r_val1 = uap->count-u.u_count-clamped_delta;
+	u.u_r.r_val1 = uap->count-u.u_count-(unsigned int)clamped_delta;
 }
 
 /*

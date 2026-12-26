@@ -25,8 +25,8 @@ service netcfg type=oneshot restart=on-failure max=2 after=devmgr cmd=/usr/bin/n
   order (cycles are tolerated and skipped).
 - `oneshot` services are run to completion and their exit status is recorded;
   `daemon` services are forked, detached (`setsid`), logged to
-  `/var/log/<name>.log`, and recorded in `/tmp/usvc/<name>.pid` +
-  `/tmp/usvc/<name>.state`.
+  `/var/log/<name>.log`, and recorded in `/var/run/usvc/<name>.pid` +
+  `/var/run/usvc/<name>.state`.
 - A failed dependency prevents dependents from starting (`USVC_DEP_FAILED`,
   `USVC_START_ABORT`).
 
@@ -47,7 +47,7 @@ service netcfg type=oneshot restart=on-failure max=2 after=devmgr cmd=/usr/bin/n
 - `usvc run <service> <exec_path>`: legacy foreground runner kept for the
   `kernel-os-services` test.
 
-Runtime state lives in `/tmp/usvc/` (recreated on boot); logs live in
+Runtime state lives in `/var/run/usvc/` (recreated on boot); logs live in
 `/var/log/`. The supervisor records `USVC_*` evidence markers, and the four
 QEMU suites `kernel-w5-core`, `kernel-w5-supervisor`, `kernel-w5-boot` and
 `kernel-w5-net-time` exercise the full lifecycle.

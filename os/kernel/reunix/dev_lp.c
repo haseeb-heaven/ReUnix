@@ -70,9 +70,7 @@ int lpread(dev_t dev)
 
 static int lp_wait_ready(void)
 {
-    int spin;
-
-    for (spin = 0; spin < 200000; spin++) {
+    for (int spin = 0; spin < 200000; spin++) {
         if ((lp_raw_status() & LP_STATUS_NOTBUSY) != 0)
             return 0;
     }

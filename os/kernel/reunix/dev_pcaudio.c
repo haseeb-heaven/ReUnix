@@ -119,7 +119,7 @@ int pcaudioioctl(dev_t dev, int cmd, caddr_t addr, int flag)
         audio_freq = PIT_HZ / div;
         audio_div = div;
         audio_active = 1;
-        audio_start_lbolt = (int)lbolt;
+        audio_start_lbolt = lbolt;
         audio_program(div);
         return 0;
     }

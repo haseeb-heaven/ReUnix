@@ -19,7 +19,8 @@
  *   usvc shutdown [--no-power]    stop services in reverse order, sync, poweroff
  *   usvc run <service> <path>     legacy one-shot foreground runner
  *
- * Runtime state is kept in /tmp/usvc/<name>.pid and /tmp/usvc/<name>.state.
+ * Runtime state is kept in /var/run/usvc/<name>.pid and
+ * /var/run/usvc/<name>.state.
  */
 
 #include <stdio.h>
@@ -30,7 +31,7 @@
 
 #define MAX_SVC 16
 #define MAX_DEPS 4
-#define STATE_DIR "/tmp/usvc"
+#define STATE_DIR "/var/run/usvc"
 #define CONF_FILE "/etc/usvc.conf"
 
 #define TYPE_DAEMON 0
@@ -54,9 +55,12 @@ struct svc {
 static struct svc svcs[MAX_SVC];
 static int nsvc = 0;
 
+/* ---- small helpers ---- */
+
 static void str_copy(char *dst, const char *src, int max)
 {
     int i = 0;
+
     while (src[i] && i + 1 < max) {
         dst[i] = src[i];
         i++;
@@ -68,6 +72,7 @@ static int read_text(const char *path, char *buf, int cap)
 {
     int fd = v7_open(path, V7_O_RDONLY);
     int n;
+
     if (fd < 0)
         return -1;
     n = v7_read(fd, buf, cap - 1);
@@ -81,27 +86,45 @@ static int read_text(const char *path, char *buf, int cap)
 static void ensure_dir(const char *path)
 {
     struct v7_stat st;
+
     if (v7_stat(path, &st) < 0)
         v7_mknod(path, 040755, 0);
 }
 
+static void ensure_log_dir(void)
+{
+    ensure_dir("/var");
+    ensure_dir("/var/log");
+}
+
+static void ensure_state_dirs(void)
+{
+    ensure_dir("/var");
+    ensure_dir("/var/run");
+    ensure_dir(STATE_DIR);
+}
+
 static int find_svc(const char *name)
 {
-    int i;
-    for (i = 0; i < nsvc; i++)
+    for (int i = 0; i < nsvc; i++) {
         if (strcmp(svcs[i].name, name) == 0)
             return i;
+    }
     return -1;
 }
 
+/* ---- configuration ---- */
+
 static void parse_deps(struct svc *s, const char *v)
 {
-    int i = 0;
     s->ndeps = 0;
     while (*v && s->ndeps < MAX_DEPS) {
-        i = 0;
+        int i = 0;
+
         while (*v && *v != ',' && i < 15) {
-            s->deps[s->ndeps][i++] = *v++;
+            s->deps[s->ndeps][i] = *v;
+            v++;
+            i++;
         }
         s->deps[s->ndeps][i] = '\0';
         if (i > 0)
@@ -111,92 +134,107 @@ static void parse_deps(struct svc *s, const char *v)
     }
 }
 
+static void apply_field(struct svc *s, const char *kv, char *val)
+{
+    if (strcmp(kv, "type") == 0) {
+        if (strcmp(val, "oneshot") == 0)
+            s->type = TYPE_ONESHOT;
+        else
+            s->type = TYPE_DAEMON;
+    } else if (strcmp(kv, "restart") == 0) {
+        if (strcmp(val, "always") == 0)
+            s->restart = RESTART_ALWAYS;
+        else if (strcmp(val, "on-failure") == 0)
+            s->restart = RESTART_ONFAIL;
+        else
+            s->restart = RESTART_NEVER;
+    } else if (strcmp(kv, "max") == 0) {
+        s->max_restarts = atoi(val);
+    } else if (strcmp(kv, "delay") == 0) {
+        s->delay_ms = atoi(val);
+    } else if (strcmp(kv, "after") == 0) {
+        parse_deps(s, val);
+    }
+}
+
+static void parse_field_token(struct svc *s, char *kv)
+{
+    char *val = strchr(kv, '=');
+
+    if (val == NULL)
+        return;
+    *val++ = '\0';
+    apply_field(s, kv, val);
+}
+
+static char *trim_spaces(char *p)
+{
+    while (*p == ' ' || *p == '\t')
+        p++;
+    return p;
+}
+
+static int parse_service_line(char *line, struct svc *s)
+{
+    char *tok;
+    char *cmdpos;
+    int i = 0;
+
+    memset(s, 0, sizeof(*s));
+    s->used = 1;
+    s->type = TYPE_DAEMON;
+    s->restart = RESTART_NEVER;
+    s->delay_ms = 200;
+    cmdpos = strstr(line, "cmd=");
+    if (cmdpos != NULL) {
+        str_copy(s->cmd, cmdpos + 4, (int)sizeof(s->cmd));
+        *cmdpos = '\0';
+    }
+    tok = trim_spaces(line);
+    if (strncmp(tok, "service", 7) != 0 || (tok[7] != ' ' && tok[7] != '\t'))
+        return 0;
+    tok = trim_spaces(tok + 8);
+    while (*tok && *tok != ' ' && *tok != '\t' && i < 15) {
+        s->name[i] = *tok;
+        tok++;
+        i++;
+    }
+    s->name[i] = '\0';
+    while (*tok) {
+        char *kv = tok;
+
+        while (*tok && *tok != ' ' && *tok != '\t')
+            tok++;
+        if (*tok)
+            *tok++ = '\0';
+        tok = trim_spaces(tok);
+        parse_field_token(s, kv);
+    }
+    return s->name[0] != '\0';
+}
+
 static void load_config(void)
 {
     char buf[4096];
     char *p;
-    int n = read_text(CONF_FILE, buf, (int)sizeof(buf));
+    int n;
 
     nsvc = 0;
+    n = read_text(CONF_FILE, buf, (int)sizeof(buf));
     if (n <= 0)
         return;
     p = buf;
     while (*p && nsvc < MAX_SVC) {
         char *eol = p;
         char *next;
-        struct svc *s;
-        char *tok;
-        char *cmdpos;
 
         while (*eol && *eol != '\n')
             eol++;
         next = *eol ? eol + 1 : eol;
         *eol = '\0';
-        while (*p == ' ' || *p == '\t')
-            p++;
-        if (*p == '\0' || *p == '#') {
-            p = next;
-            continue;
-        }
-        cmdpos = strstr(p, "cmd=");
-        tok = p;
-        while (*tok == ' ')
-            tok++;
-        if (strncmp(tok, "service", 7) != 0 || (tok[7] != ' ' && tok[7] != '\t')) {
-            p = next;
-            continue;
-        }
-        tok += 8;
-        while (*tok == ' ' || *tok == '\t')
-            tok++;
-        s = &svcs[nsvc];
-        memset(s, 0, sizeof(*s));
-        s->used = 1;
-        s->type = TYPE_DAEMON;
-        s->restart = RESTART_NEVER;
-        s->delay_ms = 200;
-        {
-            int i = 0;
-            while (*tok && *tok != ' ' && *tok != '\t' && i < 15)
-                s->name[i++] = *tok++;
-            s->name[i] = '\0';
-        }
-        if (cmdpos != NULL) {
-            char *c = cmdpos + 4;
-            str_copy(s->cmd, c, (int)sizeof(s->cmd));
-            *cmdpos = '\0';
-        }
-        while (*tok) {
-            char *kv = tok;
-            char *val;
-            while (*tok && *tok != ' ' && *tok != '\t')
-                tok++;
-            if (*tok)
-                *tok++ = '\0';
-            while (*tok == ' ' || *tok == '\t')
-                tok++;
-            val = strchr(kv, '=');
-            if (val == NULL)
-                continue;
-            *val++ = '\0';
-            if (strcmp(kv, "type") == 0) {
-                s->type = strcmp(val, "oneshot") == 0 ? TYPE_ONESHOT : TYPE_DAEMON;
-            } else if (strcmp(kv, "restart") == 0) {
-                if (strcmp(val, "always") == 0)
-                    s->restart = RESTART_ALWAYS;
-                else if (strcmp(val, "on-failure") == 0)
-                    s->restart = RESTART_ONFAIL;
-                else
-                    s->restart = RESTART_NEVER;
-            } else if (strcmp(kv, "max") == 0) {
-                s->max_restarts = atoi(val);
-            } else if (strcmp(kv, "delay") == 0) {
-                s->delay_ms = atoi(val);
-            } else if (strcmp(kv, "after") == 0) {
-                parse_deps(s, val);
-            }
-        }
-        nsvc++;
+        p = trim_spaces(p);
+        if (*p != '\0' && *p != '#' && parse_service_line(p, &svcs[nsvc]))
+            nsvc++;
         p = next;
     }
 }
@@ -205,16 +243,17 @@ static void load_config(void)
 
 static void state_path(char *dst, int cap, const char *name, const char *suffix)
 {
-    snprintf(dst, cap, "%s/%s.%s", STATE_DIR, name, suffix);
+    snprintf(dst, (size_t)cap, "%s/%s.%s", STATE_DIR, name, suffix);
 }
 
 static void write_state(const char *name, const char *state, int value, int restarts)
 {
     char path[64];
     char buf[64];
-    int fd;
     int n;
-    ensure_dir(STATE_DIR);
+    int fd;
+
+    ensure_state_dirs();
     state_path(path, (int)sizeof(path), name, "state");
     n = snprintf(buf, sizeof(buf), "%s %d %d\n", state, value, restarts);
     fd = v7_creat(path, 0644);
@@ -224,12 +263,32 @@ static void write_state(const char *name, const char *state, int value, int rest
     }
 }
 
+static void parse_state_buf(const char *buf, char *state, int cap, int *value, int *restarts)
+{
+    const char *p = buf;
+    int i = 0;
+
+    while (*p && *p != ' ' && i + 1 < cap) {
+        state[i] = *p;
+        p++;
+        i++;
+    }
+    state[i] = '\0';
+    while (*p == ' ')
+        p++;
+    *value = atoi(p);
+    while (*p && *p != ' ' && *p != '\n')
+        p++;
+    while (*p == ' ')
+        p++;
+    *restarts = atoi(p);
+}
+
 static int read_state(const char *name, char *state, int cap, int *value, int *restarts)
 {
     char path[64];
     char buf[96];
     int n;
-    int a = 0, b = 0;
 
     state_path(path, (int)sizeof(path), name, "state");
     n = read_text(path, buf, (int)sizeof(buf));
@@ -239,25 +298,7 @@ static int read_state(const char *name, char *state, int cap, int *value, int *r
         *restarts = 0;
         return -1;
     }
-    {
-        char st[16];
-        int i = 0;
-        char *p = buf;
-        while (*p && *p != ' ' && i < 15)
-            st[i++] = *p++;
-        st[i] = '\0';
-        while (*p == ' ')
-            p++;
-        a = atoi(p);
-        while (*p && *p != ' ' && *p != '\n')
-            p++;
-        while (*p == ' ')
-            p++;
-        b = atoi(p);
-        str_copy(state, st, cap);
-    }
-    *value = a;
-    *restarts = b;
+    parse_state_buf(buf, state, cap, value, restarts);
     return 0;
 }
 
@@ -265,55 +306,43 @@ static int read_pid_file(const char *path)
 {
     char buf[24];
     int n = read_text(path, buf, (int)sizeof(buf));
+
     if (n <= 0)
         return -1;
     return atoi(buf);
 }
 
-static int read_state_pid(const char *name, int *pid, int *restarts)
-{
-    char state[16];
-    if (read_state(name, state, sizeof(state), pid, restarts) < 0)
-        return 0;
-    if (strcmp(state, "running") != 0)
-        return 0;
-    return *pid > 0;
-}
-
 /* ---- process spawning ---- */
 
-static int spawn_service(const struct svc *s)
+static int split_command(const char *cmd, char *argbuf, int cap, char *argv[], int max_args)
 {
-    char argbuf[160];
-    char *argv[12];
     int argc = 0;
     char *p;
-    int pid;
-    char logpath[64];
-    int out, in;
-    struct v7_stat st;
 
-    str_copy(argbuf, s->cmd, (int)sizeof(argbuf));
+    str_copy(argbuf, cmd, cap);
     p = argbuf;
-    while (*p && argc < 11) {
-        while (*p == ' ' || *p == '\t')
-            p++;
+    while (*p && argc + 1 < max_args) {
+        p = trim_spaces(p);
         if (*p == '\0')
             break;
-        argv[argc++] = p;
+        argv[argc] = p;
+        argc++;
         while (*p && *p != ' ' && *p != '\t')
             p++;
         if (*p)
             *p++ = '\0';
     }
     argv[argc] = NULL;
-    if (argc == 0)
-        return -1;
+    return argc;
+}
 
-    pid = v7_fork();
-    if (pid != 0)
-        return pid;
-    v7_setsid();
+static void child_redirect(const struct svc *s)
+{
+    char logpath[64];
+    int in;
+    int out;
+
+    ensure_log_dir();
     in = v7_open("/dev/null", V7_O_RDONLY);
     if (in >= 0) {
         v7_dup2(in, 0);
@@ -321,10 +350,6 @@ static int spawn_service(const struct svc *s)
             v7_close(in);
     }
     snprintf(logpath, sizeof(logpath), "/var/log/%s.log", s->name);
-    if (v7_stat("/var", &st) < 0)
-        ensure_dir("/var");
-    if (v7_stat("/var/log", &st) < 0)
-        ensure_dir("/var/log");
     out = v7_open(logpath, V7_O_WRONLY);
     if (out < 0)
         out = v7_creat(logpath, 0644);
@@ -335,24 +360,43 @@ static int spawn_service(const struct svc *s)
         if (out > 2)
             v7_close(out);
     }
-    {
-        char *envp[3];
-        envp[0] = "PATH=/usr/bin:/bin";
-        envp[1] = "HOME=/";
-        envp[2] = NULL;
-        v7_execve(argv[0], argv, envp);
-    }
-    v7_exit(127);
+}
+
+static int exec_service(char *argv[])
+{
+    char *envp[3];
+
+    envp[0] = "PATH=/usr/bin:/bin";
+    envp[1] = "HOME=/";
+    envp[2] = NULL;
+    v7_execve(argv[0], argv, envp);
+    return 127;
+}
+
+static int spawn_service(const struct svc *s)
+{
+    char argbuf[160];
+    char *argv[12];
+    int argc;
+    int pid;
+
+    argc = split_command(s->cmd, argbuf, (int)sizeof(argbuf), argv, 12);
+    if (argc == 0)
+        return -1;
+    pid = v7_fork();
+    if (pid != 0)
+        return pid;
+    v7_setsid();
+    child_redirect(s);
+    v7_exit(exec_service(argv));
+    return -1;
 }
 
 static void append_log(const char *line)
 {
-    struct v7_stat st;
     int fd;
-    if (v7_stat("/var", &st) < 0)
-        ensure_dir("/var");
-    if (v7_stat("/var/log", &st) < 0)
-        ensure_dir("/var/log");
+
+    ensure_log_dir();
     fd = v7_open("/var/log/usvc.log", V7_O_WRONLY);
     if (fd < 0)
         fd = v7_creat("/var/log/usvc.log", 0644);
@@ -364,42 +408,36 @@ static void append_log(const char *line)
     }
 }
 
-static void log_event(const char *fmt, const char *name, int a)
+static void log_event3(const char *event, const char *name, int value)
 {
-    char buf[128];
     char msg[160];
-    snprintf(buf, sizeof(buf), fmt, name, a);
-    snprintf(msg, sizeof(msg), "%d %s", (int)v7_time(0), buf);
+
+    snprintf(msg, sizeof(msg), "%d %s %s %d", (int)v7_time(0), event, name, value);
     append_log(msg);
 }
 
 /* ---- dependency plan ---- */
 
-static int plan_visit(int idx, int *order, int *n, int *visit)
+static void plan_visit(int idx, int *order, int *n, int *visit)
 {
-    int i;
-    if (visit[idx] == 2)
-        return 0;
-    if (visit[idx] == 1)
-        return 0;
+    if (visit[idx] != 0)
+        return;
     visit[idx] = 1;
-    for (i = 0; i < svcs[idx].ndeps; i++) {
+    for (int i = 0; i < svcs[idx].ndeps; i++) {
         int j = find_svc(svcs[idx].deps[i]);
-        if (j >= 0)
+        if (j >= 0 && visit[j] == 0)
             plan_visit(j, order, n, visit);
     }
     visit[idx] = 2;
     order[(*n)++] = idx;
-    return 0;
 }
 
 static int build_plan(const char *target, int *order)
 {
     int n = 0;
     int visit[MAX_SVC];
-    int i;
 
-    for (i = 0; i < MAX_SVC; i++)
+    for (int i = 0; i < MAX_SVC; i++)
         visit[i] = 0;
     if (target != NULL && target[0] != '\0') {
         int idx = find_svc(target);
@@ -407,7 +445,7 @@ static int build_plan(const char *target, int *order)
             return -1;
         plan_visit(idx, order, &n, visit);
     } else {
-        for (i = 0; i < nsvc; i++)
+        for (int i = 0; i < nsvc; i++)
             plan_visit(i, order, &n, visit);
     }
     return n;
@@ -415,12 +453,12 @@ static int build_plan(const char *target, int *order)
 
 static int deps_ok(const struct svc *s)
 {
-    int i;
-    for (i = 0; i < s->ndeps; i++) {
+    for (int i = 0; i < s->ndeps; i++) {
         char state[16];
-        int value = 0, restarts = 0;
-        int idx = find_svc(s->deps[i]);
-        if (idx < 0)
+        int value = 0;
+        int restarts = 0;
+
+        if (find_svc(s->deps[i]) < 0)
             continue;
         read_state(s->deps[i], state, (int)sizeof(state), &value, &restarts);
         if (strcmp(state, "running") == 0 && v7_kill(value, 0) == 0)
@@ -434,12 +472,52 @@ static int deps_ok(const struct svc *s)
 
 /* ---- start/stop ---- */
 
+static int start_oneshot(const struct svc *s, int restarts)
+{
+    int st = 0;
+    int status;
+
+    if (v7_wait(&st) < 0)
+        st = 127 << 8;
+    status = (st >> 8) & 0xff;
+    if (status == 0) {
+        write_state(s->name, "oneshot", 0, restarts);
+        printf("USVC_ONESTOP_OK %s status=0\n", s->name);
+        log_event3("oneshot-ok", s->name, 0);
+        return 0;
+    }
+    write_state(s->name, "failed", status, restarts);
+    printf("USVC_ONESTOP_FAIL %s status=%d\n", s->name, status);
+    log_event3("oneshot-fail", s->name, status);
+    return 1;
+}
+
+static int start_daemon(const struct svc *s, int pid, int restarts)
+{
+    int st = 0;
+    int status = 127;
+
+    v7_poll(0, 0, 150);
+    if (v7_kill(pid, 0) == 0) {
+        write_state(s->name, "running", pid, restarts);
+        printf("USVC_STARTED %s pid=%d\n", s->name, pid);
+        log_event3("started", s->name, pid);
+        return 0;
+    }
+    if (v7_wait(&st) >= 0)
+        status = (st >> 8) & 0xff;
+    write_state(s->name, "failed", status, restarts);
+    printf("USVC_START_FAIL %s status=%d\n", s->name, status);
+    log_event3("start-fail", s->name, status);
+    return 1;
+}
+
 static int start_one(const struct svc *s)
 {
     char state[16];
-    int value = 0, restarts = 0;
+    int value = 0;
+    int restarts = 0;
     int pid;
-    int st = 0;
 
     read_state(s->name, state, (int)sizeof(state), &value, &restarts);
     if (strcmp(state, "running") == 0 && v7_kill(value, 0) == 0) {
@@ -461,59 +539,32 @@ static int start_one(const struct svc *s)
         write_state(s->name, "failed", 127, restarts);
         return 1;
     }
-    if (s->type == TYPE_ONESHOT) {
-        if (v7_wait(&st) < 0) {
-            st = 127 << 8;
-        }
-        if (st == 0) {
-            write_state(s->name, "oneshot", 0, restarts);
-            printf("USVC_ONESTOP_OK %s status=0\n", s->name);
-            log_event("oneshot %s status=%d", s->name, 0);
-            return 0;
-        }
-        write_state(s->name, "failed", (st >> 8) & 0xff, restarts);
-        printf("USVC_ONESTOP_FAIL %s status=%d\n", s->name, (st >> 8) & 0xff);
-        log_event("oneshot %s status=%d", s->name, (st >> 8) & 0xff);
-        return 1;
-    }
-    v7_poll(0, 0, 150);
-    if (v7_kill(pid, 0) != 0) {
-        int status = 127;
-        if (v7_wait(&st) >= 0)
-            status = (st >> 8) & 0xff;
-        write_state(s->name, "failed", status, restarts);
-        printf("USVC_START_FAIL %s status=%d\n", s->name, status);
-        log_event("start-fail %s status=%d", s->name, status);
-        return 1;
-    }
-    write_state(s->name, "running", pid, restarts);
-    printf("USVC_STARTED %s pid=%d\n", s->name, pid);
-    log_event("started %s pid=%d", s->name, pid);
-    return 0;
+    if (s->type == TYPE_ONESHOT)
+        return start_oneshot(s, restarts);
+    return start_daemon(s, pid, restarts);
 }
 
 static int cmd_start(const char *name)
 {
     int order[MAX_SVC];
     int n = build_plan(name, order);
-    int i;
+    int target;
 
     if (n < 0) {
         printf("USVC_UNKNOWN %s\n", name);
         return 1;
     }
-    for (i = 0; i < n; i++) {
+    target = find_svc(name);
+    for (int i = 0; i < n; i++) {
         int rc = start_one(&svcs[order[i]]);
-        if (rc != 0) {
-            if (order[i] == find_svc(name))
-                return 1;
-            /* a failed dependency prevents dependents from starting */
-            if (i + 1 < n) {
-                printf("USVC_DEP_FAILED %s\n", name);
-                printf("USVC_START_ABORT %s after %s\n", name, svcs[order[i]].name);
-                return 1;
-            }
-        }
+
+        if (rc == 0)
+            continue;
+        if (order[i] == target)
+            return 1;
+        printf("USVC_DEP_FAILED %s\n", name);
+        printf("USVC_START_ABORT %s after %s\n", name, svcs[order[i]].name);
+        return 1;
     }
     return 0;
 }
@@ -521,106 +572,125 @@ static int cmd_start(const char *name)
 static int stop_one(struct svc *s, int quiet)
 {
     char state[16];
-    int value = 0, restarts = 0;
-    int i;
+    int value = 0;
+    int restarts = 0;
 
     read_state(s->name, state, (int)sizeof(state), &value, &restarts);
-    if (strcmp(state, "running") == 0 && value > 0) {
-        v7_kill(value, 15);
-        for (i = 0; i < 20; i++) {
-            if (v7_kill(value, 0) != 0)
-                break;
-            v7_poll(0, 0, 25);
-        }
-        if (v7_kill(value, 0) == 0)
-            v7_kill(value, 9);
+    if (strcmp(state, "running") != 0 || value <= 0) {
         write_state(s->name, "stopped", 0, restarts);
         if (!quiet)
-            printf("USVC_STOPPED %s pid=%d\n", s->name, value);
-        log_event("stopped %s pid=%d", s->name, value);
+            printf("USVC_STOPPED %s\n", s->name);
         return 0;
     }
+    v7_kill(value, 15);
+    for (int i = 0; i < 20; i++) {
+        if (v7_kill(value, 0) != 0)
+            break;
+        v7_poll(0, 0, 25);
+    }
+    if (v7_kill(value, 0) == 0)
+        v7_kill(value, 9);
     write_state(s->name, "stopped", 0, restarts);
     if (!quiet)
-        printf("USVC_STOPPED %s\n", s->name);
+        printf("USVC_STOPPED %s pid=%d\n", s->name, value);
+    log_event3("stopped", s->name, value);
     return 0;
 }
 
 /* ---- supervision ---- */
 
-static int cmd_supervise(const char *name, int cycles, int interval_ms)
+static int restart_allowed(const struct svc *s, int status, int restarts)
 {
-    int order[MAX_SVC];
-    int targets[MAX_SVC];
-    int ntargets = 0;
-    int cycle = 0;
-    int i;
+    if (s->restart == RESTART_NEVER)
+        return 0;
+    if (s->restart == RESTART_ONFAIL && status == 0)
+        return 0;
+    if (s->max_restarts > 0 && restarts >= s->max_restarts)
+        return 0;
+    return 1;
+}
 
-    if (name == NULL) {
-        int n = build_plan(NULL, order);
-        for (i = 0; i < n; i++)
-            if (svcs[order[i]].type == TYPE_DAEMON && svcs[order[i]].restart != RESTART_NEVER)
-                targets[ntargets++] = order[i];
+static void respawn_service(struct svc *s, int restarts)
+{
+    int newpid;
+
+    if (s->delay_ms > 0)
+        v7_poll(0, 0, s->delay_ms);
+    newpid = spawn_service(s);
+    printf("USVC_RESTART %s attempt=%d pid=%d\n", s->name, restarts, newpid);
+    if (newpid > 0) {
+        v7_poll(0, 0, 100);
+        write_state(s->name, "running", newpid, restarts);
     } else {
+        write_state(s->name, "failed", 127, restarts);
+    }
+}
+
+static void supervise_one(struct svc *s)
+{
+    char state[16];
+    int pid = 0;
+    int restarts = 0;
+    int st = 0;
+    int status;
+
+    read_state(s->name, state, (int)sizeof(state), &pid, &restarts);
+    if (strcmp(state, "running") != 0)
+        return;
+    if (pid > 0 && v7_kill(pid, 0) == 0)
+        return;
+    if (v7_wait(&st) < 0)
+        st = 1 << 8; /* orphaned child: exit status unknown, treat as failure */
+    status = (st >> 8) & 0xff;
+    if (!restart_allowed(s, status, restarts)) {
+        write_state(s->name, status == 0 ? "stopped" : "failed", status, restarts);
+        printf("USVC_GAVE_UP %s restarts=%d last_status=%d\n", s->name, restarts, status);
+        log_event3("gave-up", s->name, restarts);
+        return;
+    }
+    restarts++;
+    log_event3("restart", s->name, restarts);
+    respawn_service(s, restarts);
+}
+
+static int collect_targets(const char *name, int *targets)
+{
+    if (name != NULL) {
         int idx = find_svc(name);
+
         if (idx < 0) {
             printf("USVC_UNKNOWN %s\n", name);
-            return 1;
+            return -1;
         }
-        targets[ntargets++] = idx;
+        targets[0] = idx;
+        return 1;
     }
+    {
+        int order[MAX_SVC];
+        int n = build_plan(NULL, order);
+        int count = 0;
+
+        for (int i = 0; i < n; i++) {
+            if (svcs[order[i]].type == TYPE_DAEMON &&
+                svcs[order[i]].restart != RESTART_NEVER)
+                targets[count++] = order[i];
+        }
+        return count;
+    }
+}
+
+static int cmd_supervise(const char *name, int cycles, int interval_ms)
+{
+    int targets[MAX_SVC];
+    int ntargets = collect_targets(name, targets);
+    int cycle = 0;
+
+    if (ntargets < 0)
+        return 1;
     printf("USVC_SUPERVISOR_START targets=%d\n", ntargets);
     while (cycles < 0 || cycle < cycles) {
-        for (i = 0; i < ntargets; i++) {
-            struct svc *s = &svcs[targets[i]];
-            char state[16];
-            int pid = 0, restarts = 0;
-            int st = 0;
-
-            read_state(s->name, state, (int)sizeof(state), &pid, &restarts);
-            if (strcmp(state, "running") != 0)
-                continue;
-            if (pid > 0 && v7_kill(pid, 0) == 0)
-                continue;
-            /* process died */
-            if (v7_wait(&st) < 0)
-                st = 1 << 8; /* orphaned child: exit status unknown -> treat as failure on-failure policy */
-            {
-                int status = (st >> 8) & 0xff;
-                int allow = 1;
-                if (s->restart == RESTART_NEVER)
-                    allow = 0;
-                else if (s->restart == RESTART_ONFAIL && status == 0)
-                    allow = 0;
-                if (s->max_restarts > 0 && restarts >= s->max_restarts)
-                    allow = 0;
-                if (!allow) {
-                    write_state(s->name, status == 0 ? "stopped" : "failed", status, restarts);
-                    printf("USVC_GAVE_UP %s restarts=%d last_status=%d\n",
-                           s->name, restarts, status);
-                    log_event("gave-up %s restarts=%d", s->name, restarts);
-                    continue;
-                }
-                restarts++;
-                log_event("restart %s attempt=%d", s->name, restarts);
-                if (s->delay_ms > 0)
-                    v7_poll(0, 0, s->delay_ms);
-                {
-                    int newpid = spawn_service(s);
-                    printf("USVC_RESTART %s attempt=%d pid=%d\n", s->name, restarts, newpid);
-                    if (newpid > 0) {
-                        v7_poll(0, 0, 100);
-                        if (v7_kill(newpid, 0) == 0) {
-                            write_state(s->name, "running", newpid, restarts);
-                        } else {
-                            write_state(s->name, "running", newpid, restarts);
-                        }
-                    } else {
-                        write_state(s->name, "failed", 127, restarts);
-                    }
-                }
-            }
-        }
+        for (int i = 0; i < ntargets; i++)
+            supervise_one(&svcs[targets[i]]);
         cycle++;
         if (cycles < 0 || cycle < cycles)
             v7_poll(0, 0, interval_ms);
@@ -631,107 +701,206 @@ static int cmd_supervise(const char *name, int cycles, int interval_ms)
 
 /* ---- status/list/plan ---- */
 
-static int cmd_status(const char *name)
+static const char *type_name(int t)
 {
-    int i;
-    if (name != NULL && find_svc(name) < 0) {
-        char path[64];
-        int pid;
-        snprintf(path, sizeof(path), "/tmp/usvc.%s.pid", name);
-        pid = read_pid_file(path);
-        if (pid < 0) {
-            printf("USVC_STOPPED %s\n", name);
-            return 1;
-        }
-        if (v7_kill(pid, 0) == 0) {
-            printf("USVC_RUNNING %s\n", name);
-            return 0;
-        }
-        printf("USVC_DEAD %s\n", name);
-        return 1;
-    }
-    if (name != NULL) {
-        char state[16];
-        int value = 0, restarts = 0;
-        read_state(name, state, (int)sizeof(state), &value, &restarts);
-        if (strcmp(state, "running") == 0) {
-            if (v7_kill(value, 0) == 0) {
-                printf("USVC_RUNNING %s pid=%d restarts=%d\n", name, value, restarts);
-                return 0;
-            }
-            printf("USVC_DEAD %s pid=%d restarts=%d\n", name, value, restarts);
-            return 1;
-        }
-        if (strcmp(state, "oneshot") == 0) {
-            printf("USVC_EXITED %s status=%d\n", name, value);
-            return value == 0 ? 0 : 1;
-        }
-        if (strcmp(state, "failed") == 0) {
-            printf("USVC_FAILED %s status=%d restarts=%d\n", name, value, restarts);
-            return 1;
-        }
-        if (strcmp(state, "stopped") == 0) {
-            printf("USVC_STOPPED %s\n", name);
-            return 0;
-        }
+    if (t == TYPE_ONESHOT)
+        return "oneshot";
+    return "daemon";
+}
+
+static const char *restart_name(int r)
+{
+    if (r == RESTART_ALWAYS)
+        return "always";
+    if (r == RESTART_ONFAIL)
+        return "on-failure";
+    return "never";
+}
+
+static void print_service(const struct svc *s)
+{
+    char state[16];
+    int value = 0;
+    int restarts = 0;
+
+    read_state(s->name, state, (int)sizeof(state), &value, &restarts);
+    printf("USVC_SERVICE %s state=%s value=%d restarts=%d type=%s restart=%s\n",
+           s->name, state, value, restarts, type_name(s->type), restart_name(s->restart));
+}
+
+static int status_legacy(const char *name)
+{
+    char path[64];
+    int pid;
+
+    snprintf(path, sizeof(path), "/var/run/usvc.%s.pid", name);
+    pid = read_pid_file(path);
+    if (pid < 0) {
         printf("USVC_STOPPED %s\n", name);
         return 1;
     }
-    for (i = 0; i < nsvc; i++) {
-        char state[16];
-        int value = 0, restarts = 0;
-        read_state(svcs[i].name, state, (int)sizeof(state), &value, &restarts);
-        printf("USVC_SERVICE %s state=%s value=%d restarts=%d type=%s restart=%s\n",
-               svcs[i].name, state, value, restarts,
-               svcs[i].type == TYPE_ONESHOT ? "oneshot" : "daemon",
-               svcs[i].restart == RESTART_ALWAYS ? "always" :
-               (svcs[i].restart == RESTART_ONFAIL ? "on-failure" : "never"));
+    if (v7_kill(pid, 0) == 0) {
+        printf("USVC_RUNNING %s\n", name);
+        return 0;
     }
+    printf("USVC_DEAD %s\n", name);
+    return 1;
+}
+
+static int status_one(const char *name)
+{
+    char state[16];
+    int value = 0;
+    int restarts = 0;
+
+    read_state(name, state, (int)sizeof(state), &value, &restarts);
+    if (strcmp(state, "running") == 0) {
+        if (v7_kill(value, 0) == 0) {
+            printf("USVC_RUNNING %s pid=%d restarts=%d\n", name, value, restarts);
+            return 0;
+        }
+        printf("USVC_DEAD %s pid=%d restarts=%d\n", name, value, restarts);
+        return 1;
+    }
+    if (strcmp(state, "oneshot") == 0) {
+        printf("USVC_EXITED %s status=%d\n", name, value);
+        return value == 0 ? 0 : 1;
+    }
+    if (strcmp(state, "failed") == 0) {
+        printf("USVC_FAILED %s status=%d restarts=%d\n", name, value, restarts);
+        return 1;
+    }
+    printf("USVC_STOPPED %s\n", name);
+    return strcmp(state, "stopped") == 0 ? 0 : 1;
+}
+
+static int cmd_status(const char *name)
+{
+    if (name != NULL && find_svc(name) < 0)
+        return status_legacy(name);
+    if (name != NULL)
+        return status_one(name);
+    for (int i = 0; i < nsvc; i++)
+        print_service(&svcs[i]);
+    return 0;
+}
+
+static int cmd_plan(const char *name)
+{
+    int order[MAX_SVC];
+    int n = build_plan(name, order);
+
+    if (n < 0) {
+        printf("USVC_UNKNOWN %s\n", name);
+        return 1;
+    }
+    printf("USVC_PLAN");
+    for (int i = 0; i < n; i++)
+        printf(" %s", svcs[order[i]].name);
+    printf("\n");
     return 0;
 }
 
 /* ---- boot/shutdown/recovery ---- */
 
+static void recovery_check(void)
+{
+    struct v7_stat st;
+    int stale = 0;
+
+    if (v7_stat("/etc/.unclean", &st) != 0) {
+        printf("USVC_RECOVERY_CLEAN\n");
+        return;
+    }
+    printf("USVC_RECOVERY_START unclean_marker=present\n");
+    for (int i = 0; i < nsvc; i++) {
+        char state[16];
+        int pid = 0;
+        int restarts = 0;
+
+        if (read_state(svcs[i].name, state, (int)sizeof(state), &pid, &restarts) == 0 &&
+            strcmp(state, "running") == 0 && pid > 0 && v7_kill(pid, 0) != 0) {
+            write_state(svcs[i].name, "failed", -1, restarts);
+            stale++;
+        }
+    }
+    append_log("boot: crash recovery from unclean shutdown");
+    printf("USVC_RECOVERY_DONE stale=%d\n", stale);
+}
+
+static void write_unclean_marker(void)
+{
+    int fd = v7_creat("/etc/.unclean", 0644);
+
+    if (fd >= 0) {
+        v7_write(fd, "1\n", 2);
+        v7_close(fd);
+    }
+}
+
+static void supervisor_child(void)
+{
+    char *argv[6];
+    int out;
+
+    ensure_log_dir();
+    out = v7_open("/var/log/usvc-supervisor.log", V7_O_WRONLY);
+    if (out < 0)
+        out = v7_creat("/var/log/usvc-supervisor.log", 0644);
+    if (out >= 0) {
+        v7_lseek(out, 0, 2);
+        v7_dup2(out, 1);
+        v7_dup2(out, 2);
+    }
+    argv[0] = "/usr/bin/usvc";
+    argv[1] = "supervise";
+    argv[2] = "--all";
+    argv[3] = "--cycles";
+    argv[4] = "-1";
+    argv[5] = NULL;
+    v7_exit(exec_service(argv));
+}
+
+static void launch_supervisor(void)
+{
+    int pid = v7_fork();
+
+    if (pid == 0)
+        supervisor_child();
+    if (pid > 0) {
+        char path[64];
+        char buf[16];
+        int fd;
+        int l;
+
+        ensure_state_dirs();
+        snprintf(path, sizeof(path), "%s/supervisor.pid", STATE_DIR);
+        fd = v7_creat(path, 0644);
+        if (fd >= 0) {
+            l = snprintf(buf, sizeof(buf), "%d\n", pid);
+            v7_write(fd, buf, l);
+            v7_close(fd);
+        }
+        printf("USVC_SUPERVISOR pid=%d\n", pid);
+    }
+}
+
 static int cmd_boot(void)
 {
     int order[MAX_SVC];
-    int n = build_plan(NULL, order);
-    int i;
-    int started = 0, failed = 0, skipped = 0;
-    struct v7_stat st;
-    int marker = v7_stat("/etc/.unclean", &st) == 0;
+    int n;
+    int started = 0;
+    int failed = 0;
+    int skipped = 0;
 
-    ensure_dir("/var");
-    ensure_dir("/var/log");
-    ensure_dir(STATE_DIR);
-    if (marker) {
-        int stale = 0;
-        printf("USVC_RECOVERY_START unclean_marker=present\n");
-        for (i = 0; i < nsvc; i++) {
-            char state[16];
-            int pid = 0, restarts = 0;
-            if (read_state(svcs[i].name, state, (int)sizeof(state), &pid, &restarts) == 0 &&
-                strcmp(state, "running") == 0 && pid > 0) {
-                if (v7_kill(pid, 0) != 0) {
-                    write_state(svcs[i].name, "failed", -1, restarts);
-                    stale++;
-                }
-            }
-        }
-        append_log("boot: crash recovery from unclean shutdown");
-        printf("USVC_RECOVERY_DONE stale=%d\n", stale);
-    } else {
-        printf("USVC_RECOVERY_CLEAN\n");
-    }
-    {
-        int fd = v7_creat("/etc/.unclean", 0644);
-        if (fd >= 0) {
-            v7_write(fd, "1\n", 2);
-            v7_close(fd);
-        }
-    }
-    for (i = 0; i < n; i++) {
+    ensure_log_dir();
+    ensure_state_dirs();
+    recovery_check();
+    write_unclean_marker();
+    n = build_plan(NULL, order);
+    for (int i = 0; i < n; i++) {
         int rc;
+
         if (!deps_ok(&svcs[order[i]])) {
             printf("USVC_SKIP %s missing_dependency\n", svcs[order[i]].name);
             skipped++;
@@ -745,50 +914,8 @@ static int cmd_boot(void)
             failed++;
     }
     printf("USVC_BOOT started=%d failed=%d skipped=%d\n", started, failed, skipped);
-    log_event("boot %s started=%d", "", started);
-    /* Launch the restart supervisor in the background. */
-    {
-        int pid = v7_fork();
-        if (pid == 0) {
-            char *argv[6];
-            char *envp[3];
-            int out;
-            struct v7_stat lst;
-            ensure_dir("/var/log");
-            out = v7_open("/var/log/usvc-supervisor.log", V7_O_WRONLY);
-            if (out < 0)
-                out = v7_creat("/var/log/usvc-supervisor.log", 0644);
-            if (out >= 0) {
-                v7_lseek(out, 0, 2);
-                v7_dup2(out, 1);
-                v7_dup2(out, 2);
-            }
-            argv[0] = "/usr/bin/usvc";
-            argv[1] = "supervise";
-            argv[2] = "--all";
-            argv[3] = "--cycles";
-            argv[4] = "-1";
-            argv[5] = NULL;
-            envp[0] = "PATH=/usr/bin:/bin";
-            envp[1] = "HOME=/";
-            envp[2] = NULL;
-            v7_execve(argv[0], argv, envp);
-            v7_exit(127);
-        } else if (pid > 0) {
-            char path[64];
-            char buf[16];
-            int fd;
-            ensure_dir(STATE_DIR);
-            snprintf(path, sizeof(path), "%s/supervisor.pid", STATE_DIR);
-            fd = v7_creat(path, 0644);
-            if (fd >= 0) {
-                int l = snprintf(buf, sizeof(buf), "%d\n", pid);
-                v7_write(fd, buf, l);
-                v7_close(fd);
-            }
-            printf("USVC_SUPERVISOR pid=%d\n", pid);
-        }
-    }
+    log_event3("boot-started", "", started);
+    launch_supervisor();
     return failed ? 1 : 0;
 }
 
@@ -796,26 +923,26 @@ static int cmd_shutdown(int power)
 {
     int order[MAX_SVC];
     int n = build_plan(NULL, order);
-    int i;
-    char spid[64];
-    int sup = read_pid_file(STATE_DIR "/supervisor.pid");
+    int sup;
 
+    ensure_state_dirs();
+    sup = read_pid_file(STATE_DIR "/supervisor.pid");
     if (sup > 0) {
         v7_kill(sup, 15);
         v7_poll(0, 0, 50);
     }
-    for (i = n - 1; i >= 0; i--) {
+    for (int i = n - 1; i >= 0; i--) {
         if (svcs[order[i]].type == TYPE_DAEMON)
             stop_one(&svcs[order[i]], 0);
     }
     v7_sync();
     v7_unlink("/etc/.unclean");
     v7_unlink(STATE_DIR "/supervisor.pid");
-    (void)spid;
     printf("USVC_SHUTDOWN_CLEAN\n");
     append_log("shutdown: clean");
     if (power) {
         struct w5_req req;
+
         memset(&req, 0, sizeof(req));
         req.op = W5_OP_POWER;
         req.a0 = W5_POWER_OFF;
@@ -829,24 +956,26 @@ static int cmd_shutdown(int power)
 
 static int cmd_run(int argc, char **argv)
 {
+    char pid_path[64];
+    char pbuf[16];
     int pid;
     int st = 0;
-    char pbuf[16];
-    char pid_path[64];
     int fd;
-    int plen = 0;
+    int plen;
 
     if (argc < 4) {
         printf("usage: usvc run <service> <exec_path>\n");
         return 1;
     }
-    snprintf(pid_path, sizeof(pid_path), "/tmp/usvc.%s.pid", argv[2]);
+    ensure_state_dirs();
+    snprintf(pid_path, sizeof(pid_path), "/var/run/usvc.%s.pid", argv[2]);
     pid = v7_fork();
     if (pid < 0)
         return 1;
     if (pid == 0) {
         char *cargv[2];
         char *cenvp[2];
+
         cargv[0] = argv[3];
         cargv[1] = NULL;
         cenvp[0] = "PATH=/usr/bin:/bin";
@@ -854,9 +983,7 @@ static int cmd_run(int argc, char **argv)
         v7_execve(argv[3], cargv, cenvp);
         v7_exit(127);
     }
-    snprintf(pbuf, sizeof(pbuf), "%d\n", pid);
-    while (pbuf[plen])
-        plen++;
+    plen = snprintf(pbuf, sizeof(pbuf), "%d\n", pid);
     fd = v7_creat(pid_path, 0644);
     if (fd >= 0) {
         v7_write(fd, pbuf, plen);
@@ -870,6 +997,53 @@ static int cmd_run(int argc, char **argv)
     return (st == 0) ? 0 : 1;
 }
 
+static int cmd_stop(const char *name)
+{
+    int idx = find_svc(name);
+
+    if (idx >= 0)
+        return stop_one(&svcs[idx], 0);
+    {
+        char path[64];
+        int pid;
+
+        snprintf(path, sizeof(path), "/var/run/usvc.%s.pid", name);
+        pid = read_pid_file(path);
+        if (pid > 0)
+            v7_kill(pid, 15);
+        v7_unlink(path);
+        printf("USVC_STOPPED %s\n", name);
+    }
+    return 0;
+}
+
+static int cmd_list(void)
+{
+    for (int i = 0; i < nsvc; i++)
+        print_service(&svcs[i]);
+    return 0;
+}
+
+static int cmd_supervise_args(int argc, char **argv)
+{
+    const char *target = NULL;
+    int cycles = -1;
+    int interval = 200;
+
+    for (int i = 2; i < argc; i++) {
+        if (strcmp(argv[i], "--all") == 0) {
+            target = NULL;
+        } else if (strcmp(argv[i], "--cycles") == 0 && i + 1 < argc) {
+            cycles = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--interval") == 0 && i + 1 < argc) {
+            interval = atoi(argv[++i]);
+        } else {
+            target = argv[i];
+        }
+    }
+    return cmd_supervise(target, cycles, interval);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -878,9 +1052,7 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "run") == 0)
         return cmd_run(argc, argv);
-
     load_config();
-
     if (strcmp(argv[1], "start") == 0 && argc >= 3)
         return cmd_start(argv[2]);
     if (strcmp(argv[1], "restart") == 0 && argc >= 3) {
@@ -889,68 +1061,16 @@ int main(int argc, char **argv)
             stop_one(&svcs[idx], 0);
         return cmd_start(argv[2]);
     }
-    if (strcmp(argv[1], "stop") == 0 && argc >= 3) {
-        int idx = find_svc(argv[2]);
-        if (idx < 0) {
-            char path[64];
-            int pid;
-            snprintf(path, sizeof(path), "/tmp/usvc.%s.pid", argv[2]);
-            pid = read_pid_file(path);
-            if (pid > 0)
-                v7_kill(pid, 15);
-            v7_unlink(path);
-            printf("USVC_STOPPED %s\n", argv[2]);
-            return 0;
-        }
-        return stop_one(&svcs[idx], 0);
-    }
+    if (strcmp(argv[1], "stop") == 0 && argc >= 3)
+        return cmd_stop(argv[2]);
     if (strcmp(argv[1], "status") == 0)
         return cmd_status(argc >= 3 ? argv[2] : NULL);
-    if (strcmp(argv[1], "list") == 0) {
-        int i;
-        for (i = 0; i < nsvc; i++) {
-            char state[16];
-            int value = 0, restarts = 0;
-            read_state(svcs[i].name, state, (int)sizeof(state), &value, &restarts);
-            printf("USVC_SERVICE %s state=%s value=%d restarts=%d type=%s restart=%s\n",
-                   svcs[i].name, state, value, restarts,
-                   svcs[i].type == TYPE_ONESHOT ? "oneshot" : "daemon",
-                   svcs[i].restart == RESTART_ALWAYS ? "always" :
-                   (svcs[i].restart == RESTART_ONFAIL ? "on-failure" : "never"));
-        }
-        return 0;
-    }
-    if (strcmp(argv[1], "plan") == 0) {
-        int order[MAX_SVC];
-        int n = build_plan(argc >= 3 ? argv[2] : NULL, order);
-        int i;
-        if (n < 0) {
-            printf("USVC_UNKNOWN %s\n", argv[2]);
-            return 1;
-        }
-        printf("USVC_PLAN");
-        for (i = 0; i < n; i++)
-            printf(" %s", svcs[order[i]].name);
-        printf("\n");
-        return 0;
-    }
-    if (strcmp(argv[1], "supervise") == 0) {
-        const char *target = NULL;
-        int cycles = -1;
-        int interval = 200;
-        int i;
-        for (i = 2; i < argc; i++) {
-            if (strcmp(argv[i], "--all") == 0)
-                target = NULL;
-            else if (strcmp(argv[i], "--cycles") == 0 && i + 1 < argc)
-                cycles = atoi(argv[++i]);
-            else if (strcmp(argv[i], "--interval") == 0 && i + 1 < argc)
-                interval = atoi(argv[++i]);
-            else
-                target = argv[i];
-        }
-        return cmd_supervise(target, cycles, interval);
-    }
+    if (strcmp(argv[1], "list") == 0)
+        return cmd_list();
+    if (strcmp(argv[1], "plan") == 0)
+        return cmd_plan(argc >= 3 ? argv[2] : NULL);
+    if (strcmp(argv[1], "supervise") == 0)
+        return cmd_supervise_args(argc, argv);
     if (strcmp(argv[1], "boot") == 0)
         return cmd_boot();
     if (strcmp(argv[1], "shutdown") == 0) {

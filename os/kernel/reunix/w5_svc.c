@@ -85,10 +85,9 @@ static const struct w5_dev_row w5_devs[] = {
 static void w5_devinfo(struct w5_req *req)
 {
     struct w5_devinfo info;
-    unsigned int i;
 
     info.count = 0;
-    for (i = 0; i < W5_DEV_MAX; i++) {
+    for (unsigned int i = 0; i < W5_DEV_MAX; i++) {
         info.dev[i].name[0] = '\0';
         info.dev[i].cls[0] = '\0';
         info.dev[i].present = 0;
@@ -96,7 +95,7 @@ static void w5_devinfo(struct w5_req *req)
         info.dev[i].minor = 0;
         info.dev[i].detail[0] = '\0';
     }
-    for (i = 0; i < W5_DEV_ROWS && i < W5_DEV_MAX; i++) {
+    for (unsigned int i = 0; i < W5_DEV_ROWS && i < W5_DEV_MAX; i++) {
         struct w5_device *d = &info.dev[i];
 
         w5_strcpy(d->name, w5_devs[i].name, sizeof(d->name));
@@ -158,7 +157,12 @@ static void w5_getrlimit(struct w5_req *req)
         max = NOFILE;
         break;
     case W5_RLIMIT_NPROC:
-        cur = u.u_rlim_nproc ? u.u_rlim_nproc : (u.u_uid == 0 ? NPROC : MAXUPRC);
+        if (u.u_rlim_nproc != 0)
+            cur = u.u_rlim_nproc;
+        else if (u.u_uid == 0)
+            cur = NPROC;
+        else
+            cur = MAXUPRC;
         max = NPROC;
         break;
     case W5_RLIMIT_FSIZE:
@@ -208,14 +212,16 @@ static void w5_setrlimit(struct w5_req *req)
     req->out[1] = max;
 }
 
+struct w5_sys_args {
+    struct w5_req *req;
+};
+
 void sys_w5sys(void)
 {
-    struct a {
-        struct w5_req *req;
-    } *uap;
+    struct w5_sys_args *uap;
     struct w5_req req;
 
-    uap = (struct a *)u.u_ap;
+    uap = (struct w5_sys_args *)u.u_ap;
     if (uap->req == NULL) {
         u.u_error = EFAULT;
         return;
@@ -238,12 +244,13 @@ void sys_w5sys(void)
         w5_setrlimit(&req);
         break;
     case W5_OP_GETPROCS: {
-        struct proc *p;
         unsigned int count = 0;
+        const struct proc *p;
 
-        for (p = &proc[0]; p < &proc[NPROC]; p++)
+        for (p = &proc[0]; p < &proc[NPROC]; p++) {
             if (p->p_stat != NULL && p->p_uid == u.u_uid)
                 count++;
+        }
         req.out[0] = count;
         break;
     }

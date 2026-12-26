@@ -42,12 +42,16 @@ int main(int argc, char **argv)
     int port = 123;
     int query_only = 0;
     const char *server = NULL;
-    int fd, i, n, r;
-    unsigned int secs, frac;
+    int fd;
+    int n;
+    int r;
+    unsigned int secs;
+    unsigned int frac;
     long ntp_unix;
-    long now, offset;
+    long now;
+    long offset;
 
-    for (i = 1; i < argc; i++) {
+    for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc)
             port = atoi(argv[++i]);
         else if (strcmp(argv[i], "-q") == 0)

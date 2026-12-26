@@ -43,9 +43,8 @@ static int sync_nodes(const struct w5_devinfo *info)
     int created = 0;
     int existing = 0;
     int skipped = 0;
-    unsigned int i;
 
-    for (i = 0; i < info->count; i++) {
+    for (unsigned int i = 0; i < info->count; i++) {
         const struct w5_device *d = &info->dev[i];
         char path[32];
         struct v7_stat st;
@@ -76,10 +75,9 @@ static int sync_nodes(const struct w5_devinfo *info)
 
 static int list_devs(const struct w5_devinfo *info)
 {
-    unsigned int i;
     unsigned int present = 0;
 
-    for (i = 0; i < info->count; i++) {
+    for (unsigned int i = 0; i < info->count; i++) {
         const struct w5_device *d = &info->dev[i];
         printf("DEV %-8s %-8s %s major=%u minor=%u %s\n",
                d->name, d->cls, d->present ? "present" : "absent",
@@ -101,8 +99,8 @@ int main(int argc, char **argv)
     if (argc < 2 || strcmp(argv[1], "list") == 0)
         return list_devs(&info);
     if (strcmp(argv[1], "status") == 0) {
-        unsigned int i, present = 0;
-        for (i = 0; i < info.count; i++)
+        unsigned int present = 0;
+        for (unsigned int i = 0; i < info.count; i++)
             if (info.dev[i].present)
                 present++;
         printf("DEVMGR_STATUS total=%u present=%u absent=%u\n",
