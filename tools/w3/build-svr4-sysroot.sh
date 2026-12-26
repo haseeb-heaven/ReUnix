@@ -1,0 +1,23 @@
+#!/bin/sh
+# ReUnix project code; not part of original Research Unix V7.
+# Build the AT&T SVR4.2 (UnixWare 1.0) variant of the ReUnix C11 cross sysroot:
+# a copy of the standard sysroot whose libc.a uses the SVR4 syscall backend
+# (os/user/svr4/s4_syscalls.S) and whose linker script is the SVR4 ELF layout
+# (os/user/svr4/svr4.ld).  Point the cross tools at it with
+#   REUNIX_SYSROOT=$ROOT/build-x86/sysroot-s4
+set -eu
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+sh "$ROOT/tools/build-trueunix-sysroot.sh" > /dev/null
+SYSROOT="$ROOT/build-x86/sysroot"
+S4="$ROOT/build-x86/sysroot-s4"
+AR_BIN="${AR:-llvm-ar}"
+command -v "$AR_BIN" >/dev/null 2>&1 || AR_BIN=ar
+
+rm -rf "$S4"
+cp -R "$SYSROOT" "$S4"
+cp "$ROOT/os/user/svr4/svr4.ld" "$S4/usr/lib/linker.ld"
+clang -target i386-unknown-none-elf -march=i486 -m32 -c "$ROOT/os/user/svr4/s4_syscalls.S" -o "$S4/usr/lib/s4_syscalls.o" 2>/dev/null
+"$AR_BIN" d "$S4/usr/lib/libc.a" v7_syscalls.o
+"$AR_BIN" rcs "$S4/usr/lib/libc.a" "$S4/usr/lib/s4_syscalls.o"
+echo "Built ReUnix SVR4.2 IA-32 sysroot: $S4"

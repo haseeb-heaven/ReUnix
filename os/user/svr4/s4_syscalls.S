@@ -153,9 +153,40 @@ v7_dup2:
     jmp cerror
 
 S4_UNSUPPORTED v7_socketcall
-S4_UNSUPPORTED v7_futex
 S4_UNSUPPORTED v7_ipccall
 S4_UNSUPPORTED v7_setprio
+
+/*
+ * SVR4.2 has no futex.  v7_futex(op, addr, val) keeps the V7 futex contract:
+ * WAIT (0) blocks while *addr == val, WAKE (1) is a no-op because waiters poll.
+ * The wait sleeps 1 ms per turn with poll(2) so a contended mutex does not burn
+ * the single CPU.
+ */
+.globl v7_futex
+v7_futex:
+    push %ebx
+    push %esi
+    mov 12(%esp), %ebx
+    mov 16(%esp), %esi
+    mov 20(%esp), %ecx
+    test %esi, %esi
+    jnz 3f
+1:
+    cmp (%ebx), %ecx
+    jne 2f
+    push $1
+    push $0
+    push $0
+    mov $87, %eax
+    lcall $0x7, $0
+    add $12, %esp
+    jmp 1b
+2:
+3:
+    xor %eax, %eax
+    pop %esi
+    pop %ebx
+    ret
 
 .comm v7_errno, 4, 4
 .comm v7_par_uid, 4, 4

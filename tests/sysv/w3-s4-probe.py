@@ -8,6 +8,7 @@ import argparse
 import os
 import re
 import select
+import shutil
 import socket
 import subprocess
 import sys
@@ -115,6 +116,10 @@ def main():
     parser.add_argument('--mon-port', type=int, default=4695)
     parser.add_argument('--telnet-port', type=int, default=26623)
     parser.add_argument('--ram', default='128')
+    parser.add_argument('--upload', action='append', default=[],
+                        help='local=remote file to stage on the TFTP server (repeatable)')
+    parser.add_argument('--command', default='./probe; echo W3_S4_RC=$?')
+    parser.add_argument('--expect', default='REUNIX_S4_PROBE_OK')
     args = parser.parse_args()
 
     kit = args.kit
@@ -148,13 +153,26 @@ def main():
         if not g.login():
             print('FAIL: guest login did not complete')
             return 1
-        g.send('tftp 192.168.1.10 <<EOF\nbinary\nget probe\nquit\nEOF\n')
+        os.makedirs(args.tftp, exist_ok=True)
+        uploads = args.upload or [os.path.join(args.tftp, 'probe') + '=probe']
+        names = []
+        for spec in uploads:
+            local, _, remote = spec.partition('=')
+            remote = remote or os.path.basename(local)
+            if not os.path.isfile(local):
+                print('FAIL: missing upload', local)
+                return 1
+            shutil.copyfile(local, os.path.join(args.tftp, remote))
+            names.append(remote)
+        get = ''.join('binary\nget %s\n' % n for n in names) + 'quit\n'
+        g.send('tftp 192.168.1.10 <<EOF\n' + get + 'EOF\n')
         g.read_until(r'# ', 30)
-        g.send('chmod +x /probe; cd /; ./probe; echo W3_S4_RC=$?\n')
-        out, _ = g.read_until(r'W3_S4_RC=[0-9]+', 30)
+        prep = '; '.join('chmod +x /' + n for n in names)
+        g.send('cd /; ' + prep + '; ' + args.command + '\n')
+        out, _ = g.read_until(r'W3_S4_RC=[0-9]+', 60)
         text = out.replace('\r', '')
-        print('\n'.join(line for line in text.splitlines() if 'REUNIX_S4' in line or 'W3_S4_RC' in line))
-        return 0 if 'REUNIX_S4_PROBE_OK' in text else 1
+        print('\n'.join(line for line in text.splitlines() if 'REUNIX_' in line or 'W3_' in line))
+        return 0 if args.expect in text else 1
     finally:
         try:
             m = socket.create_connection(('127.0.0.1', args.mon_port), timeout=3)
