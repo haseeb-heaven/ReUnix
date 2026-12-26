@@ -12,12 +12,12 @@ mkdir -p "$WORKDIR/srcarch" "$TFTP"
 FT_URL="https://github.com/freetype/freetype/archive/refs/tags/VER-2-1-10.tar.gz"
 FT_TAR="$WORKDIR/srcarch/freetype-2.1.10.upstream.tar.gz"
 FT_SHA="634eb3587e02db31baebe2a59f39b09836e6685eed8fe437b8d5cbb95b018f72"
-if [ ! -f "$FT_TAR" ]; then
+if [[ ! -f "$FT_TAR" ]]; then
     echo "fetching FreeType 2.1.10 (VER-2-1-10) from $FT_URL"
-    curl -sSLf -o "$FT_TAR" "$FT_URL"
+    curl --proto =https --tlsv1.2 -sSLf -o "$FT_TAR" "$FT_URL"
 fi
 got="$(shasum -a 256 "$FT_TAR" 2>/dev/null | awk '{print $1}')"
-if [ "${REUNIX_SKIP_FT_SHA:-0}" != "1" ] && [ "$got" != "$FT_SHA" ]; then
+if [[ "${REUNIX_SKIP_FT_SHA:-0}" != "1" && "$got" != "$FT_SHA" ]]; then
     echo "FreeType tarball SHA-256 mismatch: expected $FT_SHA got $got" >&2
     exit 1
 fi

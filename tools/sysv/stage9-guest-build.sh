@@ -28,7 +28,7 @@ CC=/opt/gcc295/bin/gcc
 FTINC="-I/work/modern9/ftcfg -Ifreetype/include -DFT_CONFIG_CONFIG_H=<ftconfig.h> -DFT2_BUILD_LIBRARY"
 ok=1
 for f in src/base/ftsystem.c src/base/ftinit.c src/base/ftdebug.c src/base/ftbase.c src/base/ftbbox.c src/base/ftglyph.c src/base/ftbitmap.c src/base/fttype1.c src/type1/*.c src/psaux/*.c src/psnames/*.c src/pshinter/*.c src/raster/ftraster.c src/raster/ftrend1.c src/smooth/ftgrays.c src/smooth/ftsmooth.c; do
-    o=/work/modern9/ftobj/`basename $f .c`.o
+    o=/work/modern9/ftobj/$(basename "$f" .c).o
     $CC -O2 $FTINC -c "freetype/$f" -o "$o" || { ok=0; break; }
 done
 if [ "$ok" != "1" ]; then echo "REUNIX_FREETYPE_BUILD_FAILED"; exit 1; fi

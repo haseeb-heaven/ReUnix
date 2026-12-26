@@ -6,7 +6,9 @@
 
 static void tryext(Display *d, const char *name)
 {
-    int op, ev, err;
+    int op;
+    int ev;
+    int err;
     int r = XQueryExtension(d, name, &op, &ev, &err);
     printf("EXT %-16s %s", name, r ? "present" : "absent");
     if (r) printf(" (opcode %d)", op);
@@ -16,7 +18,9 @@ static void tryext(Display *d, const char *name)
 int main(int argc, char **argv)
 {
     Display *d;
-    int i, k, n;
+    int i;
+    int k;
+    int n;
     char **exts;
     int *depths;
     XVisualInfo tmpl;

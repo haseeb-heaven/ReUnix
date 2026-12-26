@@ -34,10 +34,10 @@ if [ ! -f /work/reunix/notes.txt ]; then
 fi
 
 for pat in xdm dtsession olwm xfwm xfce xftree; do
-    for p in `ps -ef | grep "$pat" | grep -v grep | awk '{print $2}'`; do kill "$p" 2>/dev/null; done
+    for p in $(ps -ef | grep "$pat" | grep -v grep | awk '{print $2}'); do kill "$p" 2>/dev/null; done
 done
-for p in `ps -ef | grep "/usr/local/bin/reunix-desktop" | grep -v grep | awk '{print $2}'`; do kill "$p" 2>/dev/null; done
-for p in `ps -ef | grep "/usr/X/bin/X" | grep -v grep | awk '{print $2}'`; do kill "$p" 2>/dev/null; done
+for p in $(ps -ef | grep "/usr/local/bin/reunix-desktop" | grep -v grep | awk '{print $2}'); do kill "$p" 2>/dev/null; done
+for p in $(ps -ef | grep "/usr/X/bin/X" | grep -v grep | awk '{print $2}'); do kill "$p" 2>/dev/null; done
 sleep 2
 
 /usr/X/bin/X :0 -xnetaccess on </dev/null > /work/reunix-x-s9.log 2>&1 &

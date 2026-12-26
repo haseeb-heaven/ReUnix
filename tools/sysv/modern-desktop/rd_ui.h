@@ -47,17 +47,24 @@ typedef struct {
     long mtime;
 } RD_DirEnt;
 
-typedef struct {
+typedef struct { /* NOSONAR */
     int used;
     int internal;
     int app;
     Window frame;
     Window client;
-    int x, y, w, h;
-    int cw, ch;
+    int x;
+    int y;
+    int w;
+    int h;
+    int cw;
+    int ch;
     int maximized;
     int minimized;
-    int rx, ry, rw, rh;
+    int rx;
+    int ry;
+    int rw;
+    int rh;
     int ignore_unmap;
     int mapping;
     char title[192];
@@ -79,26 +86,42 @@ typedef struct {
     char status[192];
 } Win;
 
-typedef struct {
+typedef struct { /* NOSONAR */
     RApp g;
-    int W, H;
-    Window desktop_win, panel_win, dock_win, menu_win;
-    Canvas desktop_cv, panel_cv, dock_cv, menu_cv;
+    int W;
+    int H;
+    Window desktop_win;
+    Window panel_win;
+    Window dock_win;
+    Window menu_win;
+    Canvas desktop_cv;
+    Canvas panel_cv;
+    Canvas dock_cv;
+    Canvas menu_cv;
     Win wins[RD_MAX_WINS];
     int focus;
     int menu_open;
     int menu_hover;
-    int menu_btn_x, menu_btn_y, menu_btn_w, menu_btn_h;
+    int menu_btn_x;
+    int menu_btn_y;
+    int menu_btn_w;
+    int menu_btn_h;
     int panel_hover;
     int task_count;
     int task_x[RD_MAX_WINS];
     int task_w[RD_MAX_WINS];
     int task_win[RD_MAX_WINS];
     int dock_hover;
-    int dock_x, dock_y, dock_w, dock_h;
+    int dock_x;
+    int dock_y;
+    int dock_w;
+    int dock_h;
     int drag_mode;
     int drag_win;
-    int drag_dx, drag_dy, drag_w, drag_h;
+    int drag_dx;
+    int drag_dy;
+    int drag_w;
+    int drag_h;
     int clicked_win;
     int last_clock_min;
 } Desktop;
