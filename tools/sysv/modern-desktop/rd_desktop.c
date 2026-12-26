@@ -246,6 +246,7 @@ static int action_app(int action)
     case RD_ACTION_SETTINGS: return RD_APP_SETTINGS;
     case RD_ACTION_PKG: return RD_APP_PKG;
     case RD_ACTION_MENUED: return RD_APP_MENUED;
+    default: break;
     }
     return -1;
 }
@@ -1064,7 +1065,7 @@ static void auto_open(Desktop *dt)
         unsigned int i;
         q = strchr(p, ',');
         if (q) *q = 0;
-        while (*p == ' ' || *p == '	') p++;
+        while (*p == ' ' || *p == 9) p++;
         for (i = 0; i < sizeof(open_keys) / sizeof(open_keys[0]); i++) {
             if (strcmp(p, open_keys[i].name) == 0) {
                 rd_launch_app(dt, open_keys[i].action);
@@ -1618,11 +1619,20 @@ static void install_key_grabs(Desktop *dt)
     XFlush(a->dpy);
 }
 
+static void clock_redraw_all(Desktop *dt)
+{
+    int i;
+    for (i = 0; i < RD_MAX_WINS; i++) { /* NOSONAR */
+        const Win *w = &dt->wins[i];
+        if (w->used && w->internal && w->app == RD_APP_CLOCK && !w->minimized)
+            app_clock_draw(dt, i);
+    }
+}
+
 static void tick_clock(Desktop *dt)
 {
     time_t now = time(0);
     struct tm tmv;
-    int i;
     rd_localtime(now, &tmv);
     if (tmv.tm_min != dt->last_clock_min) {
         dt->last_clock_min = tmv.tm_min;
@@ -1630,13 +1640,7 @@ static void tick_clock(Desktop *dt)
     }
     if (tmv.tm_sec != dt->last_clock_sec) {
         dt->last_clock_sec = tmv.tm_sec;
-        if (tmv.tm_sec % 5 == 0) {
-            for (i = 0; i < RD_MAX_WINS; i++) { /* NOSONAR */
-                Win *w = &dt->wins[i];
-                if (w->used && w->internal && w->app == RD_APP_CLOCK && !w->minimized)
-                    app_clock_draw(dt, i);
-            }
-        }
+        if (tmv.tm_sec % 5 == 0) clock_redraw_all(dt);
     }
     if (dt->notif_active && rd_now_ms() > dt->notif_until) {
         XUnmapWindow(dt->g.dpy, dt->notif_win);

@@ -237,7 +237,7 @@ static void files_go_up(Desktop *dt, int idx)
     app_files_draw(dt, idx);
 }
 
-static void files_copy_sel(Desktop *dt, Win *w, RD_DirEnt *list, int n)
+static void files_copy_sel(Desktop *dt, const Win *w, const RD_DirEnt *list, int n)
 {
     char src[1024];
     if (w->sel < 0 || w->sel >= n) return;
@@ -248,7 +248,7 @@ static void files_copy_sel(Desktop *dt, Win *w, RD_DirEnt *list, int n)
     dt->clip_name[sizeof(dt->clip_name) - 1] = 0;
 }
 
-static void files_paste(Desktop *dt, Win *w)
+static void files_paste(Desktop *dt, const Win *w)
 {
     FILE *in;
     FILE *out;
@@ -269,7 +269,7 @@ static void files_paste(Desktop *dt, Win *w)
     fclose(in);
 }
 
-static void files_rename_sel(Win *w, RD_DirEnt *list, int n)
+static void files_rename_sel(Win *w, const RD_DirEnt *list, int n)
 {
     if (w->sel < 0 || w->sel >= n) return;
     w->fprompt = 1;
@@ -277,7 +277,7 @@ static void files_rename_sel(Win *w, RD_DirEnt *list, int n)
     w->fbuf[sizeof(w->fbuf) - 1] = 0;
 }
 
-static void files_delete_sel(Win *w, RD_DirEnt *list, int n)
+static void files_delete_sel(Win *w, const RD_DirEnt *list, int n)
 {
     char src[1024];
     if (w->sel < 0 || w->sel >= n) return;
@@ -287,7 +287,7 @@ static void files_delete_sel(Win *w, RD_DirEnt *list, int n)
     w->sel = -1;
 }
 
-static void files_perm_sel(Win *w, RD_DirEnt *list, int n)
+static void files_perm_sel(Win *w, const RD_DirEnt *list, int n)
 {
     char src[1024];
     struct stat st;
@@ -332,7 +332,7 @@ static int files_toolbar_action(Desktop *dt, int idx, int x, int y)
     return 1;
 }
 
-static void files_row_click(Desktop *dt, int idx, RD_DirEnt *list, int n, int y)
+static void files_row_click(Desktop *dt, int idx, const RD_DirEnt *list, int n, int y)
 {
     Win *w = &dt->wins[idx];
     int row;

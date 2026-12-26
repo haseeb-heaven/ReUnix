@@ -856,27 +856,29 @@ void rd_done(RApp *a)
     }
 }
 
-static long rd_tz_east_secs(void)
+static const char *rd_tz_string(char *tzbuf, int sz)
 {
-    char tzbuf[64];
     const char *tz = getenv("TZ");
     FILE *fp;
+    if (tz && tz[0]) return tz;
+    fp = fopen("/etc/TZ", "r");
+    if (!fp) return 0;
+    if (fgets(tzbuf, sz, fp)) {
+        size_t l = strlen(tzbuf);
+        while (l > 0 && (tzbuf[l - 1] == '\n' || tzbuf[l - 1] == '\r' || tzbuf[l - 1] == ' ')) tzbuf[--l] = 0;
+        fclose(fp);
+        return tzbuf;
+    }
+    fclose(fp);
+    return 0;
+}
+
+static long rd_tz_parse(const char *tz)
+{
     int i = 0;
     int sign = 1;
     int hh = 0;
     int mm = 0;
-    if (!tz || !tz[0]) {
-        fp = fopen("/etc/TZ", "r");
-        if (fp) {
-            if (fgets(tzbuf, (int)sizeof(tzbuf), fp)) {
-                size_t l = strlen(tzbuf);
-                while (l > 0 && (tzbuf[l - 1] == '\n' || tzbuf[l - 1] == '\r' || tzbuf[l - 1] == ' ')) tzbuf[--l] = 0;
-                tz = tzbuf;
-            }
-            fclose(fp);
-        }
-    }
-    if (!tz) return 0;
     while (tz[i] && !(tz[i] >= '0' && tz[i] <= '9') && tz[i] != '+' && tz[i] != '-') i++;
     if (tz[i] == '+') { sign = -1; i++; }
     else if (tz[i] == '-') { sign = 1; i++; }
@@ -887,6 +889,14 @@ static long rd_tz_east_secs(void)
         while (tz[i] >= '0' && tz[i] <= '9') { mm = mm * 10 + (tz[i] - '0'); i++; }
     }
     return (long)sign * (long)(hh * 3600 + mm * 60);
+}
+
+static long rd_tz_east_secs(void)
+{
+    char tzbuf[64];
+    const char *tz = rd_tz_string(tzbuf, (int)sizeof(tzbuf));
+    if (!tz) return 0;
+    return rd_tz_parse(tz);
 }
 
 static void rd_days_to_date(long days, int *yy, int *mm, int *dd)
