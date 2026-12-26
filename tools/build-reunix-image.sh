@@ -10,6 +10,7 @@ VERSION_NUM="$(printf '%s' "${VERSION_STR}" | sed -n '1s/-[^-]*$//p')"
 ARTIFACT_ID="${VERSION_NUM}"
 case "${VERSION_STR}" in
     *-v[0-9]*) ARTIFACT_ID="${VERSION_STR##*-}-${VERSION_NUM}" ;;
+    *) ;;
 esac
 OUT_DIR="${ROOT_DIR}/build-x86"
 MATERIALS_DIR="${REUNIX_MATERIALS:-${ROOT_DIR}/reunix-materials}"

@@ -11,6 +11,7 @@ VERSION_NUM=$(printf '%s' "$VERSION_STR" | sed -n '1s/-[^-]*$//p')
 ARTIFACT_ID="$VERSION_NUM"
 case "$VERSION_STR" in
     *-v[0-9]*) ARTIFACT_ID="${VERSION_STR##*-}-${VERSION_NUM}" ;;
+    *) ;;
 esac
 IMAGE="${REUNIX_IMAGE:-$ROOT/build-x86/reunix-${ARTIFACT_ID}-x86.img}"
 LOG="${REUNIX_LOG:-$ROOT/build-x86/v10-userland-test.log}"
@@ -103,8 +104,9 @@ tr -d '\000' < "$WORK/raw.log" > "$LOG"
 
 missing=""
 check() {
-    if ! grep -Fq -- "$1" "$LOG"; then
-        missing="${missing}  - $1
+    marker="$1"
+    if ! grep -Fq -- "$marker" "$LOG"; then
+        missing="${missing}  - ${marker}
 "
     fi
 }

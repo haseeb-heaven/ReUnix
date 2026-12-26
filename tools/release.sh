@@ -15,6 +15,7 @@ VERSION_NUM="$(printf '%s' "${VERSION_STR}" | sed -n '1s/-[^-]*$//p')"
 ARTIFACT_ID="${VERSION_NUM}"
 case "${VERSION_STR}" in
     *-v[0-9]*) ARTIFACT_ID="${VERSION_STR##*-}-${VERSION_NUM}" ;;
+    *) ;;
 esac
 TAG="v${VERSION_STR}"
 REPO="${REUNIX_REPO:-haseeb-heaven/reunix}"
@@ -65,6 +66,7 @@ while [ $# -gt 0 ]; do
             ARTIFACT_ID="${VERSION_NUM}"
             case "${VERSION_STR}" in
                 *-v[0-9]*) ARTIFACT_ID="${VERSION_STR##*-}-${VERSION_NUM}" ;;
+                *) ;;
             esac
             TAG="v${VERSION_STR}"
             TITLE="${REUNIX_RELEASE_TITLE:-ReUnix ${VERSION_STR}}"
@@ -237,6 +239,7 @@ fi
 PRERELEASE=0
 case "${VERSION_STR}" in
     *alpha*|*beta*|*rc*) PRERELEASE=1 ;;
+    *) ;;
 esac
 
 if gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then

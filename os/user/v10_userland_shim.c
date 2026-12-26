@@ -26,7 +26,7 @@ int putc(int ch, FILE *stream)
     return fputc(ch, stream);
 }
 
-int sprintf(char *buffer, const char *format, ...)
+int sprintf(char *buffer, const char *format, ...) /* NOSONAR: stdio API */
 {
     va_list args;
     int result;
@@ -72,6 +72,7 @@ unsigned int sleep(unsigned int seconds)
 {
     long target = (long)v7_time(NULL) + (long)seconds;
     while ((long)v7_time(NULL) < target) {
+        /* V7 has no alarm/pause wrapper here; spin until the deadline. */
     }
     return 0;
 }
@@ -236,7 +237,7 @@ int getopt(int argc, char *const argv[], const char *optstring)
     }
     if (spec[1] == ':') {
         if (argv[optind][next_index + 1] != '\0') {
-            optarg = (char *)&argv[optind][next_index + 1];
+            optarg = &argv[optind][next_index + 1];
             optind++;
         } else {
             optind++;
@@ -245,7 +246,7 @@ int getopt(int argc, char *const argv[], const char *optstring)
                 optopt = ch;
                 return '?';
             }
-            optarg = (char *)argv[optind];
+            optarg = argv[optind];
             optind++;
         }
         next_index = 0;
@@ -293,6 +294,9 @@ sighandler_t signal(int number, sighandler_t handler)
 
 int system(const char *command)
 {
+    static char shell_path[] = "/bin/sh";
+    static char shell_flag[] = "-c";
+    static char command_copy[1024];
     char *argv[4];
     int pid;
     int status = 0;
@@ -300,9 +304,10 @@ int system(const char *command)
     if (command == NULL) {
         return 0;
     }
-    argv[0] = (char *)"/bin/sh";
-    argv[1] = (char *)"-c";
-    argv[2] = (char *)command;
+    snprintf(command_copy, sizeof(command_copy), "%s", command);
+    argv[0] = shell_path;
+    argv[1] = shell_flag;
+    argv[2] = command_copy;
     argv[3] = NULL;
     pid = v7_fork();
     if (pid < 0) {

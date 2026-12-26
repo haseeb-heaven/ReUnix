@@ -10,6 +10,7 @@ VERSION_NUM="$(printf '%s' "${VERSION_STR}" | sed -n '1s/-[^-]*$//p')"
 ARTIFACT_ID="${VERSION_NUM}"
 case "${VERSION_STR}" in
     *-v[0-9]*) ARTIFACT_ID="${VERSION_STR##*-}-${VERSION_NUM}" ;;
+    *) ;;
 esac
 VOL_TAG="$(printf "%s" "${ARTIFACT_ID}" | tr -d '.')"
 OUT_DIR="${ROOT_DIR}/build-x86"

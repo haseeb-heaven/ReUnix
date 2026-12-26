@@ -11,6 +11,7 @@ VERSION_NUM=$(printf '%s' "$VERSION_STR" | sed -n '1s/-[^-]*$//p')
 ARTIFACT_ID="$VERSION_NUM"
 case "$VERSION_STR" in
     *-v[0-9]*) ARTIFACT_ID="${VERSION_STR##*-}-${VERSION_NUM}" ;;
+    *) ;;
 esac
 IMAGE="$ROOT/build-x86/reunix-${ARTIFACT_ID}-x86.img"
 LOG="$ROOT/build-x86/boot-test.log"
