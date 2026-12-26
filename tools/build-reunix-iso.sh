@@ -5,12 +5,17 @@
 set -eu
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION_NUM="$(sed -n '1s/-[^-]*$//p' "${ROOT_DIR}/VERSION" | tr -d '[:space:]')"
-VOL_TAG="$(printf "%s" "${VERSION_NUM}" | tr -d '.')"
+VERSION_STR="$(tr -d '[:space:]' < "${ROOT_DIR}/VERSION")"
+VERSION_NUM="$(printf '%s' "${VERSION_STR}" | sed -n '1s/-[^-]*$//p')"
+ARTIFACT_ID="${VERSION_NUM}"
+case "${VERSION_STR}" in
+    *-v[0-9]*) ARTIFACT_ID="${VERSION_STR##*-}-${VERSION_NUM}" ;;
+esac
+VOL_TAG="$(printf "%s" "${ARTIFACT_ID}" | tr -d '.')"
 OUT_DIR="${ROOT_DIR}/build-x86"
-IMG_NAME="reunix-${VERSION_NUM}-x86.img"
+IMG_NAME="reunix-${ARTIFACT_ID}-x86.img"
 IMG_PATH="${OUT_DIR}/${IMG_NAME}"
-ISO_PATH="${OUT_DIR}/reunix-${VERSION_NUM}-x86.iso"
+ISO_PATH="${OUT_DIR}/reunix-${ARTIFACT_ID}-x86.iso"
 STAGE_DIR="$(mktemp -d)"
 
 cleanup() {
@@ -29,9 +34,9 @@ fi
 
 cp "${IMG_PATH}" "${STAGE_DIR}/${IMG_NAME}"
 cat > "${STAGE_DIR}/README.TXT" << EOF
-ReUnix ${VERSION_NUM} (IA-32 Research Unix V7 + UDE / Microwindows)
-Historical Unix V7 foundation by Dennis M. Ritchie and Ken Thompson.
-UDE Desktop Environment, V10 userland ports, and IA-32 drivers by the ReUnix project.
+ReUnix Original ${VERSION_NUM} (IA-32 ReUnix kernel + Research Unix V10 userland + UDE)
+Historical Research Unix V7/V10 foundation by Dennis M. Ritchie, Ken Thompson and team.
+ReUnix kernel, UDE desktop, V10 userland integration, and IA-32 drivers by the ReUnix project.
 
 Bootable disk image: ${IMG_NAME}
 EOF

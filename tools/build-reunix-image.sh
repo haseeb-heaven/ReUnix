@@ -5,12 +5,17 @@
 set -eu
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION_NUM="$(sed -n '1s/-[^-]*$//p' "${ROOT_DIR}/VERSION" | tr -d '[:space:]')"
+VERSION_STR="$(tr -d '[:space:]' < "${ROOT_DIR}/VERSION")"
+VERSION_NUM="$(printf '%s' "${VERSION_STR}" | sed -n '1s/-[^-]*$//p')"
+ARTIFACT_ID="${VERSION_NUM}"
+case "${VERSION_STR}" in
+    *-v[0-9]*) ARTIFACT_ID="${VERSION_STR##*-}-${VERSION_NUM}" ;;
+esac
 OUT_DIR="${ROOT_DIR}/build-x86"
 MATERIALS_DIR="${REUNIX_MATERIALS:-${ROOT_DIR}/reunix-materials}"
 BASE_IMG="${MATERIALS_DIR}/extracted/v7x86-vm/v7x86-0.8a-vm/hd0.img"
 BOOT_SRC="${MATERIALS_DIR}/extracted/v7x86-source/source-tree/boot"
-OUT_IMG="${OUT_DIR}/reunix-${VERSION_NUM}-x86.img"
+OUT_IMG="${OUT_DIR}/reunix-${ARTIFACT_ID}-x86.img"
 V7FS_TOOL="${ROOT_DIR}/build/v7fs_tool"
 
 if [ ! -f "${BASE_IMG}" ]; then
@@ -30,6 +35,7 @@ fi
 cmake --build "${ROOT_DIR}/build" --parallel
 "${ROOT_DIR}/tools/build-kernel.sh"
 "${ROOT_DIR}/tools/build-v7-userland.sh"
+"${ROOT_DIR}/tools/build-v10-userland.sh"
 "${ROOT_DIR}/tools/build-ude.sh"
 
 mkdir -p "${OUT_DIR}"
@@ -79,6 +85,11 @@ printf '\xb8\x0a\x00\xc3' | dd of="${OUT_DIR}/boot" bs=1 seek=49 conv=notrunc 2>
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/libutest.so" /lib/libutest.so 0755
 for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice tput ps mk useradd userdel hoc cpio compress; do
     "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/${cmd}" "/bin/${cmd}" 0755
+done
+# Research Unix V10 userland commands built from the vendored upstream sources.
+for v10cmd in "${OUT_DIR}"/v10-bin/*; do
+    [ -f "${v10cmd}" ] || continue
+    "${V7FS_TOOL}" put "${OUT_IMG}" e "${v10cmd}" "/bin/$(basename "${v10cmd}")" 0755
 done
 for cmd in env locale getconf mkfifo grep od; do
     if [ -f "${OUT_DIR}/${cmd}" ]; then
@@ -130,6 +141,7 @@ chown guest /home/guest >/dev/null 2>&1
 chmod 0700 /home/guest >/dev/null 2>&1
 /etc/update
 sync
+/usr/bin/ude </dev/console >/dev/console 2>&1
 exec /etc/getty console
 EOF
 

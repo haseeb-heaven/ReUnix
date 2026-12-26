@@ -11,19 +11,23 @@ set -eu
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 VERSION_STR="$(tr -d '[:space:]' < "${ROOT_DIR}/VERSION")"
-VERSION_NUM="$(sed -n '1s/-[^-]*$//p' "${ROOT_DIR}/VERSION" | tr -d '[:space:]')"
+VERSION_NUM="$(printf '%s' "${VERSION_STR}" | sed -n '1s/-[^-]*$//p')"
+ARTIFACT_ID="${VERSION_NUM}"
+case "${VERSION_STR}" in
+    *-v[0-9]*) ARTIFACT_ID="${VERSION_STR##*-}-${VERSION_NUM}" ;;
+esac
 TAG="v${VERSION_STR}"
 REPO="${REUNIX_REPO:-haseeb-heaven/reunix}"
-TITLE="ReUnix ${VERSION_STR}"
+TITLE="${REUNIX_RELEASE_TITLE:-ReUnix ${VERSION_STR}}"
 DIST="${ROOT_DIR}/dist"
 BUILD_X86="${ROOT_DIR}/build-x86"
-IMG_NAME="reunix-${VERSION_NUM}-x86.img"
-ISO_NAME="reunix-${VERSION_NUM}-x86.iso"
+IMG_NAME="reunix-${ARTIFACT_ID}-x86.img"
+ISO_NAME="reunix-${ARTIFACT_ID}-x86.iso"
 IMG_PATH="${BUILD_X86}/${IMG_NAME}"
 ISO_PATH="${BUILD_X86}/${ISO_NAME}"
 DIST_IMG="${DIST}/${IMG_NAME}"
 DIST_ISO="${DIST}/${ISO_NAME}"
-BOOT_LOG="${DIST}/boot-test-${VERSION_NUM}.log"
+BOOT_LOG="${DIST}/boot-test-${ARTIFACT_ID}.log"
 ISO_IMG_TEST="${DIST}/.iso-boot.img"
 
 SKIP_BUILD=0
@@ -58,15 +62,19 @@ while [ $# -gt 0 ]; do
         --version)
             VERSION_STR="$2"
             VERSION_NUM="$(printf '%s' "$VERSION_STR" | sed -n '1s/-[^-]*$//p')"
+            ARTIFACT_ID="${VERSION_NUM}"
+            case "${VERSION_STR}" in
+                *-v[0-9]*) ARTIFACT_ID="${VERSION_STR##*-}-${VERSION_NUM}" ;;
+            esac
             TAG="v${VERSION_STR}"
-            TITLE="ReUnix ${VERSION_STR}"
-            IMG_NAME="reunix-${VERSION_NUM}-x86.img"
-            ISO_NAME="reunix-${VERSION_NUM}-x86.iso"
+            TITLE="${REUNIX_RELEASE_TITLE:-ReUnix ${VERSION_STR}}"
+            IMG_NAME="reunix-${ARTIFACT_ID}-x86.img"
+            ISO_NAME="reunix-${ARTIFACT_ID}-x86.iso"
             IMG_PATH="${BUILD_X86}/${IMG_NAME}"
             ISO_PATH="${BUILD_X86}/${ISO_NAME}"
             DIST_IMG="${DIST}/${IMG_NAME}"
             DIST_ISO="${DIST}/${ISO_NAME}"
-            BOOT_LOG="${DIST}/boot-test-${VERSION_NUM}.log"
+            BOOT_LOG="${DIST}/boot-test-${ARTIFACT_ID}.log"
             shift 2 ;;
         --tag) TAG="$2"; shift 2 ;;
         --title) TITLE="$2"; shift 2 ;;

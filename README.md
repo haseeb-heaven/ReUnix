@@ -30,6 +30,12 @@ The project has **two distinct historical preservation tracks**. They share the 
 
 Three ReUnix systems, captured full-screen from running QEMU guests on IA-32 (2026-12-25). Every entry below boots in the documented QEMU environment; capture methods, hashes, and original evidence are indexed in [docs/screenshots/README.md](docs/screenshots/README.md).
 
+### ReUnix Original — Research Unix V10 userland on the ReUnix IA-32 kernel
+
+**Download — release `v0.2.0-v10`:** [reunix-v10-0.2.0-x86.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.2.0-v10/reunix-v10-0.2.0-x86.img) · [reunix-v10-0.2.0-x86.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.2.0-v10/reunix-v10-0.2.0-x86.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.2.0-v10)
+
+ReUnix Original boots the ReUnix IA-32 kernel straight into the native C11 UDE desktop with the original Research Unix V10 userland (41 V10 commands built from the pinned upstream V10 source) installed under `/usr/bin`, alongside the V7 foundation and the V10-interface libraries.
+
 ### 1. Research Unix V7 + native C11 UDE desktop
 
 ![Research Unix V7 with native C11 UDE desktop](docs/screenshots/ude-desktop.png)

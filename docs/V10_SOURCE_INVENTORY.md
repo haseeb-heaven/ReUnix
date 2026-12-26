@@ -24,6 +24,25 @@ API guarantees):
 The `jerq/`, `r70/` and `docs/` trees of the upstream repository are outside the
 ReUnix scope; the 5620/Jerq graphics environment is not part of UDE.
 
+## Integrated in ReUnix Original (`v0.2.0-v10`)
+
+The fetched snapshot is compiled into the ReUnix Original image through
+`tools/build-v10-userland.sh`. 41 original V10 commands are vendored verbatim
+under `vendor/research-unix-v10/v10/cmd/` (checksums in
+`vendor/research-unix-v10/v10/MANIFEST.sha256`) and installed into `/usr/bin`:
+
+`basename`, `cal`, `cat`, `cmp`, `col`, `comm`, `ctags`, `dd`, `echo`,
+`false`, `fgrep`, `fold`, `getopt`, `head`, `ln`, `look`, `mkdir`, `mknod`,
+`nice`, `number`, `od`, `paste`, `printenv`, `printf`, `pwd`, `random`, `rev`,
+`rmdir`, `sleep`, `sync`, `tee`, `touch`, `tr`, `true`, `tty`, `unexpand`,
+`uniq`, `uuencode`, `wc`, `xargs`, `yes`.
+
+The sources are compiled unmodified with the historical V7-era C dialect
+(`-std=gnu89`) against the ReUnix V7 runtime plus the V10 compatibility shim in
+`os/user/v10_userland_shim.c`. The rest of the snapshot (`v10/cmd` commands
+that depend on V10-only kernel/header interfaces, `sys/`, `ipc/`, `netfs/`) is
+kept local as reference and is not built.
+
 ## Disposition in ReUnix
 
 | Area | ReUnix action | Status |

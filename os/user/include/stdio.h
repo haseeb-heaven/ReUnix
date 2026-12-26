@@ -12,6 +12,7 @@ typedef struct v7_file {
     int fd;
     int error;
     int eof;
+    int unget;
 } FILE;
 
 extern FILE *stdin;
