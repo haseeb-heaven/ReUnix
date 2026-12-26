@@ -20,21 +20,13 @@ static const char *places_path[4] = { "/work", "/work/reunix", "/usr", "/" };
 
 static void join_path(char *out, int outsz, const char *dir, const char *name)
 {
-    size_t n;
-    size_t m;
     size_t pos = 0;
+    size_t i;
     if (outsz <= 0) return;
-    n = strlen(dir);
-    if (n > (size_t)outsz - 1) n = (size_t)outsz - 1;
-    memcpy(out, dir, n);
-    pos = n;
-    if (pos == 0 || out[pos - 1] != '/') {
-        if (pos + 1 < (size_t)outsz) out[pos++] = '/';
-    }
-    m = strlen(name);
-    if (m > (size_t)outsz - 1 - pos) m = (size_t)outsz - 1 - pos;
-    memcpy(out + pos, name, m);
-    out[pos + m] = 0;
+    for (i = 0; pos + 1 < (size_t)outsz && dir[i]; i++) out[pos++] = dir[i];
+    if ((pos == 0 || out[pos - 1] != '/') && pos + 1 < (size_t)outsz) out[pos++] = '/';
+    for (i = 0; pos + 1 < (size_t)outsz && name[i]; i++) out[pos++] = name[i];
+    out[pos] = 0;
 }
 
 static int files_scan(const char *cwd, RD_DirEnt *list, int max)

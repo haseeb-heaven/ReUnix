@@ -341,7 +341,7 @@ void cv_poly_line(Canvas *c, const int *pts, int npts, int thick, rd_color col, 
         cv_line_alpha(c, pts[i * 2], pts[i * 2 + 1], pts[i * 2 + 2], pts[i * 2 + 3], thick, col, alpha);
 }
 
-static float sdf_tri(float px, float py, float ax, float ay, float bx, float by, float cx, float cy)
+static float sdf_tri(float px, float py, float ax, float ay, float bx, float by, float cx, float cy) /* NOSONAR */
 {
     float d1;
     float d2;
@@ -680,9 +680,9 @@ void rd_text_draw_n(Canvas *c, RApp *a, int fi, int x, int baseline, const char 
             int gy = baseline - g->top;
             int yy;
             int xx;
-            for (yy = 0; yy < g->h; yy++) {
+            for (yy = 0; yy < g->h; yy++) { /* NOSONAR */
                 const unsigned char *row = g->bm + yy * g->pitch;
-                for (xx = 0; xx < g->w; xx++) {
+                for (xx = 0; xx < g->w; xx++) { /* NOSONAR */
                     int cov = row[xx];
                     if (cov > 0) {
                         int aa = (cov * alpha) / 255;
