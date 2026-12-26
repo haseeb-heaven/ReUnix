@@ -125,7 +125,6 @@ static void map_framebuffer_pages(unsigned int phys_base)
     invd();
 }
 
- HEAD
 static void fb_program_mode(unsigned int width, unsigned int height, unsigned int bpp)
 {
     vbe_write_reg(VBE_DISPI_INDEX_ENABLE, VBE_DISPI_DISABLED);
