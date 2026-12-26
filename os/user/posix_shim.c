@@ -42,6 +42,7 @@
 #include <sys/msg.h>
 #include <sys/resource.h>
 #include <ulimit.h>
+#include "reunix/w5_services.h"
 #include <netdb.h>
 #include <termios.h>
 #include <wchar.h>
@@ -2079,42 +2080,63 @@ int semctl(int semid, int semnum, int cmd, ...)
 
 int getrlimit(int resource, struct rlimit *rlim)
 {
+    struct w5_req req;
+    int id;
+
     if (rlim == NULL) {
         errno = EFAULT;
         return -1;
     }
     switch (resource) {
-    case RLIMIT_NOFILE:
-        rlim->rlim_cur = 20U;
-        rlim->rlim_max = 20U;
-        return 0;
-    case RLIMIT_STACK:
-        rlim->rlim_cur = 64U * 1024U;
-        rlim->rlim_max = 64U * 1024U;
-        return 0;
-    case RLIMIT_DATA:
-    case RLIMIT_RSS:
-    case RLIMIT_AS:
-    case RLIMIT_FSIZE:
-    case RLIMIT_CORE:
-        rlim->rlim_cur = 12U * 1024U * 1024U;
-        rlim->rlim_max = 12U * 1024U * 1024U;
-        return 0;
-    case RLIMIT_CPU:
-    case RLIMIT_NPROC:
-        rlim->rlim_cur = 64U;
-        rlim->rlim_max = 64U;
-        return 0;
+    case RLIMIT_NOFILE: id = W5_RLIMIT_NOFILE; break;
+    case RLIMIT_NPROC:  id = W5_RLIMIT_NPROC; break;
+    case RLIMIT_FSIZE:  id = W5_RLIMIT_FSIZE; break;
     default:
         errno = EINVAL;
         return -1;
     }
+    memset(&req, 0, sizeof(req));
+    req.op = W5_OP_GETRLIMIT;
+    req.a0 = (unsigned int)id;
+    if (v7_w5sys(&req) < 0) {
+        errno = v7_errno != 0 ? v7_errno : EINVAL;
+        return -1;
+    }
+    rlim->rlim_cur = (rlim_t)req.out[0];
+    rlim->rlim_max = (rlim_t)req.out[1];
+    return 0;
 }
 
 int setrlimit(int resource, const struct rlimit *rlim)
 {
-    (void)resource;
-    (void)rlim;
+    struct w5_req req;
+    int id;
+
+    if (rlim == NULL) {
+        errno = EFAULT;
+        return -1;
+    }
+    switch (resource) {
+    case RLIMIT_NOFILE: id = W5_RLIMIT_NOFILE; break;
+    case RLIMIT_NPROC:  id = W5_RLIMIT_NPROC; break;
+    case RLIMIT_FSIZE:  id = W5_RLIMIT_FSIZE; break;
+    default:
+        errno = EINVAL;
+        return -1;
+    }
+    if (rlim->rlim_cur > rlim->rlim_max) {
+        errno = EINVAL;
+        return -1;
+    }
+    memset(&req, 0, sizeof(req));
+    req.op = W5_OP_SETRLIMIT;
+    req.a0 = (unsigned int)id;
+    req.a1 = (unsigned int)rlim->rlim_cur;
+    req.a2 = (unsigned int)rlim->rlim_max;
+    if (v7_w5sys(&req) < 0) {
+        errno = v7_errno != 0 ? v7_errno : EINVAL;
+        return -1;
+    }
     return 0;
 }
 

@@ -16,9 +16,18 @@ The `ude-tests` binary also accepts a single suite name, for example
 
 Suites: `compositor`, `customization`, `desktop`, `end-to-end`, `framebuffer`,
 `kde-style`, `lock-session`, `mem-discovery`, `multitasking`,
-`plasma-desktop`, `platform-file-manager`, `rtc`, `shell-features`,
+`plasma-desktop`, `platform-file-manager`, `rtc`, `shell-features`, `snake`,
 `system-experience`, `terminal`, `utrash`, `version`, `windows`,
 `window-manager`, `input-queue`.
+
+`snake` covers the MODERN Snake app: pure game logic (movement, tick pacing,
+direction rules, food/score, wall and self collision, pause, click steering)
+plus the UDE window integration (draw, keyboard/mouse events, per-window tick,
+clean close). `tests/ude/run-qemu-snake-test.sh` (manifest suite `ude-snake`)
+is the real QEMU acceptance test: it boots the V7 UDE image, logs in, launches
+Snake via Ctrl+Alt+G, eats with arrow keys, resumes from the Pause button with
+an injected mouse click, quits cleanly, and asserts the serial markers plus
+start/mid/exit screenshots in `build-x86/snake-evidence/`.
 
 `kde-style` tests the KDE-style UDE models: Breeze theme values and default,
 Kickoff launcher categories/favourites/search/Leave actions, KRunner

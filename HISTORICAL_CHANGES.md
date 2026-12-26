@@ -20,6 +20,32 @@ For every changed historical file, record:
 - Classification: mechanical (import only, no source edits).
 - Original and new behavior: no behavior change; the historical source is preserved byte-for-byte and marked with `NOTICE.md`.
 
+## Framebuffer multi-mode ioctls and X11 graphics foundation (W2)
+
+- Upstream source: none changed. This entry records downstream device-behaviour
+  additions for the V7 track; pristine `kernel/`, `userland/`, `utils/`,
+  `shell/` and `vendor/` remain byte-identical and untouched.
+- Files: `include/reunix/v7_devices.h`, `os/kernel/reunix/dev_fb.c`.
+- Changed functions: `/dev/fb0` ioctl handler in `os/kernel/reunix/dev_fb.c`.
+- Behavior added:
+  - `REUNIX_FB_IOCTL_SET_MODE 0x5209`: switch the VBE framebuffer between
+    640×480, 800×600, 1024×768 and 1280×720 at 32 bpp; width, height, pitch and
+    size follow the selected mode; blits are bounds-checked against the current
+    geometry.
+  - `REUNIX_FB_IOCTL_GET_MODES 0x520a`: enumerate supported modes and report
+    the current mode (`struct reunix_fb_mode_list`).
+  - Existing `GET_INFO`, `BLIT_RECT` and `WAIT_TICK` ioctls keep their numbers
+    and semantics; the default mode remains 1280×720×32.
+- Classification: behavioral device-interface extension in ReUnix project code;
+  no historical V7 driver source was modified.
+- Reason: the W2 X11 graphics foundation (`/usr/bin/Xorg`, built-in WM, RANDR
+  subset) needs runtime mode changes over `/dev/fb0`, verified in the real QEMU
+  guest through the RandR set/restore test.
+- Tests: `tests/kernel/run-qemu-x11-w2-test.sh` — `REUNIX_FB_OK 1280x720x32`,
+  `REUNIX_FB_MODE 800x600x32` → `REUNIX_X11_RANDR_SET 800x600`,
+  `REUNIX_FB_MODE 1280x720x32` → `REUNIX_X11_RANDR_RESTORE 1280x720`,
+  `PASS x11test randr_mode_change`; host `ctest` 42/42.
+
 ## C11 Kernel Modernization (`os/kernel/`)
 
 - Upstream source: `kernel/` (TUHS Unix V7 + Robert Nordier V7/x86 0.8a). The pristine `kernel/` directory remains byte-identical and untouched.
@@ -426,3 +452,61 @@ For every changed historical file, record:
   FAIL 11, UNSUPPORTED 1, 0 regressions; baseline 85/18/24); host `ctest`
   41/41; ad-hoc guest round-trip for symlink traversal, SysV shm across fork,
   msg send/receive, semaphore ops and select (all pass).
+
+## 2026-12-26 — W5 system services and hardware infrastructure (REUN-50)
+
+- Scope: C11-modernized kernel (`os/kernel/`) and new ReUnix userland
+  (`os/user/`); pristine historical sources under `kernel/`, `userland/`,
+  `utils/`, `shell/` and `vendor/` are unchanged.
+- `h/user.h`: added `u_rlim_nofile`, `u_rlim_nproc`, `u_rlim_fsize` to
+  `struct user` (inherited across `fork`).
+- `sys/fio.c`: `ufalloc()` stops at the per-process `RLIMIT_NOFILE` when set
+  (default remains `NOFILE` = 20).
+- `sys/sys1.c`: `fork()` returns `EAGAIN` when the per-process
+  `RLIMIT_NPROC` is set and reached (0 keeps historical root exemption and
+  `MAXUPRC`).
+- `sys/sys2.c`: `rdwr()` enforces `RLIMIT_FSIZE` on regular files (clamped
+  partial write, `EFBIG` past the limit, accurate returned byte count).
+- `sys/sysent.c`: syscall 73 (`sys_w5sys`) added for device inventory,
+  ACPI platform poweroff/reset and resource-limit get/set, plus live process
+  count. Existing V7 call numbers are unchanged.
+- `conf/c.c`: new character devices `pcaudio` (major 12) and `lp` (major 13);
+  historical majors 0–11 unchanged.
+- `reunix/dev_fb.c`: exported `fb_present()` (uses the existing Bochs VGA
+  probe) for the device inventory.
+- `reunix/dev_pcaudio.c`, `reunix/dev_lp.c`, `reunix/w5_svc.c`: new drivers
+  and syscall implementation.
+- `os/user/v7_syscalls.S`, `v7_sys.h`: stubs for syscall 73, `stime` (25) and
+  `sync` (36) for ReUnix userland.
+- `os/user/posix_shim.c`: `getrlimit`/`setrlimit` now call syscall 73 instead
+  of returning constants.
+- New userland commands installed in `/usr/bin`: `usvc` (service supervisor
+  with `/etc/usvc.conf` dependencies, restart policies and supervision),
+  `syslogd`, `logger`, `devmgr`, `mountmgr`, `netcfg`, `ntpdate`, `audioctl`,
+  `lpr`, `lpq`, `lprm`, `lpd`, `ulimit`, `poweroff`, `w5probe`, `svctest`.
+- Tests: `tests/kernel/run-qemu-w5-{core,supervisor,boot,net-time}-test.sh`
+  (new, all PASS in QEMU); `kernel-os-services` PASS (legacy `usvc run` kept);
+  host `ctest` unchanged.
+
+## Research Unix V10 userland integration (`v0.2.0-v10`)
+
+- Upstream source: `Alhadis/Research-Unix-v10` commit
+  `59b9cdae24725c9832d4ff615cf22507d26796f3`, `v10/cmd/*.c` (41 commands);
+  pristine copies preserved verbatim under `vendor/research-unix-v10/v10/cmd/`
+  with `vendor/research-unix-v10/v10/MANIFEST.sha256`.
+- Downstream build: `tools/build-v10-userland.sh` compiles the unmodified V10
+  sources for IA-32 against the ReUnix V7 runtime and the new
+  `os/user/v10_userland_shim.c`; installed in `/usr/bin` by
+  `tools/build-reunix-image.sh`.
+- Runtime additions (new ReUnix code, not historical V7 source): stdio
+  one-character pushback (`FILE.unget`, `ungetc`) in `os/user/v7_libc.c`
+  (now also sets `unget` on `fopen`), `v7_sync` syscall wrapper
+  (`os/user/v7_syscalls.S`), and compatibility helpers (`fileno`, `freopen`,
+  `getopt`, `getwd`, `sprintf`, `putc`, `rewind`, `cfree`, `signal`, `system`,
+  `execvp`, `nice`, `sleep`, `sync`, `mknod`, `ttyname`, `atof`,
+  `srand`/`nrand`/`frand`, `sys_errlist`).
+- UDE startup: `os/user/ude_main.c` boot splash reduced from 21 full-screen
+  redraws with 12 ms sleeps to 4 redraws with no delay (boot-to-UDE marker
+  3.19 s -> 1.93 s in QEMU).
+- Tests: host `ctest` 42/42; QEMU guest smoke tests with the 41 V10 commands
+  (see `docs/evidence/reunix-original-v10.md`).

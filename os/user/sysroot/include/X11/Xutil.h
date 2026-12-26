@@ -4,12 +4,4 @@
 
 #include <X11/Xlib.h>
 
-typedef struct {
-    int32_t flags;
-    int x, y;
-    int width, height;
-    int min_width, min_height;
-    int max_width, max_height;
-} XSizeHints;
-
 #endif

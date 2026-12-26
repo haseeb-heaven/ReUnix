@@ -25,7 +25,7 @@ if [ -z "$AR_BIN" ]; then
     exit 1
 fi
 
-mkdir -p "$OBJ" "$SYSROOT/bin" "$SYSROOT/usr/include/sys" "$SYSROOT/usr/include/netinet" "$SYSROOT/usr/include/arpa" "$SYSROOT/usr/include/dbus" "$SYSROOT/usr/include/X11" "$SYSROOT/usr/include/glib-2.0/gio" "$SYSROOT/usr/include/glib-2.0/glib" "$SYSROOT/usr/include/cairo" "$SYSROOT/usr/include/pango-1.0/pango" "$SYSROOT/usr/include/gtk-3.0/gtk" "$SYSROOT/usr/include/gtk-3.0/gdk" "$SYSROOT/usr/include/gdk-pixbuf-2.0/gdk-pixbuf" "$SYSROOT/usr/lib/pkgconfig"
+mkdir -p "$OBJ" "$SYSROOT/bin" "$SYSROOT/usr/include/sys" "$SYSROOT/usr/include/netinet" "$SYSROOT/usr/include/arpa" "$SYSROOT/usr/include/dbus" "$SYSROOT/usr/include/X11" "$SYSROOT/usr/include/X11/extensions" "$SYSROOT/usr/include/glib-2.0/gio" "$SYSROOT/usr/include/glib-2.0/glib" "$SYSROOT/usr/include/cairo" "$SYSROOT/usr/include/pango-1.0/pango" "$SYSROOT/usr/include/gtk-3.0/gtk" "$SYSROOT/usr/include/gtk-3.0/gdk" "$SYSROOT/usr/include/gdk-pixbuf-2.0/gdk-pixbuf" "$SYSROOT/usr/lib/pkgconfig"
 
 for hdr in ctype.h stdarg.h stdbool.h stddef.h stdint.h stdio.h stdlib.h string.h; do
     cp "$ROOT/os/user/include/$hdr" "$SYSROOT/usr/include/$hdr"
@@ -39,6 +39,7 @@ cp "$ROOT/os/user/sysroot/include/net/"*.h "$SYSROOT/usr/include/net/"
 cp "$ROOT/os/user/sysroot/include/os/"*.h "$SYSROOT/usr/include/os/"
 cp "$ROOT/os/user/sysroot/include/dbus/"*.h "$SYSROOT/usr/include/dbus/"
 cp "$ROOT/os/user/sysroot/include/X11/"*.h "$SYSROOT/usr/include/X11/"
+cp "$ROOT/os/user/sysroot/include/X11/extensions/"*.h "$SYSROOT/usr/include/X11/extensions/"
 cp "$ROOT/os/user/sysroot/include/glib-2.0/"*.h "$SYSROOT/usr/include/glib-2.0/"
 cp "$ROOT/os/user/sysroot/include/glib-2.0/glib/"*.h "$SYSROOT/usr/include/glib-2.0/glib/"
 cp "$ROOT/os/user/sysroot/include/gdk-pixbuf-2.0/gdk-pixbuf/"*.h "$SYSROOT/usr/include/gdk-pixbuf-2.0/gdk-pixbuf/"
@@ -50,7 +51,7 @@ cp "$ROOT/os/user/sysroot/include/gtk-3.0/gdk/"*.h "$SYSROOT/usr/include/gtk-3.0
 cp "$ROOT/os/user/linker.ld" "$SYSROOT/usr/lib/linker.ld"
 
 BASE_CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra"
-SHIM_CFLAGS="$BASE_CFLAGS -I$SYSROOT/usr/include -I$ROOT/os/user/include"
+SHIM_CFLAGS="$BASE_CFLAGS -I$SYSROOT/usr/include -I$ROOT/os/user/include -I$ROOT/include"
 
 ${CC} -target i386-unknown-none-elf -m32 -c "$ROOT/os/user/v7_crt0.S" -o "$SYSROOT/usr/lib/crt0.o"
 ${CC} -target i386-unknown-none-elf -m32 -c "$ROOT/os/user/v7_syscalls.S" -o "$OBJ/v7_syscalls.o"

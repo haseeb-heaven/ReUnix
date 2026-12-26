@@ -18,6 +18,7 @@ void ude_test_plasma_desktop(void);
 void ude_test_platform_and_file_manager(void);
 void ude_test_rtc(void);
 void ude_test_shell_features(void);
+void ude_test_snake(void);
 void ude_test_system_experience(void);
 void ude_test_terminal(void);
 void ude_test_utrash(void);
@@ -45,6 +46,7 @@ static const ude_test_entry test_entries[] = {
     {"platform-file-manager", ude_test_platform_and_file_manager},
     {"rtc", ude_test_rtc},
     {"shell-features", ude_test_shell_features},
+    {"snake", ude_test_snake},
     {"system-experience", ude_test_system_experience},
     {"terminal", ude_test_terminal},
     {"utrash", ude_test_utrash},

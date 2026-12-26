@@ -54,6 +54,7 @@ int v7_link(const char *oldpath, const char *newpath);
 int v7_unlink(const char *path);
 int v7_chdir(const char *path);
 int32_t v7_time(int32_t *tloc);
+void v7_sync(void);
 int v7_mknod(const char *path, int mode, int dev);
 int v7_chmod(const char *path, int mode);
 int v7_chown(const char *path, int uid, int gid);
@@ -86,6 +87,9 @@ int v7_fcntl(int fd, int cmd, int arg);
 int v7_symlink(const char *target, const char *linkname);
 int v7_readlink(const char *path, char *buf, int bufsiz);
 int v7_lstat(const char *path, struct v7_stat *st);
+int v7_stime(int32_t t);
+int v7_sync(void);
+int v7_w5sys(void *req);
 
 struct v7_ipc_req {
     int op;

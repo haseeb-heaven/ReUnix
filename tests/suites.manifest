@@ -48,6 +48,10 @@ kernel-pty|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-pty-test.sh|PASS kern
 kernel-thread|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-thread-test.sh|PASS kernel-thread-sync|qemu;image;host-tools
 kernel-sysroot-posix|userland|qemu|180|sh @ROOT@/tests/kernel/run-qemu-sysroot-test.sh|PASS kernel-sysroot-posix|qemu;image;host-tools;clang;ld.lld
 kernel-x11-fb|desktop|qemu|180|sh @ROOT@/tests/kernel/run-qemu-x11-test.sh|PASS kernel-x11-fb|qemu;image;host-tools;clang;ld.lld
+kernel-w5-core|kernel|qemu|180|sh @ROOT@/tests/kernel/run-qemu-w5-core-test.sh|PASS kernel-w5-core|qemu;image;host-tools
+kernel-w5-supervisor|kernel|qemu|160|sh @ROOT@/tests/kernel/run-qemu-w5-supervisor-test.sh|PASS kernel-w5-supervisor|qemu;image;host-tools
+kernel-w5-boot|kernel|qemu|150|sh @ROOT@/tests/kernel/run-qemu-w5-boot-test.sh|PASS kernel-w5-boot|qemu;image;host-tools
+kernel-w5-net-time|networking|qemu|150|sh @ROOT@/tests/kernel/run-qemu-w5-net-time-test.sh|PASS kernel-w5-net-time|qemu;image;host-tools
 
 networking-af-inet|networking|qemu|180|sh @ROOT@/tests/kernel/run-qemu-inet-test.sh|PASS kernel-af-inet|qemu;image;host-tools;clang;ld.lld
 networking-af-unix|networking|qemu|150|sh @ROOT@/tests/kernel/run-qemu-socket-test.sh|PASS kernel-af-unix|qemu;image;host-tools
@@ -67,6 +71,7 @@ drivers-kbd|drivers|qemu|180|sh @ROOT@/tests/drivers/run-qemu-drv-kbd.sh|PASS dr
 drivers-mouse|drivers|qemu|180|sh @ROOT@/tests/drivers/run-qemu-drv-mouse.sh|PASS drivers-mouse|qemu;image;host-tools
 drivers-pty|drivers|qemu|150|sh @ROOT@/tests/drivers/run-qemu-drv-pty.sh|PASS drivers-pty|qemu;image;host-tools
 drivers-rtc|drivers|qemu|150|sh @ROOT@/tests/drivers/run-qemu-drv-rtc.sh|PASS drivers-rtc|qemu;image;host-tools
+ude-snake|desktop|qemu|240|sh @ROOT@/tests/ude/run-qemu-snake-test.sh|PASS ude-snake|qemu;image;host-tools
 
 security-kernel-guard|security|qemu|150|sh @ROOT@/tests/kernel/run-qemu-security-tests.sh|PASS kernel-security-guard|qemu;image;host-tools;clang;ld.lld
 security-acceptance|security|qemu|240|sh @ROOT@/tests/security/run-qemu-security-acceptance.sh|PASS kernel-security-acceptance|qemu;image;host-tools;clang;ld.lld

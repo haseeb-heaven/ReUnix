@@ -161,3 +161,78 @@ kernel ABI; an SVR4.2 target needs an SVR4 ABI syscall backend (UnixWare int 0x8
 `lcall`), an ELF/SVR4 loader-compatible layout, and an X server with RENDER (the W2 C11
 wire-protocol server, PR #111) because the shipped XWIN WGS server lacks RENDER. Working the
 next steps in order.
+
+## 9. SVR4.2 syscall backend — first piece running on the AT&T System V guest
+
+Per the owner correction (§8) the next step was the System V side of the shared C11
+userland: a syscall backend for AT&T System V Release 4.2 (UnixWare 1.0).
+
+- **Backend:** `os/user/svr4/s4_syscalls.S` — same C symbols as the V7 backend
+  (`v7_read/write/open/close/stat/lseek/brk/mmap/poll/signal/…`), issuing SVR4.2
+  syscalls with `lcall $0x7,$0` and the SVR4 numbers from the vendored USL source
+  (`vendor/sysv/usl-svr42` `i386/uts/svc/syscall.h`), with the SVR4 error convention
+  (carry set → positive errno in `%eax`, `ERESTART`→`EINTR`, `i386/lib/libc/i386/crt/cerror.s`).
+- **ELF layout:** `os/user/svr4/svr4.ld` (image base `0x08049000`). Two constraints found
+  empirically against the real UnixWare 1.0 kernel:
+  - no `PT_PHDR` segment — SVR4.2 rejects `PT_PHDR` without `PT_INTERP`
+    (`i386/uts/proc/obj/elf.c`: `if (uphdr != NULL && dyphdr == NULL) goto bad;` →
+    `psignal(SIGKILL)`), so the ELF headers must not be inside a `PT_LOAD`;
+  - a `PT_LOAD` with `p_filesz == 0` (a separate `.bss` segment) is rejected too; linking
+    with `-z norelro` merges `.bss` into the RW `PT_LOAD`.
+- **Verified in the real UnixWare 1.0 (SVR4.2) guest** (`tests/sysv/w3-s4-probe.py`,
+  LEMU QEMU fork, TFTP upload, own ports 4695/26623):
+
+  ```
+  REUNIX_S4_PROBE uid=0 pid=332
+  REUNIX_S4_PROBE_OK
+  W3_S4_RC=0
+  ```
+
+  The probe (`os/user/cmd_w3_s4_probe.c`) is the full ReUnix C11 libc (`v7_libc.c`,
+  `posix_shim.c`, `v7_pthread.c`, `v7_dl.c`) linked with the S4 syscall backend.
+  Build: `tools/w3/build-svr4-probe.sh` (clang i386 freestanding + `ld.lld`).
+
+Next: link the upstream dependency chain (zlib, libffi, GLib/GIO, then GTK 3) against this
+SVR4.2 backend (freestanding static, no glibc), test under the 64 MiB kernel cap, and port
+the W2 C11 RENDER-capable X server to SVR4.2.
+
+## 10. Upstream dependency chain cross-built for SVR4.2 and verified in the UnixWare 1.0 guest
+
+With the S4 syscall backend in place (§9), the shared ReUnix C11 sysroot gained an SVR4.2
+variant and the real upstream chain was rebuilt against it and run in the AT&T System V
+guest (UnixWare 1.0, **64 MiB RAM** in the Linux-style QEMU run):
+
+| Step | Build | Guest result |
+| --- | --- | --- |
+| S4 sysroot | `tools/w3/build-svr4-sysroot.sh` — copy of the sysroot whose `libc.a` carries `os/user/svr4/s4_syscalls.o` and whose linker script is `os/user/svr4/svr4.ld`; `tools/w3/i386-reunix-cc` adds `-z norelro` automatically for it | — |
+| zlib 1.3.1 | `tools/w3/build-svr4-chain.sh zlib` → `build-x86/w3-s4/usr/lib/libz.a` | `REUNIX_W3_ZLIB zlib=1.3.1 raw=243 compressed=177 crc32=c9b1375a` / `REUNIX_W3_ZLIB_OK` |
+| libffi 3.4.6 | `tools/w3/build-svr4-chain.sh libffi` → `libffi.a` | linked into the GLib/GIO probes |
+| GLib 2.74.7 + GObject | `tools/w3/build-svr4-chain.sh glib` → `libglib-2.0.a`, `libgobject-2.0.a` | `REUNIX_W3_GLIB glib=2.74.7 lookup=v7` / `REUNIX_W3_GLIB_OK`; `REUNIX_W3_GOBJECT type=W3Probe counter=42` / `REUNIX_W3_GOBJECT_OK` |
+| GIO 2.74.7 | built from the same GLib tree (`gio/libgio-2.0.a`, `gmodule`, `xdgmime`) | `REUNIX_W3_GIO file=passwd path=/etc/passwd inet=(null)` / `REUNIX_W3_GIO_OK` |
+
+Reproduce (guest image is a copy of the UnixWare 1.0 qcow2 of the LEMU kit):
+
+```sh
+REUNIX_W3_SOURCES=<tarballs> sh tools/w3/build-svr4-chain.sh all
+REUNIX_SVR4_PROBE_IMAGE=<unixware10.qcow2> REUNIX_SVR4_RAM=64 \
+    tests/sysv/run-w3-svr4-chain.sh
+```
+
+The runner (`tests/sysv/run-w3-svr4-chain.sh`) boots a private image copy under the LEMU
+QEMU fork (ports 4695/26623), TFTP-uploads each probe, logs in, runs it and requires the
+marker; final output: `PASS zlib`, `PASS glib`, `PASS gio`.
+
+Changes needed to make the chain run on SVR4.2:
+
+- `os/user/svr4/s4_syscalls.S`: `v7_futex` is now a user-space fallback (poll(2) 1 ms per
+  turn while `*addr == val`) since SVR4.2 has no futex; GLib's mutex/cond paths keep working
+  under a single CPU.
+- `tools/w3/i386-reunix-cc`: adds `-z norelro` when the sysroot is the S4 one (no zero-filesz
+  `PT_LOAD` allowed by the UnixWare kernel, see §9).
+
+Known gaps on the S4 chain (unchanged): `v7_socketcall`/`v7_ipccall` are stubs (SVR4.2 uses
+STREAMS/TLI, so sockets need a TLI adapter), `pthread_create` returns `ENOSYS` in the shared
+posix layer, and `g_inet_address_new_from_string` returns NULL as on the V7 track.
+
+Next: build GTK 3 (with cairo/pango/atk/gdk-pixbuf) for SVR4.2 over the ReUnix C11 X client,
+and port the W2 C11 RENDER-capable X server to SVR4.2 over the framebuffer.

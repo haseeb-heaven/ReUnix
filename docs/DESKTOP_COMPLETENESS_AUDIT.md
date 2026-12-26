@@ -127,16 +127,16 @@ reported separately and excluded from the denominator.
 | Workstream | Rows | COMPLETE | PARTIAL | BROKEN | MISSING | BLOCKED | Filled |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | W1 OS runtime & POSIX | 34 | 6 | 7 | 6 | 15 | 0 | 28 % |
-| W2 Graphics & window system | 11 | 0 | 9 | 0 | 2 | 0 | 41 % |
+| W2 Graphics & window system | 11 | 9 | 2 | 0 | 0 | 0 | 82 % |
 | W3 Real upstream MATE (revised, REUN-51) | 15 | 3 | 6 | 0 | 3 | 3 | 50 % |
 | W4 Modern desktop experience | 24 | 0 | 20 | 0 | 4 | 0 | 42 % |
-| W5 System services & hardware | 15 | 0 | 8 | 0 | 7 | 0 | 27 % |
+| W5 System services & hardware | 15 | 5 | 9 | 0 | 1 | 0 | 63 % |
 | W6 Apps & software distribution | 10 | 1 | 4 | 0 | 4 | 1 | 33 % |
 | W7 Automated QEMU e2e | 5 | 1 | 2 | 0 | 2 | 0 | 40 % |
 | W8 Performance & reliability | 3 | 0 | 1 | 0 | 2 | 0 | 17 % |
 | W9 Docs & release | 4 | 2 | 2 | 0 | 0 | 0 | 75 % |
 
-**Desktop completeness score: 41.0 of 114 non-BLOCKED rows filled = 36 %** (COMPLETE = 1.0,
+**Desktop completeness score: 46.5 of 114 non-BLOCKED rows filled = 41 %** (COMPLETE = 1.0,
 PARTIAL = 0.5; BLOCKED rows excluded from the denominator). The W3 number is inflated by the two
 complete historical desktops (KDE 1.1.2 and Xfce 3.8) on the System V track; the real upstream MATE
 rows themselves are BLOCKED/MISSING.
@@ -211,19 +211,31 @@ Evidence: UDE sources `gui/ude/` (19,805 lines across 31 `.c` files), 20 host te
 `tests/ude/` (`ude-compositor`, `ude-window-manager`, `ude-windows`, `ude-desktop`, …all passed in
 this audit), fresh V7 screenshot, `docs/x11r5-*.md`, `os/user/cmd_xorg.c`, `os/user/libx11_trueunix.c`.
 
+**W2 update (2026-12-26, branch `feature/x11-graphics-foundation`):** the old private X11 subset was
+replaced by a C11 X11 wire-protocol display server (`/usr/bin/Xorg`, sources
+`os/user/x11_server.c`, `x11_wm.c`, `x11_draw.c`, `x11_internal.h`, `x11_wire.h`, `x11_font.h`,
+`cmd_xorg.c`), a rewritten `libX11` speaking the wire protocol (`os/user/libx11_trueunix.c`), an
+ICCCM window manager inside the server, multi-mode `/dev/fb0`, a server supervisor
+(`/usr/bin/xwatch`) and a host-driven QEMU suite (`tests/kernel/run-qemu-x11-w2-test.sh`, PASS).
+In-guest evidence from the W2 run: serial log `~/.capy/work/reunix-w2/out/x11-w2-serial.log` and
+screenshots `w2-demo-1280x720.ppm`, `w2-workspace2.ppm`, `w2-recovered.ppm` (decorated windows,
+title bars, min/max/close buttons, taskbar/workspace panel, workspace 2 empty, desktop restored
+after a server kill). The rows below are updated from that evidence; the UDE rows remain the
+primary native desktop.
+
 | Feature | Status | Evidence |
 | --- | --- | --- |
-| X.Org-compatible X server | PARTIAL (custom subset, not X.Org) | `os/user/cmd_xorg.c` (593 lines) implements a private X11 subset over `/dev/fb0` + `os/user/libx11_trueunix.c` (623 lines); suite `kernel-x11-fb` exists. A real X11R5 server port was attempted and stopped at the Imake bootstrap / K&R compilation stage (`docs/x11r5-poc-results.md`: "Prototype ~10 %, ReUnix integration 0 %"). No X.Org server exists. |
-| IA-32 graphics driver / framebuffer | PARTIAL | `os/kernel/reunix/dev_fb.c` char device 8 `/dev/fb0`; verified live: `REUNIX_FB_OK 1280x720x32 phys=0xFD000000`. Single fixed 1280×720×32 mode, VBE; no multi-monitor, no GPU acceleration, no hardware cursor. |
-| X11 client libraries | PARTIAL | Custom libX11 subset cross-built into the sysroot (`libx11_trueunix.c`, `reunix_x11_proto.h`); `kernel-x11-fb` suite exercises `/usr/bin/Xorg` + `libX11.a`. Not upstream Xlib; no Xt/Xaw/Xmu. |
-| XRandR / display mode changes | MISSING | No XRandR headers (`docs/C_DESKTOP_EVALUATION.md` §2: X11R5 has only `XShm.h` and `shape.h`); UDE framing is fixed at the fb mode. |
-| Input (keyboard, mouse) | PARTIAL | PS/2 keyboard/mouse in `os/kernel/reunix/dev_input.c`, nodes `/dev/kbd`, `/dev/mouse` in release image; UDE input queue (`gui/ude/input.c`, `ude-input-queue` passed). No hotplug, no X input driver, no touchpad/USB. |
-| Window manager | PARTIAL | UDE window manager `gui/ude/wm.c` + `desktop.c`; `ude-window-manager`, `ude-windows` passed; screenshot shows the UDE desktop shell. |
-| Focus, stacking, raise/lower | PARTIAL | Internals in `gui/ude/desktop.c`/`wm.c`, covered by host tests (`ude-windows`), no X11 EWMH/WM protocol. |
-| Workspaces | PARTIAL | 4 workspaces displayed in the UDE top bar (screenshot, switcher buttons `1 2 3 4`); UDE-only. |
-| Window decorations | PARTIAL | UDE-drawn frames (visible in screenshots, `gui/ude/style.c`/`theme.c`). |
-| Clipboard / ICCCM | PARTIAL | Internal UDE clipboard (`gui/ude/include/ude/ude_clipboard.h`, used by `UEditor.c`, `UFiles.c`, `UTerminal.c`, `desktop.c`); no X selection/ICCCM protocol because there is no X server. |
-| Crash recovery / display recovery | MISSING | No watchdog, no server restart, no mode restore path in `gui/ude` or `cmd_xorg.c`. |
+| X.Org-compatible X server | PARTIAL (faithful X11 wire-protocol server, not X.Org) | `/usr/bin/Xorg` in C11 speaks the real X11 protocol over AF_UNIX `/usr/reunix-x11.sock` with setup/auth, atoms, properties, windows, GCs, events, selections/ICCCM, SHAPE 1.1, RANDR 1.2 and RENDER 0.11 subsets. Guest: `REUNIX_X11_SERVER X11 11.0 extensions SHAPE=1.1 RANDR=1.2 RENDER=0.11`; independent wire probe `/bin/x11wire` → `REUNIX_X11_WIRE_OK` (setup `proto=11.0 release=11000000 vendor=ReUnix X11 base=0x10000000 mask=0x1fffff`, `root=0x81 1280x720 visual=0x21 depth=24`, intern/get atom, window geometry, property round-trip, QueryExtension SHAPE major=128 / RANDR major=140). Not upstream X.Org; no GLX/XKB/Composite/Xinerama/DRI. |
+| IA-32 graphics driver / framebuffer | COMPLETE (multi-mode VBE, no acceleration) | `os/kernel/reunix/dev_fb.c` + `include/reunix/v7_devices.h`: new `REUNIX_FB_IOCTL_SET_MODE 0x5209` and `REUNIX_FB_IOCTL_GET_MODES 0x520a` with modes 640×480, 800×600, 1024×768, 1280×720 @32bpp (default 1280×720); dynamic pitch/size and bounded blits. Live guest: `REUNIX_FB_OK 1280x720x32 phys=0xFD000000`, RandR set `REUNIX_FB_MODE 800x600x32` → `REUNIX_X11_RANDR_SET 800x600` → restore `REUNIX_FB_MODE 1280x720x32` → `REUNIX_X11_RANDR_RESTORE 1280x720`. Still single display, no GPU acceleration, no hardware cursor. |
+| X11 client libraries | PARTIAL (Xlib subset) | Rewritten `os/user/libx11_trueunix.c` with sysroot headers `X11/{X.h,Xlib.h,Xutil.h,extensions/{shape.h,Xrandr.h,Xrender.h}}`; `/bin/x11test` passes display/extensions/atom_names/expose/property_roundtrip/geometry_tree_pointer/cut_buffers/selection_icccm/shape_rectangles/multi_window/unmap_destroy/randr_mode_change/render_subset/wm_protocols/input_*/crash_recovery. Not upstream Xlib; no Xt/Xaw/Xmu/Xft/XKB. |
+| XRandR / display mode changes | COMPLETE (subset: mode enumeration/set/restore) | `XRRGetScreenInfo`/`XRRSetScreenConfig` over the RANDR 1.2 subset; guest: `REUNIX_X11_RANDR_SIZES 4 orig=3 current=3`, `PASS x11test randr_mode_change`, guest framebuffer switches 1280×720 → 800×600 → 1280×720 with mode restore. Rotation/reflection and hotplug are not implemented. |
+| Input (keyboard, mouse) | COMPLETE (subset: PS/2 keyboard + mouse) | Host-driven QEMU input into `/dev/kbd` + `/dev/mouse` reaches X clients: `REUNIX_X11_KEY keycode=38 n=1 ch=a`, `PASS x11test input_key`, `REUNIX_X11_MOUSE x=197 y=88`, `PASS x11test input_mouse`. No hotplug, touchpad, USB or keyboard layout switching. |
+| Window manager | COMPLETE (subset: ICCCM WM in-server) | `os/user/x11_wm.c`: managed frames with title bar and minimize/maximize/close buttons, focus, stacking, move/resize drag logic, 4 workspaces, task/workspace panel. Guest: `PASS x11test wm_protocols`, title-bar close clicks delivered `WM_DELETE_WINDOW` → `PASS x11test wm_delete_window`; multi-window and unmap/destroy focus fallback pass; screenshots show decorated windows. Drag-move/resize code paths exist but were not separately host-click verified in this run. No EWMH extensions. |
+| Focus, stacking, raise/lower | COMPLETE (subset: X11 focus + stacking) | X11 SetInputFocus/GetInputFocus and FocusIn/FocusOut; `PASS x11test multi_window`, `PASS x11test unmap_destroy`; focused-client key delivery verified (`PASS x11test input_key`); click-to-focus changes focused content. |
+| Workspaces | COMPLETE (subset: 4 workspaces) | 4 workspaces with Ctrl+Alt+Right/Left; guest: `REUNIX_X11_WORKSPACE 2` then `REUNIX_X11_WORKSPACE 1`; `w2-workspace2.ppm` shows workspace 2 empty with the switcher on 2. No per-workspace pager drag or naming. |
+| Window decorations | COMPLETE (subset) | Server-drawn frames in `x11_draw.c`: title bar text, accent border, min/max/close buttons, task list and workspace/clock panel. Screenshot `w2-demo-1280x720.ppm` shows three managed decorated windows (ReUnix X11 Terminal, X11 Graphics Demo, Shape + Render Window) plus an override-redirect window, pointer and panel. |
+| Clipboard / ICCCM | COMPLETE (subset: cut buffers + selections + WM protocols) | X11 cut buffers + SELECTION_REQUEST/CLEAR/NOTIFY and ICCCM WM_PROTOCOLS/WM_DELETE_WINDOW/WM_NAME; guest: `PASS x11test cut_buffers`, `PASS x11test selection_icccm`, `PASS x11test wm_protocols`, `PASS x11test wm_delete_window`. Primary/Clipboard text only; no XFIXES/INCR. |
+| Crash recovery / display recovery | COMPLETE (subset: supervisor restart) | `/usr/bin/xwatch` forks/execs `/usr/bin/Xorg`, records PID in `/usr/reunix-xorg.pid`, restarts on death; guest: `REUNIX_XWATCH_START attempt=1..4`, `/bin/x11test crash` prints `REUNIX_X11_KILLED 11`, supervisor restarts and logs `REUNIX_XORG_READY`, client reconnects `PASS x11test crash_recovery 1280x720`; `w2-recovered.ppm` shows the desktop rebuilt after restart. Clients themselves are not auto-restarted; no session save/restore. |
 
 ---
 
@@ -320,22 +332,29 @@ notification, widgets, fileman, terminal, monitor, utrash, UApps/UEditor/UFiles/
 Evidence: `/etc/rc` of the release image, `os/kernel/dev/`, `os/kernel/reunix/`, `os/user/cmd_{usvc,ifconfig,arp,route,netstat,ping}.c`,
 `docs/TRUE_UNIX_SYSTEM_SERVICES.md`, `docs/NETWORKING.md`, `docs/DRIVER_SUPPORT.md`.
 
-| Feature | Status | Evidence |
+**Update 2026-12-26 (REUN-50, W5 implementation):** the rows below were re-measured against the
+ReUnix C11 implementation built into the V7 image and executed in QEMU 11.2.0 in four new suites:
+`kernel-w5-core`, `kernel-w5-supervisor`, `kernel-w5-boot` and `kernel-w5-net-time`
+(`tests/kernel/run-qemu-w5-*.sh`, registered in `tests/suites.manifest`). Hardware entries are
+limited to what the IA-32 QEMU pc machine exposes and what a ReUnix driver actually drives; the
+unsupported facilities are tracked in `docs/DESKTOP_LIMITATIONS.md`.
+
+| Feature | Status | Evidence (test / command / file) |
 | --- | --- | --- |
-| Init process | PARTIAL | Historical V7 `/etc/init` and `/etc/getty` boot in the release image (`REUNIX_INIT_OK`); no runlevels/dependency model, no service state machine. |
-| Service supervision | PARTIAL | `os/user/cmd_usvc.c` (`/usr/bin/usvc` run/status/stop with `/tmp/usvc.<svc>.pid`), verified by `kernel-os-services` suite; single-process, no restart policy, no dependencies. |
-| Device discovery | MISSING | Static `/dev` nodes created at image build time by `tools/build-reunix-image.sh` (`v7fs_tool mknod`); no devfs, no hotplug, no udev. |
-| USB | MISSING | No USB host controller driver or stack. |
-| Storage / mount | PARTIAL | V7 `hd`/`cd` block drivers (`os/kernel/dev/hd.c`, `cd.c`), `mount`/`umount` built-ins, `/etc/mtab`, `fsck`/`dcheck`/`icheck` in the image; two partitions (`hd0a` root, `hd0e` `/usr`); no modern FS, no removable-media automount. |
-| Network configuration | PARTIAL | `ifconfig`, `route`, `arp`, `netstat`, `ping`, `nettest` (`os/user/cmd_*.c`); static defaults 10.0.2.15/24 gw 10.0.2.2; no DHCP client, no DNS config. |
-| Time sync | MISSING | `REUNIX_RTC_OK utc=…` read at boot, `/etc/reunix_tz`; no NTP or time daemon. |
-| Logging | PARTIAL | `/etc/dmesg` binary and kernel printk to console; no syslog daemon, no persistent log files, no rotation. |
-| Audio | MISSING | No audio driver, mixer or server. |
-| Printing | MISSING | No `lp`/spooler binaries in the release image `/bin` or `/usr/bin`; no printer subsystem. |
-| Power management | MISSING | No suspend/resume/battery/ACPI code in the tree. |
-| Recovery | PARTIAL | `fsck`, `dcheck`, `icheck`, `dump`/`dumpdir` historical tools in the image; no automatic boot-time repair or rescue environment. |
-| Shutdown / reboot | PARTIAL | V7 `sync`, `halt`, `reboot` are part of the preserved userland/kernel (`os/kernel/sys/sys4.c` shutdown hooks); no graphical session shutdown path in UDE (logout lives in PR #106). |
-| Resource limits | MISSING | No `setrlimit`/`ulimit`; `setprio`/`nice`/`renice` exist (syscall 62 + `cmd_renice`). |
+| Init process | PARTIAL | Historical V7 `/etc/init` and `/etc/getty` boot untouched (`REUNIX_INIT_OK`); ReUnix `/usr/bin/usvc boot` performs ordered system initialization from `/etc/usvc.conf` (crash-recovery check, dependency-ordered start, supervisor launch) — `kernel-w5-boot` PASS. `/etc/init` itself still has no runlevels/dependency model. |
+| Service supervision | COMPLETE | `os/user/cmd_usvc.c`: service definitions in `/etc/usvc.conf` with `after=` dependency ordering (`usvc plan`), `oneshot`/`daemon` types, `restart=never|on-failure|always`, `max=`, `delay=`, dependency-failure propagation (`USVC_DEP_FAILED`), background supervisor (`usvc supervise --all`), status/list/stop/restart. `kernel-w5-supervisor` PASS (ordering, oneshot failure 7, failed dependency, restart attempts 1–2, give-up after max restarts, stop). Legacy `usvc run` kept; `kernel-os-services` PASS. |
+| Device discovery | PARTIAL | Kernel device inventory via syscall 73 (`os/kernel/reunix/w5_svc.c`): 11 drivers probed at runtime (console, tty00, hd0a, md0, fb0 VGA probe, mouse, kbd, pty, pcaudio, lp parallel-port probe, ne0 NE2000 probe). `/usr/bin/devmgr list/sync/status` creates missing `/dev` nodes for present devices (char majors 8–13). `kernel-w5-core` PASS (`DEVMGR_STATUS total=11 present=10`, `W5_DEVINFO_OK`). Boot-time only; no hotplug, no PCI bus scan beyond the VGA probe. |
+| USB | MISSING | No USB host controller driver or stack in the kernel; the QEMU pc target exposes no USB device path to ReUnix. Recorded in `docs/DESKTOP_LIMITATIONS.md`. |
+| Storage / mount | PARTIAL | V7 `hd`/`cd` block drivers (`os/kernel/dev/hd.c`, `cd.c`), `mount`/`umount`, `fsck`/`dcheck`/`icheck`; `/usr/bin/mountmgr -a` mounts `/etc/fstab` entries, keeps a text `/etc/mtab`, treats EBUSY as already-mounted and supports `status`/`umount`. `kernel-w5-core` PASS: idempotent `/usr`, real `/etc/mkfs /dev/md0` + mount `/mnt` + umount. Still V7 filesystem only; no automount. |
+| Network configuration | PARTIAL | `ifconfig`, `route`, `arp`, `netstat`, `ping`, `nettest` plus `/usr/bin/netcfg apply|show`: reads `/etc/net.conf` (address/netmask/gateway/nameserver/hostname), applies via the kernel netconf socketcall, writes `/etc/resolv.conf`, `/etc/hostname`, `/etc/net.state`. `kernel-w5-net-time` PASS over `ne2k_isa` (`NETCFG_APPLIED up=1 address=10.0.2.15`). No DHCP client and no DNS resolver. |
+| Time sync | COMPLETE | `/usr/bin/ntpdate` (RFC 4330 SNTP client over UDP, `-p` port, `-q` query) sets the kernel UTC clock with `stime()`; `/usr/bin/ntpd` not needed for the one-shot model. `kernel-w5-net-time` PASS against a host SNTP responder: `NTPDATE_OK server=10.0.2.2 unix=1700000000` and readback. |
+| Logging | COMPLETE | `/usr/bin/syslogd` (AF_UNIX datagram `/dev/log`), `/usr/bin/logger` client, persistent `/var/log/messages` with epoch timestamps and 32 KiB rotation, per-service `/var/log/<name>.log`, `/var/log/usvc.log`, `/var/log/lpd.log`. `kernel-w5-core` PASS (`SYSLOGD_MSG`, `SYSLOGD_EXIT count=2`, `/var/log/messages` contents). Kernel printk still reaches console/COM1. |
+| Audio | PARTIAL | `/dev/pcaudio` (char major 12, `os/kernel/reunix/dev_pcaudio.c`) drives the 8253 PIT channel 2 + 8255 speaker gate; `/usr/bin/audioctl info|tone <hz> <ms>|off` uses `SET_FREQ`/`STOP`/`GET_STATE`. `kernel-w5-core` PASS (`W5_PCAUDIO_OK freq=880 divisor=1355`, `PCAUDIO_TONE_OK freq=660 ticks=14`). Square-wave PC speaker only: no PCM/DAC/mixer/capture, no AC'97/HDA/SB16 driver. |
+| Printing | PARTIAL | `/dev/lp` (char major 13, `os/kernel/reunix/dev_lp.c`) polled PC parallel port (0x378/0x379/0x37a) with status ioctl; `/usr/bin/lpd`, `lpr`, `lpq`, `lprm` spool in `/usr/spool/lpd` and print to `/dev/lp` (`/etc/printcap` `lp=`). `kernel-w5-core` PASS with QEMU `-parallel file:`: job queued, printed 212 bytes, host file holds `REUNIX_PARALLEL_PRINT_OK` + motd, queue drained. No USB/network printers, no page-description filters. |
+| Power management | PARTIAL | ACPI poweroff/reset via syscall 73 (`outw(0x604, 0x2000)` PIIX4 PM1a_CNT, reset via 8042/0xcf9) and `/usr/bin/poweroff`; `usvc shutdown` performs the clean poweroff. `kernel-w5-boot` PASS: QEMU exits by itself (qrc=0, 26 s). No suspend/resume, battery or thermal management. |
+| Recovery | PARTIAL | `usvc boot` detects the `/etc/.unclean` marker left by an unclean shutdown, clears stale running-state PIDs and logs the recovery, then rewrites the marker; `usvc shutdown` removes it on a clean stop. `kernel-w5-boot` PASS (`USVC_RECOVERY_CLEAN` on first boot, `USVC_RECOVERY_START`/`USVC_RECOVERY_DONE` on second boot). Preserved `fsck`/`dcheck`/`icheck`; no automatic root-fs fsck or rescue shell. |
+| Shutdown / reboot | COMPLETE | Historical V7 `sync`/`halt`/`reboot` preserved; `/usr/bin/usvc shutdown` stops daemons in reverse dependency order, syncs, removes the unclean marker, prints `USVC_SHUTDOWN_CLEAN` and powers the machine off through ACPI. `kernel-w5-boot` PASS (QEMU process exits on its own). UDE has no graphical shutdown menu of its own. |
+| Resource limits | COMPLETE | Per-process limits in `struct user` (`os/kernel/h/user.h`) enforced by the kernel: `RLIMIT_NOFILE` in `ufalloc()`, `RLIMIT_NPROC` in `fork()`, `RLIMIT_FSIZE` in `rdwr()` (partial write + EFBIG); syscall 73 get/set wired to POSIX `getrlimit`/`setrlimit` (`os/user/posix_shim.c`) and `/usr/bin/ulimit`. `kernel-w5-core` PASS (`W5_NOFILE_OK limit=5 opened=2 refused=1`, `W5_NPROC_OK`, `W5_FSIZE_OK limit=4 partial=4 second_errno=EFBIG`, `ulimit -n 18`). |
 | Kernel guard / security | PARTIAL | Protected inodes, sticky dirs, link ownership, kill guard (`os/kernel/sys/sys2..4.c`), suites `security-kernel-guard`, `security-acceptance`, `auth-acceptance`; no userland ACLs, no audit daemon. |
 
 ---

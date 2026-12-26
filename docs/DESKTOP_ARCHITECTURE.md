@@ -6,6 +6,15 @@ on the V7 framebuffer and input character devices and does not require X11,
 MATE, GTK, D-Bus, or Microwindows. See ADR-001 and ADR-002 in
 `docs/ARCHITECTURE_DECISIONS.md`.
 
+Alongside UDE, the V7 / IA-32 image carries an independent **X11 graphics
+foundation** (`/usr/bin/Xorg`, libX11, the `/usr/bin/xwatch` supervisor and
+the QEMU W2 test): a C11 X11 wire-protocol server over `/dev/fb0`, `/dev/kbd`
+and `/dev/mouse`, with a built-in ICCCM window manager, SHAPE/RANDR/RENDER
+subsets, multi-mode framebuffer and crash-restart recovery. UDE does not
+depend on it and its own KDE-style desktop path is unchanged; the X11 stack
+exists so X11 clients can run on the V7 track. Details and guest evidence are
+in `docs/X11_GRAPHICS_FOUNDATION.md`.
+
 ## KDE-style direction
 
 Per ADR-005 ("KDE-styled UDE now"), the V7/IA-32 desktop is styled after KDE
@@ -162,9 +171,12 @@ reports **BLOCKED** when those materials are absent.
 
 ## Explicitly out of scope
 
-- X11, MATE, GTK, GLib, cairo, D-Bus, and the custom True Unix sysroot shims in
-  `os/user/` are reference-only per ADR-002. They are not part of the UDE build
-  and must not become kernel or base-image dependencies.
+- UDE itself does not depend on X11, MATE, GTK, GLib, cairo, D-Bus, or the
+  custom True Unix sysroot shims in `os/user/` (ADR-002); they are not part of
+  the UDE build. The V7 image additionally installs the W2 X11 stack
+  (`/usr/bin/Xorg`, `libX11`, `/usr/bin/xwatch`) described above, which is
+  built from the same `os/user/` sysroot tree but is never required for UDE to
+  start or run.
 - Microwindows/Nano-X (`gui/mw/`, the removed `mw_ude.c` adapter, and the
   V7 compatibility headers used only by that prototype) is archived reference
   code and is not restored into the default build.

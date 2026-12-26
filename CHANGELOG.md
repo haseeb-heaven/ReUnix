@@ -4,6 +4,45 @@ All notable changes to ReUnix are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and release tags use the
 `v<VERSION>` scheme (for example `v0.1.0-v7`).
 
+## [0.2.0-v10] — 2026-12-26
+
+**ReUnix Original** release: the Research Unix V10 userland integrated on the
+ReUnix IA-32 AT&T Research Unix V7 kernel with the native C11 UDE desktop.
+Published as `reunix-v10-0.2.0-x86.img`, `reunix-v10-0.2.0-x86.iso` and
+`SHA256SUMS` under tag `v0.2.0-v10`.
+
+### Added
+
+- **Original Research Unix V10 userland commands.** The pinned upstream V10
+  snapshot (`Alhadis/Research-Unix-v10` at
+  `59b9cdae24725c9832d4ff615cf22507d26796f3`, fetched with
+  `tools/fetch-v10-source.sh`) now supplies 41 original V10 commands compiled
+  unmodified from source and installed in `/usr/bin`:
+  `basename`, `cal`, `cat`, `cmp`, `col`, `comm`, `ctags`, `dd`, `echo`,
+  `false`, `fgrep`, `fold`, `getopt`, `head`, `ln`, `look`, `mkdir`, `mknod`,
+  `nice`, `number`, `od`, `paste`, `printenv`, `printf`, `pwd`, `random`,
+  `rev`, `rmdir`, `sleep`, `sync`, `tee`, `touch`, `tr`, `true`, `tty`,
+  `unexpand`, `uniq`, `uuencode`, `wc`, `xargs`, `yes`.
+  Their pristine sources live under `vendor/research-unix-v10/v10/cmd/` with a
+  checksum manifest; `tools/build-v10-userland.sh` builds them against the
+  V10 compatibility runtime (`os/user/v10_userland_shim.c`).
+- **V10 compatibility runtime for the V7 libc:** stdio one-character pushback
+  (`ungetc`), `fileno`, `freopen`, `getopt`, `getwd`, `sprintf`, `putc`,
+  `rewind`, `cfree`, `signal`, `system`, `execvp`, `nice`, `sleep`, `sync`,
+  `mknod`, `ttyname`, `atof`, `srand`/`nrand`/`frand` and `sys_errlist`.
+- **UDE desktop autostart:** the release image boots straight into the UDE
+  desktop sign-in overlay (the UDE desktop itself is unchanged) and falls back
+  to the V7 getty login if UDE exits.
+- **Faster boot and UDE startup:** the boot splash was reduced from 21
+  full-screen redraws with artificial sleeps to 4 redraws with no delay. Boot
+  to the UDE-ready marker dropped from 3.19 s to 1.93 s on the documented
+  QEMU configuration.
+
+### Removed
+
+- 40 stray `reunix-ude-auth-*` temporary directories (80 files) accidentally
+  committed to the repository root.
+
 ## [Unreleased] — ReUnix Desktop 1.0 Preview (app suite)
 
 ### Added
@@ -20,6 +59,7 @@ All notable changes to ReUnix are documented in this file. The format follows
 - Menu geometry and window paint ordering fixes (map before present) so the Applications menu,
   workspace switcher and notifications repaint reliably on the 8-bit X11R5 server.
 - Verified screenshots under `docs/evidence/sysv-modern/`.
+
 
 ## [0.1.1-sysv-desktop] — 2026-12-26
 

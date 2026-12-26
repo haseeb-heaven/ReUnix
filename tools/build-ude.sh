@@ -37,6 +37,7 @@ userland/v10/libcurses/curses.c
 os/user/ude_main.c
 os/user/v7_auth.c
 gui/ude/UApps.c
+gui/ude/USnake.c
 gui/ude/accounts.c
 gui/ude/UGames.c
 gui/ude/catalog.c

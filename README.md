@@ -28,15 +28,15 @@ The project has **two distinct historical preservation tracks**. They share the 
 
 ## 🖼 Showcase
 
-Three ReUnix systems, captured full-screen from running QEMU guests on IA-32 (2026-12-25). Every entry below boots in the documented QEMU environment; capture methods, hashes, and original evidence are indexed in [docs/screenshots/README.md](docs/screenshots/README.md).
+Three ReUnix systems, captured full-screen from running QEMU guests on IA-32. Every entry below boots in the documented QEMU environment; capture methods, hashes, and original evidence are indexed in [docs/screenshots/README.md](docs/screenshots/README.md).
 
-### 1. Research Unix V7 + native C11 UDE desktop
+### 1. ReUnix Original — Research Unix V10 + native C11 UDE desktop
 
-![Research Unix V7 with native C11 UDE desktop](docs/screenshots/ude-desktop.png)
+![ReUnix Original booting into the native C11 UDE desktop](docs/screenshots/reunix-original-desktop.png)
 
-Research Unix V7 on IA-32, with the ReUnix kernel and V7 userland underneath the native C11 Unix Desktop Environment (UDE). The logged-in session runs the top panel, desktop icons, Files and Terminal windows, system monitor, and dock, while the original V7 commands remain first-class alongside the graphical desktop.
+ReUnix Original boots the ReUnix IA-32 kernel straight into the native C11 Unix Desktop Environment (UDE) with the original Research Unix V10 userland installed under `/usr/bin`: 41 V10 commands compiled from the pinned upstream V10 source (vendored verbatim with SHA-256 manifest), the V10-interface libraries, and the V7 foundation underneath. The logged-in session runs the top panel, desktop icons, Files and Terminal windows, system monitor, and dock, while the original V10 commands remain first-class alongside the graphical desktop.
 
-**Download — release `v0.1.0-v7`:** [reunix-v7-0.1.0-x86.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-v7/reunix-v7-0.1.0-x86.img) · [reunix-v7-0.1.0-x86.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-v7/reunix-v7-0.1.0-x86.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-v7)
+**Download — release `v0.2.0-v10`:** [reunix-v10-0.2.0-x86.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.2.0-v10/reunix-v10-0.2.0-x86.img) · [reunix-v10-0.2.0-x86.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.2.0-v10/reunix-v10-0.2.0-x86.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.2.0-v10)
 
 ### 2. AT&T System V (UnixWare 1.0) + real KDE 1.1.2 + HYBRID apps
 
@@ -56,7 +56,7 @@ AT&T UnixWare 1.0 (SVR4.2) running ReUnix Desktop 1.0, a native C11/Xlib desktop
 
 **UnixWare 1.0 base image — release `v0.1.0-sysv-uw`:** [reunix-sysv-unixware10-base.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.img) · [reunix-sysv-unixware10-base.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-sysv-uw)
 
-> **Running the System V images:** entries 2, 3, and the base image need the Tenox LEMU QEMU build with the `wd8003` NIC. See [tools/sysv/README.md](tools/sysv/README.md) for the launch command and environment setup.
+> **Running the images:** copy-paste one-line download-and-boot commands for all four live releases (V7, ReUnix Desktop 1.0, KDE 1.1.2 and the UnixWare 1.0 base) are in [docs/RUN_COMMANDS.md](docs/RUN_COMMANDS.md). Entries 2, 3, and the base image need the Tenox LEMU QEMU build with the `wd8003` NIC; see [tools/sysv/README.md](tools/sysv/README.md) for the launcher and environment setup.
 
 ## 🎯 Mission
 

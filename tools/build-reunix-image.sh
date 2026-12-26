@@ -5,12 +5,18 @@
 set -eu
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION_NUM="$(sed -n '1s/-[^-]*$//p' "${ROOT_DIR}/VERSION" | tr -d '[:space:]')"
+VERSION_STR="$(tr -d '[:space:]' < "${ROOT_DIR}/VERSION")"
+VERSION_NUM="$(printf '%s' "${VERSION_STR}" | sed -n '1s/-[^-]*$//p')"
+ARTIFACT_ID="${VERSION_NUM}"
+case "${VERSION_STR}" in
+    *-v[0-9]*) ARTIFACT_ID="${VERSION_STR##*-}-${VERSION_NUM}" ;;
+    *) ;;
+esac
 OUT_DIR="${ROOT_DIR}/build-x86"
 MATERIALS_DIR="${REUNIX_MATERIALS:-${ROOT_DIR}/reunix-materials}"
 BASE_IMG="${MATERIALS_DIR}/extracted/v7x86-vm/v7x86-0.8a-vm/hd0.img"
 BOOT_SRC="${MATERIALS_DIR}/extracted/v7x86-source/source-tree/boot"
-OUT_IMG="${OUT_DIR}/reunix-${VERSION_NUM}-x86.img"
+OUT_IMG="${OUT_DIR}/reunix-${ARTIFACT_ID}-x86.img"
 V7FS_TOOL="${ROOT_DIR}/build/v7fs_tool"
 
 if [ ! -f "${BASE_IMG}" ]; then
@@ -30,6 +36,7 @@ fi
 cmake --build "${ROOT_DIR}/build" --parallel
 "${ROOT_DIR}/tools/build-kernel.sh"
 "${ROOT_DIR}/tools/build-v7-userland.sh"
+"${ROOT_DIR}/tools/build-v10-userland.sh"
 "${ROOT_DIR}/tools/build-ude.sh"
 
 mkdir -p "${OUT_DIR}"
@@ -57,6 +64,8 @@ printf '\xb8\x0a\x00\xc3' | dd of="${OUT_DIR}/boot" bs=1 seek=49 conv=notrunc 2>
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptys1 020666 11 5
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptys2 020666 11 6
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptys3 020666 11 7
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/pcaudio 020666 12 0
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/lp 020666 13 0
 
 # Install userland utilities on partition e (/usr/bin/*).
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/ude" /bin/ude 0755
@@ -73,12 +82,34 @@ printf '\xb8\x0a\x00\xc3' | dd of="${OUT_DIR}/boot" bs=1 seek=49 conv=notrunc 2>
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/dbustest" /bin/dbustest 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/upkg" /bin/upkg 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/usvc" /bin/usvc 0755
+for cmd in ulimit audioctl w5probe devmgr poweroff lpr lpq lprm lpd syslogd logger mountmgr netcfg ntpdate svctest; do
+    "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/${cmd}" "/bin/${cmd}" 0755
+done
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/dyntest" /bin/dyntest 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/Xorg" /bin/Xorg 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/xwatch" /bin/xwatch 0755
+if [ -x "${OUT_DIR}/sysroot/bin/i386-trueunix-cc" ]; then
+    "${OUT_DIR}/sysroot/bin/i386-trueunix-cc" -Wall -o "${OUT_DIR}/x11wire" \
+        "${ROOT_DIR}/os/user/cmd_x11wire.c"
+    "${OUT_DIR}/sysroot/bin/i386-trueunix-cc" -Wall -o "${OUT_DIR}/x11test" \
+        "${ROOT_DIR}/os/user/cmd_x11test.c" \
+        $("${OUT_DIR}/sysroot/bin/i386-trueunix-pkg-config" --cflags --libs x11)
+    "${OUT_DIR}/sysroot/bin/i386-trueunix-cc" -Wall -o "${OUT_DIR}/x11demo" \
+        "${ROOT_DIR}/os/user/cmd_x11demo.c" \
+        $("${OUT_DIR}/sysroot/bin/i386-trueunix-pkg-config" --cflags --libs x11)
+    "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/x11wire" /bin/x11wire 0755
+    "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/x11test" /bin/x11test 0755
+    "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/x11demo" /bin/x11demo 0755
+fi
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/ld.so.1" /lib/ld.so.1 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/libutest.so" /lib/libutest.so 0755
 for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice tput ps mk useradd userdel hoc cpio compress; do
     "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/${cmd}" "/bin/${cmd}" 0755
+done
+# Research Unix V10 userland commands built from the vendored upstream sources.
+for v10cmd in "${OUT_DIR}"/v10-bin/*; do
+    [ -f "${v10cmd}" ] || continue
+    "${V7FS_TOOL}" put "${OUT_IMG}" e "${v10cmd}" "/bin/$(basename "${v10cmd}")" 0755
 done
 for cmd in env locale getconf mkfifo grep od; do
     if [ -f "${OUT_DIR}/${cmd}" ]; then
@@ -130,6 +161,7 @@ chown guest /home/guest >/dev/null 2>&1
 chmod 0700 /home/guest >/dev/null 2>&1
 /etc/update
 sync
+/usr/bin/ude </dev/console >/dev/console 2>&1
 exec /etc/getty console
 EOF
 
@@ -200,6 +232,36 @@ EOF
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${PASSWD_TMP}" /etc/passwd 0644
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${GROUP_TMP}" /etc/group 0644
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${SHADOW_TMP}" /etc/shadow 0600
+FSTAB_TMP="${OUT_DIR}/fstab.tmp"
+printf '/dev/hd0e /usr rw\n' > "${FSTAB_TMP}"
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${FSTAB_TMP}" /etc/fstab 0644
+rm -f "${FSTAB_TMP}"
+
+USVC_TMP="${OUT_DIR}/usvc.conf.tmp"
+cat > "${USVC_TMP}" << 'EOF'
+# ReUnix service definitions (usvc). One service per line.
+service syslogd type=daemon restart=always max=3 delay=500 cmd=/usr/bin/syslogd
+service devmgr type=oneshot restart=never after=syslogd cmd=/usr/bin/devmgr sync
+service netcfg type=oneshot restart=on-failure max=2 after=devmgr cmd=/usr/bin/netcfg apply
+EOF
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${USVC_TMP}" /etc/usvc.conf 0644
+rm -f "${USVC_TMP}"
+
+NET_TMP="${OUT_DIR}/net.conf.tmp"
+cat > "${NET_TMP}" << 'EOF'
+# ReUnix static network configuration (QEMU user-mode defaults).
+address 10.0.2.15
+netmask 255.255.255.0
+gateway 10.0.2.2
+nameserver 10.0.2.3
+hostname reunix
+EOF
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${NET_TMP}" /etc/net.conf 0644
+rm -f "${NET_TMP}"
+
+printf 'lp=/dev/lp\n' > "${OUT_DIR}/printcap.tmp"
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/printcap.tmp" /etc/printcap 0644
+rm -f "${OUT_DIR}/printcap.tmp"
 rm -f "${PASSWD_TMP}" "${GROUP_TMP}" "${SHADOW_TMP}"
 TZ_TMP=$(mktemp)
 TZ_STR=$(date +%z 2>/dev/null || echo "+0000")

@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+# ReUnix project code; not part of original AT&T Unix.
+# Boot a private copy of the UnixWare 1.0 (AT&T SVR4.2) guest under the LEMU
+# QEMU fork, fetch the W3 SVR4 syscall-backend probe over QEMU TFTP, run it and
+# report its markers.  Uses its own ports/dirs so it never touches another
+# thread's VM.
+import argparse
+import os
+import re
+import select
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+IAC, DONT, DO, WONT, WILL = 255, 254, 253, 252, 251
+
+
+class Guest:
+    def __init__(self, port):
+        self.port = port
+        self.s = None
+
+    def _clean(self, data):
+        out = bytearray()
+        resp = bytearray()
+        i = 0
+        while i < len(data):
+            b = data[i]
+            if b == IAC and i + 2 < len(data):
+                cmd, opt = data[i + 1], data[i + 2]
+                if cmd == DO:
+                    resp += bytes([IAC, WONT, opt])
+                elif cmd == WILL:
+                    resp += bytes([IAC, DONT, opt])
+                i += 3
+                continue
+            out.append(b)
+            i += 1
+        if resp:
+            try:
+                self.s.sendall(bytes(resp))
+            except Exception:
+                pass
+        return out.decode('latin1', errors='replace')
+
+    def send(self, text):
+        self.s.sendall(text.encode())
+
+    def read_until(self, pat, timeout=15):
+        buf = ''
+        end = time.time() + timeout
+        while time.time() < end:
+            r, _, _ = select.select([self.s], [], [], 0.2)
+            if r:
+                try:
+                    d = self.s.recv(8192)
+                except Exception:
+                    break
+                if not d:
+                    break
+                buf += self._clean(d)
+                if re.search(pat, buf):
+                    return buf, True
+        return buf, False
+
+    def login(self):
+        end = time.time() + 150
+        while time.time() < end:
+            try:
+                self.s = socket.create_connection(('127.0.0.1', self.port), timeout=5)
+                self.s.setblocking(False)
+            except Exception:
+                time.sleep(3)
+                continue
+            self.send('\n')
+            _, ok = self.read_until(r'login:', 10)
+            if ok:
+                break
+            self.s.close()
+            self.s = None
+            time.sleep(3)
+        else:
+            return False
+        self.send('user\n')
+        _, ok = self.read_until(r'Password:', 20)
+        if not ok:
+            return False
+        self.send('user\n')
+        out, ok = self.read_until(r'\(y/n\)\?|[\$#] ', 25)
+        if '(y/n)?' in out:
+            self.send('n\n')
+            _, ok = self.read_until(r'[\$#] ', 15)
+        if not ok:
+            return False
+        self.send('su -\n')
+        _, ok = self.read_until(r'Password:', 20)
+        if not ok:
+            return False
+        self.send('root\n')
+        out, ok = self.read_until(r'\(y/n\)\?|# ', 20)
+        if '(y/n)?' in out:
+            self.send('n\n')
+            _, ok = self.read_until(r'# ', 20)
+        return ok
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    default_kit = os.path.expanduser('~/.capy/work/sysv/unixware10/unixware10x86-lemu')
+    parser.add_argument('--kit', default=os.environ.get('REUNIX_UNIXWARE_KIT', default_kit))
+    parser.add_argument('--image', default=os.environ.get('REUNIX_SVR4_PROBE_IMAGE', ''))
+    parser.add_argument('--tftp', required=True)
+    parser.add_argument('--work', required=True)
+    parser.add_argument('--mon-port', type=int, default=4695)
+    parser.add_argument('--telnet-port', type=int, default=26623)
+    parser.add_argument('--ram', default='128')
+    parser.add_argument('--upload', action='append', default=[],
+                        help='local=remote file to stage on the TFTP server (repeatable)')
+    parser.add_argument('--command', default='./probe; echo W3_S4_RC=$?')
+    parser.add_argument('--expect', default='REUNIX_S4_PROBE_OK')
+    args = parser.parse_args()
+
+    kit = args.kit
+    qemu = os.path.join(kit, 'bin/macos-arm64/qemu-system-i386')
+    image = args.image or os.path.join(kit, 'unixware10.qcow2')
+    if not os.path.isfile(qemu):
+        print('SKIP: LEMU qemu-system-i386 not found at', qemu)
+        return 2
+    if not os.path.isfile(image):
+        print('SKIP: UnixWare 1.0 image not found at', image)
+        return 2
+
+    os.makedirs(args.work, exist_ok=True)
+    copy = os.path.join(args.work, 'ux-probe.qcow2')
+    if not os.path.isfile(copy):
+        subprocess.check_call(['cp', image, copy])
+    log = open(os.path.join(args.work, 'boot.log'), 'w')
+    q = subprocess.Popen([
+        qemu, '-name', 'UnixWare 1.0 Pentium PC', '-M', 'pc-i440fx-11.2', '-cpu', 'pentium',
+        '-m', args.ram, '-rtc', 'base=localtime', '-vga', 'std', '-display', 'none',
+        '-drive', 'file=%s,if=none,id=hd0,format=qcow2' % copy,
+        '-device', 'ide-hd,drive=hd0,bus=ide.0,unit=0,cyls=987,heads=16,secs=63,bios-chs-trans=none,cmd-during-drq=on',
+        '-drive', 'if=floppy,index=0,id=fd0', '-global', 'isa-fdc.fallback=144',
+        '-boot', 'order=c,menu=off', '-serial', 'null',
+        '-netdev', 'user,id=n0,net=192.168.1.0/24,host=192.168.1.10,dns=192.168.1.1,hostfwd=tcp:127.0.0.1:%d-192.168.1.112:23,tftp=%s' % (args.telnet_port, args.tftp),
+        '-device', 'wd8003,netdev=n0,iobase=0x300,irq=3',
+        '-monitor', 'telnet:127.0.0.1:%d,server,nowait' % args.mon_port,
+    ], stdout=log, stderr=subprocess.STDOUT)
+    try:
+        g = Guest(args.telnet_port)
+        if not g.login():
+            print('FAIL: guest login did not complete')
+            return 1
+        os.makedirs(args.tftp, exist_ok=True)
+        uploads = args.upload or [os.path.join(args.tftp, 'probe') + '=probe']
+        names = []
+        for spec in uploads:
+            local, _, remote = spec.partition('=')
+            remote = remote or os.path.basename(local)
+            if not os.path.isfile(local):
+                print('FAIL: missing upload', local)
+                return 1
+            shutil.copyfile(local, os.path.join(args.tftp, remote))
+            names.append(remote)
+        get = ''.join('binary\nget %s\n' % n for n in names) + 'quit\n'
+        g.send('tftp 192.168.1.10 <<EOF\n' + get + 'EOF\n')
+        g.read_until(r'# ', 30)
+        prep = '; '.join('chmod +x /' + n for n in names)
+        g.send('cd /; ' + prep + '; ' + args.command + '\n')
+        out, _ = g.read_until(r'W3_S4_RC=[0-9]+', 60)
+        text = out.replace('\r', '')
+        print('\n'.join(line for line in text.splitlines() if 'REUNIX_' in line or 'W3_' in line))
+        return 0 if args.expect in text else 1
+    finally:
+        try:
+            m = socket.create_connection(('127.0.0.1', args.mon_port), timeout=3)
+            m.sendall(b'quit\n')
+            m.close()
+        except Exception:
+            pass
+        time.sleep(1)
+        q.kill()
+        log.close()
+
+
+if __name__ == '__main__':
+    sys.exit(main())
