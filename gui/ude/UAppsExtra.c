@@ -106,7 +106,7 @@ typedef struct archive_state {
     int count;
     int selected;
     char output[1024];
-    char status[128];
+    char status[512];
 } archive_state;
 
 static archive_state archive_ctx;
@@ -509,7 +509,7 @@ static void diskusage_refresh(void)
 static void diskusage_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     diskusage_state *state = (diskusage_state *)context;
-    char line[160];
+    char line[400];
     int y = area.y + 10;
 
     (void)window;
