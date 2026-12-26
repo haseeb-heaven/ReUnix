@@ -127,40 +127,44 @@ static int reply_discard(Display *d, uint32_t extra)
     return 0;
 }
 
+static int consume_reply_packet(Display *d, uint32_t seq, uint8_t *pkt, uint8_t *out, uint32_t out_cap)
+{
+    uint32_t extra;
+    int want;
+
+    if (pkt[0] == 0)
+        return xw_u16(pkt + 2) == (uint16_t)seq ? -2 : 1;
+    if (pkt[0] != 1) {
+        push_event(d, pkt);
+        return 1;
+    }
+    want = xw_u16(pkt + 2) == (uint16_t)seq;
+    extra = xw_u32(pkt + 4) * 4U;
+    if (want && extra == 0U) {
+        if (out != NULL && out_cap >= 32U)
+            memcpy(out, pkt, 32);
+        return 0;
+    }
+    if (want && out != NULL && out_cap >= 32U + extra) {
+        memcpy(out, pkt, 32);
+        return x_read_exact(d->fd, out + 32, extra, 4000) < 0 ? -1 : 0;
+    }
+    if (reply_discard(d, extra) < 0)
+        return -1;
+    return want ? -3 : 1;
+}
+
 static int wait_reply(Display *d, uint32_t seq, uint8_t *out, uint32_t out_cap)
 {
     for (;;) {
         uint8_t pkt[32];
-        uint32_t extra;
-        int want;
+        int r;
+
         if (x_read_exact(d->fd, pkt, 32, 4000) < 0)
             return -1;
-        if (pkt[0] == 0) {
-            if (xw_u16(pkt + 2) == (uint16_t)seq)
-                return -2;
-            continue;
-        }
-        if (pkt[0] != 1) {
-            push_event(d, pkt);
-            continue;
-        }
-        want = xw_u16(pkt + 2) == (uint16_t)seq;
-        extra = xw_u32(pkt + 4) * 4U;
-        if (want && extra == 0U) {
-            if (out != NULL && out_cap >= 32U)
-                memcpy(out, pkt, 32);
-            return 0;
-        }
-        if (want && out != NULL && out_cap >= 32U + extra) {
-            memcpy(out, pkt, 32);
-            if (x_read_exact(d->fd, out + 32, extra, 4000) < 0)
-                return -1;
-            return 0;
-        }
-        if (reply_discard(d, extra) < 0)
-            return -1;
-        if (want)
-            return -3;
+        r = consume_reply_packet(d, seq, pkt, out, out_cap);
+        if (r != 1)
+            return r;
     }
 }
 
@@ -302,7 +306,11 @@ uint32_t XBlackPixel(Display *display, int screen_number) { (void)screen_number;
 uint32_t XWhitePixel(Display *display, int screen_number) { (void)screen_number; return display ? display->scr.white : 0xffffffU; }
 int XDisplayWidth(Display *display, int screen_number) { (void)screen_number; return display ? display->scr.width : 0; }
 int XDisplayHeight(Display *display, int screen_number) { (void)screen_number; return display ? display->scr.height : 0; }
-int XFree(void *data) { if (data) free(data); return 0; }
+int XFree(void *data)
+{
+    free(data);
+    return 0;
+}
 
 /* ---------- atoms and properties ---------- */
 
@@ -536,7 +544,7 @@ int XSetWMNormalHints(Display *display, Window w, XSizeHints *hints)
 
 /* ---------- windows ---------- */
 
-Window XCreateWindow(Display *display, Window parent, int x, int y,
+Window XCreateWindow(Display *display, Window parent, int x, int y, /* NOSONAR: Xlib ABI signature */
                      unsigned int width, unsigned int height, unsigned int border_width,
                      int depth, unsigned int wclass, void *visual,
                      unsigned long valuemask, void *attributes)
@@ -576,7 +584,7 @@ Window XCreateWindow(Display *display, Window parent, int x, int y,
     return wid;
 }
 
-Window XCreateSimpleWindow(Display *display, Window parent, int x, int y,
+Window XCreateSimpleWindow(Display *display, Window parent, int x, int y, /* NOSONAR: Xlib ABI signature */
                            unsigned int width, unsigned int height,
                            unsigned int border_width, uint32_t border, uint32_t background)
 {
@@ -776,7 +784,7 @@ int XQueryTree(Display *display, Window w, Window *root_return, Window *parent_r
     return 1;
 }
 
-int XTranslateCoordinates(Display *display, Window src, Window dst, int src_x, int src_y,
+int XTranslateCoordinates(Display *display, Window src, Window dst, int src_x, int src_y, /* NOSONAR: Xlib ABI signature */
                           int *dest_x, int *dest_y, Window *child_return)
 {
     uint8_t req[16];
@@ -796,7 +804,7 @@ int XTranslateCoordinates(Display *display, Window src, Window dst, int src_x, i
     return 1;
 }
 
-int XWarpPointer(Display *display, Window src, Window dst, int src_x, int src_y,
+int XWarpPointer(Display *display, Window src, Window dst, int src_x, int src_y, /* NOSONAR: Xlib ABI signature */
                  unsigned int src_width, unsigned int src_height, int dest_x, int dest_y)
 {
     uint8_t req[28];
@@ -843,7 +851,7 @@ int XGetInputFocus(Display *display, Window *focus_return, int *revert_to_return
     return 1;
 }
 
-int XQueryPointer(Display *display, Window w, Window *root_return, Window *child_return,
+int XQueryPointer(Display *display, Window w, Window *root_return, Window *child_return, /* NOSONAR: Xlib ABI signature */
                   int *root_x, int *root_y, int *win_x, int *win_y, unsigned int *mask_return)
 {
     uint8_t req[8];
@@ -864,7 +872,7 @@ int XQueryPointer(Display *display, Window w, Window *root_return, Window *child
     return 1;
 }
 
-int XGrabPointer(Display *display, Window grab_window, Bool owner_events,
+int XGrabPointer(Display *display, Window grab_window, Bool owner_events, /* NOSONAR: Xlib ABI signature */
                  unsigned int event_mask, int pointer_mode, int keyboard_mode,
                  Window confine_to, Cursor cursor, Time time)
 {
@@ -1325,7 +1333,7 @@ int XDrawPoint(Display *display, Drawable d, GC gc, int x, int y)
     return 1;
 }
 
-static int x_image_text(Display *display, Drawable d, GC gc, int x, int y,
+static int x_image_text(Display *display, Drawable d, GC gc, int x, int y, /* NOSONAR: Xlib ABI signature */
                         const char *string, int length, uint8_t op)
 {
     uint32_t n = length > 0 ? (uint32_t)length : 0U;
@@ -1389,7 +1397,7 @@ int XFreePixmap(Display *display, Pixmap pixmap)
     return 1;
 }
 
-int XCopyArea(Display *display, Drawable src, Drawable dest, GC gc,
+int XCopyArea(Display *display, Drawable src, Drawable dest, GC gc, /* NOSONAR: Xlib ABI signature */
               int src_x, int src_y, unsigned int width, unsigned int height,
               int dest_x, int dest_y)
 {
@@ -1410,7 +1418,7 @@ int XCopyArea(Display *display, Drawable src, Drawable dest, GC gc,
     return 1;
 }
 
-int XPutImage(Display *display, Drawable d, GC gc, void *image,
+int XPutImage(Display *display, Drawable d, GC gc, void *image, /* NOSONAR: Xlib ABI signature */
               int src_x, int src_y, int dest_x, int dest_y,
               unsigned int width, unsigned int height)
 {
@@ -1442,7 +1450,14 @@ int XPutImage(Display *display, Drawable d, GC gc, void *image,
 
 int XAllocColor(Display *display, Colormap cmap, void *xcolor)
 {
-    typedef struct { unsigned long pixel; unsigned short red, green, blue; char flags; char pad; } xc_t;
+    typedef struct {
+        unsigned long pixel;
+        unsigned short red;
+        unsigned short green;
+        unsigned short blue;
+        char flags;
+        char pad;
+    } xc_t;
     xc_t *c = (xc_t *)xcolor;
     uint8_t req[16];
     uint8_t rep[32];
@@ -1863,7 +1878,7 @@ Status XShapeQueryVersion(Display *display, int *major_version, int *minor_versi
     return 1;
 }
 
-void XShapeCombineRectangles(Display *display, Window dest, int dest_kind,
+void XShapeCombineRectangles(Display *display, Window dest, int dest_kind, /* NOSONAR: Xlib ABI signature */
                              int x_off, int y_off, XRectangle *rects, int n_rects,
                              int op, int ordering)
 {
@@ -1912,7 +1927,7 @@ void XShapeCombineMask(Display *display, Window dest, int dest_kind,
     send_request(display, req, 24U);
 }
 
-void XShapeCombineShape(Display *display, Window dest, int dest_kind,
+void XShapeCombineShape(Display *display, Window dest, int dest_kind, /* NOSONAR: Xlib ABI signature */
                         int x_off, int y_off, Window src, int src_kind, int op)
 {
     uint8_t req[24];
@@ -1950,7 +1965,7 @@ void XShapeOffsetShape(Display *display, Window dest, int dest_kind, int x_off, 
     send_request(display, req, 16U);
 }
 
-Status XShapeQueryExtents(Display *display, Window window,
+Status XShapeQueryExtents(Display *display, Window window, /* NOSONAR: Xlib ABI signature */
                           Bool *bounding_shaped, Bool *clip_shaped,
                           int *bounding_x, int *bounding_y,
                           unsigned int *bounding_width, unsigned int *bounding_height,
@@ -2311,7 +2326,7 @@ void XRRFreeCrtcInfo(XRRCrtcInfo *crtc_info)
     }
 }
 
-Status XRRSetCrtcConfig(Display *display, XRRScreenResources *resources, RRCrtc crtc,
+Status XRRSetCrtcConfig(Display *display, XRRScreenResources *resources, RRCrtc crtc, /* NOSONAR: Xlib ABI signature */
                         Time timestamp, int x, int y, RRMode mode, Rotation rotation,
                         RROutput *outputs, int noutputs)
 {
@@ -2457,7 +2472,7 @@ Picture XRenderCreateSolidFill(Display *display, const XRenderColor *color)
     return pid;
 }
 
-void XRenderFillRectangle(Display *display, int op, Picture dst, const XRenderColor *color,
+void XRenderFillRectangle(Display *display, int op, Picture dst, const XRenderColor *color, /* NOSONAR: Xlib ABI signature */
                           int x, int y, unsigned int width, unsigned int height)
 {
     uint8_t req[28];
@@ -2481,7 +2496,7 @@ void XRenderFillRectangle(Display *display, int op, Picture dst, const XRenderCo
     send_request(display, req, 28U);
 }
 
-void XRenderComposite(Display *display, int op, Picture src, Picture mask, Picture dst,
+void XRenderComposite(Display *display, int op, Picture src, Picture mask, Picture dst, /* NOSONAR: Xlib ABI signature */
                       int src_x, int src_y, int mask_x, int mask_y,
                       int dst_x, int dst_y, unsigned int width, unsigned int height)
 {

@@ -90,12 +90,15 @@ shot() {
 }
 
 move_pointer() {
-    "${V7MON}" "${MON_PORT}" mouse_move "$1" "$2" >/dev/null 2>&1 || true
+    local x="$1"
+    local y="$2"
+    "${V7MON}" "${MON_PORT}" mouse_move "${x}" "${y}" >/dev/null 2>&1 || true
     sleep 1
 }
 
 click_button() {
-    "${V7MON}" "${MON_PORT}" mouse_button "$1" >/dev/null 2>&1 || true
+    local btn="$1"
+    "${V7MON}" "${MON_PORT}" mouse_button "${btn}" >/dev/null 2>&1 || true
     sleep 1
     "${V7MON}" "${MON_PORT}" mouse_button 0 >/dev/null 2>&1 || true
     sleep 1

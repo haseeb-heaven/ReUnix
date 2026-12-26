@@ -277,10 +277,8 @@ uint32_t x11_window_title(const struct x11_window *w, char *buf, uint32_t cap)
         p = x11_find_prop(w->id, x11_atom_intern("_NET_WM_NAME", 1));
     if (p != NULL && p->format == 8U && p->data != NULL) {
         n = p->nbytes;
-        for (int i = 0; i < n && o + 1U < cap; i++) {
+        for (int i = 0; i < n && o + 1U < cap && p->data[i] != '\0'; i++) {
             uint8_t ch = p->data[i];
-            if (ch == '\0')
-                break;
             if (ch < 32U || ch > 126U)
                 ch = ' ';
             buf[o++] = (char)ch;
@@ -580,7 +578,6 @@ static void gc_parse_values(struct x11_gc *gc, uint32_t mask, const uint8_t *v)
     if (mask & X11_GC_CLIP_X) off += 4;
     if (mask & X11_GC_CLIP_Y) off += 4;
     if (mask & X11_GC_CLIP_MASK) off += 4;
-    if (mask & X11_GC_DASH_OFFSET) off += 4;
 #undef GET32
 }
 
@@ -661,13 +658,12 @@ static void shape_handle_rectangles(int c, const uint8_t *req, uint32_t len)
     int16_t yo = xw_i16(req + 14);
     int count = (int)((len - 16U) / 8U);
     struct x11_rect rects[X11_MAX_SHAPE_RECTS];
-    int n = 0;
-    for (int i = 0; i < count && n < X11_MAX_SHAPE_RECTS; i++) {
-        rects[n].x = (int16_t)(xw_i16(req + 16U + (uint32_t)i * 8U) + xo);
-        rects[n].y = (int16_t)(xw_i16(req + 18U + (uint32_t)i * 8U) + yo);
-        rects[n].w = xw_u16(req + 20U + (uint32_t)i * 8U);
-        rects[n].h = xw_u16(req + 22U + (uint32_t)i * 8U);
-        n++;
+    int n = count < X11_MAX_SHAPE_RECTS ? count : X11_MAX_SHAPE_RECTS;
+    for (int i = 0; i < n; i++) {
+        rects[i].x = (int16_t)(xw_i16(req + 16U + (uint32_t)i * 8U) + xo);
+        rects[i].y = (int16_t)(xw_i16(req + 18U + (uint32_t)i * 8U) + yo);
+        rects[i].w = xw_u16(req + 20U + (uint32_t)i * 8U);
+        rects[i].h = xw_u16(req + 22U + (uint32_t)i * 8U);
     }
     shape_store_rects(w, kind, op, rects, n);
     (void)c;
@@ -1322,7 +1318,7 @@ static void render_handle_composite(int c, const uint8_t *req)
     }
 }
 
-static void render_blend_rect(uint32_t *dp, uint32_t dw, uint32_t dh,
+static void render_blend_rect(uint32_t *dp, uint32_t dw, uint32_t dh, /* NOSONAR: wire-helper signature */
                               int rx, int ry, int rw, int rh,
                               uint32_t color, uint16_t alpha)
 {
@@ -1786,15 +1782,14 @@ static void dispatch_win_create(int c, const uint8_t *req, uint32_t len, uint8_t
     }
 }
 
-static void dispatch_win_change(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+static void dispatch_win_change(int, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
 {
     (void)len;
     (void)seq;
     switch (op) {
     case X11_OP_DESTROY_SUBWINDOWS: {
         uint32_t parent = xw_u32(req + 4);
-        int i;
-        for (i = 0; i < X11_MAX_WINDOWS; i++) {
+        for (int i = 0; i < X11_MAX_WINDOWS; i++) {
             if (x11_windows[i].used && x11_windows[i].parent == parent)
                 x11_destroy_window(x11_windows[i].id, 1);
         }
@@ -1818,7 +1813,7 @@ static void dispatch_win_change(int c, const uint8_t *req, uint32_t len, uint8_t
     }
 }
 
-static void dispatch_win_mapops(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+static void dispatch_win_mapops(int, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
 {
     (void)len;
     (void)seq;
@@ -1831,8 +1826,7 @@ static void dispatch_win_mapops(int c, const uint8_t *req, uint32_t len, uint8_t
     }
     case X11_OP_MAP_SUBWINDOWS: {
         uint32_t parent = xw_u32(req + 4);
-        int i;
-        for (i = 0; i < X11_MAX_WINDOWS; i++) {
+        for (int i = 0; i < X11_MAX_WINDOWS; i++) {
             if (x11_windows[i].used && x11_windows[i].parent == parent)
                 x11_map_window(&x11_windows[i]);
         }
@@ -1846,8 +1840,7 @@ static void dispatch_win_mapops(int c, const uint8_t *req, uint32_t len, uint8_t
     }
     case X11_OP_UNMAP_SUBWINDOWS: {
         uint32_t parent = xw_u32(req + 4);
-        int i;
-        for (i = 0; i < X11_MAX_WINDOWS; i++) {
+        for (int i = 0; i < X11_MAX_WINDOWS; i++) {
             if (x11_windows[i].used && x11_windows[i].parent == parent)
                 x11_unmap_window(&x11_windows[i]);
         }
@@ -1908,7 +1901,6 @@ static void dispatch_win_props(int c, const uint8_t *req, uint32_t len, uint8_t 
         uint32_t win_id = xw_u32(req + 4);
         struct x11_window *w = x11_window_at(win_id);
         uint8_t rep[32 + X11_MAX_WINDOWS * 4];
-        int i;
         int n = 0;
         int off = 32;
         if (w == NULL) {
@@ -1919,7 +1911,7 @@ static void dispatch_win_props(int c, const uint8_t *req, uint32_t len, uint8_t 
         rep[0] = 1;
         xw_put32(rep + 8, X11_ROOT_WINDOW);
         xw_put32(rep + 12, w->parent);
-        for (i = 0; i < X11_MAX_WINDOWS; i++) {
+        for (int i = 0; i < X11_MAX_WINDOWS; i++) {
             if (x11_windows[i].used && x11_windows[i].parent == win_id) {
                 xw_put32(rep + off, x11_windows[i].id);
                 off += 4;
@@ -2060,7 +2052,6 @@ static void dispatch_atom_props(int c, const uint8_t *req, uint32_t len, uint8_t
         uint32_t win_id = xw_u32(req + 4);
         struct x11_window *w = x11_window_at(win_id);
         uint8_t rep[32 + X11_MAX_PROPS * 4];
-        int i;
         int n = 0;
         int off = 32;
         if (w == NULL) {
@@ -2069,7 +2060,7 @@ static void dispatch_atom_props(int c, const uint8_t *req, uint32_t len, uint8_t
         }
         memset(rep, 0, sizeof(rep));
         rep[0] = 1;
-        for (i = 0; i < X11_MAX_PROPS; i++) {
+        for (int i = 0; i < X11_MAX_PROPS; i++) {
             if (w->props[i].used) {
                 xw_put32(rep + off, w->props[i].atom);
                 off += 4;
@@ -2197,7 +2188,8 @@ static void dispatch_input(int c, const uint8_t *req, uint32_t len, uint8_t op, 
     case X11_OP_TRANSLATE_COORDS: {
         struct x11_window *src = x11_window_at(xw_u32(req + 4));
         struct x11_window *dst = x11_window_at(xw_u32(req + 8));
-        int sx = xw_i16(req + 12), sy = xw_i16(req + 14);
+        int sx = xw_i16(req + 12);
+        int sy = xw_i16(req + 14);
         int sax = 0;
         int say = 0;
         int dax = 0;
@@ -2218,7 +2210,8 @@ static void dispatch_input(int c, const uint8_t *req, uint32_t len, uint8_t op, 
         struct x11_window *w = x11_window_at(dest);
         int ax = 0;
         int ay = 0;
-        int px = xw_i16(req + 20), py = xw_i16(req + 22);
+        int px = xw_i16(req + 20);
+        int py = xw_i16(req + 22);
         if (w != NULL) {
             x11_window_abs_xy(w, &ax, &ay);
             px += ax;
@@ -2274,7 +2267,8 @@ static void dispatch_res(int c, const uint8_t *req, uint32_t len, uint8_t op, ui
     case X11_OP_CLOSE_FONT:
     case X11_OP_CREATE_PIXMAP: {
         uint32_t pid = xw_u32(req + 4);
-        uint16_t pw = xw_u16(req + 12), ph = xw_u16(req + 14);
+        uint16_t pw = xw_u16(req + 12);
+        uint16_t ph = xw_u16(req + 14);
         int slot = find_or_alloc_pixmap(pid, c);
         int mm = 0;
         if (slot < 0) {
@@ -2483,7 +2477,9 @@ static void dispatch_misc_a(int c, const uint8_t *req, uint32_t len, uint8_t op,
     case X11_OP_FREE_COLORS:
         break;
     case X11_OP_ALLOC_COLOR: {
-        uint16_t r = xw_u16(req + 8), g = xw_u16(req + 10), b = xw_u16(req + 12);
+        uint16_t r = xw_u16(req + 8);
+        uint16_t g = xw_u16(req + 10);
+        uint16_t b = xw_u16(req + 12);
         uint8_t rep[32];
         memset(rep, 0, sizeof(rep));
         rep[0] = 1;
@@ -2510,7 +2506,7 @@ static void dispatch_misc_a(int c, const uint8_t *req, uint32_t len, uint8_t op,
     }
 }
 
-static void dispatch_misc_b(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+static void dispatch_misc_b(int c, const uint8_t *, uint32_t len, uint8_t op, uint32_t seq)
 {
     (void)len;
     (void)seq;

@@ -378,8 +378,8 @@ static void test_randr(struct test_client *t)
     sizes = XRRConfigSizes(cfg, &nsizes);
     if (sizes != NULL) {
         for (int i = 0; i < nsizes; i++) {
-            if (sizes[i].width == (int)XDisplayWidth(t->dpy, 0) &&
-                sizes[i].height == (int)XDisplayHeight(t->dpy, 0))
+            if (sizes[i].width == XDisplayWidth(t->dpy, 0) &&
+                sizes[i].height == XDisplayHeight(t->dpy, 0))
                 orig = i;
         }
         cur = (int)XRRConfigCurrentConfiguration(cfg, &rot);
