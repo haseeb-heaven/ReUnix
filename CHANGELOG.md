@@ -4,6 +4,38 @@ All notable changes to ReUnix are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and release tags use the
 `v<VERSION>` scheme (for example `v0.1.0-v7`).
 
+## [0.1.1-sysv-desktop] — 2026-12-26
+
+System V track stable release: **AT&T UnixWare 1.0 (SVR4.2) + ReUnix Desktop 1.0**,
+published as `reunix-sysv-desktop-1.0.img` (bootable qcow2, starts the desktop
+automatically at boot), `reunix-sysv-desktop-1.0.iso` (ISO-9660 archive
+carrier) and `SHA256SUMS` under tag `v0.1.1-sysv-desktop`. Supersedes the
+deleted `v0.1.0-xfce38` prerelease, whose image no longer booted into Xfce.
+
+### Added
+
+- **ReUnix Desktop 1.0** — native C11/Xlib desktop for the real AT&T X11R5
+  server: 212-colour dithered canvas, SHAPE rounded windows, repainting window
+  manager, panel, dock and Applications menu, built-in Files, Editor and
+  System Info apps, FreeType 2.1.10 anti-aliased Type 1 text from the original
+  USL fonts, and launchers for the original AT&T `vi` and `ed`.
+- Verified on a fresh headless reset of the image: `xdm` absent, X :0 and
+  `reunix-desktop` running, Files and System Info shown, non-blank 1280x1024
+  screendump, and Text Editor typing plus Ctrl+S save through the Applications
+  menu.
+- `SHA256SUMS` published with the release alongside the `.img` and `.iso`.
+
+### Notes
+
+- Xfce 4 and GTK 2/3 are impossible on this guest: the X11R5 XWIN server
+  (protocol 11.0) exposes only SHAPE and XIdle, gcc 2.95 is C89, there are no
+  pthreads, and the kernel caps memory at 64 MiB. See
+  `docs/C_DESKTOP_EVALUATION.md` and `docs/SYSV_KDE_TRACK.md` Stage 9.
+- The `.iso` is an archive-style carrier, not a bootable El Torito disc; the
+  image boots under the LEMU QEMU fork.
+- USL/AT&T UnixWare 1.0 binaries are included for historical preservation and
+  hobby testing.
+
 ## [0.1.0-v7] — 2026-12-25
 
 Stable Research Unix V7 release: the consolidated V7/x86 track release,
@@ -77,7 +109,9 @@ System V track prerelease: **AT&T UnixWare 1.0 (SVR4.2) + glib 1.2.10 +
 GTK+ 1.2.10 + Xfce 3.8.18** (pure-C desktop), published as
 `reunix-sysv-xfce38.img` (bootable qcow2, starts the desktop automatically at
 boot) and `reunix-sysv-xfce38.iso` (ISO-9660 archive carrier). Tag
-`v0.1.0-xfce38`, marked prerelease.
+`v0.1.0-xfce38`, marked prerelease. **Superseded and deleted:** the release and
+tag were removed when the image stopped booting into Xfce; see
+[`0.1.1-sysv-desktop`](#011-sysv-desktop--2026-12-26).
 
 ### Added
 

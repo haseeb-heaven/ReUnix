@@ -46,13 +46,13 @@ AT&T UnixWare 1.0 (SVR4.2-derived; `UNIX_SV uxw 4.2 1 i386 386/AT`) running real
 
 **Download — release `v0.1.0-kde112`:** [reunix-sysv-kde112.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-kde112/reunix-sysv-kde112.img) · [reunix-sysv-kde112.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-kde112/reunix-sysv-kde112.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-kde112)
 
-### 3. AT&T System V (UnixWare 1.0) + Xfce 3.8.18 pure-C desktop
+### 3. AT&T System V (UnixWare 1.0) + ReUnix Desktop 1.0
 
-![Xfce 3.8.18 pure-C desktop on AT&T UnixWare 1.0](docs/screenshots/sysv-xfce38-gtk12-desktop.png)
+![ReUnix Desktop 1.0 on AT&T UnixWare 1.0](docs/screenshots/sysv-reunix-desktop-1.0.png)
 
-AT&T UnixWare 1.0 with the pure-C Xfce 3.8.18 desktop on GTK+ 1.2.10 / GLib 1.2.10 and X11R5. The session runs Xfwm, the Xfce panel, Xftree, and xterm, showing a lightweight C-only desktop over the System V base.
+AT&T UnixWare 1.0 (SVR4.2) running ReUnix Desktop 1.0, a native C11/Xlib desktop with a 212-colour dithered canvas, SHAPE rounded windows, a repainting window manager, panel, dock and Applications menu, built-in Files, Editor and System Info apps, FreeType 2.1.10 anti-aliased text, and launchers for the original AT&T `vi` and `ed`. Xfce 4 / GTK 2/3 cannot run on this guest: the X11R5 XWIN server exposes only SHAPE and XIdle, gcc 2.95 is C89, there are no pthreads, and the kernel caps memory at 64 MiB.
 
-**Download — release `v0.1.0-xfce38`:** [reunix-sysv-xfce38.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-xfce38/reunix-sysv-xfce38.img) · [reunix-sysv-xfce38.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-xfce38/reunix-sysv-xfce38.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-xfce38)
+**Download — release `v0.1.1-sysv-desktop`:** [reunix-sysv-desktop-1.0.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.1-sysv-desktop/reunix-sysv-desktop-1.0.img) · [reunix-sysv-desktop-1.0.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.1-sysv-desktop/reunix-sysv-desktop-1.0.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.1-sysv-desktop)
 
 **UnixWare 1.0 base image — release `v0.1.0-sysv-uw`:** [reunix-sysv-unixware10-base.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.img) · [reunix-sysv-unixware10-base.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-sysv-uw)
 

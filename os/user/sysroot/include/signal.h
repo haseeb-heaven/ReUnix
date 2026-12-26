@@ -44,4 +44,23 @@ int sigaddset(sigset_t *set, int sig);
 int sigdelset(sigset_t *set, int sig);
 int sigismember(const sigset_t *set, int sig);
 
+#define SIGCHLD 17
+#define SIGCONT 18
+#define SIGSTOP 19
+#define SIGTSTP 20
+#define SIGTTIN 21
+#define SIGTTOU 22
+#define SIGUSR2 31
+#define NSIG 32
+void (*signal(int signal_number, void (*handler)(int)))(int);
+sigset_t signal_mask(void);
+#define SIG_DFL ((void (*)(int))0)
+#define SIG_IGN ((void (*)(int))1)
+#define SIG_ERR ((void (*)(int))-1)
+#define SIGWINCH 23
+#define SIGFPE 8
+#define SA_NOCLDSTOP 1
+#define SA_RESTART 0x10000000
+#define SIGKILL 9
+#define SIGSTKFLT 16
 #endif

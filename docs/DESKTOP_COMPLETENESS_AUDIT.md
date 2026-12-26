@@ -128,7 +128,7 @@ reported separately and excluded from the denominator.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | W1 OS runtime & POSIX | 34 | 6 | 7 | 6 | 15 | 0 | 28 % |
 | W2 Graphics & window system | 11 | 9 | 2 | 0 | 0 | 0 | 82 % |
-| W3 Real upstream MATE | 12 | 2 | 5 | 0 | 2 | 3 | 50 % |
+| W3 Real upstream MATE (revised, REUN-51) | 15 | 3 | 6 | 0 | 3 | 3 | 50 % |
 | W4 Modern desktop experience | 24 | 0 | 20 | 0 | 4 | 0 | 42 % |
 | W5 System services & hardware | 15 | 0 | 8 | 0 | 7 | 0 | 27 % |
 | W6 Apps & software distribution | 10 | 1 | 4 | 0 | 4 | 1 | 33 % |
@@ -251,6 +251,28 @@ Evidence: `docs/MATE_DESKTOP_PLAN.md`, `docs/MATE_BRINGUP_HANDOFF.md`,
 
 | Component | Status | Evidence |
 | --- | --- | --- |
+| zlib (real upstream 1.3.1) | COMPLETE | Built from the pinned upstream tarball (`tools/w3/sources.sha256`, SHA-256 verified) by `tools/w3/build-deps.sh zlib`; guest probe `tests/w3/run-qemu-w3-zlib-test.sh` printed `REUNIX_W3_ZLIB zlib=1.3.1 raw=243 compressed=177 crc32=c9b1375a` / `REUNIX_W3_ZLIB_OK` on the v0.1.0-v7 image (2026-12-26, REUN-51). See `docs/W3_MATE_BASELINE_DECISION.md` §2. |
+| libffi (real upstream 3.4.6) | PARTIAL | Autotools cross build for `i386-unknown-elf` (`tools/w3/build-deps.sh libffi`) produced `libffi.a` + `ffi.h`; linked into the GLib probe, no standalone guest probe. |
+| GLib / GObject (real upstream 2.74.7) / GIO | PARTIAL (upstream core, shim for rest) | Upstream GLib 2.74.7 core + GObject built as static archives (`libglib-2.0.a`, `libgobject-2.0.a`, `tools/w3/build-deps.sh glib`); guest probe `tests/w3/run-qemu-w3-glib-test.sh` printed `REUNIX_W3_GLIB glib=2.74.7 lookup=v7` / `REUNIX_W3_GLIB_OK`. GObject runtime init (GObject type system) **hangs** in the guest (`GLib-CRITICAL (recursed) **: g_hash_table_lookup: assertion 'hash_table != NULL' failed`) — open. GIO: 6 upstream files fail to compile on its OS-conditional branches (`gunixmounts.c`, `gthreadedresolver.c`, `glocalfileinfo.c`, `ginetaddress.c`, `gsocket.c`, `glocalfile.c`). The ReUnix adapters `os/user/libglib_trueunix.c` etc. remain and are still a shim, not upstream. |
+| GTK 3 | PARTIAL (shim) | `os/user/libgtk3_trueunix.c`; `kernel-gtk3` suite; `MATE_BRINGUP_HANDOFF.md` lists missing GTK widget/dialog/button/image surface and that upstream `mate-desktop` 1.29.4 Meson configure passes but the library does not finish compiling. No upstream GTK 3 built yet. |
+| Cairo / Pango / GDK-Pixbuf / dconf / D-Bus | PARTIAL (shims) | `os/user/lib{cairo,pango,gdkpixbuf,dconf,dbus}_trueunix.c`; `cmd_dbus_daemon.c`; suites `kernel-libdbus`, `kernel-dbus`. Not upstream libraries. |
+| HarfBuzz | MISSING | No source, no shim, no test in the tree. |
+| FreeType / Fontconfig | MISSING | No source; UDE uses its own bitmap font (`gui/ude/font.c`, `os/user/sysroot/include/font/` has only V7 font files). |
+| X11 (for MATE) | PARTIAL | Custom subset (see §4); no Xlib/Xft/XRender/Xrandr needed by GTK3/ATK/Pango. |
+| Upstream MATE build (V7 track) | BLOCKED | **Baseline decision (REUN-51):** MATE is targeted at the Research Unix V7 track, not SVR4/UnixWare (`docs/W3_MATE_BASELINE_DECISION.md` §1). Real upstream zlib + GLib core now build and run in the guest, but the chain is incomplete: GIO patch set, GObject runtime init, GTK 3 stack, HarfBuzz/FreeType/Fontconfig, D-Bus/dconf, real Xlib. No MATE binary has been built or booted. |
+| Upstream MATE build (SysV track) | BLOCKED | `docs/C_DESKTOP_EVALUATION.md`: mate-desktop-1.2.0 requires GTK ≥ 2.18 / GLib ≥ 2.19.1; glib 2.6.6 configure stops at missing `iconv`, no `pkg-config`, no `pthread.h`, no Xft/Xrender/Xrandr. Not a MATE target per the REUN-51 decision. |
+| GTK 2 stack | BLOCKED | Same: gcc 2.95.3 (C89), no iconv, no pkg-config, X11R5, 64 MiB guest limit. |
+| Xfce 3.8.18 + GTK 1.2.10 (built fallback) | COMPLETE (for the SysV track, within its era) | `docs/C_DESKTOP_EVALUATION.md` §4: built and running in UnixWare 1.0; `xfwm -version` = "Xfwm Version 3.8.18"; screenshots `docs/evidence/sysv-cde-eval/unixware10-xfce38-gtk12-desktop.png`. Release image verified in this audit (§9). |
+| KDE 1.1.2 + Qt 1.44 (SysV track) | COMPLETE (historical desktop, not MATE) | `docs/SYSV_KDE_TRACK.md` stages 3–4; fresh boot screenshot of release `v0.1.0-kde112` in this audit. |
+| MATE branding map (`U*` names) | PARTIAL | `mate/branding/`, `src/desktop/app_registry.c` names/blocklist, CTest `desktop-registry` passed; the binaries behind the names do not exist. |
+
+**W3 revision (REUN-51, 2026-12-26):** 15 rows — COMPLETE 3, PARTIAL 6, BROKEN 0, MISSING 3,
+BLOCKED 3. Filled (COMPLETE + 0.5 × PARTIAL over non-BLOCKED) = 6.0 / 12 = **50 %**, same
+headline number as the baseline but with the two real upstream rows (zlib COMPLETE, GLib core
+PARTIAL) now backed by guest output. Recomputed desktop total over all workstreams: 42.5 / 117
+non-BLOCKED rows = **36 %**.
+
+--- | --- | --- |
 | GLib / GObject / GIO | PARTIAL (shim) | `os/user/libglib_trueunix.c`; `kernel-glib-cairo` suite exists; this is a ReUnix adapter, not upstream GLib. |
 | GTK 3 | PARTIAL (shim) | `os/user/libgtk3_trueunix.c`; `kernel-gtk3` suite; `MATE_BRINGUP_HANDOFF.md` lists missing GTK widget/dialog/button/image surface and that upstream `mate-desktop` 1.29.4 Meson configure passes but the library does not finish compiling. |
 | Cairo / Pango / GDK-Pixbuf / dconf / D-Bus | PARTIAL (shims) | `os/user/lib{cairo,pango,gdkpixbuf,dconf,dbus}_trueunix.c`; `cmd_dbus_daemon.c`; suites `kernel-libdbus`, `kernel-dbus`. Not upstream libraries. |

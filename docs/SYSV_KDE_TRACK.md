@@ -548,6 +548,67 @@ Notes and root causes found while running the suites for real:
     UNIXWARE_MON_PORT=4465 UNIXWARE_TELNET_PORT=25333 \
     tools/sysv/run-unixware10.sh -display cocoa,zoom-to-fit=on
   ```
+
+---
+
+## Stage 9 — ReUnix Desktop 1.0: modern C11/Xlib desktop on AT&T SVR4.2 (2026-12-25)
+
+**Outcome:** PASS. The Xfce 3.8 image now boots into **ReUnix Desktop 1.0**, a native C11/Xlib desktop
+with FreeType anti-aliased Type 1 text, SDF vector icons, gradients, rounded SHAPE windows, a
+reparenting window manager, Files/Editor/System Info apps and original AT&T `vi`/`ed` launchers.
+Xfce 3.8 / GTK 1.2 is no longer started.
+
+### Why not Xfce 4.20 / GTK 3.24 (hard evidence)
+
+- Live probe (`docs/evidence/sysv-modern/xprobe.txt`): X server is `USL's XWIN WGS with VGA256
+  display. [(using vt01)] release=4 protocol=11.0`; 1280x1024, depth 8, one PseudoColor visual;
+  extensions are **only SHAPE and XIdle**. RENDER, XFIXES, Composite, RANDR, MIT-SHM, XTEST and
+  BIG-REQUESTS are **absent**. No XRender => no Xft/Pango/Cairo AA stack; no X11R6 server exists for
+  SVR4.2.
+- Toolchain: gcc 2.95.3 (C89, no C99), no pthreads, no iconv, 64 MiB kernel memory ceiling; the
+  earlier attempts already established GLib 2/GTK 2/GTK 3/Xfce 4 fail here.
+- Therefore the 2026-modern desktop is delivered as new C code that runs on the real X11R5 8-bit
+  server: `tools/sysv/modern-desktop/` (`rd_gfx.c` 8-bit RGB→palette canvas + SDF shapes + FreeType
+  glyph cache; `rd_apps.c` Files/Editor/System Info; `rd_desktop.c` WM/panel/dock/menu/wallpaper).
+  FreeType 2.1.10 is compiled in-guest from upstream sources (minimal Type 1 modules) and renders the
+  original USL Type 1 fonts anti-aliased.
+
+### Build & boot
+
+```sh
+# Host: fetch FreeType 2.1.10 + stage sources into the TFTP root
+REUNIX_SYSV_WORKDIR=$HOME/.capy/work/sysv \
+UNIXWARE_TFTP_DIR=$HOME/.capy/work/sysv/modern/tftproot \
+  tools/sysv/stage9-fetch.sh
+
+# Boot the UnixWare 1.0 image (private copy, LEMU QEMU with wd8003 + TFTP)
+REUNIX_UNIXWARE_DIR=$HOME/.capy/work/sysv/modern/uxdir \
+UNIXWARE_RAM=128 UNIXWARE_MON_PORT=4525 UNIXWARE_TELNET_PORT=25623 \
+UNIXWARE_TFTP_DIR=$HOME/.capy/work/sysv/modern/tftproot \
+  tools/sysv/run-unixware10.sh
+
+# In the guest (root over telnet): fetch + build FreeType + desktop + install autostart
+sh /tmp/stage9-guest-build.sh
+```
+
+Boot verification (fresh reset of the image, headless): `xdm` absent; `/usr/X/bin/X :0 -xnetaccess
+on`; `/usr/local/bin/reunix-desktop` running; Files opens `/work/reunix` (`notes.txt`,
+`welcome.txt`) and System Info is shown; 1280x1024 screendump is non-blank and shows the desktop.
+Interaction verified through QEMU monitor input: Applications menu → Text Editor, typed
+`hello`/`reunix`, Ctrl+S saved 381 bytes to `/work/reunix/notes.txt`.
+
+Evidence: `docs/evidence/sysv-modern/limits-and-session.txt`, `xprobe.txt`,
+`reunix-desktop-1.0-boot.png`; showcase screenshot `docs/screenshots/sysv-reunix-desktop-1.0.png`.
+Final image copy: `~/.capy/artifacts/captain-unix-captain/handoffs/REUN-38/reunix-sysv-desktop-1.0.img`
+(qcow2, 472,711,168 bytes; load with the LEMU QEMU command above).
+
+**Release:** stable release
+[`v0.1.1-sysv-desktop`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.1-sysv-desktop)
+carries `reunix-sysv-desktop-1.0.img`, `reunix-sysv-desktop-1.0.iso` and
+`SHA256SUMS`. It replaces the deleted `v0.1.0-xfce38` prerelease.
+
+---
+
 ## Stage 7 — retry KDE 2/3 on the SVMMLIM-fixed guest (2026-12-25)
 
 - Status: Qt 2.3.1 **PASS** (build + link + moc/uic); KDE 2.2.2 kdelibs **PARTIAL/BLOCKED**
@@ -573,3 +634,4 @@ Notes and root causes found while running the suites for real:
   (not deployed; no KDE 2 session reached).
 - Evidence: `docs/evidence/sysv-kde-eval/unixware10-stage7-{qt2,kdelibs2,qt3}.txt`;
   ceiling table updated in `docs/KDE_CEILING.md`.
+

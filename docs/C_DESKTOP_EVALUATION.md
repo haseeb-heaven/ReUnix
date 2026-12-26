@@ -1,6 +1,6 @@
 # Pure-C desktop environment evaluation for the AT&T System V track
 
-- **Status:** MATE-first attempt **BLOCKED** (GTK 2 / GLib 2 dependency floor); fallback **GTK+ 1.2.10 + Xfce 3.8.18 built and running** in the UnixWare 1.0 (SVR4.2) QEMU guest.
+- **Status:** MATE-first attempt **BLOCKED** (GTK 2 / GLib 2 dependency floor); GTK+ 1.2.10 + Xfce 3.8.18 built and ran in the UnixWare 1.0 (SVR4.2) QEMU guest but is no longer shipped; the shipped System V desktop is **ReUnix Desktop 1.0** (native C11/Xlib) in release `v0.1.1-sysv-desktop` (`reunix-sysv-desktop-1.0.img` / `.iso`).
 - **Date:** 2026-12-25
 - **Scope:** Evaluate the pure-C (GTK/glib, no C++/Qt) desktop candidates — MATE, LXDE, Xfce, Enlightenment E16 — against the AT&T System V track base (AT&T SVR4.2-derived UnixWare 1.0 in QEMU with gcc 2.95.3 and X11R5), attempt a real build, and record the newest reachable C-DE generation.
 - **Track:** System V (#61/#62, ADR-006). Separate from the V7 track; no kernel, userland or UDE change. No USL/AT&T source or binaries are added to the repository; only scripts, docs, logs and screenshots.
@@ -120,3 +120,61 @@ Stage 6 section of `tools/sysv/README.md`.
 ## 7. Stage 8 — boot into Xfce 3.8 without the UnixWare login (2026-12-25)
 
 The cde image (`~/.capy/work/sysv/cde/uxdir/unixware10.qcow2`) now runs Xfce 3.8.18 at boot. The stock `xdm` entry `/etc/rc2.d/S69xdm` is disabled and `/etc/rc2.d/S99reunix-desktop` runs `/usr/local/sbin/reunix-desktop` (installed from `tools/sysv/stage8-xfce-session.sh`) via init/rc2. The session starts X :0, `xfwm`, the `xfce` panel, `xftree` and `xterm`; `LD_LIBRARY_PATH=/usr/X/lib:/usr/local/lib:/usr/lib` is required so the GTK 1.2 panel finds `libXext.so.1`. Verified after a fresh reboot: no `xdm`, X :0 and all four Xfce processes running, desktop rendered with no login dialog. Evidence: [unixware10-xfce38-stage8-autostart.png](evidence/sysv-cde-eval/unixware10-xfce38-stage8-autostart.png). Reproduce with `tools/sysv/stage8-autostart.sh xfce`.
+
+## 8. Stage 9 — owner verdict: replace the 2002 stack with a 2026 desktop (2026-12-25)
+
+The owner ruled that Xfce 3.8 + GTK 1.2 is too old to ship as a modern desktop in 2026. The evaluation
+was re-run with fresh evidence from the running guest to find exactly where the ceiling is and then to
+deliver the newest desktop that really builds and runs on the AT&T SVR4.2 base.
+
+### Verified ceiling of the base
+
+| Layer | Evidence from the running guest | Consequence |
+|---|---|---|
+| X server | `xprobe`: `USL's XWIN WGS with VGA256 display. [(using vt01)] release=4 protocol=11.0`; 1280x1024, depth 8, **one PseudoColor visual**; only extensions `SHAPE` and `XIdle` | **No XRender, Xft, Xfixes, Composite, RandR, MIT-SHM, XTEST, BIG-REQUESTS.** There is no X11R6/R6.4/R7 server for SVR4.2; a modern X.Org server would require replacing libc/DRM/input layers (same wall as the KDE ceiling). |
+| Fonts | Only `.snf` bitmap fonts and the USL Type 1 fonts (`/usr/X/lib/fonts/type1/*.pfa`, Adobe Helvetica/Courier/Times clones); server Type 1 rendering is not enabled (`-renderer pfa`, font paths and `-fp` all load only 8 Helvetica bitmaps) | Anti-aliased text cannot come from X; **FreeType 2.1.10** was built in-guest (gcc 2.95.3) and loads the original Type 1 `.pfa` faces directly. |
+| Compiler/libc | gcc 2.95.3 is C89 with GCC extensions; no pthreads, no iconv, no per-user libraries; 64 MiB kernel memory ceiling; 453 MiB root filesystem | GLib 2.x/GTK 2/3, Xfce 4.x, MATE and LXDE remain unreachable (unchanged from §2–§5). |
+| 8-bit display | 256-cell PseudoColor default colormap | The new toolkit draws in RGB and dithers through a tailored 212-colour palette (48-step gray ramp + 5×5×5 cube + 39 modern accent colours) to an 8-bit `XImage`. |
+
+**Xfce ceiling:** Xfce 3.8.18 + GTK+ 1.2.10 is still the newest real Xfce/GTK generation buildable on
+this base. Xfce 4.20 / GTK 3.24 / GLib 2.80 and Xfce 4.12 / GTK 2.24 are blocked by the combination of
+no XRender/Xft server, no pthreads/iconv, gcc 2.95.3 (no C99) and the 64 MiB kernel memory ceiling.
+
+### Delivered alternative: ReUnix Desktop 1.0 (native C11/Xlib, 2026)
+
+Because the Xfce/GTK route is hard-blocked, Stage 9 delivers **ReUnix Desktop 1.0**, a modern desktop
+written in C (C89-compatible subset of C11 so it compiles with the guest's gcc 2.95.3; no C++, no
+third-party toolkit):
+
+- **8-bit Xlib canvas**: RGB raster canvas with anti-aliased SDF vector shapes, rounded corners,
+  layered gradients, shadows, 32-bit-style procedural icons and ordered dithering to the 8-bit
+  PseudoColor display (212-colour palette). The SHAPE extension gives shaped rounded windows/dock/menu.
+- **FreeType 2.1.10 text** (minimal Type 1 build, in-guest, 350,026-byte static library): anti-aliased
+  text drawn from the original USL Type 1 fonts (`HV______.pfa`, `HVB_____.pfa`, `COM_____.pfa`,
+  `COB_____.pfa`) with per-glyph caching.
+- **Window manager**: reparenting WM (title bar, drag, maximize, minimize, close, task list), ICCCM
+  `WM_DELETE_WINDOW`, focus handling, xterm/vi/ed external clients, resize grip.
+- **Desktop shell**: gradient wallpaper, desktop icons, top panel with logo + Applications menu +
+  live task buttons + clock/date, bottom dock, application launcher menu labelled MODERN / LEGACY /
+  ORIGINAL.
+- **Built-in apps**: modern Files browser (real `opendir`/`stat`, folder navigation, double-click),
+  modern Text Editor (FreeType Courier, cursor, typing, Ctrl+S save to `/work/reunix/notes.txt`),
+  System Info card, plus launchers for xterm, original AT&T `vi` and `ed`.
+- **Boot**: S69xdm stays disabled; S99reunix-desktop runs `/usr/local/sbin/reunix-desktop` from
+  `tools/sysv/stage9-modern-session.sh`, which starts X :0 and `reunix-desktop` (default
+  `REUNIX_DESKTOP_OPEN=files,info`).
+
+Evidence: `docs/evidence/sysv-modern/xprobe.txt`, `limits-and-session.txt`,
+`docs/evidence/sysv-modern/reunix-desktop-1.0-boot.png`, showcase
+`docs/screenshots/sysv-reunix-desktop-1.0.png`. Build/install scripts: `tools/sysv/stage9-fetch.sh`,
+`tools/sysv/stage9-guest-build.sh`, `tools/sysv/stage9-modern-session.sh`; C sources under
+`tools/sysv/modern-desktop/`.
+
+**Honest statement:** the image ships ReUnix Desktop 1.0 (a new 2026 C11 desktop), not Xfce 4.20 or
+GTK 3.24; those are impossible on the AT&T SVR4.2 + X11R5 base. Xfce 3.8 is no longer started by the
+image and its static GTK binaries were removed to make room for the new stack.
+
+**Release:** the shipped desktop image is published as
+[`v0.1.1-sysv-desktop`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.1-sysv-desktop)
+with assets `reunix-sysv-desktop-1.0.img`, `reunix-sysv-desktop-1.0.iso` and `SHA256SUMS`; it
+supersedes the deleted `v0.1.0-xfce38` prerelease.

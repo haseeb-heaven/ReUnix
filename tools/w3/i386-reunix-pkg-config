@@ -1,0 +1,9 @@
+#!/bin/sh
+# ReUnix project code; not part of original Research Unix V7.
+# pkg-config for the W3 upstream dependency overlay + True Unix sysroot.
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+OVERLAY="${REUNIX_W3_PREFIX:-$ROOT/build-x86/w3}"
+SYSROOT="${REUNIX_SYSROOT:-$ROOT/build-x86/sysroot}"
+export PKG_CONFIG_LIBDIR="$OVERLAY/usr/lib/pkgconfig:$SYSROOT/usr/lib/pkgconfig"
+unset PKG_CONFIG_PATH
+exec /opt/homebrew/bin/pkg-config "$@"

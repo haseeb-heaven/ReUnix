@@ -1,0 +1,98 @@
+# Workstream 3 — Real upstream MATE: baseline decision and dependency-chain progress
+
+- **Date:** 2026-12-26
+- **Thread:** REUN-51 (W3)
+- **Repo state:** `develop` at `1746379` (baseline audit PR #110) → branch `feature/w3-mate-upstream-deps`
+- **Status:** first real upstream libraries built and run on the AT&T Research Unix V7
+  track; the MATE session itself is **not** reached. Nothing here marks W3 COMPLETE.
+
+## 1. Baseline decision: target the Research Unix V7 track
+
+The brief asked for a measured decision between the two AT&T Unix tracks. The evidence
+in `docs/DESKTOP_COMPLETENESS_AUDIT.md` (§13, §5) and `docs/C_DESKTOP_EVALUATION.md` rules
+out the System V / UnixWare 1.0 track for any MATE-era component:
+
+| Constraint (measured, cited) | UnixWare 1.0 (SVR4.2) track | Research Unix V7 track (ReUnix) |
+| --- | --- | --- |
+| Compiler | gcc 2.95.3, C89 subset only (`docs/C_DESKTOP_EVALUATION.md` §2) — GLib 2.74/GTK 3 need C99 | clang 23 cross-compiles C11/C99 for `i386-unknown-none-elf` |
+| Memory | hard 64 MiB physical cap, no swap (`docs/KDE_CEILING.md`) | QEMU guest boots with 1024 MiB (`mem = 1042564 KiB` in serial log) |
+| X11 | X11R5 only: no Xft/XRender/Xrandr/Xfixes | own server over `/dev/fb0` (`os/user/cmd_xorg.c`), extensible in C11 |
+| libc / libs | no pthreads, no dlopen, no iconv, no snprintf | extensible C11 libc + sysroot (`os/user/*`, rebuilt by `tools/build-trueunix-sysroot.sh`) |
+| MATE attempt | glib 2.6.6 configure stops at iconv, then GTK 2 stops at X11R6 | real upstream zlib 1.3.1 and GLib 2.74.7 now build and (zlib, GLib core) run in the guest |
+
+**Decision:** W3 targets the **Research Unix V7 track** (AT&T V7 kernel + ReUnix C11 userland/X
+server). The System V track stays at KDE 1.1.2 / Xfce 3.8 and is not a MATE target. This
+follows the audit's own P1 item 8 ("The SysV track stays at KDE 1.1.2 / Xfce 3.8 ... do not
+attempt MATE there").
+
+## 2. What was built and what was verified
+
+| Step | Upstream source (pinned, SHA-256 verified) | Result | Guest verification |
+| --- | --- | --- | --- |
+| sysroot/libc | ReUnix C11 libc additions (iconv, libm, POSIX extras, libgcc helpers, headers) | built by `tools/build-trueunix-sysroot.sh` | used by both probes |
+| zlib | `zlib-1.3.1.tar.gz` `9a93b2b7…` | 15/15 objects → `build-x86/w3/usr/lib/libz.a` | **PASS** `w3-zlib-upstream`: guest printed `REUNIX_W3_ZLIB zlib=1.3.1 raw=243 compressed=177 crc32=c9b1375a` / `REUNIX_W3_ZLIB_OK` |
+| libffi | `libffi-3.4.6.tar.gz` `b0dea9df…` | autotools cross build (`--host=i386-unknown-elf`, `-fPIC`) → `libffi.a` + `ffi.h` | compiled and linked into the GLib probe; no standalone guest probe |
+| GLib / GObject | `glib-2.74.7.tar.xz` `196ab86c…` (bundled pcre2 10.40 + proxy-libintl subprojects) | `libglib-2.0.a`, `libgobject-2.0.a` built; GIO 6 of its files still fail | **PASS** `w3-glib-upstream`: guest printed `REUNIX_W3_GLIB glib=2.74.7 lookup=v7` / `REUNIX_W3_GLIB_OK` |
+| GLib GObject runtime | upstream GObject type system | links; `g_object_new(G_TYPE_OBJECT)` **hangs/recurses** in the guest: `GLib-CRITICAL (recursed) **: g_hash_table_lookup: assertion 'hash_table != NULL' failed` | **FAIL (open)** — likely the `GPrivate`/thread-local emulation in `os/user/v7_pthread.c`; not diagnosed further |
+
+Reproduce:
+
+```sh
+tools/w3/fetch-sources.sh
+tools/w3/build-deps.sh zlib
+tools/w3/build-deps.sh libffi
+tools/w3/build-deps.sh glib            # builds glib + gobject archives
+REUNIX_W3_IMAGE=<v7.img> tests/w3/run-qemu-w3-zlib-test.sh
+REUNIX_W3_IMAGE=<v7.img> tests/w3/run-qemu-w3-glib-test.sh
+```
+
+The QEMU runs above were executed against the audit's release image
+(`~/.capy/work/reun47/v7.img`, v0.1.0-v7) with the probe injected at `/usr/bin` by
+`build/v7fs_tool`.
+
+## 3. Compiler/sysroot facts measured while doing this
+
+- The cross driver is `tools/w3/i386-reunix-cc`: clang `-target i386-unknown-none-elf -m32
+  -march=i486` (i486 minimum only because lock-free atomics require `cmpxchg`; the guest
+  CPU is Pentium-class QEMU, still IA-32), freestanding, linked by `ld.lld` with
+  `os/user/linker.ld`.
+- GLib's own `config.h` requires lock-free atomics (`__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4`),
+  `iconv`, `frexp`/`frexpl`, `posix_memalign`, `sys/poll.h`, `fnmatch`, `inttypes.h`,
+  `sys/uio.h`, `net/if.h`, `arpa/nameser.h`, `resolv.h`, `mntent.h`, `pwd.h`, `utime.h`,
+  and a real `<pthread.h>` type surface. Each was a genuine missing piece of the ReUnix
+  C11 libc/headers and was implemented in C11 under `os/user/` (no shims in upstream code).
+- GIO's remaining 6 failing files fail on upstream OS-conditional code
+  (`gunixmounts.c`: `No _g_get_unix_mounts() implementation for system`, DNS macros in
+  `gthreadedresolver.c`, `statfs` fields in `glocalfileinfo.c`). GLib only ships
+  `#ifdef` branches for Linux/BSD/Solaris/macOS/Windows; a new OS needs carried patches.
+  That is the next concrete step for GIO, not a platform impossibility.
+- GIO/GLib were built `-Ddefault_library=static -Dtests=false -Dnls=disabled
+  -Dlibmount=disabled -Dselinux=disabled -Dxattr=false`; the host-side `gdbus-codegen`
+  needed a host `distutils.version` shim because Homebrew's Python is 3.14.
+
+## 4. What is still missing for an actual MATE session
+
+In dependency order, none of these have started beyond the rows above:
+
+1. **GIO** (6 OS-conditional files need carried upstream patches, then `libgio-2.0.a`).
+2. **GTK 3 stack**: FreeType, Fontconfig, HarfBuzz, Cairo, Pango, GDK-Pixbuf, ATK,
+   GTK 3 — all MISSING as real upstream sources.
+3. **D-Bus and dconf** (real upstream `dbus` / `dconf`; the current `os/user/*_trueunix.c`
+   are ReUnix adapters and stay labelled as such).
+4. **X11 server and client library for GTK 3**: the current `cmd_xorg.c`/`libx11_trueunix.c`
+   is a private X11 subset, not X.Org/Xlib; GTK 3 needs Xlib/Xext/XRender/Xrandr/Xfixes
+   and real font rendering.
+5. **Upstream MATE components** (`mate-desktop`, `marco`, `mate-panel`, `caja`, …).
+6. **GObject runtime on the guest**: `GPrivate`/TLS emulation must be fixed so the type
+   system initialises (observed failure in §2).
+
+## 5. Scores (kept separate, as required)
+
+- Historical authenticity: unchanged — no historical source was modified; all additions are
+  ReUnix C11 files or upstream tarballs compiled unmodified.
+- OS compatibility: unchanged from the audit; the sysroot gained real POSIX pieces
+  (iconv, libm subset, fnmatch, inet_aton, fnmatch, statvfs, mntent, etc.) that the
+  conformance matrix did not yet measure.
+- Desktop completeness: W3 rows updated in `docs/DESKTOP_COMPLETENESS_AUDIT.md`; real
+  upstream desktop work is still **PARTIAL at the foundation layer** and the MATE session
+  is **not reached**.

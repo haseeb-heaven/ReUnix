@@ -1,0 +1,35 @@
+#!/bin/sh
+# ReUnix project code; not part of original Research Unix V7.
+# Download and SHA-256 verify the pinned W3 upstream dependency tarballs.
+set -eu
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+MANIFEST="${ROOT}/tools/w3/sources.sha256"
+DEST="${REUNIX_W3_SOURCES:-$HOME/.capy/work/reunix-w3/sources}"
+
+mkdir -p "${DEST}"
+
+failed=0
+count=0
+while read -r checksum file url; do
+    case "${checksum}" in ''|'#'*) continue ;; esac
+    target="${DEST}/${file}"
+    if [ ! -f "${target}" ]; then
+        echo "fetch ${file}"
+        curl -sSL -o "${target}" "${url}" || { echo "FAIL ${file}: download failed" >&2; failed=$((failed + 1)); continue; }
+    fi
+    actual=$(shasum -a 256 "${target}" | awk '{print $1}')
+    if [ "${actual}" != "${checksum}" ]; then
+        echo "FAIL ${file}: sha256 ${actual} != ${checksum}" >&2
+        failed=$((failed + 1))
+        continue
+    fi
+    echo "OK   ${file}"
+    count=$((count + 1))
+done < "${MANIFEST}"
+
+if [ "${failed}" -ne 0 ]; then
+    echo "error: ${failed} source(s) failed verification" >&2
+    exit 1
+fi
+echo "Verified ${count} upstream sources in ${DEST}."

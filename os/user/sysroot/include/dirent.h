@@ -19,4 +19,7 @@ int scandir(const char *dirp, struct dirent ***namelist,
             int (*compar)(const struct dirent **, const struct dirent **));
 int alphasort(const struct dirent **a, const struct dirent **b);
 
+void rewinddir(DIR *directory);
+long telldir(DIR *directory);
+void seekdir(DIR *directory, long offset);
 #endif

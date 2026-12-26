@@ -12,4 +12,9 @@
 pid_t wait(int *wstatus);
 pid_t waitpid(pid_t pid, int *wstatus, int options);
 
+#define WNOHANG 1
+#define WUNTRACED 2
+#define WIFSTOPPED(s) 0
+#define WSTOPSIG(s) 0
+#define WCOREDUMP(s) 0
 #endif

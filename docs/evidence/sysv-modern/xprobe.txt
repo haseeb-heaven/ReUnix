@@ -1,0 +1,29 @@
+ReUnix Stage 9 X server capability probe (compiled and run inside the UnixWare 1.0 guest)
+Source: tools/sysv/modern-desktop/xprobe.c
+Command: gcc295 -O2 -I/usr/X/include -o xprobe xprobe.c -L/usr/X/lib -lX11 -lsocket -lnsl
+         DISPLAY=:0 ./xprobe
+
+XPROBE vendor=USL's XWIN WGS with VGA256 display. [(using vt01)] release=4 protocol=11.0
+XPROBE display=:0.0 screens=1
+SCREEN 0 1280x1024 depth=8 rootdepth=8 white=1 black=0
+SCREEN 0 default_visual class=3 red=0 green=0 blue=0
+DEPTHS 8
+VISUALS count=1
+  VISUAL id=0x20 class=3 red=0 green=0 blue=0
+XPROBE extension_count=2
+LIST SHAPE
+LIST XIdle
+EXT RENDER           absent
+EXT XFIXES           absent
+EXT XCAST            absent
+EXT Composite        absent
+EXT RANDR            absent
+EXT SHAPE            present (opcode 128)
+EXT MIT-SHM          absent
+EXT XTEST            absent
+EXT XInputExtension  absent
+EXT BIG-REQUESTS     absent
+EXT XC-MISC          absent
+EXT SECURITY         absent
+EXT XINERAMA         absent
+XPROBE done

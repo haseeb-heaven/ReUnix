@@ -10,4 +10,5 @@
 #define bindtextdomain(Domain, Dir) (Dir)
 #define bind_textdomain_codeset(Domain, Codeset) (Codeset)
 
+#define dngettext(Domain, Singular, Plural, N) ((N) == 1 ? (Singular) : (Plural))
 #endif
