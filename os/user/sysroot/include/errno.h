@@ -40,6 +40,7 @@ extern int errno;
 #define ELOOP   40
 #define ENOMSG  42
 #define ENOSYS  38
+#define EILSEQ  84
 #define EAFNOSUPPORT 97
 #define EADDRINUSE   98
 #define ECONNREFUSED 111
@@ -56,4 +57,11 @@ extern int errno;
 #ifndef EDESTADDRREQ
 #define EDESTADDRREQ 89
 #endif
+#define ENOTSUP 95
+#define EOPNOTSUPP ENOTSUP
+#define ENOTSOCK 88
+#define ENOBUFS 105
+#define EHOSTUNREACH 113
+#define ENETUNREACH 101
+#define EWOULDBLOCK EAGAIN
 #endif

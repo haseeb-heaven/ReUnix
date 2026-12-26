@@ -2309,3 +2309,103 @@ int pthread_rwlock_unlock(pthread_rwlock_t *rwlock)
     v7_futex(&rwlock->seq, V7_FUTEX_WAKE, 1U);
     return 0;
 }
+
+const char *strerror(int error_number)
+{
+    switch (error_number) {
+    case 0: return "No error";
+    case EPERM: return "Operation not permitted";
+    case ENOENT: return "No such file or directory";
+    case ESRCH: return "No such process";
+    case EINTR: return "Interrupted system call";
+    case EIO: return "Input/output error";
+    case ENXIO: return "No such device or address";
+    case E2BIG: return "Argument list too long";
+    case ENOEXEC: return "Exec format error";
+    case EBADF: return "Bad file descriptor";
+    case ECHILD: return "No child processes";
+    case EAGAIN: return "Resource temporarily unavailable";
+    case ENOMEM: return "Cannot allocate memory";
+    case EACCES: return "Permission denied";
+    case EFAULT: return "Bad address";
+    case EBUSY: return "Device or resource busy";
+    case EEXIST: return "File exists";
+    case EXDEV: return "Invalid cross-device link";
+    case ENODEV: return "No such device";
+    case ENOTDIR: return "Not a directory";
+    case EISDIR: return "Is a directory";
+    case EINVAL: return "Invalid argument";
+    case ENFILE: return "Too many open files in system";
+    case EMFILE: return "Too many open files";
+    case ENOTTY: return "Inappropriate ioctl for device";
+    case EFBIG: return "File too large";
+    case ENOSPC: return "No space left on device";
+    case ESPIPE: return "Illegal seek";
+    case EROFS: return "Read-only file system";
+    case EPIPE: return "Broken pipe";
+    case EDOM: return "Numerical argument out of domain";
+    case ERANGE: return "Numerical result out of range";
+    case ENAMETOOLONG: return "File name too long";
+    case ENOLCK: return "No locks available";
+    case ENOSYS: return "Function not implemented";
+    case ELOOP: return "Too many levels of symbolic links";
+    case ENOMSG: return "No message of desired type";
+    case EAFNOSUPPORT: return "Address family not supported by protocol";
+    case EADDRINUSE: return "Address already in use";
+    case ECONNREFUSED: return "Connection refused";
+    case ETIMEDOUT: return "Connection timed out";
+    default: return "Unknown error";
+    }
+}
+
+void *memchr(const void *memory, int character, size_t count)
+{
+    const unsigned char *bytes = (const unsigned char *)memory;
+    unsigned char wanted = (unsigned char)character;
+
+    for (size_t index = 0; index < count; index++) {
+        if (bytes[index] == wanted)
+            return (void *)(bytes + index);
+    }
+    return NULL;
+}
+
+int res_init(void)
+{
+    return 0;
+}
+
+int res_query(const char *name, int class_number, int type, unsigned char *answer, int answer_length)
+{
+    (void)name;
+    (void)class_number;
+    (void)type;
+    (void)answer;
+    (void)answer_length;
+    errno = ENOSYS;
+    return -1;
+}
+
+int res_search(const char *name, int class_number, int type, unsigned char *answer, int answer_length)
+{
+    return res_query(name, class_number, type, answer, answer_length);
+}
+
+int res_nquery(struct __res_state *state, const char *name, int class_number, int type,
+               unsigned char *answer, int answer_length)
+{
+    (void)state;
+    return res_query(name, class_number, type, answer, answer_length);
+}
+
+const char *hstrerror(int error_number)
+{
+    (void)error_number;
+    return "Resolver error";
+}
+
+void setbuf(FILE *stream, char *buffer)
+{
+    (void)stream;
+    (void)buffer;
+}

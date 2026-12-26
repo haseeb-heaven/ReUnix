@@ -19,4 +19,7 @@ typedef int32_t  time_t;
 typedef int32_t  key_t;
 typedef int32_t  clock_t;
 
+typedef unsigned long fsblkcnt_t;
+typedef unsigned long fsfilcnt_t;
+
 #endif

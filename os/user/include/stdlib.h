@@ -26,4 +26,19 @@ char *ptsname(int fildes);
 long strtol(const char *text, char **end, int base);
 unsigned long strtoul(const char *text, char **end, int base);
 int abs(int value);
+void abort(void);
+long atol(const char *text);
+double strtod(const char *text, char **end_pointer);
+void *bsearch(const void *key, const void *base, size_t count, size_t size, int (*compare)(const void *, const void *));
+long long strtoll(const char *text, char **end, int base);
+unsigned long long strtoull(const char *text, char **end, int base);
+int system(const char *command);
+int posix_memalign(void **pointer, size_t alignment, size_t size);
+void *memalign(size_t alignment, size_t size);
+void *aligned_alloc(size_t alignment, size_t size);
+int atexit(void (*function)(void));
+#define EXIT_SUCCESS 0
+#define EXIT_FAILURE 1
+#define RAND_MAX 2147483647
+#define MB_CUR_MAX 4
 #endif

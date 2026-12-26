@@ -17,4 +17,5 @@ typedef struct {
 int select(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds,
            struct timeval *timeout);
 
+#define FD_SETSIZE 64
 #endif
