@@ -8,6 +8,9 @@
 
 typedef struct {
     uint32_t state;
+    uint32_t type;
+    uint32_t owner;
+    uint32_t depth;
 } pthread_mutex_t;
 
 typedef struct {
@@ -31,7 +34,7 @@ typedef struct {
     uint32_t seq;
 } pthread_rwlock_t;
 
-#define PTHREAD_MUTEX_INITIALIZER { 0U }
+#define PTHREAD_MUTEX_INITIALIZER { 0U, 0U, 0U, 0U }
 #define PTHREAD_COND_INITIALIZER  { 0U }
 #define PTHREAD_RWLOCK_INITIALIZER { 0U, 0, 0, 0U }
 

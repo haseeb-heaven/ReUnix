@@ -3,6 +3,7 @@
 #define _TRUEUNIX_SYS_SOCKET_H
 
 #include <sys/types.h>
+#include <limits.h>
 
 #define AF_UNIX      1
 #define AF_LOCAL     AF_UNIX

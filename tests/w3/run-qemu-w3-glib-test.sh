@@ -34,6 +34,8 @@ fi
     "${B}/subprojects/pcre2-10.40/libpcre2-8.a" "${B}/subprojects/proxy-libintl/libintl.a" \
     "${B}/glib/libcharset/libcharset.a" "${B}/glib/gnulib/libgnulib.a" "${OVERLAY}/usr/lib/libffi.a"
 
+llvm-strip "${WORK_DIR}/w3glib"
+
 cp "${IMAGE}" "${WORK_DIR}/test.img"
 "${V7FS}" put "${WORK_DIR}/test.img" e "${WORK_DIR}/w3glib" /bin/w3glib 0755
 "${V7FS}" mknod "${WORK_DIR}/test.img" a /dev/sr0 020666 3 0

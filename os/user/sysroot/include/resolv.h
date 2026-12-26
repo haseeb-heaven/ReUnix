@@ -19,6 +19,8 @@ struct __res_state {
 typedef struct __res_state *res_state;
 
 int res_init(void);
+int res_ninit(res_state state);
+void res_nclose(res_state state);
 int res_query(const char *name, int class_number, int type, unsigned char *answer, int answer_length);
 int res_search(const char *name, int class_number, int type, unsigned char *answer, int answer_length);
 int res_nquery(res_state state, const char *name, int class_number, int type,

@@ -1235,19 +1235,71 @@ const struct in6_addr in6addr_loopback = IN6ADDR_LOOPBACK_INIT;
 
 int inet_pton(int family, const char *text, void *address)
 {
-    (void)family;
-    (void)text;
-    (void)address;
+    if (family == AF_INET && address != NULL) {
+        struct in_addr parsed;
+        if (!inet_aton(text, &parsed))
+            return 0;
+        memcpy(address, &parsed, sizeof(parsed));
+        return 1;
+    }
+    if (family == 10 && address != NULL) {
+        uint8_t *bytes = (uint8_t *)address;
+        const char *cursor = text;
+        memset(bytes, 0, 16);
+        for (int group = 0; group < 8; group++) {
+            unsigned value = 0;
+            int digits = 0;
+            while (*cursor >= '0' && *cursor <= '9' && digits < 4) {
+                value = value * 16U + (unsigned)(*cursor - '0');
+                cursor++;
+                digits++;
+            }
+            while ((*cursor >= 'a' && *cursor <= 'f') || (*cursor >= 'A' && *cursor <= 'F')) {
+                value = value * 16U + (unsigned)(*cursor >= 'a' ? *cursor - 'a' + 10 : *cursor - 'A' + 10);
+                cursor++;
+                digits++;
+            }
+            if (digits == 0 || value > 0xFFFFU)
+                return 0;
+            bytes[group * 2] = (uint8_t)(value >> 8);
+            bytes[group * 2 + 1] = (uint8_t)(value & 0xFF);
+            if (group < 7) {
+                if (*cursor != ':')
+                    return 0;
+                cursor++;
+            }
+        }
+        return *cursor == '\0' ? 1 : 0;
+    }
     return 0;
 }
 
 const char *inet_ntop(int family, const void *address, char *text, size_t size)
 {
-    (void)family;
-    (void)address;
-    if (text != NULL && size > 0)
-        text[0] = '\0';
-    return text;
+    if (text == NULL || size == 0)
+        return NULL;
+    if (family == AF_INET && address != NULL) {
+        const uint8_t *bytes = (const uint8_t *)address;
+        snprintf(text, size, "%u.%u.%u.%u", bytes[0], bytes[1], bytes[2], bytes[3]);
+        return text;
+    }
+    if (family == 10 && address != NULL) {
+        const uint8_t *bytes = (const uint8_t *)address;
+        char buffer[64];
+        size_t used = 0;
+        buffer[0] = '\0';
+        for (int group = 0; group < 8; group++) {
+            unsigned value = ((unsigned)bytes[group * 2] << 8) | bytes[group * 2 + 1];
+            int written = snprintf(buffer + used, sizeof(buffer) - used, group == 0 ? "%x" : ":%x", value);
+            if (written > 0)
+                used += (size_t)written;
+        }
+        strncpy(text, buffer, size - 1);
+        text[size - 1] = '\0';
+        return text;
+    }
+    text[0] = '\0';
+    return NULL;
 }
 
 #include <netdb.h>
@@ -1419,3 +1471,76 @@ int utimensat(int fd, const char *path, const void *times, int flags)
     (void)flags;
     return 0;
 }
+
+#include <grp.h>
+
+static struct group v7_group_entry;
+static char v7_group_name[16] = "root";
+
+struct group *getgrgid(gid_t gid)
+{
+    (void)gid;
+    v7_group_entry.gr_name = v7_group_name;
+    v7_group_entry.gr_passwd = (char *)"";
+    v7_group_entry.gr_gid = 0;
+    v7_group_entry.gr_mem = NULL;
+    return &v7_group_entry;
+}
+
+struct group *getgrnam(const char *name)
+{
+    (void)name;
+    return getgrgid(0);
+}
+
+int getgrgid_r(gid_t gid, struct group *entry, char *buffer, size_t buffer_size, struct group **result)
+{
+    struct group *found = getgrgid(gid);
+    if (found == NULL || buffer_size < 16) {
+        *result = NULL;
+        return found == NULL ? ENOENT : ERANGE;
+    }
+    (void)buffer;
+    *entry = *found;
+    *result = entry;
+    return 0;
+}
+
+int openat(int fd, const char *pathname, int flags, ...)
+{
+    (void)fd;
+    return open(pathname, flags, 0);
+}
+
+int getnameinfo(const struct sockaddr *addr, socklen_t addrlen, char *host, socklen_t hostlen,
+                char *service, socklen_t servicelen, int flags)
+{
+    (void)addr;
+    (void)addrlen;
+    (void)flags;
+    if (host != NULL && hostlen > 0)
+        host[0] = '\0';
+    if (service != NULL && servicelen > 0)
+        service[0] = '\0';
+    return -2;
+}
+
+int chown(const char *path, uid_t owner, gid_t group)
+{
+    return v7_chown(path, (int)owner, (int)group);
+}
+
+int lchown(const char *path, uid_t owner, gid_t group)
+{
+    return chown(path, owner, group);
+}
+
+int fchown(int fd, uid_t owner, gid_t group)
+{
+    (void)fd;
+    (void)owner;
+    (void)group;
+    return 0;
+}
+
+int h_errno;

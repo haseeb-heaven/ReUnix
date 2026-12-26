@@ -96,3 +96,68 @@ In dependency order, none of these have started beyond the rows above:
 - Desktop completeness: W3 rows updated in `docs/DESKTOP_COMPLETENESS_AUDIT.md`; real
   upstream desktop work is still **PARTIAL at the foundation layer** and the MATE session
   is **not reached**.
+
+## 6. Follow-up (2026-12-26, second increment)
+
+### ELF constructor support in the ReUnix userland (fixed)
+
+Upstream GLib/GObject initialise through `__attribute__((constructor))` entries emitted
+into `.init_array`. The ReUnix cross linker script (`os/user/linker.ld`) dropped
+`.init_array`/`.fini_array` and `os/user/v7_crt0.S` never invoked them, so GObject's
+`gobject_init_ctor` never ran and `g_type_from_name` hit a NULL type table
+(`GLib-CRITICAL (recursed): g_hash_table_lookup: assertion 'hash_table != NULL'`).
+
+- `os/user/linker.ld` now keeps `.init_array`/`.ctors`/`.fini_array`/`.dtors` with
+  `__init_array_start/__init_array_end`.
+- `os/user/v7_crt0.S` walks `__init_array_start..__init_array_end` before `main`.
+- Verified in the guest: a probe with `__attribute__((constructor))` prints `CTOR` then
+  `MAIN`; the upstream GLib-only probe (`libglib-2.0.a`, which carries `glib_init_ctor`)
+  prints `GLIBONLY hello 7`.
+
+### GObject type-system init — still open
+
+With constructors wired, a program linked with `libgobject-2.0.a` still hangs before
+`main` (no output, no shell prompt) inside `gobject_init_ctor`/`gobject_init`. The next
+diagnostic step is to instrument the guest binary (or bisect `gobject_init` stages:
+`_g_value_c_init`, `g_type_plugin_get_type`, `_g_value_types_init`, …) to find the stage
+that spins. `GLib` core (GHashTable, g_strdup_printf, ...) is unaffected and still
+passes `tests/w3/run-qemu-w3-glib-test.sh`.
+
+## 7. Second increment (2026-12-26): GObject fixed, GIO built and run in the guest
+
+- **GObject type-system hang root cause:** GLib's `g_type_class_ref()` guards recursive class
+  initialisation with `GRecMutex`, which GLib maps to a `pthread_mutex_t` created with
+  `PTHREAD_MUTEX_RECURSIVE`. The ReUnix C11 libc ignored the mutex type, so the recursive class
+  ref (GParamChar → GParam) self-deadlocked inside `gobject_init()`. `pthread_mutex_t` now
+  carries `type/owner/depth` (`os/user/sysroot/include/pthread.h`, `os/user/posix_shim.c`) and
+  recursive mutexes are re-entrant per thread.
+- **ELF constructors** subsequent to §6 also enabled `gobject_init_ctor` to run; both fixes are
+  needed together.
+- **GIO:** built `libgio-2.0.a` after completing the POSIX surface GLib's OS-conditional files
+  need (`grp.h`, `openat`, `fdopendir`, `chown`, `IN_MULTICAST`, IPv6 predicates,
+  `IN6_IS_ADDR_MC_*`, DNS `T_*`/`GETSHORT`/`HEADER`, `getnameinfo`, `mntent` `MNTOPT_*`,
+  `CHAR_MAX`, `res_ninit`, `strdup`, `inet_pton`/`inet_ntop` for IPv4/IPv6, iconv ASCII alias).
+- **Guest results (v0.1.0-v7 image):**
+  - `tests/w3/run-qemu-w3-glib-test.sh` → `REUNIX_W3_GLIB glib=2.74.7 lookup=v7`,
+    `REUNIX_W3_GLIB_OK`, `REUNIX_W3_GOBJECT type=W3Probe counter=42`, `REUNIX_W3_GOBJECT_OK`.
+  - `tests/w3/run-qemu-w3-gio-test.sh` → `REUNIX_W3_GIO file=passwd path=/etc/passwd inet=(null)` → `REUNIX_W3_GIO_OK`.
+
+## 8. Captain correction (2026-12-26): the Desktop line targets AT&T System V (SVR4.2)
+
+The owner corrected the product direction: the ReUnix Desktop line must be based on **AT&T
+System V (SVR4.2 / UnixWare 1.0)**, not the Research Unix V7 track. The V7 results above
+remain valid engineering for the shared C11 sysroot/libc layer (headers, `iconv`, libm,
+pthread recursive mutexes, ELF constructors, zlib/libffi/GLib/GIO) and are the layer the
+Captain asked to reuse for a host cross-build of the modern stack for SVR4.2.
+
+Known SVR4.2 base limits (from `docs/C_DESKTOP_EVALUATION.md`, `docs/KDE_CEILING.md`,
+REUN-38 report): gcc 2.95.3 C89 in-guest, no pthreads/iconv in libc, 64 MiB kernel memory
+ceiling, USL XWIN WGS X server = X11 protocol 11.0 (X11R5) with SHAPE + XIdle only
+(no RENDER, no XRender/Xft, 8-bit PseudoColor, single visual).
+
+Feasibility consequence: a host cross-build for SVR4.2 cannot reuse the V7 syscall backend
+directly — the ReUnix C11 libc (`os/user/v7_syscalls.S`, `v7_sys.syscall`) speaks the V7/x86
+kernel ABI; an SVR4.2 target needs an SVR4 ABI syscall backend (UnixWare int 0x80 / SVR4
+`lcall`), an ELF/SVR4 loader-compatible layout, and an X server with RENDER (the W2 C11
+wire-protocol server, PR #111) because the shipped XWIN WGS server lacks RENDER. Working the
+next steps in order.

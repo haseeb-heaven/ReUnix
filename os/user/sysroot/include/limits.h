@@ -27,4 +27,13 @@
 #define NGROUPS_MAX 32
 #define ARG_MAX 4096
 #define CHILD_MAX 64
+
+#define CHAR_MIN SCHAR_MIN
+#define CHAR_MAX SCHAR_MAX
+#define MB_LEN_MAX 4
+#define PIPE_BUF 512
+#define IOV_MAX 16
+#define LOGIN_NAME_MAX 32
+#define HOST_NAME_MAX 64
+
 #endif

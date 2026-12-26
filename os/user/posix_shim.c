@@ -36,6 +36,7 @@
 #include <sys/select.h>
 #include <sys/time.h>
 #include <sys/ipc.h>
+#include <resolv.h>
 #include <sys/shm.h>
 #include <sys/sem.h>
 #include <sys/msg.h>
@@ -645,10 +646,12 @@ char *dlerror(void)
 
 int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr)
 {
-    (void)attr;
     if (mutex == NULL)
         return EINVAL;
     v7_mutex_init((v7_mutex_t *)mutex);
+    mutex->type = attr != NULL ? (uint32_t)attr->flags : 0U;
+    mutex->owner = 0U;
+    mutex->depth = 0U;
     return 0;
 }
 
@@ -662,6 +665,17 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
 {
     if (mutex == NULL)
         return EINVAL;
+    if (mutex->type == 1U) {
+        uint32_t self = (uint32_t)getpid();
+        if (mutex->owner == self) {
+            mutex->depth++;
+            return 0;
+        }
+        v7_mutex_lock((v7_mutex_t *)mutex);
+        mutex->owner = self;
+        mutex->depth = 1U;
+        return 0;
+    }
     v7_mutex_lock((v7_mutex_t *)mutex);
     return 0;
 }
@@ -670,6 +684,16 @@ int pthread_mutex_unlock(pthread_mutex_t *mutex)
 {
     if (mutex == NULL)
         return EINVAL;
+    if (mutex->type == 1U) {
+        if (mutex->depth > 1U) {
+            mutex->depth--;
+            return 0;
+        }
+        mutex->depth = 0U;
+        mutex->owner = 0U;
+        v7_mutex_unlock((v7_mutex_t *)mutex);
+        return 0;
+    }
     v7_mutex_unlock((v7_mutex_t *)mutex);
     return 0;
 }
@@ -2408,4 +2432,45 @@ void setbuf(FILE *stream, char *buffer)
 {
     (void)stream;
     (void)buffer;
+}
+
+DIR *fdopendir(int fd)
+{
+    (void)fd;
+    return NULL;
+}
+
+int dirfd(DIR *directory)
+{
+    return directory != NULL ? directory->fd : -1;
+}
+
+char *strdup(const char *text)
+{
+    size_t length;
+    char *copy;
+
+    if (text == NULL)
+        return NULL;
+    length = strlen(text) + 1;
+    copy = (char *)malloc(length);
+    if (copy != NULL)
+        memcpy(copy, text, length);
+    return copy;
+}
+
+int res_ninit(struct __res_state *state)
+{
+    if (state != NULL) {
+        state->retrans = 5;
+        state->retry = 2;
+        state->options = 0;
+        state->nscount = 0;
+    }
+    return 0;
+}
+
+void res_nclose(struct __res_state *state)
+{
+    (void)state;
 }
