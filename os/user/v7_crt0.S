@@ -15,6 +15,22 @@ start:
     push %eax
     push %ebx
     push %ecx
+    /* run .init_array constructors (upstream GLib/GObject register initializers) */
+    mov $__init_array_start, %esi
+    mov $__init_array_end, %edi
+1:
+    cmp %edi, %esi
+    jae 2f
+    call *(%esi)
+    add $4, %esi
+    jmp 1b
+2:
+    pop %ecx
+    pop %ebx
+    pop %eax
+    push %eax
+    push %ebx
+    push %ecx
     call main
     add $12, %esp
     push %eax

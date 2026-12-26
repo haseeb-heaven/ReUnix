@@ -96,3 +96,29 @@ In dependency order, none of these have started beyond the rows above:
 - Desktop completeness: W3 rows updated in `docs/DESKTOP_COMPLETENESS_AUDIT.md`; real
   upstream desktop work is still **PARTIAL at the foundation layer** and the MATE session
   is **not reached**.
+
+## 6. Follow-up (2026-12-26, second increment)
+
+### ELF constructor support in the ReUnix userland (fixed)
+
+Upstream GLib/GObject initialise through `__attribute__((constructor))` entries emitted
+into `.init_array`. The ReUnix cross linker script (`os/user/linker.ld`) dropped
+`.init_array`/`.fini_array` and `os/user/v7_crt0.S` never invoked them, so GObject's
+`gobject_init_ctor` never ran and `g_type_from_name` hit a NULL type table
+(`GLib-CRITICAL (recursed): g_hash_table_lookup: assertion 'hash_table != NULL'`).
+
+- `os/user/linker.ld` now keeps `.init_array`/`.ctors`/`.fini_array`/`.dtors` with
+  `__init_array_start/__init_array_end`.
+- `os/user/v7_crt0.S` walks `__init_array_start..__init_array_end` before `main`.
+- Verified in the guest: a probe with `__attribute__((constructor))` prints `CTOR` then
+  `MAIN`; the upstream GLib-only probe (`libglib-2.0.a`, which carries `glib_init_ctor`)
+  prints `GLIBONLY hello 7`.
+
+### GObject type-system init — still open
+
+With constructors wired, a program linked with `libgobject-2.0.a` still hangs before
+`main` (no output, no shell prompt) inside `gobject_init_ctor`/`gobject_init`. The next
+diagnostic step is to instrument the guest binary (or bisect `gobject_init` stages:
+`_g_value_c_init`, `g_type_plugin_get_type`, `_g_value_types_init`, …) to find the stage
+that spins. `GLib` core (GHashTable, g_strdup_printf, ...) is unaffected and still
+passes `tests/w3/run-qemu-w3-glib-test.sh`.
