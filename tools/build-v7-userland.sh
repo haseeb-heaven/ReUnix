@@ -99,8 +99,13 @@ ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_dyntest.c" -o "$OBJ/cmd_dyntest.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" --dynamic-linker=/usr/lib/ld.so.1 -o "$OUT/dyntest" ${RUNTIME_OBJS} "$OBJ/cmd_dyntest.o" "$OUT/libutest.so"
 
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_xorg.c" -o "$OBJ/cmd_xorg.o"
-${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/Xorg" ${RUNTIME_OBJS} "$OBJ/cmd_xorg.o"
-ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest" "$OUT/threadtest" "$OUT/dbus-daemon" "$OUT/dbustest" "$OUT/upkg" "$OUT/usvc" "$OUT/ld.so.1" "$OUT/dyntest" "$OUT/Xorg"
+${CC} ${CFLAGS} -c "$ROOT/os/user/x11_server.c" -o "$OBJ/x11_server.o"
+${CC} ${CFLAGS} -c "$ROOT/os/user/x11_wm.c" -o "$OBJ/x11_wm.o"
+${CC} ${CFLAGS} -c "$ROOT/os/user/x11_draw.c" -o "$OBJ/x11_draw.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/Xorg" ${RUNTIME_OBJS} "$OBJ/cmd_xorg.o" "$OBJ/x11_server.o" "$OBJ/x11_wm.o" "$OBJ/x11_draw.o"
+${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_xwatch.c" -o "$OBJ/cmd_xwatch.o"
+${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/xwatch" ${RUNTIME_OBJS} "$OBJ/cmd_xwatch.o"
+ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest" "$OUT/threadtest" "$OUT/dbus-daemon" "$OUT/dbustest" "$OUT/upkg" "$OUT/usvc" "$OUT/ld.so.1" "$OUT/dyntest" "$OUT/Xorg" "$OUT/xwatch"
 
 # Build the POSIX/SVR4 sysroot and the networking userland tools.
 "$ROOT/tools/build-trueunix-sysroot.sh"

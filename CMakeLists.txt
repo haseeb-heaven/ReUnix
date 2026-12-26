@@ -90,6 +90,10 @@ add_executable(v7fs_tool
     src/tools/v7fs_tool.c
 )
 
+add_executable(v7mon
+    src/tools/v7mon.c
+)
+
 add_executable(reunix-pwhash
     src/reunix_pwhash.c
     os/user/v7_auth.c

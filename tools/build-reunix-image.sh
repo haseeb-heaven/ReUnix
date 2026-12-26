@@ -75,6 +75,20 @@ printf '\xb8\x0a\x00\xc3' | dd of="${OUT_DIR}/boot" bs=1 seek=49 conv=notrunc 2>
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/usvc" /bin/usvc 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/dyntest" /bin/dyntest 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/Xorg" /bin/Xorg 0755
+"${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/xwatch" /bin/xwatch 0755
+if [ -x "${OUT_DIR}/sysroot/bin/i386-trueunix-cc" ]; then
+    "${OUT_DIR}/sysroot/bin/i386-trueunix-cc" -Wall -o "${OUT_DIR}/x11wire" \
+        "${ROOT_DIR}/os/user/cmd_x11wire.c"
+    "${OUT_DIR}/sysroot/bin/i386-trueunix-cc" -Wall -o "${OUT_DIR}/x11test" \
+        "${ROOT_DIR}/os/user/cmd_x11test.c" \
+        $("${OUT_DIR}/sysroot/bin/i386-trueunix-pkg-config" --cflags --libs x11)
+    "${OUT_DIR}/sysroot/bin/i386-trueunix-cc" -Wall -o "${OUT_DIR}/x11demo" \
+        "${ROOT_DIR}/os/user/cmd_x11demo.c" \
+        $("${OUT_DIR}/sysroot/bin/i386-trueunix-pkg-config" --cflags --libs x11)
+    "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/x11wire" /bin/x11wire 0755
+    "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/x11test" /bin/x11test 0755
+    "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/x11demo" /bin/x11demo 0755
+fi
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/ld.so.1" /lib/ld.so.1 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/libutest.so" /lib/libutest.so 0755
 for cmd in cut paste head tail fold expand unexpand fmt xargs dirname printenv strings seq printf id groups vmstat renice tput ps mk useradd userdel hoc cpio compress; do

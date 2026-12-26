@@ -20,6 +20,32 @@ For every changed historical file, record:
 - Classification: mechanical (import only, no source edits).
 - Original and new behavior: no behavior change; the historical source is preserved byte-for-byte and marked with `NOTICE.md`.
 
+## Framebuffer multi-mode ioctls and X11 graphics foundation (W2)
+
+- Upstream source: none changed. This entry records downstream device-behaviour
+  additions for the V7 track; pristine `kernel/`, `userland/`, `utils/`,
+  `shell/` and `vendor/` remain byte-identical and untouched.
+- Files: `include/reunix/v7_devices.h`, `os/kernel/reunix/dev_fb.c`.
+- Changed functions: `/dev/fb0` ioctl handler in `os/kernel/reunix/dev_fb.c`.
+- Behavior added:
+  - `REUNIX_FB_IOCTL_SET_MODE 0x5209`: switch the VBE framebuffer between
+    640×480, 800×600, 1024×768 and 1280×720 at 32 bpp; width, height, pitch and
+    size follow the selected mode; blits are bounds-checked against the current
+    geometry.
+  - `REUNIX_FB_IOCTL_GET_MODES 0x520a`: enumerate supported modes and report
+    the current mode (`struct reunix_fb_mode_list`).
+  - Existing `GET_INFO`, `BLIT_RECT` and `WAIT_TICK` ioctls keep their numbers
+    and semantics; the default mode remains 1280×720×32.
+- Classification: behavioral device-interface extension in ReUnix project code;
+  no historical V7 driver source was modified.
+- Reason: the W2 X11 graphics foundation (`/usr/bin/Xorg`, built-in WM, RANDR
+  subset) needs runtime mode changes over `/dev/fb0`, verified in the real QEMU
+  guest through the RandR set/restore test.
+- Tests: `tests/kernel/run-qemu-x11-w2-test.sh` — `REUNIX_FB_OK 1280x720x32`,
+  `REUNIX_FB_MODE 800x600x32` → `REUNIX_X11_RANDR_SET 800x600`,
+  `REUNIX_FB_MODE 1280x720x32` → `REUNIX_X11_RANDR_RESTORE 1280x720`,
+  `PASS x11test randr_mode_change`; host `ctest` 42/42.
+
 ## C11 Kernel Modernization (`os/kernel/`)
 
 - Upstream source: `kernel/` (TUHS Unix V7 + Robert Nordier V7/x86 0.8a). The pristine `kernel/` directory remains byte-identical and untouched.
