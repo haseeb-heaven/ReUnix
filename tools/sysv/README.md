@@ -255,14 +255,18 @@ Evidence: `docs/evidence/sysv-kde-eval/unixware10-kde112-stage8-autostart.png`,
 
 ## Release artifacts (System V track)
 
-The System V track publishes three prereleases built and validated by
+The System V track publishes releases built and validated by
 `tools/sysv/release-sysv.sh`:
 
 | Tag | Image | What boots |
 |---|---|---|
-| `v0.1.0-sysv-uw` | `reunix-sysv-unixware10-base.img` / `.iso` | Pristine UnixWare 1.0 base (stock Univel graphical login). |
-| `v0.1.0-kde112` | `reunix-sysv-kde112.img` / `.iso` | AT&T SVR4.2 + Qt 1.44 + KDE 1.1.2 + hybrid C11 apps (desktop autostarts). |
-| `v0.1.0-xfce38` | `reunix-sysv-xfce38.img` / `.iso` | AT&T SVR4.2 + GTK+ 1.2.10 + Xfce 3.8.18 (desktop autostarts). |
+| `v0.1.0-sysv-uw` | `reunix-sysv-unixware10-base.img` / `.iso` | Pristine UnixWare 1.0 base (stock Univel graphical login). Prerelease. |
+| `v0.1.0-kde112` | `reunix-sysv-kde112.img` / `.iso` | AT&T SVR4.2 + Qt 1.44 + KDE 1.1.2 + hybrid C11 apps (desktop autostarts). Prerelease. |
+| `v0.1.1-sysv-desktop` | `reunix-sysv-desktop-1.0.img` / `.iso` | AT&T SVR4.2 + ReUnix Desktop 1.0, native C11/Xlib desktop (desktop autostarts). Stable. |
+
+The `v0.1.0-xfce38` prerelease was deleted after its image stopped booting into
+Xfce; `v0.1.1-sysv-desktop` replaces it and publishes `SHA256SUMS` alongside the
+`.img` and `.iso`.
 
 Each `.img` is a bootable qcow2 disk for the LEMU QEMU fork; each `.iso` is an
 ISO-9660 archive carrier holding the image, a launcher, README and image
@@ -306,3 +310,6 @@ Session: `/usr/local/sbin/reunix-desktop` (installed from `stage9-modern-session
 `/etc/rc2.d/S99reunix-desktop` runs the session at boot. Sources live in
 `tools/sysv/modern-desktop/` (`rd.h`, `rd_ui.h`, `rd_gfx.c`, `rd_apps.c`, `rd_desktop.c`,
 `xprobe.c`, `ftconfig.h`, `ftmodule.h`).
+
+Published as stable release `v0.1.1-sysv-desktop` with assets `reunix-sysv-desktop-1.0.img`,
+`reunix-sysv-desktop-1.0.iso` and `SHA256SUMS`.

@@ -1,6 +1,6 @@
 # Pure-C desktop environment evaluation for the AT&T System V track
 
-- **Status:** MATE-first attempt **BLOCKED** (GTK 2 / GLib 2 dependency floor); fallback **GTK+ 1.2.10 + Xfce 3.8.18 built and running** in the UnixWare 1.0 (SVR4.2) QEMU guest.
+- **Status:** MATE-first attempt **BLOCKED** (GTK 2 / GLib 2 dependency floor); GTK+ 1.2.10 + Xfce 3.8.18 built and ran in the UnixWare 1.0 (SVR4.2) QEMU guest but is no longer shipped; the shipped System V desktop is **ReUnix Desktop 1.0** (native C11/Xlib) in release `v0.1.1-sysv-desktop` (`reunix-sysv-desktop-1.0.img` / `.iso`).
 - **Date:** 2026-12-25
 - **Scope:** Evaluate the pure-C (GTK/glib, no C++/Qt) desktop candidates — MATE, LXDE, Xfce, Enlightenment E16 — against the AT&T System V track base (AT&T SVR4.2-derived UnixWare 1.0 in QEMU with gcc 2.95.3 and X11R5), attempt a real build, and record the newest reachable C-DE generation.
 - **Track:** System V (#61/#62, ADR-006). Separate from the V7 track; no kernel, userland or UDE change. No USL/AT&T source or binaries are added to the repository; only scripts, docs, logs and screenshots.
@@ -173,3 +173,8 @@ Evidence: `docs/evidence/sysv-modern/xprobe.txt`, `limits-and-session.txt`,
 **Honest statement:** the image ships ReUnix Desktop 1.0 (a new 2026 C11 desktop), not Xfce 4.20 or
 GTK 3.24; those are impossible on the AT&T SVR4.2 + X11R5 base. Xfce 3.8 is no longer started by the
 image and its static GTK binaries were removed to make room for the new stack.
+
+**Release:** the shipped desktop image is published as
+[`v0.1.1-sysv-desktop`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.1-sysv-desktop)
+with assets `reunix-sysv-desktop-1.0.img`, `reunix-sysv-desktop-1.0.iso` and `SHA256SUMS`; it
+supersedes the deleted `v0.1.0-xfce38` prerelease.
