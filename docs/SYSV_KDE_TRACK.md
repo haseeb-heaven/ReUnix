@@ -603,9 +603,9 @@ Final image copy: `~/.capy/artifacts/captain-unix-captain/handoffs/REUN-38/reuni
 (qcow2, 472,711,168 bytes; load with the LEMU QEMU command above).
 
 **Release:** stable release
-[`v0.1.1-sysv-desktop`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.1-sysv-desktop)
+[`v0.1.2-sysv-desktop`](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.2-sysv-desktop)
 carries `reunix-sysv-desktop-1.0.img`, `reunix-sysv-desktop-1.0.iso` and
-`SHA256SUMS`. It replaces the deleted `v0.1.0-xfce38` prerelease.
+`SHA256SUMS`; it supersedes the deleted `v0.1.0-xfce38` prerelease.
 
 ---
 
