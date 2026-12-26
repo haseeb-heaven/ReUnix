@@ -15,6 +15,7 @@
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
 #include <X11/keysym.h>
+#include <X11/cursorfont.h>
 #include <X11/extensions/shape.h>
 #include "rd_ui.h"
 
@@ -29,23 +30,65 @@ typedef struct {
 } MenuDef;
 
 static const MenuDef menu_defs[RD_NUM_ACTIONS] = {
-    { ICON_FILES,    "Files",       "Browse AT&T System V files",          "MODERN",   RD_ACTION_FILES },
-    { ICON_EDITOR,   "Text Editor", "Native C/Xlib editor",                "MODERN",   RD_ACTION_EDITOR },
-    { ICON_TERMINAL, "Terminal",    "xterm on X11R5",                      "LEGACY",   RD_ACTION_TERM },
-    { ICON_INFO,     "System Info", "OS, X server and toolkit details",    "MODERN",   RD_ACTION_INFO },
-    { ICON_VI,       "AT&T vi",     "Original AT&T System V visual editor","ORIGINAL", RD_ACTION_VI },
-    { ICON_TERMINAL, "AT&T ed",     "Original AT&T System V line editor",  "ORIGINAL", RD_ACTION_ED }
+    { ICON_FILES,    "Files",            "Browse, copy, rename, permissions",    "MODERN",   RD_ACTION_FILES },
+    { ICON_EDITOR,   "Text Editor",      "Open, save, search, Ctrl shortcuts",   "MODERN",   RD_ACTION_EDITOR },
+    { ICON_CALC,     "Calculator",       "Native C/Xlib calculator",             "MODERN",   RD_ACTION_CALC },
+    { ICON_CLOCK,    "Clock & Calendar", "Analog clock, digital time, calendar", "MODERN",   RD_ACTION_CLOCK },
+    { ICON_TERMINAL, "Terminal",         "/bin/sh on a pty (Bourne shell)",      "MODERN",   RD_ACTION_TERM2 },
+    { ICON_TERMINAL, "XTerm",            "xterm on X11R5",                       "LEGACY",   RD_ACTION_TERM },
+    { ICON_IMG,      "Image Viewer",     "PPM P6/P3 viewer with scaling",        "MODERN",   RD_ACTION_IMG },
+    { ICON_FOLDER,   "Archive Manager",  "tar / cpio / compress listing",        "MODERN",   RD_ACTION_ARCH },
+    { ICON_DISK,     "Disk Usage",       "df -k and du -sk analyzer",            "MODERN",   RD_ACTION_DISK },
+    { ICON_PROC,     "System Monitor",   "CPU, memory, processes, kill",         "MODERN",   RD_ACTION_PROC },
+    { ICON_SHOT,     "Take Screenshot",  "Root capture to /work/reunix/screenshots", "MODERN", RD_ACTION_SHOT },
+    { ICON_SETTINGS, "Settings",         "Wallpaper, accent, fonts, display",    "MODERN",   RD_ACTION_SETTINGS },
+    { ICON_PKG,      "Package Manager",  "Offline repo install/verify/rollback", "MODERN",   RD_ACTION_PKG },
+    { ICON_MENU,     "Menu Editor",      "Show or hide launcher entries",        "MODERN",   RD_ACTION_MENUED },
+    { ICON_INFO,     "System Info",      "OS, X server and toolkit details",     "MODERN",   RD_ACTION_INFO },
+    { ICON_VI,       "AT&T vi",          "Original AT&T System V visual editor", "ORIGINAL", RD_ACTION_VI },
+    { ICON_TERMINAL, "AT&T ed",          "Original AT&T System V line editor",   "ORIGINAL", RD_ACTION_ED }
 };
 
-static const int desk_icon_kind[5] = { ICON_FILES, ICON_EDITOR, ICON_TERMINAL, ICON_INFO, ICON_VI };
-static const char *desk_icon_label[5] = { "Files", "Editor", "Terminal", "System Info", "AT&T vi" };
-static const int desk_icon_action[5] = { RD_ACTION_FILES, RD_ACTION_EDITOR, RD_ACTION_TERM, RD_ACTION_INFO, RD_ACTION_VI };
-static const int dock_icon_kind[4] = { ICON_FILES, ICON_EDITOR, ICON_TERMINAL, ICON_INFO };
-static const int dock_icon_action[4] = { RD_ACTION_FILES, RD_ACTION_EDITOR, RD_ACTION_TERM, RD_ACTION_INFO };
+int rd_menu_icon(int i)
+{
+    if (i < 0 || i >= RD_NUM_ACTIONS) return ICON_APP;
+    return menu_defs[i].icon;
+}
+
+const char *rd_menu_title(int i)
+{
+    if (i < 0 || i >= RD_NUM_ACTIONS) return "";
+    return menu_defs[i].title;
+}
+
+const char *rd_menu_badge(int i)
+{
+    if (i < 0 || i >= RD_NUM_ACTIONS) return "";
+    return menu_defs[i].badge;
+}
+
+#define DESK_NUM_ICONS 7
+#define DOCK_NUM_ICONS 6
+
+static const int desk_icon_kind[DESK_NUM_ICONS] = {
+    ICON_FILES, ICON_EDITOR, ICON_CALC, ICON_CLOCK, ICON_TERMINAL, ICON_INFO, ICON_VI
+};
+static const char *desk_icon_label[DESK_NUM_ICONS] = {
+    "Files", "Editor", "Calculator", "Clock", "Terminal", "System Info", "AT&T vi"
+};
+static const int desk_icon_action[DESK_NUM_ICONS] = {
+    RD_ACTION_FILES, RD_ACTION_EDITOR, RD_ACTION_CALC, RD_ACTION_CLOCK, RD_ACTION_TERM, RD_ACTION_INFO, RD_ACTION_VI
+};
+static const int dock_icon_kind[DOCK_NUM_ICONS] = {
+    ICON_FILES, ICON_EDITOR, ICON_TERMINAL, ICON_CALC, ICON_CLOCK, ICON_INFO
+};
+static const int dock_icon_action[DOCK_NUM_ICONS] = {
+    RD_ACTION_FILES, RD_ACTION_EDITOR, RD_ACTION_TERM2, RD_ACTION_CALC, RD_ACTION_CLOCK, RD_ACTION_INFO
+};
 
 #define MENU_W 360
 #define MENU_H (58 + RD_NUM_ACTIONS * 52 + 12)
-#define DOCK_W 252
+#define DOCK_W 364
 #define DOCK_H 62
 
 static int ignore_xerr(Display *d, XErrorEvent *e)
@@ -53,6 +96,46 @@ static int ignore_xerr(Display *d, XErrorEvent *e)
     (void)d;
     (void)e;
     return 0;
+}
+
+/* 16x16 arrow pointer, white arrow with a black outline (hot spot 0,0). */
+static const char pointer_bits[32] = {
+    (char)0x80, 0x00, (char)0xc0, 0x00, (char)0xa0, 0x00, (char)0x90, 0x00,
+    (char)0x88, 0x00, (char)0x84, 0x00, (char)0x82, 0x00, (char)0x81, 0x00,
+    (char)0x80, (char)0x80, (char)0x80, 0x40, (char)0x83, (char)0xf0, (char)0x84, 0x20,
+    (char)0x88, 0x20, (char)0x90, 0x20, (char)0xa0, 0x20, (char)0xc0, 0x20
+};
+static const char pointer_mask[32] = {
+    (char)0xe0, 0x00, (char)0xf0, 0x00, (char)0xf8, 0x00, (char)0xfc, 0x00,
+    (char)0xfe, 0x00, (char)0xdf, 0x00, (char)0xcf, (char)0x80, (char)0xc7, (char)0xc0,
+    (char)0xc3, (char)0xe0, (char)0xc7, (char)0xf8, (char)0xcf, (char)0xf8, (char)0xdf, (char)0xf8,
+    (char)0xfe, 0x70, (char)0xfc, 0x70, (char)0xf8, 0x70, (char)0xf0, 0x70
+};
+
+static Cursor make_pointer(Display *dpy)
+{
+    Pixmap pm;
+    Pixmap mk;
+    XColor fg;
+    XColor bg;
+    Cursor cur;
+    cur = XCreateFontCursor(dpy, XC_left_ptr);
+    if (cur) return cur;
+    pm = XCreateBitmapFromData(dpy, DefaultRootWindow(dpy), pointer_bits, 16, 16);
+    mk = XCreateBitmapFromData(dpy, DefaultRootWindow(dpy), pointer_mask, 16, 16);
+    memset(&fg, 0, sizeof(fg));
+    memset(&bg, 0, sizeof(bg));
+    fg.pixel = WhitePixel(dpy, DefaultScreen(dpy));
+    bg.pixel = BlackPixel(dpy, DefaultScreen(dpy));
+    cur = XCreatePixmapCursor(dpy, pm, mk, &fg, &bg, 0, 0);
+    XFreePixmap(dpy, pm);
+    XFreePixmap(dpy, mk);
+    return cur;
+}
+
+static void define_pointer(const Desktop *dt, Window win)
+{
+    if (dt->pointer) XDefineCursor(dt->g.dpy, win, dt->pointer);
 }
 
 long rd_now_ms(void)
@@ -134,7 +217,51 @@ static int app_icon(int app)
     if (app == RD_APP_FILES) return ICON_FILES;
     if (app == RD_APP_EDITOR) return ICON_EDITOR;
     if (app == RD_APP_INFO) return ICON_INFO;
+    if (app == RD_APP_CALC) return ICON_CALC;
+    if (app == RD_APP_CLOCK) return ICON_CLOCK;
+    if (app == RD_APP_PROC) return ICON_PROC;
+    if (app == RD_APP_TERM2) return ICON_TERMINAL;
+    if (app == RD_APP_IMG) return ICON_IMG;
+    if (app == RD_APP_ARCH) return ICON_FOLDER;
+    if (app == RD_APP_DISK) return ICON_DISK;
+    if (app == RD_APP_SETTINGS) return ICON_SETTINGS;
+    if (app == RD_APP_PKG) return ICON_PKG;
+    if (app == RD_APP_MENUED) return ICON_MENU;
     return ICON_TERMINAL;
+}
+
+static int action_app(int action)
+{
+    switch (action) {
+    case RD_ACTION_FILES: return RD_APP_FILES;
+    case RD_ACTION_EDITOR: return RD_APP_EDITOR;
+    case RD_ACTION_INFO: return RD_APP_INFO;
+    case RD_ACTION_CALC: return RD_APP_CALC;
+    case RD_ACTION_CLOCK: return RD_APP_CLOCK;
+    case RD_ACTION_PROC: return RD_APP_PROC;
+    case RD_ACTION_TERM2: return RD_APP_TERM2;
+    case RD_ACTION_IMG: return RD_APP_IMG;
+    case RD_ACTION_ARCH: return RD_APP_ARCH;
+    case RD_ACTION_DISK: return RD_APP_DISK;
+    case RD_ACTION_SETTINGS: return RD_APP_SETTINGS;
+    case RD_ACTION_PKG: return RD_APP_PKG;
+    case RD_ACTION_MENUED: return RD_APP_MENUED;
+    }
+    return -1;
+}
+
+rd_color rd_accent_color(const Desktop *dt)
+{
+    if (dt->accent == 1) return RD_RGB(52, 211, 153);
+    if (dt->accent == 2) return RD_RGB(251, 191, 36);
+    return RD_RGB(96, 165, 250);
+}
+
+rd_color rd_accent2_color(const Desktop *dt)
+{
+    if (dt->accent == 1) return RD_RGB(16, 185, 129);
+    if (dt->accent == 2) return RD_RGB(217, 119, 6);
+    return RD_RGB(59, 130, 246);
 }
 
 static rd_color badge_color(const char *b)
@@ -218,6 +345,7 @@ void rd_draw_panel(Desktop *dt) /* NOSONAR */
         int active;
         char label[24];
         if (!w->used) continue;
+        if (w->ws != dt->workspace) continue;
         if (x + tw > maxx) break;
         active = (dt->focus == i);
         if (dt->panel_hover == dt->task_count)
@@ -237,7 +365,7 @@ void rd_draw_panel(Desktop *dt) /* NOSONAR */
     }
 
     now = time(0);
-    localtime_r(&now, &tmv);
+    tmv = *localtime(&now);
     tm = &tmv;
     snprintf(tbuf, sizeof(tbuf), "%02d:%02d", tm->tm_hour, tm->tm_min);
     strftime(dbuf, sizeof(dbuf), "%a %d %b", tm);
@@ -246,9 +374,20 @@ void rd_draw_panel(Desktop *dt) /* NOSONAR */
         int dw = rd_text_width(a, RD_FONT_SMALL, dbuf);
         int tx = dt->W - 16 - tw;
         int dx = tx - 16 - dw;
+        int wi;
+        int wx0 = dt->W - 340;
         rd_text_draw(c, a, RD_FONT_TITLE, tx, 25, tbuf, C_TEXT, 255);
         rd_text_draw(c, a, RD_FONT_SMALL, dx, 24, dbuf, C_MUTED, 255);
         cv_circle(c, dx - 12, 19, 3, C_GREEN);
+        for (wi = 0; wi < RD_MAX_WORKSPACES; wi++) { /* NOSONAR */
+            int bx = wx0 + wi * 30;
+            dt->ws_x[wi] = bx;
+            if (wi == dt->workspace) cv_round_rect(c, bx, 7, 26, 24, 6, rd_accent2_color(dt));
+            else cv_round_rect(c, bx, 7, 26, 24, 6, C_SURFACE2);
+            cv_round_rect_border(c, bx, 7, 26, 24, 6, dt->panel_hover == 100 + wi ? rd_accent_color(dt) : C_BORDER, 200, 1);
+            snprintf(tbuf, sizeof(tbuf), "%d", wi + 1);
+            rd_text_draw_center(c, a, RD_FONT_SMALL, bx + 13, 24, tbuf, C_TEXT, 255);
+        }
     }
     rd_present(a, dt->panel_win, c);
 }
@@ -261,22 +400,43 @@ void rd_draw_dock(Desktop *dt)
     if (c->w != DOCK_W || c->h != DOCK_H) cv_resize(c, DOCK_W, DOCK_H);
     cv_round_rect_grad(c, 0, 0, DOCK_W, DOCK_H, 18, RD_RGB(26, 35, 52), RD_RGB(15, 21, 33));
     cv_round_rect_border(c, 0, 0, DOCK_W, DOCK_H, 18, C_BORDER, 230, 1);
-    for (i = 0; i < 4; i++) { /* NOSONAR */
+    for (i = 0; i < DOCK_NUM_ICONS; i++) { /* NOSONAR */
         int bx = 16 + i * 56;
         int by = 13;
         int active = 0;
         int j;
+        int want = action_app(dock_icon_action[i]);
         if (dt->dock_hover == i) cv_round_rect_alpha(c, bx - 3, by - 3, 40, 40, 10, C_ACCENT2, 110);
         cv_draw_icon(c, dock_icon_kind[i], bx + 2, by + 2, 30);
         for (j = 0; j < RD_MAX_WINS; j++) { /* NOSONAR */
             const Win *w = &dt->wins[j];
-            if (!w->used) continue;
-            if ((i == 0 && w->app == RD_APP_FILES) || (i == 1 && w->app == RD_APP_EDITOR) ||
-                (i == 2 && w->app == RD_APP_EXT) || (i == 3 && w->app == RD_APP_INFO)) active = 1;
+            if (w->used && w->app == want) active = 1;
         }
         if (active) cv_circle(c, bx + 17, DOCK_H - 5, 2, C_ACCENT);
     }
     rd_present(a, dt->dock_win, c);
+}
+
+int rd_menu_visible_count(const Desktop *dt)
+{
+    int i;
+    int n = 0;
+    for (i = 0; i < RD_NUM_ACTIONS; i++) { /* NOSONAR */
+        if (!dt->menu_hidden[i]) n++;
+    }
+    return n;
+}
+
+static int menu_visible_at(const Desktop *dt, int row)
+{
+    int i;
+    int n = 0;
+    for (i = 0; i < RD_NUM_ACTIONS; i++) { /* NOSONAR */
+        if (dt->menu_hidden[i]) continue;
+        if (n == row) return i;
+        n++;
+    }
+    return -1;
 }
 
 void rd_draw_menu(Desktop *dt)
@@ -284,30 +444,38 @@ void rd_draw_menu(Desktop *dt)
     RApp *a = &dt->g;
     Canvas *c = &dt->menu_cv;
     int i;
-    cv_resize(c, MENU_W, MENU_H);
-    cv_round_rect_grad(c, 0, 0, MENU_W, MENU_H, 14, RD_RGB(25, 34, 51), RD_RGB(14, 20, 31));
-    cv_round_rect_border(c, 0, 0, MENU_W, MENU_H, 14, C_BORDER, 255, 1);
+    int h = MENU_H;
+    cv_resize(c, MENU_W, h);
+    cv_round_rect_grad(c, 0, 0, MENU_W, h, 14, RD_RGB(25, 34, 51), RD_RGB(14, 20, 31));
+    cv_round_rect_border(c, 0, 0, MENU_W, h, 14, C_BORDER, 255, 1);
     rd_text_draw(c, a, RD_FONT_BOLD, 18, 26, "Applications", C_TEXT, 255);
-    rd_text_draw(c, a, RD_FONT_SMALL, MENU_W - 18 - rd_text_width(a, RD_FONT_SMALL, "ReUnix Desktop 1.0"), 26,
-                 "ReUnix Desktop 1.0", C_DIM, 255);
+    rd_text_draw(c, a, RD_FONT_SMALL, MENU_W - 18 - rd_text_width(a, RD_FONT_SMALL, "ReUnix Desktop 1.0 Preview"), 26,
+                 "ReUnix Desktop 1.0 Preview", C_DIM, 255);
     cv_fill_rect(c, 14, 42, MENU_W - 28, 1, C_BORDER);
-    for (i = 0; i < RD_NUM_ACTIONS; i++) { /* NOSONAR */
-        int y = 54 + i * 52;
-        if (dt->menu_hover == i) {
-            cv_round_rect_alpha(c, 8, y, MENU_W - 16, 46, 10, C_ACCENT2, 105);
-            cv_round_rect_border(c, 8, y, MENU_W - 16, 46, 10, C_ACCENT, 170, 1);
-        } else {
-            cv_round_rect_alpha(c, 8, y, MENU_W - 16, 46, 10, RD_RGB(28, 38, 56), 150);
-        }
-        cv_draw_icon(c, menu_defs[i].icon, 16, y + 8, 30);
-        rd_text_draw(c, a, RD_FONT_BOLD, 58, y + 20, menu_defs[i].title, C_TEXT, 255);
-        rd_text_draw(c, a, RD_FONT_SMALL, 58, y + 37, menu_defs[i].sub, C_MUTED, 255);
-        {
-            const char *b = menu_defs[i].badge;
-            int bw = rd_text_width(a, RD_FONT_SMALL, b) + 14;
-            rd_color bc = badge_color(b);
-            cv_round_rect_alpha(c, MENU_W - 18 - bw, y + 14, bw, 18, 9, bc, 255);
-            rd_text_draw_center(c, a, RD_FONT_SMALL, MENU_W - 18 - bw / 2, y + 27, b, C_TEXT, 255);
+    i = 0;
+    {
+        int row = 0;
+        for (i = 0; i < RD_NUM_ACTIONS; i++) { /* NOSONAR */
+            int y;
+            if (dt->menu_hidden[i]) continue;
+            y = 54 + row * 52;
+            if (dt->menu_hover == row) {
+                cv_round_rect_alpha(c, 8, y, MENU_W - 16, 46, 10, rd_accent2_color(dt), 105);
+                cv_round_rect_border(c, 8, y, MENU_W - 16, 46, 10, rd_accent_color(dt), 170, 1);
+            } else {
+                cv_round_rect_alpha(c, 8, y, MENU_W - 16, 46, 10, RD_RGB(28, 38, 56), 150);
+            }
+            cv_draw_icon(c, menu_defs[i].icon, 16, y + 8, 30);
+            rd_text_draw(c, a, RD_FONT_BOLD, 58, y + 20, menu_defs[i].title, C_TEXT, 255);
+            rd_text_draw(c, a, RD_FONT_SMALL, 58, y + 37, menu_defs[i].sub, C_MUTED, 255);
+            {
+                const char *b = menu_defs[i].badge;
+                int bw = rd_text_width(a, RD_FONT_SMALL, b) + 14;
+                rd_color bc = badge_color(b);
+                cv_round_rect_alpha(c, MENU_W - 18 - bw, y + 14, bw, 18, 9, bc, 255);
+                rd_text_draw_center(c, a, RD_FONT_SMALL, MENU_W - 18 - bw / 2, y + 27, b, C_TEXT, 255);
+            }
+            row++;
         }
     }
     rd_present(a, dt->menu_win, c);
@@ -318,9 +486,9 @@ static void show_menu(Desktop *dt)
     dt->menu_open = 1;
     dt->menu_hover = -1;
     XMoveWindow(dt->g.dpy, dt->menu_win, 8, RD_PANEL_H + 2);
-    rd_draw_menu(dt);
     XMapRaised(dt->g.dpy, dt->menu_win);
-    XFlush(dt->g.dpy);
+    XSync(dt->g.dpy, False);
+    rd_draw_menu(dt);
 }
 
 static void hide_menu(Desktop *dt)
@@ -343,6 +511,7 @@ static void setup_frame(Desktop *dt, int idx, int cw, int ch, int x, int y)
     if (x < 0) x = 0;
     if (y + ch + RD_TITLE_H + RD_BORDER > dt->H) y = dt->H - ch - RD_TITLE_H - RD_BORDER;
     if (y < RD_PANEL_H) y = RD_PANEL_H;
+    w->ws = dt->workspace;
     w->cw = cw;
     w->ch = ch;
     w->w = cw + 2 * RD_BORDER;
@@ -356,6 +525,8 @@ static void setup_frame(Desktop *dt, int idx, int cw, int ch, int x, int y)
     mask = CWBackPixel | CWEventMask;
     w->frame = XCreateWindow(dpy, dt->g.root, x, y, (unsigned int)w->w, (unsigned int)w->h, 0,
                              CopyFromParent, InputOutput, CopyFromParent, mask, &swa);
+    define_pointer(dt, w->frame);
+    if (w->client) define_pointer(dt, w->client);
     w->mapping = 1;
     XReparentWindow(dpy, w->client, w->frame, RD_BORDER, RD_TITLE_H);
     if (!w->internal) {
@@ -403,12 +574,46 @@ static void focus_win(Desktop *dt, int idx)
     XFlush(dpy);
 }
 
+static void apply_workspace(Desktop *dt)
+{
+    int i;
+    Display *dpy = dt->g.dpy;
+    for (i = 0; i < RD_MAX_WINS; i++) { /* NOSONAR */
+        Win *w = &dt->wins[i];
+        if (!w->used || !w->frame) continue;
+        if (w->ws == dt->workspace) {
+            if (!w->minimized) XMapWindow(dpy, w->frame);
+        } else {
+            XUnmapWindow(dpy, w->frame);
+        }
+    }
+    dt->focus = -1;
+    XFlush(dpy);
+    rd_draw_panel(dt);
+    rd_draw_dock(dt);
+}
+
+static void switch_workspace(Desktop *dt, int ws)
+{
+    if (ws < 0) ws = RD_MAX_WORKSPACES - 1;
+    if (ws >= RD_MAX_WORKSPACES) ws = 0;
+    if (ws == dt->workspace) return;
+    dt->workspace = ws;
+    apply_workspace(dt);
+    {
+        char msg[64];
+        snprintf(msg, sizeof(msg), "Workspace %d of %d", ws + 1, RD_MAX_WORKSPACES);
+        rd_notify(dt, msg);
+    }
+}
+
 static void resize_frame(Desktop *dt, int idx, int cw, int ch)
 {
     Win *w = &dt->wins[idx];
     Display *dpy = dt->g.dpy;
     if (cw < 300) cw = 300;
     if (ch < 180) ch = 180;
+    w->ws = dt->workspace;
     w->cw = cw;
     w->ch = ch;
     w->w = cw + 2 * RD_BORDER;
@@ -427,6 +632,16 @@ void rd_win_redraw(Desktop *dt, int idx)
     if (w->app == RD_APP_FILES) app_files_draw(dt, idx);
     else if (w->app == RD_APP_EDITOR) app_editor_draw(dt, idx);
     else if (w->app == RD_APP_INFO) app_info_draw(dt, idx);
+    else if (w->app == RD_APP_CALC) app_calc_draw(dt, idx);
+    else if (w->app == RD_APP_CLOCK) app_clock_draw(dt, idx);
+    else if (w->app == RD_APP_PROC) app_proc_draw(dt, idx);
+    else if (w->app == RD_APP_TERM2) app_term_draw(dt, idx);
+    else if (w->app == RD_APP_IMG) app_img_draw(dt, idx);
+    else if (w->app == RD_APP_ARCH) app_arch_draw(dt, idx);
+    else if (w->app == RD_APP_DISK) app_disk_draw(dt, idx);
+    else if (w->app == RD_APP_SETTINGS) app_settings_draw(dt, idx);
+    else if (w->app == RD_APP_PKG) app_pkg_draw(dt, idx);
+    else if (w->app == RD_APP_MENUED) app_menu_ed_draw(dt, idx);
 }
 
 static void remove_win(Desktop *dt, int idx)
@@ -444,6 +659,7 @@ static void remove_win(Desktop *dt, int idx)
     } else if (w->client) {
         XDestroyWindow(dpy, w->client);
     }
+    if (w->app == RD_APP_TERM2) app_term_close(w);
     w->frame = 0;
     w->client = 0;
     cv_free(&w->cv);
@@ -540,6 +756,16 @@ static int create_internal(Desktop *dt, int app, const char *title, int cw, int 
                               CopyFromParent, InputOutput, CopyFromParent, mask, &swa);
     if (app == RD_APP_FILES) app_files_init(w);
     else if (app == RD_APP_EDITOR) app_editor_init(w);
+    else if (app == RD_APP_CALC) app_calc_init(w);
+    else if (app == RD_APP_CLOCK) app_clock_init(w);
+    else if (app == RD_APP_PROC) app_proc_init(w);
+    else if (app == RD_APP_TERM2) app_term_init(w);
+    else if (app == RD_APP_IMG) app_img_init(w);
+    else if (app == RD_APP_ARCH) app_arch_init(w);
+    else if (app == RD_APP_DISK) app_disk_init(w);
+    else if (app == RD_APP_SETTINGS) app_settings_init(w);
+    else if (app == RD_APP_PKG) app_pkg_init(w);
+    else if (app == RD_APP_MENUED) app_menu_ed_init(w);
     setup_frame(dt, idx, cw, ch, x, y);
     rd_win_redraw(dt, idx);
     focus_win(dt, idx);
@@ -569,12 +795,12 @@ int rd_launch_app(Desktop *dt, int action)
 {
     int i;
     int idx;
-    for (i = 0; i < RD_MAX_WINS; i++) { /* NOSONAR */
-        Win *w = &dt->wins[i];
-        if (!w->used) continue;
-        if (action == RD_ACTION_FILES && w->app == RD_APP_FILES) { focus_win(dt, i); return i; }
-        if (action == RD_ACTION_EDITOR && w->app == RD_APP_EDITOR) { focus_win(dt, i); return i; }
-        if (action == RD_ACTION_INFO && w->app == RD_APP_INFO) { focus_win(dt, i); return i; }
+    int want = action_app(action);
+    if (want >= 0) {
+        for (i = 0; i < RD_MAX_WINS; i++) { /* NOSONAR */
+            Win *w = &dt->wins[i];
+            if (w->used && w->app == want) { focus_win(dt, i); return i; }
+        }
     }
     switch (action) {
     case RD_ACTION_FILES:
@@ -583,6 +809,45 @@ int rd_launch_app(Desktop *dt, int action)
     case RD_ACTION_EDITOR:
         idx = create_internal(dt, RD_APP_EDITOR, "ReUnix Editor - notes.txt", 640, 440, 280, 150);
         return idx;
+    case RD_ACTION_CALC:
+        idx = create_internal(dt, RD_APP_CALC, "ReUnix Calculator", 340, 440, 520, 180);
+        return idx;
+    case RD_ACTION_CLOCK:
+        idx = create_internal(dt, RD_APP_CLOCK, "Clock & Calendar - ReUnix", 480, 600, 560, 62);
+        return idx;
+    case RD_ACTION_PROC:
+        idx = create_internal(dt, RD_APP_PROC, "System Monitor - ReUnix", 760, 520, 420, 150);
+        return idx;
+    case RD_ACTION_TERM2:
+        idx = create_internal(dt, RD_APP_TERM2, "Terminal - /bin/sh (AT&T Bourne shell)", 780, 460, 300, 120);
+        return idx;
+    case RD_ACTION_IMG:
+        idx = create_internal(dt, RD_APP_IMG, "Image Viewer - ReUnix", 800, 560, 330, 110);
+        return idx;
+    case RD_ACTION_ARCH:
+        idx = create_internal(dt, RD_APP_ARCH, "Archive Manager - ReUnix", 760, 480, 400, 140);
+        if (idx >= 0 && dt->arch_req[0]) {
+            strncpy(dt->wins[idx].arch_path, dt->arch_req, sizeof(dt->wins[idx].arch_path) - 1);
+            dt->wins[idx].arch_path[sizeof(dt->wins[idx].arch_path) - 1] = 0;
+            dt->arch_req[0] = 0;
+            app_arch_refresh(dt, idx);
+        }
+        return idx;
+    case RD_ACTION_DISK:
+        idx = create_internal(dt, RD_APP_DISK, "Disk Usage - ReUnix", 720, 460, 400, 140);
+        return idx;
+    case RD_ACTION_SETTINGS:
+        idx = create_internal(dt, RD_APP_SETTINGS, "Settings - ReUnix Desktop", 620, 470, 420, 130);
+        return idx;
+    case RD_ACTION_PKG:
+        idx = create_internal(dt, RD_APP_PKG, "Package Manager - ReUnix", 760, 460, 380, 130);
+        return idx;
+    case RD_ACTION_MENUED:
+        idx = create_internal(dt, RD_APP_MENUED, "Menu Editor - ReUnix", 620, 640, 380, 60);
+        return idx;
+    case RD_ACTION_SHOT:
+        rd_screenshot(dt);
+        return 0;
     case RD_ACTION_INFO:
         idx = create_internal(dt, RD_APP_INFO, "System Info - ReUnix Desktop", 640, 470, 600, 430);
         return idx;
@@ -661,6 +926,17 @@ static void draw_desktop(Desktop *dt) /* NOSONAR */
             if (r > 255) r = 255;
             if (g > 255) g = 255;
             if (b > 255) b = 255;
+            if (dt->theme == 1) {
+                int gv = (r + g + b) / 3;
+                r = gv; g = gv; b = gv + 8;
+                if (b > 255) b = 255;
+            } else if (dt->theme == 2) {
+                int tr = b + 40;
+                int tg = (g + b) / 2;
+                r = tr > 255 ? 255 : tr;
+                g = tg - 20 < 0 ? 0 : tg - 20;
+                b = r / 4;
+            }
             row[x * 3] = (unsigned char)r;
             row[x * 3 + 1] = (unsigned char)g;
             row[x * 3 + 2] = (unsigned char)b;
@@ -670,18 +946,23 @@ static void draw_desktop(Desktop *dt) /* NOSONAR */
     free(purple_x);
 
     /* desktop icons + labels */
-    for (y = 0; y < 5; y++) { /* NOSONAR */
+    for (y = 0; y < DESK_NUM_ICONS; y++) { /* NOSONAR */
         int ix = 44;
-        int iy = 62 + y * 112;
+        int iy = 62 + y * 100;
         int cx = ix + 30;
         cv_round_rect_alpha(c, ix - 8, iy - 8, 76, 86, 14, RD_RGB(15, 23, 42), 70);
         cv_round_rect_border(c, ix - 8, iy - 8, 76, 86, 14, RD_RGB(96, 165, 250), 50, 1);
         cv_draw_icon(c, desk_icon_kind[y], ix, iy, 60);
         rd_text_draw_center(c, a, RD_FONT_UI, cx, iy + 76, desk_icon_label[y], C_TEXT, 255);
     }
-    rd_text_draw(c, a, RD_FONT_SMALL, W - 26 - rd_text_width(a, RD_FONT_SMALL, "ReUnix Desktop 1.0  |  AT&T System V R4.2  |  C11 Xlib / FreeType"),
-                 H - 22, "ReUnix Desktop 1.0  |  AT&T System V R4.2  |  C11 Xlib / FreeType", C_MUTED, 220);
+    rd_text_draw(c, a, RD_FONT_SMALL, W - 26 - rd_text_width(a, RD_FONT_SMALL, "ReUnix Desktop 1.0 Preview  |  ReUnix Modern  |  AT&T System V R4.2"),
+                 H - 22, "ReUnix Desktop 1.0 Preview  |  ReUnix Modern  |  AT&T System V R4.2", C_MUTED, 220);
     rd_present(a, dt->desktop_win, c);
+}
+
+void rd_redraw_desktop(Desktop *dt)
+{
+    draw_desktop(dt);
 }
 
 static void create_windows(Desktop *dt)
@@ -697,6 +978,7 @@ static void create_windows(Desktop *dt)
     mask = CWOverrideRedirect | CWBackPixel | CWEventMask;
     dt->desktop_win = XCreateWindow(dpy, dt->g.root, 0, 0, (unsigned int)dt->W, (unsigned int)dt->H, 0,
                                     CopyFromParent, InputOutput, CopyFromParent, mask, &swa);
+    define_pointer(dt, dt->desktop_win);
     XMapWindow(dpy, dt->desktop_win);
     XLowerWindow(dpy, dt->desktop_win);
     cv_init(&dt->desktop_cv, dt->W, dt->H);
@@ -704,6 +986,7 @@ static void create_windows(Desktop *dt)
     swa.event_mask = ExposureMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask | LeaveWindowMask;
     dt->panel_win = XCreateWindow(dpy, dt->g.root, 0, 0, (unsigned int)dt->W, RD_PANEL_H, 0,
                                   CopyFromParent, InputOutput, CopyFromParent, mask, &swa);
+    define_pointer(dt, dt->panel_win);
     XMapWindow(dpy, dt->panel_win);
     cv_init(&dt->panel_cv, dt->W, RD_PANEL_H);
 
@@ -714,6 +997,7 @@ static void create_windows(Desktop *dt)
     swa.event_mask = ExposureMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask | LeaveWindowMask;
     dt->dock_win = XCreateWindow(dpy, dt->g.root, dt->dock_x, dt->dock_y, DOCK_W, DOCK_H, 0,
                                  CopyFromParent, InputOutput, CopyFromParent, mask, &swa);
+    define_pointer(dt, dt->dock_win);
     shape_round(dt, dt->dock_win, DOCK_W, DOCK_H, 18);
     XMapWindow(dpy, dt->dock_win);
     cv_init(&dt->dock_cv, DOCK_W, DOCK_H);
@@ -721,6 +1005,7 @@ static void create_windows(Desktop *dt)
     swa.event_mask = ExposureMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask | LeaveWindowMask;
     dt->menu_win = XCreateWindow(dpy, dt->g.root, 8, RD_PANEL_H + 2, MENU_W, MENU_H, 0,
                                  CopyFromParent, InputOutput, CopyFromParent, mask, &swa);
+    define_pointer(dt, dt->menu_win);
     shape_round(dt, dt->menu_win, MENU_W, MENU_H, 14);
     cv_init(&dt->menu_cv, MENU_W, MENU_H);
     XSelectInput(dpy, dt->g.root, SubstructureRedirectMask | SubstructureNotifyMask);
@@ -743,6 +1028,16 @@ static void auto_open(Desktop *dt)
         while (*p == ' ' || *p == '\t') p++;
         if (strcmp(p, "files") == 0) rd_launch_app(dt, RD_ACTION_FILES);
         else if (strcmp(p, "editor") == 0) rd_launch_app(dt, RD_ACTION_EDITOR);
+        else if (strcmp(p, "calc") == 0) rd_launch_app(dt, RD_ACTION_CALC);
+        else if (strcmp(p, "clock") == 0) rd_launch_app(dt, RD_ACTION_CLOCK);
+        else if (strcmp(p, "proc") == 0) rd_launch_app(dt, RD_ACTION_PROC);
+        else if (strcmp(p, "term") == 0) rd_launch_app(dt, RD_ACTION_TERM2);
+        else if (strcmp(p, "img") == 0) rd_launch_app(dt, RD_ACTION_IMG);
+        else if (strcmp(p, "arch") == 0) rd_launch_app(dt, RD_ACTION_ARCH);
+        else if (strcmp(p, "disk") == 0) rd_launch_app(dt, RD_ACTION_DISK);
+        else if (strcmp(p, "settings") == 0) rd_launch_app(dt, RD_ACTION_SETTINGS);
+        else if (strcmp(p, "pkg") == 0) rd_launch_app(dt, RD_ACTION_PKG);
+        else if (strcmp(p, "menued") == 0) rd_launch_app(dt, RD_ACTION_MENUED);
         else if (strcmp(p, "info") == 0) rd_launch_app(dt, RD_ACTION_INFO);
         else if (strcmp(p, "terminal") == 0) rd_launch_app(dt, RD_ACTION_TERM);
         else if (strcmp(p, "vi") == 0) rd_launch_app(dt, RD_ACTION_VI);
@@ -758,9 +1053,9 @@ static void handle_button_press(Desktop *dt, XButtonEvent *ev) /* NOSONAR */
     if (win == dt->desktop_win) {
         int i;
         hide_menu(dt);
-        for (i = 0; i < 5; i++) { /* NOSONAR */
+        for (i = 0; i < DESK_NUM_ICONS; i++) { /* NOSONAR */
             int ix = 44;
-            int iy = 62 + i * 112;
+            int iy = 62 + i * 100;
             if (ev->x >= ix - 10 && ev->x <= ix + 70 && ev->y >= iy - 10 && ev->y <= iy + 80) {
                 rd_launch_app(dt, desk_icon_action[i]);
                 break;
@@ -769,10 +1064,17 @@ static void handle_button_press(Desktop *dt, XButtonEvent *ev) /* NOSONAR */
         return;
     }
     if (win == dt->panel_win) {
+        int wi;
         if (ev->x >= dt->menu_btn_x && ev->x <= dt->menu_btn_x + dt->menu_btn_w &&
             ev->y >= dt->menu_btn_y && ev->y <= dt->menu_btn_y + dt->menu_btn_h) {
             if (dt->menu_open) hide_menu(dt); else show_menu(dt);
             return;
+        }
+        for (wi = 0; wi < RD_MAX_WORKSPACES; wi++) { /* NOSONAR */
+            if (ev->x >= dt->ws_x[wi] && ev->x <= dt->ws_x[wi] + 26 && ev->y >= 7 && ev->y <= 31) {
+                switch_workspace(dt, wi);
+                return;
+            }
         }
         hide_menu(dt);
         {
@@ -798,7 +1100,7 @@ static void handle_button_press(Desktop *dt, XButtonEvent *ev) /* NOSONAR */
     if (win == dt->dock_win) {
         int i;
         hide_menu(dt);
-        for (i = 0; i < 4; i++) { /* NOSONAR */
+        for (i = 0; i < DOCK_NUM_ICONS; i++) { /* NOSONAR */
             int bx = 16 + i * 56;
             if (ev->x >= bx - 4 && ev->x <= bx + 44 && ev->y >= 8 && ev->y <= 56) {
                 rd_launch_app(dt, dock_icon_action[i]);
@@ -808,8 +1110,10 @@ static void handle_button_press(Desktop *dt, XButtonEvent *ev) /* NOSONAR */
         return;
     }
     if (win == dt->menu_win) {
-        int i = (ev->y - 54) / 52;
-        if (ev->y >= 54 && i >= 0 && i < RD_NUM_ACTIONS) {
+        int row = (ev->y - 54) / 52;
+        int i = -1;
+        if (ev->y >= 54) i = menu_visible_at(dt, row);
+        if (i >= 0) {
             hide_menu(dt);
             rd_launch_app(dt, menu_defs[i].action);
         }
@@ -862,6 +1166,16 @@ static void handle_button_press(Desktop *dt, XButtonEvent *ev) /* NOSONAR */
             hide_menu(dt);
             focus_win(dt, idx);
             if (w->internal && w->app == RD_APP_FILES) app_files_click(dt, idx, ev->x, ev->y, ev->button);
+            else if (w->internal && w->app == RD_APP_CALC) app_calc_click(dt, idx, ev->x, ev->y, ev->button);
+            else if (w->internal && w->app == RD_APP_CLOCK) app_clock_click(dt, idx, ev->x, ev->y, ev->button);
+            else if (w->internal && w->app == RD_APP_PROC) app_proc_click(dt, idx, ev->x, ev->y, ev->button);
+            else if (w->internal && w->app == RD_APP_TERM2) app_term_click(dt, idx, ev->x, ev->y, ev->button);
+            else if (w->internal && w->app == RD_APP_IMG) app_img_click(dt, idx, ev->x, ev->y, ev->button);
+            else if (w->internal && w->app == RD_APP_ARCH) app_arch_click(dt, idx, ev->x, ev->y, ev->button);
+            else if (w->internal && w->app == RD_APP_DISK) app_disk_click(dt, idx, ev->x, ev->y, ev->button);
+            else if (w->internal && w->app == RD_APP_SETTINGS) app_settings_click(dt, idx, ev->x, ev->y, ev->button);
+            else if (w->internal && w->app == RD_APP_PKG) app_pkg_click(dt, idx, ev->x, ev->y, ev->button);
+            else if (w->internal && w->app == RD_APP_MENUED) app_menu_ed_click(dt, idx, ev->x, ev->y, ev->button);
         }
     }
 }
@@ -901,7 +1215,7 @@ static void handle_motion(Desktop *dt, XMotionEvent *ev) /* NOSONAR */
     } else if (ev->window == dt->dock_win) {
         int h = -1;
         int i;
-        for (i = 0; i < 4; i++) { /* NOSONAR */
+        for (i = 0; i < DOCK_NUM_ICONS; i++) { /* NOSONAR */
             int bx = 16 + i * 56;
             if (ev->x >= bx - 4 && ev->x <= bx + 44 && ev->y >= 8 && ev->y <= 56) h = i;
         }
@@ -910,7 +1224,7 @@ static void handle_motion(Desktop *dt, XMotionEvent *ev) /* NOSONAR */
         int h = -1;
         if (ev->y >= 54) {
             int i = (ev->y - 54) / 52;
-            if (i >= 0 && i < RD_NUM_ACTIONS) h = i;
+            if (i >= 0 && i < rd_menu_visible_count(dt)) h = i;
         }
         if (h != dt->menu_hover) { dt->menu_hover = h; rd_draw_menu(dt); }
     }
@@ -964,6 +1278,7 @@ static void manage_external(Desktop *dt, Window win)
     w->used = 1;
     w->internal = 0;
     w->app = RD_APP_EXT;
+    w->ws = dt->workspace;
     w->client = win;
     w->cw = wa.width;
     w->ch = wa.height;
@@ -985,6 +1300,162 @@ static void manage_external(Desktop *dt, Window win)
     setup_frame(dt, idx, w->cw, w->ch, w->x, w->y);
     XSetInputFocus(dpy, win, RevertToPointerRoot, CurrentTime);
     focus_win(dt, idx);
+}
+
+static void handle_root_key(Desktop *dt, XKeyEvent *ev)
+{
+    KeySym ks = XLookupKeysym(ev, 0);
+    if ((ev->state & ControlMask) && (ev->state & Mod1Mask)) {
+        if (ks == XK_Left) switch_workspace(dt, dt->workspace - 1);
+        else if (ks == XK_Right) switch_workspace(dt, dt->workspace + 1);
+    } else if ((ev->state & Mod1Mask) && (ks == XK_Tab)) {
+        int i;
+        int cur = dt->focus < 0 ? 0 : dt->focus;
+        for (i = 1; i <= RD_MAX_WINS; i++) { /* NOSONAR */
+            int k = (cur + i) % RD_MAX_WINS;
+            if (dt->wins[k].used && dt->wins[k].ws == dt->workspace && !dt->wins[k].minimized) {
+                focus_win(dt, k);
+                break;
+            }
+        }
+    }
+}
+
+void rd_notify(Desktop *dt, const char *text)
+{
+    Display *dpy = dt->g.dpy;
+    RApp *a = &dt->g;
+    Canvas *c;
+    if (!dt) return;
+    strncpy(dt->notif_text, text ? text : "", sizeof(dt->notif_text) - 1);
+    dt->notif_text[sizeof(dt->notif_text) - 1] = 0;
+    if (!dt->notif_win) {
+        XSetWindowAttributes swa;
+        unsigned long mask;
+        memset(&swa, 0, sizeof(swa));
+        swa.override_redirect = True;
+        swa.background_pixel = C_BG_DARK;
+        mask = CWOverrideRedirect | CWBackPixel;
+        dt->notif_win = XCreateWindow(dpy, dt->g.root, dt->W - 380, RD_PANEL_H + 10, 360, 52, 0,
+                                      CopyFromParent, InputOutput, CopyFromParent, mask, &swa);
+        cv_init(&dt->notif_cv, 360, 52);
+    }
+    c = &dt->notif_cv;
+    cv_round_rect_grad(c, 0, 0, 360, 52, 12, RD_RGB(30, 64, 120), RD_RGB(15, 23, 42));
+    cv_round_rect_border(c, 0, 0, 360, 52, 12, rd_accent_color(dt), 255, 1);
+    rd_text_draw(c, a, RD_FONT_BOLD, 16, 22, "ReUnix Desktop 1.0 Preview", C_TEXT, 255);
+    rd_text_draw(c, a, RD_FONT_SMALL, 16, 40, dt->notif_text, C_MUTED, 255);
+    XMapRaised(dpy, dt->notif_win);
+    XSync(dpy, False);
+    rd_present(a, dt->notif_win, c);
+    XFlush(dpy);
+    dt->notif_until = rd_now_ms() + 3600;
+    dt->notif_active = 1;
+}
+
+void rd_screenshot(Desktop *dt)
+{
+    Display *dpy = dt->g.dpy;
+    XImage *img;
+    int w = dt->W;
+    int h = dt->H;
+    int x;
+    int y;
+    int i;
+    char path[256];
+    FILE *fp;
+    unsigned char rev_r[256];
+    unsigned char rev_g[256];
+    unsigned char rev_b[256];
+    mkdir("/work/reunix/screenshots", 0755);
+    for (i = 0; i < 256; i++) {
+        rev_r[i] = (unsigned char)i;
+        rev_g[i] = (unsigned char)i;
+        rev_b[i] = (unsigned char)i;
+    }
+    for (i = 0; i < dt->g.npal && i < RD_PAL_MAX; i++) { /* NOSONAR */
+        unsigned long px = dt->g.pal_pix[i] & 255UL;
+        rev_r[px] = dt->g.pal_rgb[i][0];
+        rev_g[px] = dt->g.pal_rgb[i][1];
+        rev_b[px] = dt->g.pal_rgb[i][2];
+    }
+    img = XGetImage(dpy, dt->g.root, 0, 0, (unsigned int)w, (unsigned int)h, AllPlanes, ZPixmap);
+    if (!img) {
+        rd_notify(dt, "screenshot failed: XGetImage returned NULL");
+        return;
+    }
+    snprintf(path, sizeof(path), "/work/reunix/screenshots/shot-%ld.ppm", (long)time(0));
+    fp = fopen(path, "wb");
+    if (!fp) {
+        XDestroyImage(img);
+        rd_notify(dt, "screenshot failed: cannot write file");
+        return;
+    }
+    fprintf(fp, "P6\n%d %d\n255\n", w, h);
+    for (y = 0; y < h; y++) { /* NOSONAR */
+        unsigned char *row = (unsigned char *)img->data + (size_t)y * (size_t)img->bytes_per_line;
+        for (x = 0; x < w; x++) { /* NOSONAR */
+            unsigned char px = row[x];
+            unsigned char rgb[3];
+            rgb[0] = rev_r[px];
+            rgb[1] = rev_g[px];
+            rgb[2] = rev_b[px];
+            (void)fwrite(rgb, 1, 3, fp);
+        }
+    }
+    fclose(fp);
+    XDestroyImage(img);
+    {
+        char msg[220];
+        snprintf(msg, sizeof(msg), "Screenshot saved: %s", path);
+        rd_notify(dt, msg);
+    }
+}
+
+void rd_settings_save(Desktop *dt)
+{
+    FILE *fp = fopen("/work/reunix/desktop.conf", "w");
+    if (!fp) return;
+    fprintf(fp, "theme %d\naccent %d\n", dt->theme, dt->accent);
+    fclose(fp);
+}
+
+static void rd_settings_load(Desktop *dt)
+{
+    FILE *fp = fopen("/work/reunix/desktop.conf", "r");
+    char key[32];
+    int v;
+    int th = 0;
+    int ac = 0;
+    if (!fp) return;
+    while (fscanf(fp, "%31s %d", key, &v) == 2) {
+        if (strcmp(key, "theme") == 0 && v >= 0 && v < 3) th = v;
+        else if (strcmp(key, "accent") == 0 && v >= 0 && v < 3) ac = v;
+    }
+    fclose(fp);
+    dt->theme = th;
+    dt->accent = ac;
+}
+
+void rd_menu_save(Desktop *dt)
+{
+    FILE *fp = fopen("/work/reunix/menu.conf", "w");
+    int i;
+    if (!fp) return;
+    for (i = 0; i < RD_NUM_ACTIONS; i++) fprintf(fp, "%d %d\n", i, dt->menu_hidden[i]);
+    fclose(fp);
+}
+
+static void rd_menu_load(Desktop *dt)
+{
+    FILE *fp = fopen("/work/reunix/menu.conf", "r");
+    int i;
+    int v;
+    if (!fp) return;
+    while (fscanf(fp, "%d %d", &i, &v) == 2) {
+        if (i >= 0 && i < RD_NUM_ACTIONS) dt->menu_hidden[i] = v ? 1 : 0;
+    }
+    fclose(fp);
 }
 
 static void handle_event(Desktop *dt, XEvent *ev) /* NOSONAR */
@@ -1074,9 +1545,22 @@ static void handle_event(Desktop *dt, XEvent *ev) /* NOSONAR */
         handle_motion(dt, &ev->xmotion);
         break;
     case KeyPress: {
-        int idx = find_client(dt, ev->xkey.window);
-        if (idx >= 0 && dt->wins[idx].internal && dt->wins[idx].app == RD_APP_EDITOR)
-            app_editor_key(dt, idx, &ev->xkey);
+        int idx;
+        if (ev->xkey.window == dt->g.root) {
+            handle_root_key(dt, &ev->xkey);
+            break;
+        }
+        idx = find_client(dt, ev->xkey.window);
+        if (idx >= 0 && dt->wins[idx].internal) {
+            int app = dt->wins[idx].app;
+            if (app == RD_APP_EDITOR) app_editor_key(dt, idx, &ev->xkey);
+            else if (app == RD_APP_CALC) app_calc_key(dt, idx, &ev->xkey);
+            else if (app == RD_APP_FILES) app_files_key(dt, idx, &ev->xkey);
+            else if (app == RD_APP_PROC) app_proc_key(dt, idx, &ev->xkey);
+            else if (app == RD_APP_TERM2) app_term_key(dt, idx, &ev->xkey);
+            else if (app == RD_APP_IMG) app_img_key(dt, idx, &ev->xkey);
+            else if (app == RD_APP_ARCH) app_arch_key(dt, idx, &ev->xkey);
+        }
         break;
     }
     case LeaveNotify:
@@ -1103,6 +1587,7 @@ int main(int argc, char **argv)
     if (rd_init(a, 0)) return 1;
     XSetErrorHandler(ignore_xerr);
     fcntl(ConnectionNumber(a->dpy), F_SETFD, FD_CLOEXEC);
+    dt->pointer = make_pointer(a->dpy);
     dt->W = a->width;
     dt->H = a->height;
     dt->focus = -1;
@@ -1110,7 +1595,19 @@ int main(int argc, char **argv)
     dt->panel_hover = -2;
     dt->dock_hover = -1;
     dt->last_clock_min = -1;
+    dt->last_clock_sec = -1;
+    rd_settings_load(dt);
+    rd_menu_load(dt);
     create_windows(dt);
+    {
+        KeyCode ktab = XKeysymToKeycode(a->dpy, XK_Tab);
+        KeyCode kleft = XKeysymToKeycode(a->dpy, XK_Left);
+        KeyCode kright = XKeysymToKeycode(a->dpy, XK_Right);
+        if (ktab) XGrabKey(a->dpy, ktab, Mod1Mask, a->root, False, GrabModeAsync, GrabModeAsync);
+        if (kleft) XGrabKey(a->dpy, kleft, ControlMask | Mod1Mask, a->root, False, GrabModeAsync, GrabModeAsync);
+        if (kright) XGrabKey(a->dpy, kright, ControlMask | Mod1Mask, a->root, False, GrabModeAsync, GrabModeAsync);
+        XFlush(a->dpy);
+    }
     draw_desktop(dt);
     rd_draw_panel(dt);
     rd_draw_dock(dt);
@@ -1133,13 +1630,27 @@ int main(int argc, char **argv)
         {
             time_t now = time(0);
             struct tm tmv;
-            const struct tm *tm;
-            localtime_r(&now, &tmv);
-            tm = &tmv;
-            if (tm->tm_min != dt->last_clock_min) {
-                dt->last_clock_min = tm->tm_min;
+            tmv = *localtime(&now);
+            if (tmv.tm_min != dt->last_clock_min) {
+                dt->last_clock_min = tmv.tm_min;
                 rd_draw_panel(dt);
             }
+            if (tmv.tm_sec != dt->last_clock_sec) {
+                int i;
+                dt->last_clock_sec = tmv.tm_sec;
+                if (tmv.tm_sec % 5 == 0) {
+                    for (i = 0; i < RD_MAX_WINS; i++) { /* NOSONAR */
+                        Win *w = &dt->wins[i];
+                        if (w->used && w->internal && w->app == RD_APP_CLOCK && !w->minimized)
+                            app_clock_draw(dt, i);
+                    }
+                }
+            }
+        }
+        app_term_poll(dt);
+        if (dt->notif_active && rd_now_ms() > dt->notif_until) {
+            XUnmapWindow(a->dpy, dt->notif_win);
+            dt->notif_active = 0;
         }
     }
     return 0;

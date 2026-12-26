@@ -13,3 +13,17 @@ AT&T UnixWare 1.0 (SVR4.2) track. No GTK, no Qt, no C++.
 - `xprobe.c` — X11 server/extensions/visual probe used for the ceiling evidence.
 - `ftconfig.h`, `ftmodule.h` — minimal FreeType 2.1.10 configuration (Type 1 + PS helpers + smooth
   rasterizer). FreeType is fetched/built by `../stage9-fetch.sh` and `../stage9-guest-build.sh`.
+
+## ReUnix Desktop 1.0 Preview app suite
+
+- `rd_suite.c` — Image Viewer (PPM P6/P3 with scaling), Archive Manager (tar / cpio / compress
+  listing), Disk Usage (`df -k` + `du -sk`), System Monitor (SVR4 `sysinfo` CPU ticks/kernel
+  counters, `ps -ef` list, Kill PID) and Settings (wallpaper / accent, saved to
+  `/work/reunix/desktop.conf`).
+- `rd_suite2.c` — Package Manager (offline repo `/work/reunix/repo`, MANIFEST FNV-1a install,
+  verify and rollback under `/work/reunix/pkg`), Menu Editor (show/hide entries, live menu update,
+  `/work/reunix/menu.conf`) and the Clock & Calendar / Calculator helpers.
+- `rd_desktop.c` — pointer cursor (`XC_left_ptr`, bitmap fallback), 4 workspaces with panel
+  switcher and Ctrl+Alt+Left/Right, Alt+Tab window cycling, `rd_notify` toasts, root screenshot
+  action (`/work/reunix/screenshots/shot-*.ppm`) and Files copy/paste/rename/delete/permission
+  actions.

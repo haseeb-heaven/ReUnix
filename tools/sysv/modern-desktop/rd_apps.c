@@ -29,7 +29,7 @@ static void join_path(char *out, int outsz, const char *dir, const char *name)
     out[pos] = 0;
 }
 
-static int files_scan(const char *cwd, RD_DirEnt *list, int max)
+static int files_scan(const char *cwd, RD_DirEnt *list, int max, const char *filter)
 {
     DIR *dp;
     const struct dirent *de;
@@ -42,6 +42,7 @@ static int files_scan(const char *cwd, RD_DirEnt *list, int max)
         struct stat st;
         char path[1024];
         if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0) continue;
+        if (filter && filter[0] && strstr(de->d_name, filter) == 0) continue;
         join_path(path, (int)sizeof(path), cwd, de->d_name);
         if (stat(path, &st) != 0) continue;
         strncpy(list[n].name, de->d_name, sizeof(list[n].name) - 1);
@@ -117,8 +118,8 @@ void app_files_draw(Desktop *dt, int idx) /* NOSONAR */
     }
     side_h = 44 + 4 * 38 + 20;
     cv_round_rect_alpha(&w->cv, 12, side_h, 126, 1, 0, C_BORDER, 255);
-    rd_text_draw(&w->cv, a, RD_FONT_SMALL, 16, side_h + 24, "ReUnix Desktop 1.0", C_DIM, 255);
-    rd_text_draw(&w->cv, a, RD_FONT_SMALL, 16, side_h + 42, "AT&T System V R4.2", C_DIM, 255);
+    rd_text_draw(&w->cv, a, RD_FONT_SMALL, 16, side_h + 24, "ReUnix Desktop", C_DIM, 255);
+    rd_text_draw(&w->cv, a, RD_FONT_SMALL, 16, side_h + 42, "1.0 Preview  |  Modern", C_DIM, 255);
 
     /* toolbar */
     cv_fill_rect(&w->cv, 150, 0, w->cw - 150, 48, RD_RGB(18, 24, 37));
@@ -141,7 +142,7 @@ void app_files_draw(Desktop *dt, int idx) /* NOSONAR */
         rd_text_draw(&w->cv, a, RD_FONT_BOLD, 240, 29, path, C_TEXT, 255);
     }
 
-    n = files_scan(w->cwd, list, RD_MAX_FILES);
+    n = files_scan(w->cwd, list, RD_MAX_FILES, w->fsearch);
     snprintf(str, sizeof(str), "%d items", n);
     rd_text_draw(&w->cv, a, RD_FONT_SMALL, w->cw - 16 - rd_text_width(a, RD_FONT_SMALL, str), 29, str, C_MUTED, 255);
 
@@ -177,10 +178,30 @@ void app_files_draw(Desktop *dt, int idx) /* NOSONAR */
         rd_text_draw_center(&w->cv, a, RD_FONT_UI, 150 + (w->cw - 150) / 2, 120, "This folder is empty", C_DIM, 255);
     }
 
+    /* action bar */
+    {
+        static const char *acts[6] = { "Copy", "Paste", "Rename", "Delete", "Perm", "Find" };
+        int bar_y = w->ch - status_h - 32;
+        int bw = (w->cw - 150 - 16) / 6;
+        int bi;
+        cv_fill_rect(&w->cv, 150, bar_y, w->cw - 150, 32, RD_RGB(16, 22, 34));
+        cv_fill_rect(&w->cv, 150, bar_y, w->cw - 150, 1, C_BORDER);
+        for (bi = 0; bi < 6; bi++) { /* NOSONAR */
+            int bx = 158 + bi * bw;
+            cv_round_rect(&w->cv, bx, bar_y + 4, bw - 6, 24, 6, (bi == 5 && w->fsearch[0]) ? RD_RGB(30, 64, 120) : C_SURFACE2);
+            rd_text_draw_center(&w->cv, a, RD_FONT_SMALL, bx + (bw - 6) / 2, bar_y + 20, acts[bi], C_TEXT, 255);
+        }
+        if (w->fprompt) {
+            const char *label = w->fprompt == 1 ? "Rename to: " : "Find name: ";
+            cv_fill_rect(&w->cv, 150, w->ch - status_h, w->cw - 150, status_h, RD_RGB(40, 58, 96));
+            rd_text_draw(&w->cv, a, RD_FONT_SMALL, 164, w->ch - 9, label, C_TEXT, 255);
+            rd_text_draw(&w->cv, a, RD_FONT_SMALL, 164 + rd_text_width(a, RD_FONT_SMALL, label), w->ch - 9, w->fbuf, C_TEXT, 255);
+        }
+    }
     /* status bar */
     cv_fill_rect(&w->cv, 150, w->ch - status_h, w->cw - 150, status_h, RD_RGB(11, 15, 23));
     cv_fill_rect(&w->cv, 150, w->ch - status_h, w->cw - 150, 1, C_BORDER);
-    snprintf(str, sizeof(str), "%d items  |  %s", n, w->cwd);
+    snprintf(str, sizeof(str), "%d items  |  %s%s%s", n, w->cwd, w->fsearch[0] ? "  |  filter: " : "", w->fsearch);
     rd_text_draw(&w->cv, a, RD_FONT_SMALL, 164, w->ch - 9, str, C_MUTED, 255);
     rd_present(a, w->client, &w->cv);
 }
@@ -215,8 +236,74 @@ void app_files_click(Desktop *dt, int idx, int x, int y, int button)
         }
         return;
     }
-    n = files_scan(w->cwd, list, RD_MAX_FILES);
-    if (y >= 54 && y < w->ch - 30) {
+    if (x >= 150 && y >= w->ch - 58 && y < w->ch - 26) {
+        int bw = (w->cw - 150 - 16) / 6;
+        int bi = (x - 158) / bw;
+        char src[1024];
+        char dst[1024];
+        if (bi < 0 || bi > 5) return;
+        n = files_scan(w->cwd, list, RD_MAX_FILES, w->fsearch);
+        if (bi == 0) { /* Copy */
+            if (w->sel >= 0 && w->sel < n) {
+                join_path(src, (int)sizeof(src), w->cwd, list[w->sel].name);
+                strncpy(dt->clip_path, src, sizeof(dt->clip_path) - 1);
+                dt->clip_path[sizeof(dt->clip_path) - 1] = 0;
+                strncpy(dt->clip_name, list[w->sel].name, sizeof(dt->clip_name) - 1);
+                dt->clip_name[sizeof(dt->clip_name) - 1] = 0;
+            }
+        } else if (bi == 1) { /* Paste */
+            if (dt->clip_path[0]) {
+                FILE *in = fopen(dt->clip_path, "rb");
+                char *slash = strrchr(dt->clip_name, '/');
+                if (in) {
+                    FILE *out;
+                    join_path(dst, (int)sizeof(dst), w->cwd, slash ? slash + 1 : dt->clip_name);
+                    out = fopen(dst, "wb");
+                    if (out) {
+                        unsigned char buf[4096];
+                        size_t rn;
+                        while ((rn = fread(buf, 1, sizeof(buf), in)) > 0) fwrite(buf, 1, rn, out);
+                        fclose(out);
+                    }
+                    fclose(in);
+                }
+            }
+        } else if (bi == 2) { /* Rename */
+            if (w->sel >= 0 && w->sel < n) {
+                w->fprompt = 1;
+                strncpy(w->fbuf, list[w->sel].name, sizeof(w->fbuf) - 1);
+                w->fbuf[sizeof(w->fbuf) - 1] = 0;
+            }
+        } else if (bi == 3) { /* Delete */
+            if (w->sel >= 0 && w->sel < n) {
+                join_path(src, (int)sizeof(src), w->cwd, list[w->sel].name);
+                if (list[w->sel].isdir) rmdir(src);
+                else unlink(src);
+                w->sel = -1;
+            }
+        } else if (bi == 4) { /* Perm */
+            if (w->sel >= 0 && w->sel < n) {
+                struct stat st;
+                join_path(src, (int)sizeof(src), w->cwd, list[w->sel].name);
+                if (stat(src, &st) == 0) {
+                    mode_t nm = (st.st_mode & 0777);
+                    if (nm & 0111) nm = nm & ~0111;
+                    else nm = nm | 0111;
+                    chmod(src, nm);
+                }
+            }
+        } else if (bi == 5) { /* Find */
+            w->fprompt = 2;
+            strncpy(w->fbuf, w->fsearch, sizeof(w->fbuf) - 1);
+            w->fbuf[sizeof(w->fbuf) - 1] = 0;
+        }
+        w->scroll = 0;
+        w->sel = -1;
+        app_files_draw(dt, idx);
+        return;
+    }
+    n = files_scan(w->cwd, list, RD_MAX_FILES, w->fsearch);
+    if (y >= 54 && y < w->ch - 58) {
         int row = (y - 54) / 32 + w->scroll;
         if (row >= 0 && row < n) {
             long now = rd_now_ms();
@@ -230,12 +317,66 @@ void app_files_click(Desktop *dt, int idx, int x, int y, int button)
                 w->cwd[sizeof(w->cwd) - 1] = 0;
                 w->sel = -1;
                 w->scroll = 0;
+            } else if (dbl && !list[row].isdir &&
+                       (strstr(list[row].name, ".tar") != 0 || strstr(list[row].name, ".cpio") != 0 ||
+                        strstr(list[row].name, ".Z") != 0)) {
+                char path[1024];
+                join_path(path, (int)sizeof(path), w->cwd, list[row].name);
+                strncpy(dt->arch_req, path, sizeof(dt->arch_req) - 1);
+                dt->arch_req[sizeof(dt->arch_req) - 1] = 0;
+                rd_launch_app(dt, RD_ACTION_ARCH);
+                w->sel = row;
             } else {
                 w->sel = row;
             }
             app_files_draw(dt, idx);
         }
     }
+}
+
+void app_files_key(Desktop *dt, int idx, XKeyEvent *ev)
+{
+    Win *w = &dt->wins[idx];
+    char buf[16];
+    KeySym ks = 0;
+    XComposeStatus cs;
+    int n;
+    if (!w->fprompt) return;
+    memset(&cs, 0, sizeof(cs));
+    memset(buf, 0, sizeof(buf));
+    n = XLookupString(ev, buf, 15, &ks, &cs);
+    if (ks == XK_Escape) {
+        w->fprompt = 0;
+        w->fbuf[0] = 0;
+    } else if (ks == XK_Return || ks == XK_KP_Enter) {
+        if (w->fprompt == 1 && w->fbuf[0] && w->sel >= 0) {
+            RD_DirEnt list[RD_MAX_FILES];
+            int cnt = files_scan(w->cwd, list, RD_MAX_FILES, w->fsearch);
+            if (w->sel < cnt) {
+                char src[1024];
+                char dst[1024];
+                join_path(src, (int)sizeof(src), w->cwd, list[w->sel].name);
+                join_path(dst, (int)sizeof(dst), w->cwd, w->fbuf);
+                rename(src, dst);
+            }
+        } else if (w->fprompt == 2) {
+            strncpy(w->fsearch, w->fbuf, sizeof(w->fsearch) - 1);
+            w->fsearch[sizeof(w->fsearch) - 1] = 0;
+        }
+        w->fprompt = 0;
+    } else if (ks == XK_BackSpace) {
+        size_t l = strlen(w->fbuf);
+        if (l > 0) w->fbuf[l - 1] = 0;
+    } else if (n == 1 && buf[0] >= 32 && buf[0] < 127) {
+        size_t l = strlen(w->fbuf);
+        if (l + 1 < sizeof(w->fbuf)) {
+            w->fbuf[l] = buf[0];
+            w->fbuf[l + 1] = 0;
+        }
+    } else {
+        return;
+    }
+    app_files_draw(dt, idx);
 }
 
 void app_editor_init(Win *w)
@@ -255,7 +396,7 @@ void app_editor_init(Win *w)
         snprintf(w->status, sizeof(w->status), "Opened %s", w->epath);
     } else {
         static const char *def =
-            "Welcome to ReUnix Desktop 1.0\n\n"
+            "Welcome to ReUnix Desktop 1.0 Preview (ReUnix Modern)\n\n"
             "This is a native C/Xlib application running on\n"
             "AT&T System V Release 4.2 (UnixWare 1.0).\n\n"
             "Text is anti-aliased by FreeType 2.1.10 using the\n"
@@ -310,7 +451,7 @@ void app_editor_draw(Desktop *dt, int idx) /* NOSONAR */
     rd_text_draw(&w->cv, a, RD_FONT_BOLD, 48, 27, "ReUnix Editor", C_TEXT, 255);
     rd_text_draw(&w->cv, a, RD_FONT_SMALL, 156, 27, w->epath, C_MUTED, 255);
     {
-        const char *hint = "Ctrl+S  Save";
+        const char *hint = "Ctrl+S Save  Ctrl+O Open  Ctrl+W Save As  Ctrl+F Find";
         rd_text_draw(&w->cv, a, RD_FONT_SMALL, w->cw - 16 - rd_text_width(a, RD_FONT_SMALL, hint), 27, hint, C_DIM, 255);
     }
 
@@ -355,9 +496,15 @@ void app_editor_draw(Desktop *dt, int idx) /* NOSONAR */
     line_idx = cur_line;
     (void)line_idx;
 
-    cv_fill_rect(&w->cv, 0, w->ch - status_h, w->cw, status_h, RD_RGB(11, 15, 23));
+    cv_fill_rect(&w->cv, 0, w->ch - status_h, w->cw, status_h, w->eprompt ? RD_RGB(40, 58, 96) : RD_RGB(11, 15, 23));
     cv_fill_rect(&w->cv, 0, w->ch - status_h, w->cw, 1, C_BORDER);
-    rd_text_draw(&w->cv, a, RD_FONT_SMALL, 14, w->ch - 9, w->status, C_MUTED, 255);
+    if (w->eprompt) {
+        const char *lbl = w->eprompt == 1 ? "Open file: " : (w->eprompt == 2 ? "Save as: " : "Find: ");
+        rd_text_draw(&w->cv, a, RD_FONT_SMALL, 14, w->ch - 9, lbl, C_TEXT, 255);
+        rd_text_draw(&w->cv, a, RD_FONT_SMALL, 14 + rd_text_width(a, RD_FONT_SMALL, lbl), w->ch - 9, w->ebuf2, C_TEXT, 255);
+    } else {
+        rd_text_draw(&w->cv, a, RD_FONT_SMALL, 14, w->ch - 9, w->status, C_MUTED, 255);
+    }
     snprintf(num, sizeof(num), "%d bytes%s", w->elen, w->edirty ? "  |  modified" : "");
     rd_text_draw(&w->cv, a, RD_FONT_SMALL, w->cw - 14 - rd_text_width(a, RD_FONT_SMALL, num), w->ch - 9, num,
                  w->edirty ? C_YELLOW : C_DIM, 255);
@@ -374,8 +521,88 @@ void app_editor_key(Desktop *dt, int idx, XKeyEvent *ev)
     memset(&cs, 0, sizeof(cs));
     memset(buf, 0, sizeof(buf));
     n = XLookupString(ev, buf, 15, &ks, &cs);
+    if (w->eprompt) {
+        if (ks == XK_Escape) {
+            w->eprompt = 0;
+            w->ebuf2[0] = 0;
+        } else if (ks == XK_Return || ks == XK_KP_Enter) {
+            if (w->eprompt == 1 && w->ebuf2[0]) {
+                FILE *fp = fopen(w->ebuf2, "r");
+                if (fp) {
+                    w->elen = (int)fread(w->ebuf, 1, sizeof(w->ebuf) - 1, fp);
+                    fclose(fp);
+                    w->ebuf[w->elen] = 0;
+                    w->ecursor = 0;
+                    w->escroll = 0;
+                    w->edirty = 0;
+                    strncpy(w->epath, w->ebuf2, sizeof(w->epath) - 1);
+                    w->epath[sizeof(w->epath) - 1] = 0;
+                    snprintf(w->status, sizeof(w->status), "Opened %s (%d bytes)", w->epath, w->elen);
+                } else {
+                    snprintf(w->status, sizeof(w->status), "Cannot open %s", w->ebuf2);
+                }
+            } else if (w->eprompt == 2 && w->ebuf2[0]) {
+                strncpy(w->epath, w->ebuf2, sizeof(w->epath) - 1);
+                w->epath[sizeof(w->epath) - 1] = 0;
+                w->eprompt = 0;
+                editor_save(dt, idx);
+                return;
+            } else if (w->eprompt == 3 && w->ebuf2[0]) {
+                size_t fl = strlen(w->ebuf2);
+                int found = -1;
+                int i;
+                for (i = w->ecursor; i + (int)fl <= w->elen; i++) { /* NOSONAR */
+                    if (memcmp(w->ebuf + i, w->ebuf2, fl) == 0) { found = i; break; }
+                }
+                for (i = 0; found < 0 && i < w->ecursor && i + (int)fl <= w->elen; i++) { /* NOSONAR */
+                    if (memcmp(w->ebuf + i, w->ebuf2, fl) == 0) { found = i; break; }
+                }
+                if (found >= 0) {
+                    w->ecursor = found + (int)fl;
+                    w->ematch = found;
+                    snprintf(w->status, sizeof(w->status), "Found '%s' at byte %d", w->ebuf2, found);
+                } else {
+                    snprintf(w->status, sizeof(w->status), "Not found: %s", w->ebuf2);
+                }
+            }
+            w->eprompt = 0;
+        } else if (ks == XK_BackSpace) {
+            size_t l = strlen(w->ebuf2);
+            if (l > 0) w->ebuf2[l - 1] = 0;
+        } else if (n == 1 && buf[0] >= 32 && buf[0] < 127) {
+            size_t l = strlen(w->ebuf2);
+            if (l + 1 < sizeof(w->ebuf2)) {
+                w->ebuf2[l] = buf[0];
+                w->ebuf2[l + 1] = 0;
+            }
+        } else {
+            return;
+        }
+        app_editor_draw(dt, idx);
+        return;
+    }
     if ((ev->state & ControlMask) && (ks == XK_s || ks == XK_S || (n > 0 && buf[0] == 19))) {
         editor_save(dt, idx);
+        return;
+    }
+    if ((ev->state & ControlMask) && (ks == XK_o || ks == XK_O || (n > 0 && buf[0] == 15))) {
+        w->eprompt = 1;
+        strncpy(w->ebuf2, w->epath, sizeof(w->ebuf2) - 1);
+        w->ebuf2[sizeof(w->ebuf2) - 1] = 0;
+        app_editor_draw(dt, idx);
+        return;
+    }
+    if ((ev->state & ControlMask) && (ks == XK_w || ks == XK_W || (n > 0 && buf[0] == 23))) {
+        w->eprompt = 2;
+        strncpy(w->ebuf2, w->epath, sizeof(w->ebuf2) - 1);
+        w->ebuf2[sizeof(w->ebuf2) - 1] = 0;
+        app_editor_draw(dt, idx);
+        return;
+    }
+    if ((ev->state & ControlMask) && (ks == XK_f || ks == XK_F || (n > 0 && buf[0] == 6))) {
+        w->eprompt = 3;
+        w->ebuf2[0] = 0;
+        app_editor_draw(dt, idx);
         return;
     }
     if (ks == XK_BackSpace) {
@@ -440,7 +667,7 @@ void app_info_draw(Desktop *dt, int idx)
     cv_round_rect_grad(&w->cv, 40, 42, 56, 56, 14, RD_RGB(96, 165, 250), RD_RGB(37, 99, 235));
     cv_draw_icon(&w->cv, ICON_APP, 48, 50, 40);
     rd_text_draw(&w->cv, a, RD_FONT_HEAD, 112, 67, "ReUnix Desktop", C_TEXT, 255);
-    rd_text_draw(&w->cv, a, RD_FONT_SMALL, 113, 92, "AT&T System V Release 4.2  |  UnixWare 1.0 (SVR4.2)", C_ACCENT, 255);
+    rd_text_draw(&w->cv, a, RD_FONT_SMALL, 113, 92, "ReUnix Modern  |  AT&T System V Release 4.2  |  UnixWare 1.0", C_ACCENT, 255);
     cv_round_rect(&w->cv, w->cw - 110, 34, 76, 24, 12, RD_RGB(30, 64, 120));
     rd_text_draw_center(&w->cv, a, RD_FONT_BOLD, w->cw - 72, 50, "v1.0.0", C_TEXT, 255);
 
@@ -455,7 +682,7 @@ void app_info_draw(Desktop *dt, int idx)
     info_row(dt, w, y, "Session", "S99reunix-desktop autostart  |  no xdm login");
 
     rd_text_draw(&w->cv, a, RD_FONT_SMALL, 34, w->ch - 16, "C11  |  Xlib  |  FreeType  |  AT&T UNIX System V", C_DIM, 255);
-    rd_text_draw(&w->cv, a, RD_FONT_SMALL, w->cw - 34 - rd_text_width(a, RD_FONT_SMALL, "ReUnix Desktop 1.0"),
-                 w->ch - 16, "ReUnix Desktop 1.0", C_DIM, 255);
+    rd_text_draw(&w->cv, a, RD_FONT_SMALL, w->cw - 34 - rd_text_width(a, RD_FONT_SMALL, "ReUnix Desktop 1.0 Preview"),
+                 w->ch - 16, "ReUnix Desktop 1.0 Preview", C_DIM, 255);
     rd_present(a, w->client, &w->cv);
 }

@@ -118,5 +118,13 @@ void rd_present(RApp *a, Window win, Canvas *c);
 #define ICON_VI 9
 #define ICON_TRASH 10
 #define ICON_APP 11
+#define ICON_CALC 12
+#define ICON_CLOCK 13
+#define ICON_PROC 14
+#define ICON_IMG 15
+#define ICON_DISK 16
+#define ICON_SETTINGS 17
+#define ICON_PKG 18
+#define ICON_SHOT 19
 
 #endif
