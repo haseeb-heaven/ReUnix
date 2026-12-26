@@ -75,6 +75,18 @@ int mdread(dev_t dev);
 int mdwrite(dev_t dev);
 int cdread(dev_t dev);
 
+int pcaudioopen(dev_t dev, int flag);
+int pcaudioclose(dev_t dev, int flag);
+int pcaudioread(dev_t dev);
+int pcaudiowrite(dev_t dev);
+int pcaudioioctl(dev_t dev, int cmd, caddr_t addr, int flag);
+
+int lpopen(dev_t dev, int flag);
+int lpclose(dev_t dev, int flag);
+int lpread(dev_t dev);
+int lpwrite(dev_t dev);
+int lpioctl(dev_t dev, int cmd, caddr_t addr, int flag);
+
 struct cdevsw cdevsw[] =
 {
     { scopen,     scclose,     scread,  scwrite,     scioctl,      NULL_CSTOP, 0 },   /* console = 0 */
@@ -89,6 +101,8 @@ struct cdevsw cdevsw[] =
     { mouseopen,  mouseclose,  mouseread, NODEV_CWRITE, NODEV_CIOCTL, NULL_CSTOP, 0 }, /* mouse = 9 */
     { kbdopen,    kbdclose,    kbdread, NODEV_CWRITE, NODEV_CIOCTL, NULL_CSTOP, 0 },   /* kbd = 10 */
     { ptyopen,    ptyclose,    ptyread, ptywrite,     ptyioctl,     NULL_CSTOP, 0 },   /* pty = 11 */
+    { pcaudioopen, pcaudioclose, pcaudioread, pcaudiowrite, pcaudioioctl, NULL_CSTOP, 0 }, /* pcaudio = 12 */
+    { lpopen,     lpclose,     lpread,  lpwrite,      lpioctl,      NULL_CSTOP, 0 },   /* lp = 13 */
     { 0, 0, 0, 0, 0, 0, 0 }
 };
 

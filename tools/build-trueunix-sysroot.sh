@@ -51,7 +51,7 @@ cp "$ROOT/os/user/sysroot/include/gtk-3.0/gdk/"*.h "$SYSROOT/usr/include/gtk-3.0
 cp "$ROOT/os/user/linker.ld" "$SYSROOT/usr/lib/linker.ld"
 
 BASE_CFLAGS="-target i386-unknown-none-elf -march=i386 -m32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -nostdinc -Wall -Wextra"
-SHIM_CFLAGS="$BASE_CFLAGS -I$SYSROOT/usr/include -I$ROOT/os/user/include"
+SHIM_CFLAGS="$BASE_CFLAGS -I$SYSROOT/usr/include -I$ROOT/os/user/include -I$ROOT/include"
 
 ${CC} -target i386-unknown-none-elf -m32 -c "$ROOT/os/user/v7_crt0.S" -o "$SYSROOT/usr/lib/crt0.o"
 ${CC} -target i386-unknown-none-elf -m32 -c "$ROOT/os/user/v7_syscalls.S" -o "$OBJ/v7_syscalls.o"

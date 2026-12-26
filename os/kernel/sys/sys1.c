@@ -743,6 +743,11 @@ void fork(void)
 		u.u_error = EAGAIN;
 		goto out;
 	}
+	/* ReUnix: enforce the per-process RLIMIT_NPROC when set (0 = historical). */
+	if (u.u_rlim_nproc != 0 && a >= (int)u.u_rlim_nproc) {
+		u.u_error = EAGAIN;
+		goto out;
+	}
 	p1 = u.u_procp;
 	if(newproc()) {
 		u.u_r.r_val1 = p1->p_pid;

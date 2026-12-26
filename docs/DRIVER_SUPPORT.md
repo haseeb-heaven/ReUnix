@@ -217,3 +217,25 @@ supported):
 - Console audible beep (PIT channel 2 + 8255 port `0x61`) and VGA scroll /
   visual output beyond the text-buffer marker check.
 - `/dev/kmem`.
+
+---
+
+## W5 additions (2026-12-26, REUN-50)
+
+Validated in QEMU 11.2.0 with `tests/kernel/run-qemu-w5-core-test.sh` and
+`tests/kernel/run-qemu-w5-boot-test.sh`:
+
+| Driver | Device node | Major | QEMU device / flags | Evidence |
+|---|---|---|---|---|
+| `os/kernel/reunix/dev_pcaudio.c` | `/dev/pcaudio` | char 12 | `pc` PC speaker (PIT channel 2, 8255 port 0x61; QEMU default) | `W5_PCAUDIO_OK freq=880 divisor=1355`, `PCAUDIO_TONE_OK freq=660 ticks=14` |
+| `os/kernel/reunix/dev_lp.c` | `/dev/lp` | char 13 | `-parallel file:<path>` at LPT1 0x378/0x379/0x37a (polled) | `W5_LP_OK present=1 bytes_written=25`; host file contains `REUNIX_PARALLEL_PRINT_OK` and the printed motd job |
+| `os/kernel/reunix/w5_svc.c` (syscall 73) | — | — | QEMU PIIX4 ACPI PM1a_CNT at 0x604 (S5 poweroff), 8042 reset | `kernel-w5-boot`: QEMU exits with status 0 after `usvc shutdown` |
+| `net_kernel.c` NE2000 probe exposed via syscall 73 | `ne0` | — | `-netdev user,id=n0 -device ne2k_isa,netdev=n0,iobase=0x300,irq=9` | `W5_DEV ne0 ... present=1` (kernel-w5-net-time) |
+
+With no parallel backend (`-nic none`, no `-parallel`) the LP status port reads
+0xff and `/dev/lp` reports `ENXIO`/absent, as shown by `kernel-w5-core`-style
+`devmgr list` (`DEV lp ... absent`). Correcting the list above: the NE2000 ISA
+driver (`net_ne2k.c`) is present and validated by `networking-ne2000`; audio
+has only the PC speaker tone driver; power management has only ACPI poweroff
+and reset. USB, sound cards, ECP/EPP parallel modes and ACPI suspend remain
+unsupported (`docs/DESKTOP_LIMITATIONS.md`).

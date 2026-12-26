@@ -123,3 +123,20 @@ Regression checks: `ctest` 38/38 PASS (includes the new protocol test),
 - NE2000 ISA is the only supported NIC; no RTL8139/e1000/PCI support.
 - No socket options beyond `SO_PEERCRED` (which stays AF_UNIX-only), no
   `getsockname`, no non-blocking sockets.
+
+## W5 additions: configuration manager and SNTP client (2026-12-26, REUN-50)
+
+- `/usr/bin/netcfg apply|show` (`os/user/cmd_netcfg.c`): reads `/etc/net.conf`
+  (`address`, `netmask`, `gateway`, `nameserver`, `hostname`), applies the
+  address through the existing netconf socketcall (op 13), and writes
+  `/etc/resolv.conf`, `/etc/hostname` and `/etc/net.state`. Verified in
+  `tests/kernel/run-qemu-w5-net-time-test.sh` over the `ne2k_isa` device:
+  `NETCFG_APPLIED up=1 address=10.0.2.15 netmask=255.255.255.0
+  gateway=10.0.2.2 nameserver=10.0.2.3`.
+- `/usr/bin/ntpdate [-p port] [-q] <server>` (`os/user/cmd_ntpdate.c`): RFC 4330
+  SNTP client over UDP that sets the kernel UTC clock through `stime()`.
+  Verified against `tests/networking/host_ntp_server.c` with a fixed epoch:
+  `NTPDATE_OK server=10.0.2.2 unix=1700000000`.
+- Still unsupported: DHCP, a DNS resolver, `/etc/hosts` integration, IPv6,
+  multiple interfaces and non-NE2000 NICs. `/etc/resolv.conf` is written for
+  future resolver work but no lookup path consumes it yet.

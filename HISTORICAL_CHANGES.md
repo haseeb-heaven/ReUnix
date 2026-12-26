@@ -452,3 +452,38 @@ For every changed historical file, record:
   FAIL 11, UNSUPPORTED 1, 0 regressions; baseline 85/18/24); host `ctest`
   41/41; ad-hoc guest round-trip for symlink traversal, SysV shm across fork,
   msg send/receive, semaphore ops and select (all pass).
+
+## 2026-12-26 — W5 system services and hardware infrastructure (REUN-50)
+
+- Scope: C11-modernized kernel (`os/kernel/`) and new ReUnix userland
+  (`os/user/`); pristine historical sources under `kernel/`, `userland/`,
+  `utils/`, `shell/` and `vendor/` are unchanged.
+- `h/user.h`: added `u_rlim_nofile`, `u_rlim_nproc`, `u_rlim_fsize` to
+  `struct user` (inherited across `fork`).
+- `sys/fio.c`: `ufalloc()` stops at the per-process `RLIMIT_NOFILE` when set
+  (default remains `NOFILE` = 20).
+- `sys/sys1.c`: `fork()` returns `EAGAIN` when the per-process
+  `RLIMIT_NPROC` is set and reached (0 keeps historical root exemption and
+  `MAXUPRC`).
+- `sys/sys2.c`: `rdwr()` enforces `RLIMIT_FSIZE` on regular files (clamped
+  partial write, `EFBIG` past the limit, accurate returned byte count).
+- `sys/sysent.c`: syscall 73 (`sys_w5sys`) added for device inventory,
+  ACPI platform poweroff/reset and resource-limit get/set, plus live process
+  count. Existing V7 call numbers are unchanged.
+- `conf/c.c`: new character devices `pcaudio` (major 12) and `lp` (major 13);
+  historical majors 0–11 unchanged.
+- `reunix/dev_fb.c`: exported `fb_present()` (uses the existing Bochs VGA
+  probe) for the device inventory.
+- `reunix/dev_pcaudio.c`, `reunix/dev_lp.c`, `reunix/w5_svc.c`: new drivers
+  and syscall implementation.
+- `os/user/v7_syscalls.S`, `v7_sys.h`: stubs for syscall 73, `stime` (25) and
+  `sync` (36) for ReUnix userland.
+- `os/user/posix_shim.c`: `getrlimit`/`setrlimit` now call syscall 73 instead
+  of returning constants.
+- New userland commands installed in `/usr/bin`: `usvc` (service supervisor
+  with `/etc/usvc.conf` dependencies, restart policies and supervision),
+  `syslogd`, `logger`, `devmgr`, `mountmgr`, `netcfg`, `ntpdate`, `audioctl`,
+  `lpr`, `lpq`, `lprm`, `lpd`, `ulimit`, `poweroff`, `w5probe`, `svctest`.
+- Tests: `tests/kernel/run-qemu-w5-{core,supervisor,boot,net-time}-test.sh`
+  (new, all PASS in QEMU); `kernel-os-services` PASS (legacy `usvc run` kept);
+  host `ctest` unchanged.

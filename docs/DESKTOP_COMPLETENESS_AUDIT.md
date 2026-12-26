@@ -130,7 +130,7 @@ reported separately and excluded from the denominator.
 | W2 Graphics & window system | 11 | 9 | 2 | 0 | 0 | 0 | 82 % |
 | W3 Real upstream MATE (revised, REUN-51) | 15 | 3 | 6 | 0 | 3 | 3 | 50 % |
 | W4 Modern desktop experience | 24 | 0 | 20 | 0 | 4 | 0 | 42 % |
-| W5 System services & hardware | 15 | 0 | 8 | 0 | 7 | 0 | 27 % |
+| W5 System services & hardware | 15 | 5 | 9 | 0 | 1 | 0 | 63 % |
 | W6 Apps & software distribution | 10 | 1 | 4 | 0 | 4 | 1 | 33 % |
 | W7 Automated QEMU e2e | 5 | 1 | 2 | 0 | 2 | 0 | 40 % |
 | W8 Performance & reliability | 3 | 0 | 1 | 0 | 2 | 0 | 17 % |
@@ -332,22 +332,29 @@ notification, widgets, fileman, terminal, monitor, utrash, UApps/UEditor/UFiles/
 Evidence: `/etc/rc` of the release image, `os/kernel/dev/`, `os/kernel/reunix/`, `os/user/cmd_{usvc,ifconfig,arp,route,netstat,ping}.c`,
 `docs/TRUE_UNIX_SYSTEM_SERVICES.md`, `docs/NETWORKING.md`, `docs/DRIVER_SUPPORT.md`.
 
-| Feature | Status | Evidence |
+**Update 2026-12-26 (REUN-50, W5 implementation):** the rows below were re-measured against the
+ReUnix C11 implementation built into the V7 image and executed in QEMU 11.2.0 in four new suites:
+`kernel-w5-core`, `kernel-w5-supervisor`, `kernel-w5-boot` and `kernel-w5-net-time`
+(`tests/kernel/run-qemu-w5-*.sh`, registered in `tests/suites.manifest`). Hardware entries are
+limited to what the IA-32 QEMU pc machine exposes and what a ReUnix driver actually drives; the
+unsupported facilities are tracked in `docs/DESKTOP_LIMITATIONS.md`.
+
+| Feature | Status | Evidence (test / command / file) |
 | --- | --- | --- |
-| Init process | PARTIAL | Historical V7 `/etc/init` and `/etc/getty` boot in the release image (`REUNIX_INIT_OK`); no runlevels/dependency model, no service state machine. |
-| Service supervision | PARTIAL | `os/user/cmd_usvc.c` (`/usr/bin/usvc` run/status/stop with `/tmp/usvc.<svc>.pid`), verified by `kernel-os-services` suite; single-process, no restart policy, no dependencies. |
-| Device discovery | MISSING | Static `/dev` nodes created at image build time by `tools/build-reunix-image.sh` (`v7fs_tool mknod`); no devfs, no hotplug, no udev. |
-| USB | MISSING | No USB host controller driver or stack. |
-| Storage / mount | PARTIAL | V7 `hd`/`cd` block drivers (`os/kernel/dev/hd.c`, `cd.c`), `mount`/`umount` built-ins, `/etc/mtab`, `fsck`/`dcheck`/`icheck` in the image; two partitions (`hd0a` root, `hd0e` `/usr`); no modern FS, no removable-media automount. |
-| Network configuration | PARTIAL | `ifconfig`, `route`, `arp`, `netstat`, `ping`, `nettest` (`os/user/cmd_*.c`); static defaults 10.0.2.15/24 gw 10.0.2.2; no DHCP client, no DNS config. |
-| Time sync | MISSING | `REUNIX_RTC_OK utc=…` read at boot, `/etc/reunix_tz`; no NTP or time daemon. |
-| Logging | PARTIAL | `/etc/dmesg` binary and kernel printk to console; no syslog daemon, no persistent log files, no rotation. |
-| Audio | MISSING | No audio driver, mixer or server. |
-| Printing | MISSING | No `lp`/spooler binaries in the release image `/bin` or `/usr/bin`; no printer subsystem. |
-| Power management | MISSING | No suspend/resume/battery/ACPI code in the tree. |
-| Recovery | PARTIAL | `fsck`, `dcheck`, `icheck`, `dump`/`dumpdir` historical tools in the image; no automatic boot-time repair or rescue environment. |
-| Shutdown / reboot | PARTIAL | V7 `sync`, `halt`, `reboot` are part of the preserved userland/kernel (`os/kernel/sys/sys4.c` shutdown hooks); no graphical session shutdown path in UDE (logout lives in PR #106). |
-| Resource limits | MISSING | No `setrlimit`/`ulimit`; `setprio`/`nice`/`renice` exist (syscall 62 + `cmd_renice`). |
+| Init process | PARTIAL | Historical V7 `/etc/init` and `/etc/getty` boot untouched (`REUNIX_INIT_OK`); ReUnix `/usr/bin/usvc boot` performs ordered system initialization from `/etc/usvc.conf` (crash-recovery check, dependency-ordered start, supervisor launch) — `kernel-w5-boot` PASS. `/etc/init` itself still has no runlevels/dependency model. |
+| Service supervision | COMPLETE | `os/user/cmd_usvc.c`: service definitions in `/etc/usvc.conf` with `after=` dependency ordering (`usvc plan`), `oneshot`/`daemon` types, `restart=never|on-failure|always`, `max=`, `delay=`, dependency-failure propagation (`USVC_DEP_FAILED`), background supervisor (`usvc supervise --all`), status/list/stop/restart. `kernel-w5-supervisor` PASS (ordering, oneshot failure 7, failed dependency, restart attempts 1–2, give-up after max restarts, stop). Legacy `usvc run` kept; `kernel-os-services` PASS. |
+| Device discovery | PARTIAL | Kernel device inventory via syscall 73 (`os/kernel/reunix/w5_svc.c`): 11 drivers probed at runtime (console, tty00, hd0a, md0, fb0 VGA probe, mouse, kbd, pty, pcaudio, lp parallel-port probe, ne0 NE2000 probe). `/usr/bin/devmgr list/sync/status` creates missing `/dev` nodes for present devices (char majors 8–13). `kernel-w5-core` PASS (`DEVMGR_STATUS total=11 present=10`, `W5_DEVINFO_OK`). Boot-time only; no hotplug, no PCI bus scan beyond the VGA probe. |
+| USB | MISSING | No USB host controller driver or stack in the kernel; the QEMU pc target exposes no USB device path to ReUnix. Recorded in `docs/DESKTOP_LIMITATIONS.md`. |
+| Storage / mount | PARTIAL | V7 `hd`/`cd` block drivers (`os/kernel/dev/hd.c`, `cd.c`), `mount`/`umount`, `fsck`/`dcheck`/`icheck`; `/usr/bin/mountmgr -a` mounts `/etc/fstab` entries, keeps a text `/etc/mtab`, treats EBUSY as already-mounted and supports `status`/`umount`. `kernel-w5-core` PASS: idempotent `/usr`, real `/etc/mkfs /dev/md0` + mount `/mnt` + umount. Still V7 filesystem only; no automount. |
+| Network configuration | PARTIAL | `ifconfig`, `route`, `arp`, `netstat`, `ping`, `nettest` plus `/usr/bin/netcfg apply|show`: reads `/etc/net.conf` (address/netmask/gateway/nameserver/hostname), applies via the kernel netconf socketcall, writes `/etc/resolv.conf`, `/etc/hostname`, `/etc/net.state`. `kernel-w5-net-time` PASS over `ne2k_isa` (`NETCFG_APPLIED up=1 address=10.0.2.15`). No DHCP client and no DNS resolver. |
+| Time sync | COMPLETE | `/usr/bin/ntpdate` (RFC 4330 SNTP client over UDP, `-p` port, `-q` query) sets the kernel UTC clock with `stime()`; `/usr/bin/ntpd` not needed for the one-shot model. `kernel-w5-net-time` PASS against a host SNTP responder: `NTPDATE_OK server=10.0.2.2 unix=1700000000` and readback. |
+| Logging | COMPLETE | `/usr/bin/syslogd` (AF_UNIX datagram `/dev/log`), `/usr/bin/logger` client, persistent `/var/log/messages` with epoch timestamps and 32 KiB rotation, per-service `/var/log/<name>.log`, `/var/log/usvc.log`, `/var/log/lpd.log`. `kernel-w5-core` PASS (`SYSLOGD_MSG`, `SYSLOGD_EXIT count=2`, `/var/log/messages` contents). Kernel printk still reaches console/COM1. |
+| Audio | PARTIAL | `/dev/pcaudio` (char major 12, `os/kernel/reunix/dev_pcaudio.c`) drives the 8253 PIT channel 2 + 8255 speaker gate; `/usr/bin/audioctl info|tone <hz> <ms>|off` uses `SET_FREQ`/`STOP`/`GET_STATE`. `kernel-w5-core` PASS (`W5_PCAUDIO_OK freq=880 divisor=1355`, `PCAUDIO_TONE_OK freq=660 ticks=14`). Square-wave PC speaker only: no PCM/DAC/mixer/capture, no AC'97/HDA/SB16 driver. |
+| Printing | PARTIAL | `/dev/lp` (char major 13, `os/kernel/reunix/dev_lp.c`) polled PC parallel port (0x378/0x379/0x37a) with status ioctl; `/usr/bin/lpd`, `lpr`, `lpq`, `lprm` spool in `/usr/spool/lpd` and print to `/dev/lp` (`/etc/printcap` `lp=`). `kernel-w5-core` PASS with QEMU `-parallel file:`: job queued, printed 212 bytes, host file holds `REUNIX_PARALLEL_PRINT_OK` + motd, queue drained. No USB/network printers, no page-description filters. |
+| Power management | PARTIAL | ACPI poweroff/reset via syscall 73 (`outw(0x604, 0x2000)` PIIX4 PM1a_CNT, reset via 8042/0xcf9) and `/usr/bin/poweroff`; `usvc shutdown` performs the clean poweroff. `kernel-w5-boot` PASS: QEMU exits by itself (qrc=0, 26 s). No suspend/resume, battery or thermal management. |
+| Recovery | PARTIAL | `usvc boot` detects the `/etc/.unclean` marker left by an unclean shutdown, clears stale running-state PIDs and logs the recovery, then rewrites the marker; `usvc shutdown` removes it on a clean stop. `kernel-w5-boot` PASS (`USVC_RECOVERY_CLEAN` on first boot, `USVC_RECOVERY_START`/`USVC_RECOVERY_DONE` on second boot). Preserved `fsck`/`dcheck`/`icheck`; no automatic root-fs fsck or rescue shell. |
+| Shutdown / reboot | COMPLETE | Historical V7 `sync`/`halt`/`reboot` preserved; `/usr/bin/usvc shutdown` stops daemons in reverse dependency order, syncs, removes the unclean marker, prints `USVC_SHUTDOWN_CLEAN` and powers the machine off through ACPI. `kernel-w5-boot` PASS (QEMU process exits on its own). UDE has no graphical shutdown menu of its own. |
+| Resource limits | COMPLETE | Per-process limits in `struct user` (`os/kernel/h/user.h`) enforced by the kernel: `RLIMIT_NOFILE` in `ufalloc()`, `RLIMIT_NPROC` in `fork()`, `RLIMIT_FSIZE` in `rdwr()` (partial write + EFBIG); syscall 73 get/set wired to POSIX `getrlimit`/`setrlimit` (`os/user/posix_shim.c`) and `/usr/bin/ulimit`. `kernel-w5-core` PASS (`W5_NOFILE_OK limit=5 opened=2 refused=1`, `W5_NPROC_OK`, `W5_FSIZE_OK limit=4 partial=4 second_errno=EFBIG`, `ulimit -n 18`). |
 | Kernel guard / security | PARTIAL | Protected inodes, sticky dirs, link ownership, kill guard (`os/kernel/sys/sys2..4.c`), suites `security-kernel-guard`, `security-acceptance`, `auth-acceptance`; no userland ACLs, no audit daemon. |
 
 ---

@@ -63,6 +63,9 @@ V7_SYSCALL v7_symlink, 69
 V7_SYSCALL v7_ipccall, 70
 V7_SYSCALL v7_readlink, 71
 V7_SYSCALL v7_lstat, 72
+V7_SYSCALL v7_stime, 25
+V7_SYSCALL v7_sync, 36
+V7_SYSCALL v7_w5sys, 73
 
 /* V7 dup2 encoding: syscall 41 with fd|0100 and the target descriptor. */
 .globl v7_dup2

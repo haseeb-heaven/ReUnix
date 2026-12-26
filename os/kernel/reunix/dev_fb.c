@@ -125,6 +125,7 @@ static void map_framebuffer_pages(unsigned int phys_base)
     invd();
 }
 
+ HEAD
 static void fb_program_mode(unsigned int width, unsigned int height, unsigned int bpp)
 {
     vbe_write_reg(VBE_DISPI_INDEX_ENABLE, VBE_DISPI_DISABLED);
@@ -159,6 +160,14 @@ static int fb_find_mode(unsigned int width, unsigned int height, unsigned int bp
         }
     }
     return -1;
+}
+
+
+int fb_present(void)
+{
+    if (fb_phys_addr == 0U)
+        fb_phys_addr = discover_bochs_vga_bar0();
+    return fb_phys_addr != 0U;
 }
 
 int fbopen(dev_t dev, int flag)

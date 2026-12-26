@@ -91,6 +91,11 @@ ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/upkg" ${RUNTIME_OBJS} "$
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_usvc.c" -o "$OBJ/cmd_usvc.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/usvc" ${RUNTIME_OBJS} "$OBJ/cmd_usvc.o"
 
+for cmd in ulimit audioctl w5probe devmgr poweroff lpr lpq lprm lpd syslogd logger mountmgr svctest; do
+    ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_${cmd}.c" -o "$OBJ/cmd_${cmd}.o"
+    ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/${cmd}" ${RUNTIME_OBJS} "$OBJ/cmd_${cmd}.o"
+done
+
 ${CC} -target i386-unknown-none-elf -m32 -c "$ROOT/os/user/ldso_crt0.S" -o "$OBJ/ldso_crt0.o"
 ${CC} ${CFLAGS} -c "$ROOT/os/user/ldso.c" -o "$OBJ/ldso.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/ldso.ld" -o "$OUT/ld.so.1" "$OBJ/ldso_crt0.o" "$OBJ/ldso.o" "$OBJ/v7_dl.o" "$OBJ/v7_syscalls.o" "$OBJ/v7_libc.o"
@@ -99,13 +104,14 @@ ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_dyntest.c" -o "$OBJ/cmd_dyntest.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" --dynamic-linker=/usr/lib/ld.so.1 -o "$OUT/dyntest" ${RUNTIME_OBJS} "$OBJ/cmd_dyntest.o" "$OUT/libutest.so"
 
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_xorg.c" -o "$OBJ/cmd_xorg.o"
+ HEAD
 ${CC} ${CFLAGS} -c "$ROOT/os/user/x11_server.c" -o "$OBJ/x11_server.o"
 ${CC} ${CFLAGS} -c "$ROOT/os/user/x11_wm.c" -o "$OBJ/x11_wm.o"
 ${CC} ${CFLAGS} -c "$ROOT/os/user/x11_draw.c" -o "$OBJ/x11_draw.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/Xorg" ${RUNTIME_OBJS} "$OBJ/cmd_xorg.o" "$OBJ/x11_server.o" "$OBJ/x11_wm.o" "$OBJ/x11_draw.o"
 ${CC} ${CFLAGS} -c "$ROOT/os/user/cmd_xwatch.c" -o "$OBJ/cmd_xwatch.o"
 ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/xwatch" ${RUNTIME_OBJS} "$OBJ/cmd_xwatch.o"
-ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest" "$OUT/threadtest" "$OUT/dbus-daemon" "$OUT/dbustest" "$OUT/upkg" "$OUT/usvc" "$OUT/ld.so.1" "$OUT/dyntest" "$OUT/Xorg" "$OUT/xwatch"
+ls -la "$OUT/clear" "$OUT/uname" "$OUT/compress" "$OUT/elfhello" "$OUT/mmaptest" "$OUT/socktest" "$OUT/polltest" "$OUT/ptytest" "$OUT/libutest.so" "$OUT/dltest" "$OUT/threadtest" "$OUT/dbus-daemon" "$OUT/dbustest" "$OUT/upkg" "$OUT/usvc" "$OUT/ld.so.1" "$OUT/dyntest" "$OUT/Xorg" "$OUT/xwatch" "$OUT/w5probe" "$OUT/devmgr" "$OUT/audioctl" "$OUT/ulimit" "$OUT/poweroff"
 
 # Build the POSIX/SVR4 sysroot and the networking userland tools.
 "$ROOT/tools/build-trueunix-sysroot.sh"
@@ -117,7 +123,7 @@ for cmd in env locale getconf mkfifo grep od; do
     ${LD} -m elf_i386 -T "$ROOT/os/user/linker.ld" -o "$OUT/${cmd}.elf" ${POSIX_OBJS} "$OBJ/cmd_${cmd}.o"
     "$ELF2AOUT" --magic 0407 "$OUT/${cmd}.elf" "$OUT/${cmd}"
 done
-for tool in ifconfig ping netstat arp route nettest; do
+for tool in ifconfig ping netstat arp route nettest netcfg ntpdate; do
     "$OUT/sysroot/bin/i386-trueunix-cc" -I"$ROOT/os/user/include" -Wall -Wextra \
         -o "$OUT/$tool" "$ROOT/os/user/cmd_${tool}.c"
 done

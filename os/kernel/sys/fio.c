@@ -228,8 +228,12 @@ int suser(void)
 int ufalloc(void)
 {
 	register int i;
+	register int lim;
 
-	for(i=0; i<NOFILE; i++)
+	/* ReUnix: enforce the per-process RLIMIT_NOFILE (0 = V7 NOFILE). */
+	lim = (u.u_rlim_nofile != 0 && (int)u.u_rlim_nofile < NOFILE)
+		? (int)u.u_rlim_nofile : NOFILE;
+	for(i=0; i<lim; i++)
 		if(u.u_ofile[i] == NULL) {
 			u.u_r.r_val1 = i;
 			u.u_pofile[i] = 0;

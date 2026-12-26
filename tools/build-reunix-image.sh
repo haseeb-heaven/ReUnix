@@ -57,6 +57,8 @@ printf '\xb8\x0a\x00\xc3' | dd of="${OUT_DIR}/boot" bs=1 seek=49 conv=notrunc 2>
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptys1 020666 11 5
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptys2 020666 11 6
 "${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/ptys3 020666 11 7
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/pcaudio 020666 12 0
+"${V7FS_TOOL}" mknod "${OUT_IMG}" a /dev/lp 020666 13 0
 
 # Install userland utilities on partition e (/usr/bin/*).
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/ude" /bin/ude 0755
@@ -73,6 +75,9 @@ printf '\xb8\x0a\x00\xc3' | dd of="${OUT_DIR}/boot" bs=1 seek=49 conv=notrunc 2>
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/dbustest" /bin/dbustest 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/upkg" /bin/upkg 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/usvc" /bin/usvc 0755
+for cmd in ulimit audioctl w5probe devmgr poweroff lpr lpq lprm lpd syslogd logger mountmgr netcfg ntpdate svctest; do
+    "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/${cmd}" "/bin/${cmd}" 0755
+done
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/dyntest" /bin/dyntest 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/Xorg" /bin/Xorg 0755
 "${V7FS_TOOL}" put "${OUT_IMG}" e "${OUT_DIR}/xwatch" /bin/xwatch 0755
@@ -214,6 +219,36 @@ EOF
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${PASSWD_TMP}" /etc/passwd 0644
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${GROUP_TMP}" /etc/group 0644
 "${V7FS_TOOL}" put "${OUT_IMG}" a "${SHADOW_TMP}" /etc/shadow 0600
+FSTAB_TMP="${OUT_DIR}/fstab.tmp"
+printf '/dev/hd0e /usr rw\n' > "${FSTAB_TMP}"
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${FSTAB_TMP}" /etc/fstab 0644
+rm -f "${FSTAB_TMP}"
+
+USVC_TMP="${OUT_DIR}/usvc.conf.tmp"
+cat > "${USVC_TMP}" << 'EOF'
+# ReUnix service definitions (usvc). One service per line.
+service syslogd type=daemon restart=always max=3 delay=500 cmd=/usr/bin/syslogd
+service devmgr type=oneshot restart=never after=syslogd cmd=/usr/bin/devmgr sync
+service netcfg type=oneshot restart=on-failure max=2 after=devmgr cmd=/usr/bin/netcfg apply
+EOF
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${USVC_TMP}" /etc/usvc.conf 0644
+rm -f "${USVC_TMP}"
+
+NET_TMP="${OUT_DIR}/net.conf.tmp"
+cat > "${NET_TMP}" << 'EOF'
+# ReUnix static network configuration (QEMU user-mode defaults).
+address 10.0.2.15
+netmask 255.255.255.0
+gateway 10.0.2.2
+nameserver 10.0.2.3
+hostname reunix
+EOF
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${NET_TMP}" /etc/net.conf 0644
+rm -f "${NET_TMP}"
+
+printf 'lp=/dev/lp\n' > "${OUT_DIR}/printcap.tmp"
+"${V7FS_TOOL}" put "${OUT_IMG}" a "${OUT_DIR}/printcap.tmp" /etc/printcap 0644
+rm -f "${OUT_DIR}/printcap.tmp"
 rm -f "${PASSWD_TMP}" "${GROUP_TMP}" "${SHADOW_TMP}"
 TZ_TMP=$(mktemp)
 TZ_STR=$(date +%z 2>/dev/null || echo "+0000")
