@@ -43,7 +43,8 @@ static int v7_iconv_name(const char *name)
         return V7_ENC_UTF8;
     if (strcmp(clean, "iso88591") == 0 || strcmp(clean, "latin1") == 0 || strcmp(clean, "iso8859-1") == 0)
         return V7_ENC_LATIN1;
-    if (strcmp(clean, "ascii") == 0 || strcmp(clean, "usascii") == 0)
+    if (strcmp(clean, "ascii") == 0 || strcmp(clean, "usascii") == 0 ||
+        strcmp(clean, "ansix3.41968") == 0 || strcmp(clean, "ansix3.4-1968") == 0)
         return V7_ENC_ASCII;
     if (strcmp(clean, "utf16le") == 0)
         return V7_ENC_UTF16LE;

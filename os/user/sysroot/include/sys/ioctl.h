@@ -16,4 +16,9 @@ struct winsize {
 
 int ioctl(int fd, unsigned long request, ...);
 
+#define FIONREAD 0x541B
+#define FIONBIO 0x5421
+#define TIOCSPGRP 0x5410
+#define TIOCGPGRP 0x540F
+#define TIOCOUTQ 0x5411
 #endif

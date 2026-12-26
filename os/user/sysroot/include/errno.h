@@ -64,4 +64,15 @@ extern int errno;
 #define EHOSTUNREACH 113
 #define ENETUNREACH 101
 #define EWOULDBLOCK EAGAIN
+#define EPROTOTYPE 91
+#define ENOPROTOOPT 92
+#define EPROTONOSUPPORT 93
+#define EADDRNOTAVAIL 99
+#define ENETDOWN 100
+#define ECONNRESET 104
+#define EMSGSIZE 90
+#define ENOTEMPTY 39
+#define EINPROGRESS 115
+#define ETIME 62
+#define EALREADY 114
 #endif

@@ -77,4 +77,7 @@ gid_t getegid(void);
 int sched_yield(void);
 int lockf(int fd, int cmd, long length);
 #define F_OK 0
+int chown(const char *path, uid_t owner, gid_t group);
+int lchown(const char *path, uid_t owner, gid_t group);
+int fchown(int fd, uid_t owner, gid_t group);
 #endif

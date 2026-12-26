@@ -47,4 +47,5 @@ int fcntl(int fd, int cmd, ...);
 #define O_NOCTTY 0x100
 #define O_SYNC 0x101000
 #define AT_FDCWD -100
+int openat(int fd, const char *pathname, int flags, ...);
 #endif
