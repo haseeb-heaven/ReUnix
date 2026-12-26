@@ -50,10 +50,8 @@ static int pty_open(char *slave, int slsz)
 
 static void term_clear(Win *w)
 {
-    for (int i = 0; i < 64; i++) {
-        w->tlen[i] = 0;
-        w->tlines[i][0] = 0;
-    }
+    memset(w->tlines, 0, sizeof(w->tlines));
+    memset(w->tlen, 0, sizeof(w->tlen));
     w->trow = 0;
     w->tcol = 0;
     w->tscroll = 0;

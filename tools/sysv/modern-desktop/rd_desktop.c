@@ -1470,8 +1470,12 @@ static void rd_settings_load(Desktop *dt)
 void rd_menu_save(const Desktop *dt)
 {
     FILE *fp = fopen("/work/reunix/menu.conf", "w");
+    int i = 0;
     if (!fp) return;
-    for (int i = 0; i < RD_NUM_ACTIONS; i++) fprintf(fp, "%d %d\n", i, dt->menu_hidden[i]);
+    while (i < RD_NUM_ACTIONS) {
+        fprintf(fp, "%d %d\n", i, dt->menu_hidden[i]);
+        i++;
+    }
     fclose(fp);
 }
 
