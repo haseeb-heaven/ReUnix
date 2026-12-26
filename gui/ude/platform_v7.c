@@ -405,6 +405,19 @@ bool ude_platform_remove_directory(const char *path, char *error, size_t error_c
     return true;
 }
 
+bool ude_platform_chmod_path(const char *path, int mode, char *error, size_t error_capacity)
+{
+    if (path == NULL || path[0] == '\0' || mode < 0 || mode > 0777) {
+        set_error_message(error, error_capacity, "invalid chmod request");
+        return false;
+    }
+    if (v7_chmod(path, mode) < 0) {
+        set_error_message(error, error_capacity, "chmod failed");
+        return false;
+    }
+    return true;
+}
+
 bool ude_platform_rename_path(const char *from_path, const char *to_path, char *error,
                          size_t error_capacity)
 {
@@ -543,6 +556,411 @@ bool ude_platform_spawn_shell(ude_process *process, const char *working_director
     return true;
 }
 
+bool ude_platform_spawn_shell_pty(ude_process *process, const char *working_directory,
+                                  char *error, size_t error_capacity)
+{
+    static const char *const master_paths[4] = {
+        "/dev/ptym0", "/dev/ptym1", "/dev/ptym2", "/dev/ptym3"
+    };
+    char slave_path[16];
+    char ps1_env[64];
+    char *shell_argv[] = {"sh", "-i", NULL};
+    char *shell_envp[] = {
+        "PATH=/bin:/usr/bin",
+        "HOME=/",
+        ps1_env,
+        "TERM=vt100",
+        NULL
+    };
+    int master = -1;
+    int slot = -1;
+    int pid;
+
+    if (process == NULL) {
+        set_error_message(error, error_capacity, "invalid process struct");
+        return false;
+    }
+    memset(process, 0, sizeof(*process));
+    process->identifier = -1;
+    process->input_descriptor = -1;
+    process->output_descriptor = -1;
+
+    for (int index = 0; index < 4; index++) {
+        master = v7_open(master_paths[index], V7_O_RDWR);
+        if (master >= 0) {
+            slot = index;
+            break;
+        }
+    }
+    if (master < 0) {
+        return ude_platform_spawn_shell(process, working_directory, error, error_capacity);
+    }
+
+    snprintf(ps1_env, sizeof(ps1_env), "PS1=%s@ReUnix:%s ", active_user_name,
+             strcmp(active_user_name, "root") == 0 ? "#" : "~$");
+
+    pid = v7_fork();
+    if (pid < 0) {
+        v7_close(master);
+        set_error_message(error, error_capacity, "fork failed");
+        return false;
+    }
+    if (pid == 0) {
+        int slave;
+
+        v7_close(master);
+        snprintf(slave_path, sizeof(slave_path), "/dev/ptys%d", slot);
+        slave = v7_open(slave_path, V7_O_RDWR);
+        if (slave < 0) {
+            v7_exit(126);
+        }
+        v7_close(0);
+        v7_dup(slave);
+        v7_close(1);
+        v7_dup(slave);
+        v7_close(2);
+        v7_dup(slave);
+        if (slave > 2) {
+            v7_close(slave);
+        }
+        if (working_directory != NULL && working_directory[0] != '\0') {
+            v7_chdir(working_directory);
+        }
+        v7_execve("/bin/sh", shell_argv, shell_envp);
+        v7_exit(127);
+    }
+
+    process->identifier = pid;
+    process->input_descriptor = master;
+    process->output_descriptor = master;
+    process->alive = true;
+    process->is_pty = true;
+    process->exit_status = 0;
+    return true;
+}
+
+bool ude_platform_process_is_pty(const ude_process *process)
+{
+    return process != NULL && process->is_pty;
+}
+
+bool ude_platform_run_command(const char *command, char *output, size_t capacity)
+{
+    ude_process process;
+    char err[UDE_ERROR_CAPACITY] = {0};
+    char line[192];
+    char buffer[256];
+    size_t total = 0;
+    int sentinel_attempts = 600;
+
+    if (output == NULL || capacity == 0) {
+        return false;
+    }
+    output[0] = '\0';
+    if (command == NULL || command[0] == '\0') {
+        return false;
+    }
+    if (!ude_platform_spawn_shell(&process, "/", err, sizeof(err))) {
+        snprintf(output, capacity, "%s", err);
+        return false;
+    }
+    snprintf(line, sizeof(line), "(%s) 2>&1; echo __UDE_CMD_DONE__\n", command);
+    if (ude_platform_process_write(&process, line, strlen(line)) < 0) {
+        ude_platform_process_close(&process);
+        return false;
+    }
+    while (sentinel_attempts-- > 0) {
+        int bytes = ude_platform_process_read(&process, buffer, sizeof(buffer));
+        if (bytes > 0) {
+            size_t copy = (size_t)bytes;
+            if (total + copy >= capacity) {
+                copy = capacity - total - 1U;
+            }
+            if (copy > 0U) {
+                memcpy(output + total, buffer, copy);
+                total += copy;
+                output[total] = '\0';
+            }
+            if (strstr(output, "__UDE_CMD_DONE__") != NULL) {
+                break;
+            }
+            if (total + 1U >= capacity) {
+                break;
+            }
+        } else {
+            ude_platform_sleep_milliseconds(2);
+        }
+    }
+    ude_platform_process_close(&process);
+
+    char *done = strstr(output, "__UDE_CMD_DONE__");
+    if (done != NULL) {
+        *done = '\0';
+    }
+    while (total > 0U && (output[total - 1U] == '\n' || output[total - 1U] == '\r')) {
+        output[--total] = '\0';
+    }
+    return true;
+}
+
+bool ude_platform_write_ppm_scaled(const char *path, const uint8_t *rgb, int width, int height,
+                                   int pitch, int bytes_per_pixel, int scale, char *error,
+                                   size_t error_capacity)
+{
+    char header[64];
+    int header_len;
+    int out_width;
+    int out_height;
+    int fd;
+    unsigned char row_buffer[320 * 3];
+
+    if (path == NULL || rgb == NULL || width <= 0 || height <= 0 ||
+        (bytes_per_pixel != 2 && bytes_per_pixel != 3) ||
+        pitch < width * bytes_per_pixel || scale < 1) {
+        set_error_message(error, error_capacity, "invalid ppm request");
+        return false;
+    }
+    out_width = width / scale;
+    out_height = height / scale;
+    if (out_width <= 0 || out_height <= 0 || out_width > 320) {
+        set_error_message(error, error_capacity, "invalid ppm size");
+        return false;
+    }
+    fd = v7_creat(path, 0644);
+    if (fd < 0) {
+        set_error_message(error, error_capacity, "cannot create screenshot file");
+        return false;
+    }
+    header_len = snprintf(header, sizeof(header), "P6\n%d %d\n255\n", out_width, out_height);
+    if (header_len <= 0 || v7_write(fd, header, header_len) != header_len) {
+        v7_close(fd);
+        set_error_message(error, error_capacity, "write failed");
+        return false;
+    }
+    for (int out_y = 0; out_y < out_height; out_y++) {
+        const uint8_t *src = rgb + (size_t)(out_y * scale) * (size_t)pitch;
+        int written_total = 0;
+        int row_bytes = out_width * 3;
+
+        for (int out_x = 0; out_x < out_width; out_x++) {
+            const uint8_t *pixel = src + (size_t)(out_x * scale) * (size_t)bytes_per_pixel;
+
+            if (bytes_per_pixel == 2) {
+                uint32_t value = (uint32_t)pixel[0] | ((uint32_t)pixel[1] << 8);
+                uint32_t red = (value >> 11) & 0x1fU;
+                uint32_t green = (value >> 5) & 0x3fU;
+                uint32_t blue = value & 0x1fU;
+
+                row_buffer[out_x * 3 + 0] = (uint8_t)((red << 3) | (red >> 2));
+                row_buffer[out_x * 3 + 1] = (uint8_t)((green << 2) | (green >> 4));
+                row_buffer[out_x * 3 + 2] = (uint8_t)((blue << 3) | (blue >> 2));
+            } else {
+                row_buffer[out_x * 3 + 0] = pixel[0];
+                row_buffer[out_x * 3 + 1] = pixel[1];
+                row_buffer[out_x * 3 + 2] = pixel[2];
+            }
+        }
+        while (written_total < row_bytes) {
+            int written = v7_write(fd, (const char *)row_buffer + written_total,
+                                   row_bytes - written_total);
+            if (written <= 0) {
+                v7_close(fd);
+                set_error_message(error, error_capacity, "write failed");
+                return false;
+            }
+            written_total += written;
+        }
+    }
+    v7_close(fd);
+    return true;
+}
+
+bool ude_platform_write_ppm(const char *path, const uint8_t *rgb, int width, int height, int pitch,
+                            char *error, size_t error_capacity)
+{
+    return ude_platform_write_ppm_scaled(path, rgb, width, height, pitch, 3, 1, error,
+                                         error_capacity);
+}
+
+bool ude_platform_http_get(const char *host, int port, const char *path, char *response,
+                           size_t capacity, char *error, size_t error_capacity)
+{
+    struct v7_sock_req req;
+    struct v7_pollfd pfd;
+    char request[256];
+    int request_len;
+    int fd;
+    size_t total = 0;
+    int idle_loops = 0;
+
+    if (host == NULL || host[0] == '\0' || path == NULL || response == NULL || capacity < 2U) {
+        set_error_message(error, error_capacity, "invalid http request");
+        return false;
+    }
+    memset(&req, 0, sizeof(req));
+    req.op = V7_SOCKOP_SOCKET;
+    req.a0 = V7_AF_INET;
+    req.a1 = V7_SOCK_STREAM;
+    req.a2 = 0;
+    fd = v7_socketcall(&req);
+    if (fd < 0) {
+        set_error_message(error, error_capacity, "socket() failed");
+        return false;
+    }
+    memset(&req, 0, sizeof(req));
+    req.op = V7_SOCKOP_CONNECT;
+    req.a0 = fd;
+    snprintf(req.path, sizeof(req.path), "net:%s:%d", host, port);
+    if (v7_socketcall(&req) < 0) {
+        v7_close(fd);
+        set_error_message(error, error_capacity, "network unreachable or connection refused");
+        return false;
+    }
+    request_len = snprintf(request, sizeof(request),
+                           "GET %s HTTP/1.0\r\nHost: %s\r\n\r\n", path, host);
+    if (request_len <= 0) {
+        v7_close(fd);
+        set_error_message(error, error_capacity, "request build failed");
+        return false;
+    }
+    memset(&req, 0, sizeof(req));
+    req.op = V7_SOCKOP_SEND;
+    req.a0 = fd;
+    req.a1 = request_len;
+    req.a2 = 0;
+    req.buf = request;
+    if (v7_socketcall(&req) < 0) {
+        v7_close(fd);
+        set_error_message(error, error_capacity, "send failed");
+        return false;
+    }
+    response[0] = '\0';
+    while (total + 1U < capacity && idle_loops < 40) {
+        pfd.fd = fd;
+        pfd.events = V7_POLLIN;
+        pfd.revents = 0;
+        if (v7_poll(&pfd, 1, 250) <= 0) {
+            idle_loops++;
+            continue;
+        }
+        memset(&req, 0, sizeof(req));
+        req.op = V7_SOCKOP_RECV;
+        req.a0 = fd;
+        req.a1 = (int32_t)(capacity - 1U - total);
+        req.a2 = 0;
+        req.buf = response + total;
+        {
+            int got = v7_socketcall(&req);
+            if (got <= 0) {
+                if (got == 0) {
+                    break;
+                }
+                idle_loops++;
+                continue;
+            }
+            total += (size_t)got;
+            response[total] = '\0';
+            idle_loops = 0;
+        }
+    }
+    v7_close(fd);
+    if (total == 0U) {
+        set_error_message(error, error_capacity, "empty response from server");
+        return false;
+    }
+    return true;
+}
+
+int ude_platform_get_mounts(ude_mount_info *mounts, int capacity)
+{
+    int fb_fd;
+    struct reunix_mount_table table;
+    int count;
+
+    if (mounts == NULL || capacity <= 0) {
+        return 0;
+    }
+    fb_fd = v7_open("/dev/fb0", V7_O_RDONLY);
+    if (fb_fd < 0) {
+        return 0;
+    }
+    memset(&table, 0, sizeof(table));
+    if (v7_ioctl(fb_fd, REUNIX_FB_IOCTL_GET_MOUNTS, &table) != 0) {
+        v7_close(fb_fd);
+        return 0;
+    }
+    v7_close(fb_fd);
+
+    count = (int)table.count;
+    if (count > capacity) {
+        count = capacity;
+    }
+    if (count > REUNIX_MOUNT_TABLE_CAP) {
+        count = REUNIX_MOUNT_TABLE_CAP;
+    }
+    for (int index = 0; index < count; index++) {
+        const struct reunix_mount_entry *entry = &table.entries[index];
+        char pack[8];
+        char name[8];
+        int pack_len = 0;
+        int name_len = 0;
+
+        memset(&mounts[index], 0, sizeof(mounts[index]));
+        for (int i = 0; i < 6; i++) {
+            char ch = entry->fpack[i];
+            if (ch >= 32 && ch < 127 && pack_len < 6) {
+                pack[pack_len++] = ch;
+            }
+            ch = entry->fname[i];
+            if (ch >= 32 && ch < 127 && name_len < 6) {
+                name[name_len++] = ch;
+            }
+        }
+        pack[pack_len] = '\0';
+        name[name_len] = '\0';
+        if (pack_len == 0) {
+            snprintf(pack, sizeof(pack), "%d", index);
+        }
+        if (name_len == 0) {
+            snprintf(name, sizeof(name), "mnt%d", index);
+        }
+        snprintf(mounts[index].device, sizeof(mounts[index].device), "/dev/hd0%s", pack);
+        snprintf(mounts[index].directory, sizeof(mounts[index].directory), "/%s", name);
+        mounts[index].total_blocks = entry->total_blocks;
+        mounts[index].free_blocks = entry->free_blocks;
+        mounts[index].inode_blocks = entry->inode_blocks;
+        mounts[index].free_inodes = entry->free_inodes;
+        mounts[index].readonly = entry->readonly != 0U;
+    }
+    return count;
+}
+
+bool ude_platform_get_display_info(ude_display_info *information)
+{
+    int fb_fd;
+    struct reunix_fb_info info;
+
+    if (information == NULL) {
+        return false;
+    }
+    memset(information, 0, sizeof(*information));
+    fb_fd = v7_open("/dev/fb0", V7_O_RDONLY);
+    if (fb_fd < 0) {
+        return false;
+    }
+    memset(&info, 0, sizeof(info));
+    if (v7_ioctl(fb_fd, REUNIX_FB_IOCTL_GET_INFO, &info) != 0) {
+        v7_close(fb_fd);
+        return false;
+    }
+    v7_close(fb_fd);
+    information->width = (int)info.width;
+    information->height = (int)info.height;
+    information->bits_per_pixel = (int)info.bpp;
+    information->physical_address = (uint64_t)info.phys_addr;
+    return info.width > 0 && info.height > 0;
+}
+
 int ude_platform_process_read(ude_process *process, char *buffer, size_t capacity)
 {
     struct v7_stat st;
@@ -552,6 +970,22 @@ int ude_platform_process_read(ude_process *process, char *buffer, size_t capacit
     if (process == NULL || !process->alive || process->output_descriptor < 0 ||
         buffer == NULL || capacity == 0) {
         return 0;
+    }
+
+    if (process->is_pty) {
+        struct v7_pollfd pfd;
+        int ready;
+
+        pfd.fd = process->output_descriptor;
+        pfd.events = V7_POLLIN;
+        pfd.revents = 0;
+        ready = v7_poll(&pfd, 1, 0);
+        if (ready <= 0 || (pfd.revents & (V7_POLLIN | V7_POLLHUP)) == 0) {
+            return 0;
+        }
+        to_read = capacity > 1024U ? 1024U : capacity;
+        nread = v7_read(process->output_descriptor, buffer, (int)to_read);
+        return nread > 0 ? nread : 0;
     }
 
     /* Check pipe byte count via fstat() so the GUI event loop never blocks. */

@@ -37,8 +37,26 @@ typedef struct ude_process {
     int input_descriptor;
     int output_descriptor;
     bool alive;
+    bool is_pty;
     int exit_status;
 } ude_process;
+
+typedef struct ude_mount_info {
+    char device[16];
+    char directory[32];
+    uint32_t total_blocks;
+    uint32_t free_blocks;
+    uint32_t inode_blocks;
+    uint32_t free_inodes;
+    bool readonly;
+} ude_mount_info;
+
+typedef struct ude_display_info {
+    int width;
+    int height;
+    int bits_per_pixel;
+    uint64_t physical_address;
+} ude_display_info;
 
 typedef struct ude_system_information {
     char system_name[64];
@@ -78,6 +96,7 @@ bool ude_platform_remove_file(const char *path, char *error, size_t error_capaci
 bool ude_platform_remove_directory(const char *path, char *error, size_t error_capacity);
 bool ude_platform_rename_path(const char *from_path, const char *to_path, char *error,
                               size_t error_capacity);
+bool ude_platform_chmod_path(const char *path, int mode, char *error, size_t error_capacity);
 bool ude_platform_copy_file(const char *from_path, const char *to_path, char *error,
                             size_t error_capacity);
 bool ude_platform_read_file(const char *path, char *buffer, size_t capacity, size_t *out_length,
@@ -87,6 +106,19 @@ bool ude_platform_write_file(const char *path, const char *data, size_t length, 
 
 bool ude_platform_spawn_shell(ude_process *process, const char *working_directory, char *error,
                               size_t error_capacity);
+bool ude_platform_spawn_shell_pty(ude_process *process, const char *working_directory,
+                                  char *error, size_t error_capacity);
+bool ude_platform_process_is_pty(const ude_process *process);
+bool ude_platform_run_command(const char *command, char *output, size_t capacity);
+int ude_platform_get_mounts(ude_mount_info *mounts, int capacity);
+bool ude_platform_get_display_info(ude_display_info *information);
+bool ude_platform_write_ppm(const char *path, const uint8_t *rgb, int width, int height, int pitch,
+                            char *error, size_t error_capacity);
+bool ude_platform_write_ppm_scaled(const char *path, const uint8_t *rgb, int width, int height,
+                                   int pitch, int bytes_per_pixel, int scale, char *error,
+                                   size_t error_capacity);
+bool ude_platform_http_get(const char *host, int port, const char *path, char *response,
+                           size_t capacity, char *error, size_t error_capacity);
 int ude_platform_process_read(ude_process *process, char *buffer, size_t capacity);
 int ude_platform_process_write(ude_process *process, const char *buffer, size_t length);
 bool ude_platform_process_alive(ude_process *process);

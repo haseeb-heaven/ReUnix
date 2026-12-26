@@ -193,15 +193,15 @@ static void test_settings_centre(void)
     settings = ude_wm_window_by_title(&desktop.window_manager, "Unix - Settings");
     UDE_CHECK(settings != NULL);
     content = ude_wm_window_content_area(settings);
-    tab_width = (content.width - 24 - tab_gap * 5) / 6;
+    tab_width = (content.width - 24 - tab_gap * 7) / 8;
 
     /* Widgets page: toggle the Notes widget from Settings. */
     {
         bool before = ude_widgets_is_enabled(&desktop.widgets, UDE_WIDGET_NOTES);
-        x = content.x + 12 + 2 * (tab_width + tab_gap) + tab_width / 2;
+        x = content.x + 12 + 4 * (tab_width + tab_gap) + tab_width / 2;
         y = content.y + 20;
         plasma_click(&desktop, x, y);
-        UDE_CHECK_EQUAL_INT(2, desktop.settings_page);
+        UDE_CHECK_EQUAL_INT(4, desktop.settings_page);
         x = content.x + 16 + (content.width - 32) / 2;
         y = content.y + 40 + 3 * 44 + 19;
         plasma_click(&desktop, x, y);

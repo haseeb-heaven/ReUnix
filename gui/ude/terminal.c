@@ -84,7 +84,8 @@ bool ude_terminal_start_shell(ude_terminal *terminal, const char *working_direct
         return false;
     }
 
-    if (!ude_platform_spawn_shell(&terminal->process, working_directory, error, sizeof(error))) {
+    if (!ude_platform_spawn_shell_pty(&terminal->process, working_directory, error,
+                                     sizeof(error))) {
         snprintf(terminal->status, sizeof(terminal->status), "%.120s", error);
         return false;
     }

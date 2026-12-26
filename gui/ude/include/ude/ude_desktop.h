@@ -9,6 +9,7 @@
 #include "ude/ude_actions.h"
 #include "ude/ude_clipboard.h"
 #include "ude/ude_compositor.h"
+#include "ude/ude_cursor.h"
 #include "ude/ude_devices.h"
 #include "ude/ude_event.h"
 #include "ude/ude_fb.h"
@@ -94,8 +95,12 @@ typedef struct ude_desktop {
     char trash_directory[256];
     int pointer_x;
     int pointer_y;
+    int pointer_shape;
     bool pointer_pressed;
     bool exit_requested;
+    bool screenshot_requested;
+    int screenshot_counter;
+    char screenshot_status[160];
     char working_directory[256];
     char clock_text[16];
     uint64_t last_clock_update_ms;
@@ -171,5 +176,8 @@ void ude_desktop_tick(ude_desktop *desktop);
 void ude_desktop_tick_at(ude_desktop *desktop, uint64_t now_ms);
 void ude_desktop_render(ude_desktop *desktop);
 bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action);
+bool ude_desktop_request_screenshot(ude_desktop *desktop);
+const char *ude_desktop_screenshot_status(const ude_desktop *desktop);
+bool ude_desktop_process_screenshot(ude_desktop *desktop);
 
 #endif

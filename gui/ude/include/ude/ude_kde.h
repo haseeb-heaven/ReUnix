@@ -34,6 +34,7 @@ typedef struct ude_kde_launcher_entry {
     const char *glyph;
     ude_desktop_action action;
     bool favourite;
+    const char *origin;
 } ude_kde_launcher_entry;
 
 int ude_kde_category_count(void);

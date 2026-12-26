@@ -7,6 +7,48 @@
 #include <stdlib.h>
 #include <string.h>
 
+static char ude_fileman_lower(char character)
+{
+    if (character >= 'A' && character <= 'Z')
+        return (char)(character - 'A' + 'a');
+    return character;
+}
+
+static bool ude_fileman_name_matches(const char *name, const char *filter)
+{
+    size_t filter_length = strlen(filter);
+
+    if (filter_length == 0)
+        return true;
+    for (size_t start = 0; name[start] != '\0'; start++) {
+        size_t index = 0;
+
+        while (index < filter_length && name[start + index] != '\0' &&
+               ude_fileman_lower(name[start + index]) == ude_fileman_lower(filter[index])) {
+            index++;
+        }
+        if (index == filter_length)
+            return true;
+    }
+    return false;
+}
+
+static void ude_fileman_apply_filter(ude_file_manager *manager)
+{
+    int write_index = 0;
+
+    if (manager->filter[0] == '\0')
+        return;
+    for (int read_index = 0; read_index < manager->entry_count; read_index++) {
+        if (ude_fileman_name_matches(manager->entries[read_index].name, manager->filter)) {
+            if (write_index != read_index)
+                manager->entries[write_index] = manager->entries[read_index];
+            write_index++;
+        }
+    }
+    manager->entry_count = write_index;
+}
+
 static void ude_fileman_select_name(ude_file_manager *manager, const char *name)
 {
     for (int index = 0; index < manager->entry_count; index++) {
@@ -63,8 +105,9 @@ bool ude_fileman_refresh(ude_file_manager *manager)
     }
 
     manager->entry_count = entry_count;
-    if (manager->selected_index >= entry_count)
-        manager->selected_index = entry_count > 0 ? entry_count - 1 : 0;
+    ude_fileman_apply_filter(manager);
+    if (manager->selected_index >= manager->entry_count)
+        manager->selected_index = manager->entry_count > 0 ? manager->entry_count - 1 : 0;
     if (manager->selected_index < 0)
         manager->selected_index = 0;
     if (manager->scroll_offset > manager->selected_index)
@@ -88,6 +131,7 @@ bool ude_fileman_navigate(ude_file_manager *manager, const char *path)
     snprintf(manager->current_path, sizeof(manager->current_path), "%s", path);
     manager->selected_index = 0;
     manager->scroll_offset = 0;
+    manager->filter[0] = '\0';
     manager->prompt_active = false;
 
     if (!ude_fileman_refresh(manager)) {
@@ -526,6 +570,48 @@ bool ude_fileman_delete_selected(ude_file_manager *manager)
     return true;
 }
 
+bool ude_fileman_set_filter(ude_file_manager *manager, const char *filter)
+{
+    if (manager == NULL)
+        return false;
+
+    snprintf(manager->filter, sizeof(manager->filter), "%s", filter != NULL ? filter : "");
+    if (!ude_fileman_refresh(manager))
+        return false;
+    ude_fileman_set_status(manager, manager->filter[0] != '\0' ? "Search filter applied"
+                                                               : "Search filter cleared");
+    return true;
+}
+
+bool ude_fileman_chmod_selected(ude_file_manager *manager, int mode)
+{
+    const ude_directory_entry *entry;
+    char target_path[UDE_PATH_CAPACITY];
+    char error[UDE_ERROR_CAPACITY] = {0};
+    char status[UDE_FILE_MANAGER_STATUS_CAPACITY];
+
+    if (manager == NULL)
+        return false;
+    entry = ude_fileman_selected_entry(manager);
+    if (entry == NULL) {
+        ude_fileman_set_status(manager, "Select an entry to change permissions");
+        return false;
+    }
+    if (!ude_platform_join_path(target_path, sizeof(target_path), manager->current_path,
+                                entry->name)) {
+        ude_fileman_set_status(manager, "Path is too long");
+        return false;
+    }
+    if (!ude_platform_chmod_path(target_path, mode, error, sizeof(error))) {
+        ude_fileman_set_status(manager, error[0] != '\0' ? error : "chmod failed");
+        return false;
+    }
+    snprintf(status, sizeof(status), "Permissions changed: %.120s (%o)", entry->name, mode);
+    ude_fileman_refresh(manager);
+    ude_fileman_set_status(manager, status);
+    return true;
+}
+
 bool ude_fileman_begin_prompt(ude_file_manager *manager,
                               ude_file_manager_prompt_action action)
 {
@@ -536,7 +622,8 @@ bool ude_fileman_begin_prompt(ude_file_manager *manager,
 
     entry = ude_fileman_selected_entry(manager);
     if (action != UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY &&
-        action != UDE_FILE_MANAGER_PROMPT_NEW_FILE && entry == NULL) {
+        action != UDE_FILE_MANAGER_PROMPT_NEW_FILE &&
+        action != UDE_FILE_MANAGER_PROMPT_SEARCH && entry == NULL) {
         ude_fileman_set_status(manager, "No entry selected");
         return false;
     }
@@ -559,6 +646,14 @@ bool ude_fileman_begin_prompt(ude_file_manager *manager,
     case UDE_FILE_MANAGER_PROMPT_DELETE:
         snprintf(manager->status, sizeof(manager->status), "Delete %.150s? Type y or n",
                  entry->name);
+        break;
+    case UDE_FILE_MANAGER_PROMPT_SEARCH:
+        snprintf(manager->prompt_text, sizeof(manager->prompt_text), "%s", manager->filter);
+        ude_fileman_set_status(manager, "Search name in this folder (empty clears)");
+        break;
+    case UDE_FILE_MANAGER_PROMPT_CHMOD:
+        snprintf(manager->prompt_text, sizeof(manager->prompt_text), "%o", entry->mode & 0777);
+        ude_fileman_set_status(manager, "Enter permissions in octal (for example 644)");
         break;
     case UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY:
     case UDE_FILE_MANAGER_PROMPT_NONE:
@@ -613,6 +708,31 @@ bool ude_fileman_apply_prompt(ude_file_manager *manager)
         else
             ude_fileman_set_status(manager, "Delete cancelled");
         break;
+    case UDE_FILE_MANAGER_PROMPT_SEARCH:
+        result = ude_fileman_set_filter(manager, prompt_text);
+        break;
+    case UDE_FILE_MANAGER_PROMPT_CHMOD: {
+        int mode = 0;
+        bool valid = prompt_text[0] != '\0';
+
+        for (size_t index = 0; prompt_text[index] != '\0'; index++) {
+            char digit = prompt_text[index];
+
+            if (digit == '0' && index == 0 && prompt_text[1] != '\0')
+                continue;
+            if (digit < '0' || digit > '7') {
+                valid = false;
+                break;
+            }
+            mode = mode * 8 + (digit - '0');
+        }
+        if (valid && mode >= 0 && mode <= 0777) {
+            result = ude_fileman_chmod_selected(manager, mode);
+        } else {
+            ude_fileman_set_status(manager, "Invalid mode: use octal 644, 755, ...");
+        }
+        break;
+    }
     case UDE_FILE_MANAGER_PROMPT_NONE:
     default:
         break;

@@ -26,6 +26,7 @@ void ude_test_version(void);
 void ude_test_windows(void);
 void ude_test_window_manager(void);
 void ude_test_input_queue(void);
+void ude_test_w6_apps(void);
 
 typedef struct ude_test_entry {
     const char *name;
@@ -54,6 +55,7 @@ static const ude_test_entry test_entries[] = {
     {"windows", ude_test_windows},
     {"window-manager", ude_test_window_manager},
     {"input-queue", ude_test_input_queue},
+    {"w6-apps", ude_test_w6_apps},
 };
 
 int main(int argc, char **argv)

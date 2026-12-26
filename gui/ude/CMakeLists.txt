@@ -7,6 +7,7 @@ add_library(ude_core STATIC
     compositor.c
     input.c
     theme.c
+    cursor.c
     wm.c
 )
 
@@ -20,6 +21,8 @@ target_include_directories(ude_core PUBLIC
 add_library(ude_host STATIC
     UApps.c
     USnake.c
+    UAppsExtra.c
+    menu.c
     accounts.c
     UGames.c
     catalog.c

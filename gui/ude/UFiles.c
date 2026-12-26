@@ -38,10 +38,10 @@ static const char *fileman_button_labels[UDE_FILEMAN_BUTTON_COUNT] = {
     "Open", "Up", "Home", "Refresh", "New File", "New Dir", "Copy", "Paste", "Rename", "Delete",
 };
 
-#define FILEMAN_CONTEXT_ITEM_COUNT 10
+#define FILEMAN_CONTEXT_ITEM_COUNT 12
 static const char *fileman_context_labels[FILEMAN_CONTEXT_ITEM_COUNT] = {
     "Open", "New File", "New Folder", "Copy", "Paste", "Copy Path", "Rename", "Delete",
-    "Compress", "Extract"
+    "Compress", "Extract", "Find...", "Permissions..."
 };
 
 static ude_fileman_window fileman_windows[UDE_FILE_MANAGER_WINDOW_CAPACITY];
@@ -178,6 +178,13 @@ static void ude_fileman_window_draw(ude_window *window, ude_framebuffer *framebu
         else
             snprintf(size_text, sizeof(size_text), "%u", (unsigned)entry->size);
         int size_width = ude_font_text_width(size_text, 1);
+        char perm_text[8];
+        snprintf(perm_text, sizeof(perm_text), "%c%o%o%o",
+                 entry->is_directory ? 'd' : '-',
+                 (unsigned)((entry->mode >> 6) & 7U), (unsigned)((entry->mode >> 3) & 7U),
+                 (unsigned)(entry->mode & 7U));
+        ude_fb_draw_text(framebuffer, row_area.x + row_area.width - size_width - 68,
+                         text_baseline, perm_text, (ude_color){120, 132, 150}, 1, row_area);
         ude_fb_draw_text(framebuffer, row_area.x + row_area.width - size_width - 4,
                          text_baseline, size_text, (ude_color){86, 98, 116}, 1, row_area);
     }
@@ -196,6 +203,10 @@ static void ude_fileman_window_draw(ude_window *window, ude_framebuffer *framebu
 
         if (manager->prompt_action == UDE_FILE_MANAGER_PROMPT_DELETE)
             prompt_label = "Confirm:";
+        else if (manager->prompt_action == UDE_FILE_MANAGER_PROMPT_SEARCH)
+            prompt_label = "Find:";
+        else if (manager->prompt_action == UDE_FILE_MANAGER_PROMPT_CHMOD)
+            prompt_label = "Mode:";
         ude_fb_fill_rect(framebuffer, prompt_area, (ude_color){255, 248, 214});
         ude_fb_draw_outline(framebuffer, prompt_area, 1, (ude_color){160, 140, 70});
         ude_fb_draw_text(framebuffer, prompt_area.x + 4, prompt_area.y + 8, prompt_label,
@@ -350,6 +361,10 @@ static bool ude_fileman_window_mouse_down(ude_fileman_window *fileman_window,
                 ude_fileman_compress_selected(manager);
             else if (idx == 9)
                 ude_fileman_extract_selected(manager);
+            else if (idx == 10)
+                ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_SEARCH);
+            else if (idx == 11)
+                ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_CHMOD);
             return true;
         }
         return true;
@@ -512,6 +527,12 @@ static bool ude_fileman_window_event(ude_window *window, const ude_event *event,
         return true;
     case 'h':
         ude_fileman_go_home(manager);
+        return true;
+    case 'f':
+        ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_SEARCH);
+        return true;
+    case 'p':
+        ude_fileman_begin_prompt(manager, UDE_FILE_MANAGER_PROMPT_CHMOD);
         return true;
     default:
         return false;
