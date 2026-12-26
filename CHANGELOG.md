@@ -2,7 +2,7 @@
 
 All notable changes to ReUnix are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and release tags use the
-`v<VERSION>` scheme (for example `v0.1.0-v7`).
+`v<VERSION>` scheme (for example `v0.2.0-v10`).
 
 ## [0.2.0-v10] — 2026-12-26
 
@@ -105,7 +105,9 @@ published as `reunix-v7-0.1.0-x86.img`, `reunix-v7-0.1.0-x86.iso` and
 `SHA256SUMS` under tag `v0.1.0-v7`. It carries the same bootable IA-32 V7/x86
 system with the native C11 UDE desktop described in
 [`0.0.4-alpha`](#004-alpha--2026-12-25); the earlier `v0.0.4-alpha` and
-`v0.0.3-mwm-alpha` GitHub releases were deleted in the consolidation.
+`v0.0.3-mwm-alpha` GitHub releases were deleted in the consolidation. The
+`v0.1.0-v7` GitHub release is no longer published; the live image for this
+lineage is ReUnix Original `v0.2.0-v10`.
 
 ## [0.1.0-sysv-uw] — 2026-12-25
 

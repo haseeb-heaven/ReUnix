@@ -56,7 +56,7 @@ AT&T UnixWare 1.0 (SVR4.2) running ReUnix Desktop 1.0 Preview, a native C11/Xlib
 
 **UnixWare 1.0 base image — release `v0.1.0-sysv-uw`:** [reunix-sysv-unixware10-base.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.img) · [reunix-sysv-unixware10-base.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-sysv-uw)
 
-> **Running the images:** copy-paste one-line download-and-boot commands for all five live releases (V7, ReUnix Original V10, ReUnix Desktop 1.0 Preview, KDE 1.1.2 and the UnixWare 1.0 base) are in [docs/RUN_COMMANDS.md](docs/RUN_COMMANDS.md). Entries 3, 4 and the base image need the Tenox LEMU QEMU build with the `wd8003` NIC; see [tools/sysv/README.md](tools/sysv/README.md) for the launcher and environment setup.
+> **Running the images:** copy-paste one-line download-and-boot commands for all four live releases (ReUnix Original V10, ReUnix Desktop 1.0 Preview, KDE 1.1.2 and the UnixWare 1.0 base) are in [docs/RUN_COMMANDS.md](docs/RUN_COMMANDS.md). Entries 2, 3 and the base image need the Tenox LEMU QEMU build with the `wd8003` NIC; see [tools/sysv/README.md](tools/sysv/README.md) for the launcher and environment setup.
 
 ## 🎯 Mission
 

@@ -1,15 +1,13 @@
 # ReUnix — one-line run commands
 
 Copy-paste one-liners to download and boot each live ReUnix release image. Every
-command below was tested on macOS arm64 (2026-12-26): `qemu-img info` formats are
-what the commands declare, the V7 image boots to a root shell, and the System V
-launcher boots the UnixWare 1.0 desktop image. The `v0.2.0-v10` and
+command below was tested on macOS arm64 (2026-12-26): the System V launcher
+boots the UnixWare 1.0 desktop image. The `v0.2.0-v10` and
 `v0.1.2-sysv-desktop` asset URLs were re-verified HTTP 200 on 2026-12-27. Run
 the System V commands from the repository root.
 
 | Release | Asset | `qemu-img info` format | QEMU needed |
 |---|---|---|---|
-| `v0.1.0-v7` | `reunix-v7-0.1.0-x86.img` | `raw` (146 MiB virtual) | stock `qemu-system-i386` |
 | `v0.2.0-v10` (ReUnix Original) | `reunix-v10-0.2.0-x86.img` | `raw` | stock `qemu-system-i386` |
 | `v0.1.2-sysv-desktop` (ReUnix Desktop 1.0 Preview) | `reunix-sysv-desktop-1.0.img` | `qcow2` (486 MiB virtual) | Tenox LEMU QEMU fork |
 | `v0.1.0-kde112` | `reunix-sysv-kde112.img` | `qcow2` (486 MiB virtual) | Tenox LEMU QEMU fork |
@@ -19,20 +17,11 @@ Each `.iso` on these releases is an ISO-9660 **archive carrier** (same `.img`
 plus a launcher, README and checksum), not a bootable El Torito disc — see
 [Mounting an `.iso` carrier](#mounting-an-iso-carrier) below.
 
-## 1. Research Unix V7 + UDE desktop — `v0.1.0-v7`
+The standalone Research Unix V7 release `v0.1.0-v7` is no longer published on
+GitHub; ReUnix Original `v0.2.0-v10` is the live image for the V7/V10 lineage,
+and the V7 image can still be built locally with `docs/BUILDING.md`.
 
-Runs under stock QEMU (`qemu-system-i386`). The release image is **raw**, so the
-command declares `format=raw`. Download and boot in one line:
-
-```sh
-curl -L -o reunix-v7.img https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-v7/reunix-v7-0.1.0-x86.img && qemu-system-i386 -drive file=reunix-v7.img,format=raw,if=ide -m 64 -vga std -boot c
-```
-
-The image boots to `ReUnix login:`; log in as `root` / `root` (other test
-accounts: `reunix` / `reunix`, `guest` / `guest`). Run `/usr/bin/ude` after
-login to start the UDE desktop. Close the QEMU window to stop the VM.
-
-## 2. ReUnix Original — Research Unix V10 + UDE desktop — `v0.2.0-v10`
+## 1. ReUnix Original — Research Unix V10 + UDE desktop — `v0.2.0-v10`
 
 Runs under stock QEMU (`qemu-system-i386`). The release image is **raw**, so the
 command declares `format=raw`. Download and boot in one line:
@@ -45,9 +34,9 @@ The release `/.profile` launches `/usr/bin/ude` on `/dev/console`, so the image
 boots straight into the UDE desktop sign-in overlay; if UDE exits it falls back
 to the V7 getty login. Assets: `reunix-v10-0.2.0-x86.img`,
 `reunix-v10-0.2.0-x86.iso` and `SHA256SUMS`; verify with
-`shasum -a 256 -c SHA256SUMS`.
+`shasum -a 256 -c SHA256SUMS`. Close the QEMU window to stop the VM.
 
-## 3. System V (UnixWare 1.0) images — Tenox LEMU QEMU fork
+## 2. System V (UnixWare 1.0) images — Tenox LEMU QEMU fork
 
 The three System V images need the Tenox LEMU QEMU fork (`wd8003` NIC and the
 UnixWare 1.0 IDE `cmd-during-drq` fix); stock QEMU cannot boot them. The kit is
