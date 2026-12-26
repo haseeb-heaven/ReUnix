@@ -270,3 +270,39 @@ checksum (not a bootable El Torito disc). `tools/sysv/release-boot-test.sh`
 performs the headless boot validation (telnet login, `UNIX_SV uxw 4.2`,
 desktop processes, non-blank screendump). Full procedure and rebuild steps:
 [../../docs/RELEASE_PROCESS.md](../../docs/RELEASE_PROCESS.md) section 7.
+
+## Stage 9 (2026-12-25): ReUnix Desktop 1.0 — modern C11/Xlib desktop (replaces Xfce 3.8)
+
+The Xfce 3.8 image now boots **ReUnix Desktop 1.0**, a new desktop written in C (C89-compatible C11
+subset) for the real USL X11R5 server: 8-bit PseudoColor canvas, dithered 212-colour palette, SDF
+vector icons, gradients, SHAPE rounded windows, a reparenting WM, panel/dock/Applications menu,
+FreeType 2.1.10 anti-aliased text from the original USL Type 1 fonts, and built-in Files, Editor and
+System Info apps plus xterm / AT&T `vi` / AT&T `ed` launchers.
+
+Xfce 4.x and GTK 2/3 remain impossible: the running server (`USL's XWIN WGS with VGA256 display`,
+protocol 11.0) exposes only SHAPE and XIdle (no RENDER/XFIXES/Composite/RANDR/MIT-SHM), the compiler
+is gcc 2.95.3 (C89), there are no pthreads/iconv, and the kernel has a 64 MiB memory ceiling. See
+`docs/C_DESKTOP_EVALUATION.md` §8 and `docs/SYSV_KDE_TRACK.md` Stage 9 for the evidence.
+
+```sh
+# 1. Stage sources + FreeType 2.1.10 (VER-2-1-10) into the TFTP root
+REUNIX_SYSV_WORKDIR=$HOME/.capy/work/sysv \
+UNIXWARE_TFTP_DIR=$HOME/.capy/work/sysv/modern/tftproot \
+  tools/sysv/stage9-fetch.sh
+
+# 2. Boot the Xfce/desktop image copy with TFTP
+REUNIX_UNIXWARE_DIR=$HOME/.capy/work/sysv/modern/uxdir \
+UNIXWARE_RAM=128 UNIXWARE_MON_PORT=4525 UNIXWARE_TELNET_PORT=25623 \
+UNIXWARE_TFTP_DIR=$HOME/.capy/work/sysv/modern/tftproot \
+  tools/sysv/run-unixware10.sh -display cocoa,zoom-to-fit=on
+
+# 3. In the guest (root over telnet): build FreeType + desktop, install session
+sh /tmp/stage9-guest-build.sh
+```
+
+Session: `/usr/local/sbin/reunix-desktop` (installed from `stage9-modern-session.sh`) starts
+`/usr/X/bin/X :0`, then `/usr/local/bin/reunix-desktop` with
+`REUNIX_DESKTOP_OPEN="${REUNIX_DESKTOP_OPEN:-files,info}"`. `/etc/rc2.d/S69xdm` stays disabled and
+`/etc/rc2.d/S99reunix-desktop` runs the session at boot. Sources live in
+`tools/sysv/modern-desktop/` (`rd.h`, `rd_ui.h`, `rd_gfx.c`, `rd_apps.c`, `rd_desktop.c`,
+`xprobe.c`, `ftconfig.h`, `ftmodule.h`).

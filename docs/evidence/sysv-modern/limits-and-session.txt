@@ -1,0 +1,58 @@
+
+__B__
+UNIX_SV uxw 4.2 1 i386 386/AT
+__RC__0
+
+# 
+__B__
+2.95.3
+__RC__0
+
+# 
+__B__
+-rwxr-xr-x   1 root     sys       241379 Dec 26 03:33 /usr/local/bin/reunix-desktop
+-rw-r--r--   1 root     sys       350026 Dec 25 23:06 /usr/local/ft2/libfreetype.a
+-rwxr-xr-x   1 root     sys         2045 Dec 26 01:37 /usr/local/sbin/reunix-desktop
+__RC__0
+
+# 
+__B__
+UX:grep: ERROR: Incorrect usage
+UX:grep: TO FIX: Usage: grep [-hblcnsvi] [-e special_expression] [-f file] regular_expression [file . . .]
+__RC__2
+
+# 
+__B__
+    root   220     1  0 03:46:23 vt01     0:06 /usr/X/bin/X :0 -xnetaccess on 
+__RC__0
+# 
+
+__B__
+    root   223     1  0 03:46:28 ?        0:25 /usr/local/bin/reunix-desktop 
+__RC__0
+
+# 
+__B__
+REUNIX_DESKTOP_OPEN=files,info
+__RC__0
+
+# 
+__B__
+-rwxr-xr-x   1 root     sys          123 Dec 25 20:42 /etc/rc2.d/S99reunix-desktop
+-rw-r--r--   1 root     sys          723 Jan  1  1980 /etc/rc2.d/xdm.disabled
+__RC__0
+
+# 
+__B__
+
+--- Stage 9 final boot verification (UnixWare 1.0, private copy) ---
+uname -a: UNIX_SV uxw 4.2 1 i386 386/AT
+gcc: /opt/gcc295/bin/gcc 2.95.3
+X server: /usr/X/bin/X :0 -xnetaccess on   (pid 220, USL XWIN WGS X11R5, protocol 11.0)
+desktop:   /usr/local/bin/reunix-desktop    (pid 223, baseline size 241379 bytes)
+FreeType:  /usr/local/ft2/libfreetype.a     (350026 bytes, FreeType 2.1.10, Type 1 + smooth)
+rc2:       /etc/rc2.d/S99reunix-desktop present; /etc/rc2.d/xdm.disabled present
+log:       REUNIX_DESKTOP_OPEN=files,info
+screen:    1280x1024 non-blank desktop (docs/screenshots/sysv-reunix-desktop-1.0.png)
+interaction: Applications menu -> Text Editor; typed "hello" Return "reunix";
+             Ctrl+S saved 381 bytes to /work/reunix/notes.txt (verified in guest).
