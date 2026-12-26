@@ -43,7 +43,12 @@ Published as `reunix-v10-0.2.0-x86.img`, `reunix-v10-0.2.0-x86.iso` and
 - 40 stray `reunix-ude-auth-*` temporary directories (80 files) accidentally
   committed to the repository root.
 
-## [Unreleased] — ReUnix Desktop 1.0 Preview (app suite)
+## [0.1.2-sysv-desktop] — 2026-12-26
+
+**ReUnix Desktop 1.0 Preview** release: full C11 desktop app suite on AT&T
+UnixWare 1.0 (SVR4.2). Published as `reunix-sysv-desktop-1.0.img`,
+`reunix-sysv-desktop-1.0.iso` and `SHA256SUMS` under tag
+`v0.1.2-sysv-desktop`.
 
 ### Added
 

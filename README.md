@@ -36,7 +36,7 @@ Three ReUnix systems, captured full-screen from running QEMU guests on IA-32. Ev
 
 ReUnix Original boots the ReUnix IA-32 kernel straight into the native C11 Unix Desktop Environment (UDE) with the original Research Unix V10 userland installed under `/usr/bin`: 41 V10 commands compiled from the pinned upstream V10 source (vendored verbatim with SHA-256 manifest), the V10-interface libraries, and the V7 foundation underneath. The logged-in session runs the top panel, desktop icons, Files and Terminal windows, system monitor, and dock, while the original V10 commands remain first-class alongside the graphical desktop.
 
-**Download — release `v0.2.0-v10`:** [reunix-v10-0.2.0-x86.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.2.0-v10/reunix-v10-0.2.0-x86.img) · [reunix-v10-0.2.0-x86.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.2.0-v10/reunix-v10-0.2.0-x86.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.2.0-v10)
+**Download — release `v0.2.0-v10`:** [reunix-v10-0.2.0-x86.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.2.0-v10/reunix-v10-0.2.0-x86.img) · [reunix-v10-0.2.0-x86.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.2.0-v10/reunix-v10-0.2.0-x86.iso) · [SHA256SUMS](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.2.0-v10/SHA256SUMS) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.2.0-v10)
 
 ### 2. AT&T System V (UnixWare 1.0) + real KDE 1.1.2 + HYBRID apps
 
@@ -46,17 +46,17 @@ AT&T UnixWare 1.0 (SVR4.2-derived; `UNIX_SV uxw 4.2 1 i386 386/AT`) running real
 
 **Download — release `v0.1.0-kde112`:** [reunix-sysv-kde112.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-kde112/reunix-sysv-kde112.img) · [reunix-sysv-kde112.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-kde112/reunix-sysv-kde112.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-kde112)
 
-### 3. AT&T System V (UnixWare 1.0) + ReUnix Desktop 1.0
+### 3. AT&T System V (UnixWare 1.0) + ReUnix Desktop 1.0 Preview
 
 ![ReUnix Desktop 1.0 on AT&T UnixWare 1.0](docs/screenshots/sysv-reunix-desktop-1.0.png)
 
-AT&T UnixWare 1.0 (SVR4.2) running ReUnix Desktop 1.0, a native C11/Xlib desktop with a 212-colour dithered canvas, SHAPE rounded windows, a repainting window manager, panel, dock and Applications menu, built-in Files, Editor and System Info apps, FreeType 2.1.10 anti-aliased text, and launchers for the original AT&T `vi` and `ed`. Xfce 4 / GTK 2/3 cannot run on this guest: the X11R5 XWIN server exposes only SHAPE and XIdle, gcc 2.95 is C89, there are no pthreads, and the kernel caps memory at 64 MiB.
+AT&T UnixWare 1.0 (SVR4.2) running ReUnix Desktop 1.0 Preview, a native C11/Xlib desktop with a 212-colour dithered canvas, SHAPE rounded windows, a visible pointer cursor, a repainting window manager, 4 workspaces, Alt+Tab cycling, notification toasts, panel, dock and a 17-entry Applications menu, FreeType 2.1.10 anti-aliased text, and launchers for the original AT&T `vi` and `ed`. Apps: Files, Editor, Terminal on a pty, Calculator, Clock & Calendar, System Monitor, Image Viewer, Archive Manager, Disk Usage, Screenshot, Settings, Package Manager, Menu Editor and Document Viewer. Xfce 4 / GTK 2/3 cannot run on this guest: the X11R5 XWIN server exposes only SHAPE and XIdle, gcc 2.95 is C89, there are no pthreads, and the kernel caps memory at 64 MiB.
 
-**Download — release `v0.1.1-sysv-desktop`:** [reunix-sysv-desktop-1.0.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.1-sysv-desktop/reunix-sysv-desktop-1.0.img) · [reunix-sysv-desktop-1.0.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.1-sysv-desktop/reunix-sysv-desktop-1.0.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.1-sysv-desktop)
+**Download — release `v0.1.2-sysv-desktop`:** [reunix-sysv-desktop-1.0.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.2-sysv-desktop/reunix-sysv-desktop-1.0.img) · [reunix-sysv-desktop-1.0.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.2-sysv-desktop/reunix-sysv-desktop-1.0.iso) · [SHA256SUMS](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.2-sysv-desktop/SHA256SUMS) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.2-sysv-desktop)
 
 **UnixWare 1.0 base image — release `v0.1.0-sysv-uw`:** [reunix-sysv-unixware10-base.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.img) · [reunix-sysv-unixware10-base.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-sysv-uw)
 
-> **Running the images:** copy-paste one-line download-and-boot commands for all four live releases (V7, ReUnix Desktop 1.0, KDE 1.1.2 and the UnixWare 1.0 base) are in [docs/RUN_COMMANDS.md](docs/RUN_COMMANDS.md). Entries 2, 3, and the base image need the Tenox LEMU QEMU build with the `wd8003` NIC; see [tools/sysv/README.md](tools/sysv/README.md) for the launcher and environment setup.
+> **Running the images:** copy-paste one-line download-and-boot commands for all five live releases (V7, ReUnix Original V10, ReUnix Desktop 1.0 Preview, KDE 1.1.2 and the UnixWare 1.0 base) are in [docs/RUN_COMMANDS.md](docs/RUN_COMMANDS.md). Entries 3, 4 and the base image need the Tenox LEMU QEMU build with the `wd8003` NIC; see [tools/sysv/README.md](tools/sysv/README.md) for the launcher and environment setup.
 
 ## 🎯 Mission
 
