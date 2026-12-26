@@ -4,9 +4,20 @@ All notable changes to ReUnix are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and release tags use the
 `v<VERSION>` scheme (for example `v0.1.0-v7`).
 
+## [Unreleased]
+
+### Changed
+
+- README showcase now presents exactly two operating systems: **ReUnix Original**
+  (the AT&T Research Unix line, release `v0.1.0-v7`, AT&T Research Unix V7/V10
+  lineage + UDE desktop) and **ReUnix Modern** (the AT&T System V line, release
+  `v0.1.1-sysv-desktop`, AT&T UnixWare 1.0 / SVR4.2 + ReUnix Desktop 1.0). The
+  KDE 1.1.2 session and UnixWare 1.0 base images remain available on the
+  releases page and are no longer separate showcase entries.
+
 ## [0.1.1-sysv-desktop] — 2026-12-26
 
-System V track stable release: **AT&T UnixWare 1.0 (SVR4.2) + ReUnix Desktop 1.0**,
+System V track stable release, shipped as **ReUnix Modern**: **AT&T UnixWare 1.0 (SVR4.2) + ReUnix Desktop 1.0**,
 published as `reunix-sysv-desktop-1.0.img` (bootable qcow2, starts the desktop
 automatically at boot), `reunix-sysv-desktop-1.0.iso` (ISO-9660 archive
 carrier) and `SHA256SUMS` under tag `v0.1.1-sysv-desktop`. Supersedes the
@@ -38,7 +49,7 @@ deleted `v0.1.0-xfce38` prerelease, whose image no longer booted into Xfce.
 
 ## [0.1.0-v7] — 2026-12-25
 
-Stable Research Unix V7 release: the consolidated V7/x86 track release,
+Stable Research Unix V7 release, shipped as **ReUnix Original**: the consolidated V7/x86 track release,
 published as `reunix-v7-0.1.0-x86.img`, `reunix-v7-0.1.0-x86.iso` and
 `SHA256SUMS` under tag `v0.1.0-v7`. It carries the same bootable IA-32 V7/x86
 system with the native C11 UDE desktop described in

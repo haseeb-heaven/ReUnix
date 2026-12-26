@@ -28,35 +28,23 @@ The project has **two distinct historical preservation tracks**. They share the 
 
 ## 🖼 Showcase
 
-Three ReUnix systems, captured full-screen from running QEMU guests on IA-32 (2026-12-25). Every entry below boots in the documented QEMU environment; capture methods, hashes, and original evidence are indexed in [docs/screenshots/README.md](docs/screenshots/README.md).
+### ReUnix Original
 
-### 1. Research Unix V7 + native C11 UDE desktop
+The AT&T Research Unix line — the original Bell Labs work by Dennis Ritchie, Ken Thompson and the Research Unix team, their original utilities and applications on the Research Unix V7/V10 lineage (TUHS-verified), here on IA-32 with the native C11 Unix Desktop Environment (UDE) over the V7 userland.
 
-![Research Unix V7 with native C11 UDE desktop](docs/screenshots/ude-desktop.png)
+![ReUnix Original — Research Unix V7 with the native C11 UDE desktop](docs/screenshots/ude-desktop.png)
 
-Research Unix V7 on IA-32, with the ReUnix kernel and V7 userland underneath the native C11 Unix Desktop Environment (UDE). The logged-in session runs the top panel, desktop icons, Files and Terminal windows, system monitor, and dock, while the original V7 commands remain first-class alongside the graphical desktop.
+**Download — release `v0.1.0-v7`:** [reunix-v7-0.1.0-x86.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-v7/reunix-v7-0.1.0-x86.img) · [reunix-v7-0.1.0-x86.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-v7/reunix-v7-0.1.0-x86.iso)
 
-**Download — release `v0.1.0-v7`:** [reunix-v7-0.1.0-x86.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-v7/reunix-v7-0.1.0-x86.img) · [reunix-v7-0.1.0-x86.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-v7/reunix-v7-0.1.0-x86.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-v7)
+### ReUnix Modern
 
-### 2. AT&T System V (UnixWare 1.0) + real KDE 1.1.2 + HYBRID apps
+The AT&T System V line — developed inside AT&T as USL UnixWare 1.0 (SVR4.2, 1992) and later sold to a third party, running ReUnix Desktop 1.0, a native C11/Xlib desktop with Files, Editor and System Info apps and launchers for the original AT&T `vi` and `ed`.
 
-![Real KDE 1.1.2 session on AT&T UnixWare 1.0](docs/screenshots/sysv-kde112-session.png)
+![ReUnix Modern — ReUnix Desktop 1.0 on AT&T UnixWare 1.0](docs/screenshots/sysv-reunix-desktop-1.0.png)
 
-AT&T UnixWare 1.0 (SVR4.2-derived; `UNIX_SV uxw 4.2 1 i386 386/AT`) running real KDE 1.1.2 — `kwm`, `kpanel`, `kfm`, `krootwm`, `kvt`, `kedit`, `kcalc`, and `kfind` — on QEMU, with HYBRID C11/Xlib apps such as the ReUnix Editor driving original System V tools like `/usr/bin/ed`, every launcher entry labelled ORIGINAL, MODERN, or HYBRID.
+**Download — release `v0.1.1-sysv-desktop` (ReUnix Desktop 1.0 Preview):** [reunix-sysv-desktop-1.0.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.1-sysv-desktop/reunix-sysv-desktop-1.0.img) · [reunix-sysv-desktop-1.0.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.1-sysv-desktop/reunix-sysv-desktop-1.0.iso)
 
-**Download — release `v0.1.0-kde112`:** [reunix-sysv-kde112.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-kde112/reunix-sysv-kde112.img) · [reunix-sysv-kde112.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-kde112/reunix-sysv-kde112.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-kde112)
-
-### 3. AT&T System V (UnixWare 1.0) + ReUnix Desktop 1.0
-
-![ReUnix Desktop 1.0 on AT&T UnixWare 1.0](docs/screenshots/sysv-reunix-desktop-1.0.png)
-
-AT&T UnixWare 1.0 (SVR4.2) running ReUnix Desktop 1.0, a native C11/Xlib desktop with a 212-colour dithered canvas, SHAPE rounded windows, a repainting window manager, panel, dock and Applications menu, built-in Files, Editor and System Info apps, FreeType 2.1.10 anti-aliased text, and launchers for the original AT&T `vi` and `ed`. Xfce 4 / GTK 2/3 cannot run on this guest: the X11R5 XWIN server exposes only SHAPE and XIdle, gcc 2.95 is C89, there are no pthreads, and the kernel caps memory at 64 MiB.
-
-**Download — release `v0.1.1-sysv-desktop`:** [reunix-sysv-desktop-1.0.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.1-sysv-desktop/reunix-sysv-desktop-1.0.img) · [reunix-sysv-desktop-1.0.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.1-sysv-desktop/reunix-sysv-desktop-1.0.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.1-sysv-desktop)
-
-**UnixWare 1.0 base image — release `v0.1.0-sysv-uw`:** [reunix-sysv-unixware10-base.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.img) · [reunix-sysv-unixware10-base.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-sysv-uw)
-
-> **Running the System V images:** entries 2, 3, and the base image need the Tenox LEMU QEMU build with the `wd8003` NIC. See [tools/sysv/README.md](tools/sysv/README.md) for the launch command and environment setup.
+Other artifacts (KDE 1.1.2 session, UnixWare 1.0 base) live on the [releases page](https://github.com/haseeb-heaven/ReUnix/releases).
 
 ## 🎯 Mission
 
