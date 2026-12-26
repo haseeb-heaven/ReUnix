@@ -86,8 +86,12 @@ static void extra_sanitize_path(const char *input, char *output, size_t capacity
         output[0] = '\0';
         return;
     }
-    for (size_t index = 0; input[index] != '\0' && out + 2 < capacity; index++) {
+    for (size_t index = 0; input[index] != '\0'; index++) {
         char ch = input[index];
+
+        if (out + 2 >= capacity) {
+            break;
+        }
         if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
             (ch >= '0' && ch <= '9') || ch == '.' || ch == '_' || ch == '-' || ch == '/') {
             output[out++] = ch;
@@ -217,7 +221,7 @@ static void archive_draw(ude_window *window, ude_framebuffer *fb, ude_rect area,
                      area);
 }
 
-static int archive_select_at(archive_state *state, ude_rect area, int x, int y)
+static int archive_select_at(const archive_state *state, ude_rect area, int x, int y)
 {
     int rows = (area.height - 126) / 16;
     int first = state->selected >= rows ? state->selected - rows + 1 : 0;
@@ -234,13 +238,6 @@ static int archive_select_at(archive_state *state, ude_rect area, int x, int y)
 
 static void archive_press_button(archive_state *state, int index)
 {
-    static const char *const commands[5] = {
-        "cd '%s' && /bin/compress < '%s' > '%s.Z' && ls -l '%s.Z'",
-        "cd '%s' && /bin/compress -d < '%s.Z' > '%s.out' && ls -l '%s.out'",
-        "cd '%s' && /bin/ls | /bin/cpio -o > archive.cpio && ls -l archive.cpio",
-        "cd '%s' && /bin/cpio -t < %s",
-        "mkdir /tmp/ude-extract; cd /tmp/ude-extract && /bin/cpio -i < %s/%s"
-    };
     static const char *const statuses[5] = {
         "Compressed (file.Z written)",
         "Uncompressed (file.out written)",
@@ -275,11 +272,31 @@ static void archive_press_button(archive_state *state, int index)
     if (strstr(quoted, ".cpio") != NULL) {
         source = quoted;
     }
-    if (index >= 3) {
-        snprintf(command, sizeof(command), commands[index], state->directory, source);
-    } else {
-        snprintf(command, sizeof(command), commands[index], state->directory, quoted, quoted,
-                 quoted);
+    switch (index) {
+    case 0:
+        snprintf(command, sizeof(command),
+                 "cd '%s' && /bin/compress < '%s' > '%s.Z' && ls -l '%s.Z'",
+                 state->directory, quoted, quoted, quoted);
+        break;
+    case 1:
+        snprintf(command, sizeof(command),
+                 "cd '%s' && /bin/compress -d < '%s.Z' > '%s.out' && ls -l '%s.out'",
+                 state->directory, quoted, quoted, quoted);
+        break;
+    case 2:
+        snprintf(command, sizeof(command),
+                 "cd '%s' && /bin/ls | /bin/cpio -o > archive.cpio && ls -l archive.cpio",
+                 state->directory);
+        break;
+    case 3:
+        snprintf(command, sizeof(command), "cd '%s' && /bin/cpio -t < %s",
+                 state->directory, source);
+        break;
+    default:
+        snprintf(command, sizeof(command),
+                 "mkdir /tmp/ude-extract; cd /tmp/ude-extract && /bin/cpio -i < %s/%s",
+                 state->directory, source);
+        break;
     }
     archive_run(command, statuses[index]);
 }
@@ -554,7 +571,7 @@ static void diskusage_draw(ude_window *window, ude_framebuffer *fb, ude_rect are
          index++) {
         int bar_max = area.width - 190;
         int bar = state->largest > 0U
-                      ? (int)(((uint32_t)state->entries[index].size * (uint32_t)bar_max) /
+                      ? (int)((state->entries[index].size * (uint32_t)bar_max) /
                               state->largest)
                       : 0;
         snprintf(line, sizeof(line), "%s %u", state->entries[index].name,

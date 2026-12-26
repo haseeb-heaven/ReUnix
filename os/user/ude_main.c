@@ -204,23 +204,27 @@ static void present_full_framebuffer(int fb_fd, const ude_framebuffer *framebuff
     present_cursor_patch(fb_fd, framebuffer, cursor_x, cursor_y, true, cursor_shape);
 }
 
+typedef struct present_cursor {
+    int x;
+    int y;
+    ude_cursor_shape shape;
+} present_cursor;
+
 static bool cursor_moved(int pointer_x, int pointer_y, ude_cursor_shape want_shape,
-                         int presented_x, int presented_y, ude_cursor_shape presented_shape)
+                         const present_cursor *presented)
 {
-    return pointer_x != presented_x || pointer_y != presented_y ||
-           want_shape != presented_shape;
+    return pointer_x != presented->x || pointer_y != presented->y ||
+           want_shape != presented->shape;
 }
 
-static void refresh_presentation(int fb_fd, ude_framebuffer *framebuffer, ude_desktop *desktop,
-                                 int pointer_x, int pointer_y, ude_cursor_shape want_shape,
-                                 int *presented_x, int *presented_y,
-                                 ude_cursor_shape *presented_shape)
+static void refresh_presentation(int fb_fd, const ude_framebuffer *framebuffer,
+                                 ude_desktop *desktop, int pointer_x, int pointer_y,
+                                 ude_cursor_shape want_shape, present_cursor *presented)
 {
     bool was_full = desktop->dirty_full;
     bool was_has_rect = desktop->has_dirty_rect;
     ude_rect was_rect = desktop->dirty_rect;
-    bool moved = cursor_moved(pointer_x, pointer_y, want_shape, *presented_x, *presented_y,
-                              *presented_shape);
+    bool moved = cursor_moved(pointer_x, pointer_y, want_shape, presented);
 
     desktop->scene_dirty = false;
     desktop->dirty_full = false;
@@ -237,32 +241,31 @@ static void refresh_presentation(int fb_fd, ude_framebuffer *framebuffer, ude_de
         present_full_framebuffer(fb_fd, framebuffer, pointer_x, pointer_y, want_shape);
     } else {
         if (moved) {
-            present_cursor_patch(fb_fd, framebuffer, *presented_x, *presented_y, false,
-                                 *presented_shape);
+            present_cursor_patch(fb_fd, framebuffer, presented->x, presented->y, false,
+                                 presented->shape);
         }
         present_rect(fb_fd, framebuffer, was_rect, pointer_x, pointer_y, want_shape);
         if (moved) {
             present_cursor_patch(fb_fd, framebuffer, pointer_x, pointer_y, true, want_shape);
         }
     }
-    *presented_x = pointer_x;
-    *presented_y = pointer_y;
-    *presented_shape = want_shape;
+    presented->x = pointer_x;
+    presented->y = pointer_y;
+    presented->shape = want_shape;
 }
 
-static void update_cursor_only(int fb_fd, ude_framebuffer *framebuffer, int pointer_x,
-                               int pointer_y, ude_cursor_shape want_shape, int *presented_x,
-                               int *presented_y, ude_cursor_shape *presented_shape)
+static void update_cursor_only(int fb_fd, const ude_framebuffer *framebuffer, int pointer_x,
+                               int pointer_y, ude_cursor_shape want_shape,
+                               present_cursor *presented)
 {
-    if (!cursor_moved(pointer_x, pointer_y, want_shape, *presented_x, *presented_y,
-                      *presented_shape)) {
+    if (!cursor_moved(pointer_x, pointer_y, want_shape, presented)) {
         return;
     }
-    present_cursor_patch(fb_fd, framebuffer, *presented_x, *presented_y, false, *presented_shape);
+    present_cursor_patch(fb_fd, framebuffer, presented->x, presented->y, false, presented->shape);
     present_cursor_patch(fb_fd, framebuffer, pointer_x, pointer_y, true, want_shape);
-    *presented_x = pointer_x;
-    *presented_y = pointer_y;
-    *presented_shape = want_shape;
+    presented->x = pointer_x;
+    presented->y = pointer_y;
+    presented->shape = want_shape;
 }
 
 static int load_user_accounts(ude_user_account *accounts, int max_accounts)
@@ -420,9 +423,7 @@ int main(int argc, char **argv, char **envp)
     bool session_launched = false;
     int pointer_x;
     int pointer_y;
-    int presented_cursor_x;
-    int presented_cursor_y;
-    ude_cursor_shape presented_cursor_shape = UDE_CURSOR_ARROW;
+    present_cursor presented_cursor = {0, 0, UDE_CURSOR_ARROW};
     uint8_t prev_buttons = 0;
 
     (void)argc;
@@ -504,9 +505,9 @@ int main(int argc, char **argv, char **envp)
     ude_desktop_render(&desktop);
     present_full_framebuffer(fb_fd, &framebuffer, pointer_x, pointer_y, UDE_CURSOR_ARROW);
     desktop.scene_dirty = false;
-    presented_cursor_x = pointer_x;
-    presented_cursor_y = pointer_y;
-    presented_cursor_shape = UDE_CURSOR_ARROW;
+    presented_cursor.x = pointer_x;
+    presented_cursor.y = pointer_y;
+    presented_cursor.shape = UDE_CURSOR_ARROW;
 
     fprintf(stderr, "REUNIX_UDE_READY %ux%ux%u\n",
             fb_info.width, fb_info.height, fb_info.bpp);
@@ -634,17 +635,15 @@ int main(int argc, char **argv, char **envp)
         if (desktop.scene_dirty) {
             ude_cursor_shape want_shape = (ude_cursor_shape)desktop.pointer_shape;
 
-            refresh_presentation(fb_fd, &framebuffer, &desktop, pointer_x, pointer_y, want_shape,
-                                 &presented_cursor_x, &presented_cursor_y,
-                                 &presented_cursor_shape);
+            refresh_presentation(fb_fd, &framebuffer, &desktop, pointer_x, pointer_y,
+                                 want_shape, &presented_cursor);
             if (desktop.anim_active) {
                 int one = 1;
                 v7_ioctl(fb_fd, REUNIX_FB_IOCTL_WAIT_TICK, &one);
             }
         } else {
             update_cursor_only(fb_fd, &framebuffer, pointer_x, pointer_y,
-                               (ude_cursor_shape)desktop.pointer_shape, &presented_cursor_x,
-                               &presented_cursor_y, &presented_cursor_shape);
+                               (ude_cursor_shape)desktop.pointer_shape, &presented_cursor);
         }
 
         if (!had_event && !desktop.scene_dirty && !desktop.anim_active) {
