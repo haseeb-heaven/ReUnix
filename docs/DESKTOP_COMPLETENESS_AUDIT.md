@@ -127,7 +127,7 @@ reported separately and excluded from the denominator.
 | Workstream | Rows | COMPLETE | PARTIAL | BROKEN | MISSING | BLOCKED | Filled |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | W1 OS runtime & POSIX | 34 | 6 | 7 | 6 | 15 | 0 | 28 % |
-| W2 Graphics & window system | 11 | 0 | 9 | 0 | 2 | 0 | 41 % |
+| W2 Graphics & window system | 11 | 9 | 2 | 0 | 0 | 0 | 82 % |
 | W3 Real upstream MATE | 12 | 2 | 5 | 0 | 2 | 3 | 50 % |
 | W4 Modern desktop experience | 24 | 0 | 20 | 0 | 4 | 0 | 42 % |
 | W5 System services & hardware | 15 | 0 | 8 | 0 | 7 | 0 | 27 % |
@@ -136,7 +136,7 @@ reported separately and excluded from the denominator.
 | W8 Performance & reliability | 3 | 0 | 1 | 0 | 2 | 0 | 17 % |
 | W9 Docs & release | 4 | 2 | 2 | 0 | 0 | 0 | 75 % |
 
-**Desktop completeness score: 41.0 of 114 non-BLOCKED rows filled = 36 %** (COMPLETE = 1.0,
+**Desktop completeness score: 46.5 of 114 non-BLOCKED rows filled = 41 %** (COMPLETE = 1.0,
 PARTIAL = 0.5; BLOCKED rows excluded from the denominator). The W3 number is inflated by the two
 complete historical desktops (KDE 1.1.2 and Xfce 3.8) on the System V track; the real upstream MATE
 rows themselves are BLOCKED/MISSING.
@@ -211,19 +211,31 @@ Evidence: UDE sources `gui/ude/` (19,805 lines across 31 `.c` files), 20 host te
 `tests/ude/` (`ude-compositor`, `ude-window-manager`, `ude-windows`, `ude-desktop`, …all passed in
 this audit), fresh V7 screenshot, `docs/x11r5-*.md`, `os/user/cmd_xorg.c`, `os/user/libx11_trueunix.c`.
 
+**W2 update (2026-12-26, branch `feature/x11-graphics-foundation`):** the old private X11 subset was
+replaced by a C11 X11 wire-protocol display server (`/usr/bin/Xorg`, sources
+`os/user/x11_server.c`, `x11_wm.c`, `x11_draw.c`, `x11_internal.h`, `x11_wire.h`, `x11_font.h`,
+`cmd_xorg.c`), a rewritten `libX11` speaking the wire protocol (`os/user/libx11_trueunix.c`), an
+ICCCM window manager inside the server, multi-mode `/dev/fb0`, a server supervisor
+(`/usr/bin/xwatch`) and a host-driven QEMU suite (`tests/kernel/run-qemu-x11-w2-test.sh`, PASS).
+In-guest evidence from the W2 run: serial log `~/.capy/work/reunix-w2/out/x11-w2-serial.log` and
+screenshots `w2-demo-1280x720.ppm`, `w2-workspace2.ppm`, `w2-recovered.ppm` (decorated windows,
+title bars, min/max/close buttons, taskbar/workspace panel, workspace 2 empty, desktop restored
+after a server kill). The rows below are updated from that evidence; the UDE rows remain the
+primary native desktop.
+
 | Feature | Status | Evidence |
 | --- | --- | --- |
-| X.Org-compatible X server | PARTIAL (custom subset, not X.Org) | `os/user/cmd_xorg.c` (593 lines) implements a private X11 subset over `/dev/fb0` + `os/user/libx11_trueunix.c` (623 lines); suite `kernel-x11-fb` exists. A real X11R5 server port was attempted and stopped at the Imake bootstrap / K&R compilation stage (`docs/x11r5-poc-results.md`: "Prototype ~10 %, ReUnix integration 0 %"). No X.Org server exists. |
-| IA-32 graphics driver / framebuffer | PARTIAL | `os/kernel/reunix/dev_fb.c` char device 8 `/dev/fb0`; verified live: `REUNIX_FB_OK 1280x720x32 phys=0xFD000000`. Single fixed 1280×720×32 mode, VBE; no multi-monitor, no GPU acceleration, no hardware cursor. |
-| X11 client libraries | PARTIAL | Custom libX11 subset cross-built into the sysroot (`libx11_trueunix.c`, `reunix_x11_proto.h`); `kernel-x11-fb` suite exercises `/usr/bin/Xorg` + `libX11.a`. Not upstream Xlib; no Xt/Xaw/Xmu. |
-| XRandR / display mode changes | MISSING | No XRandR headers (`docs/C_DESKTOP_EVALUATION.md` §2: X11R5 has only `XShm.h` and `shape.h`); UDE framing is fixed at the fb mode. |
-| Input (keyboard, mouse) | PARTIAL | PS/2 keyboard/mouse in `os/kernel/reunix/dev_input.c`, nodes `/dev/kbd`, `/dev/mouse` in release image; UDE input queue (`gui/ude/input.c`, `ude-input-queue` passed). No hotplug, no X input driver, no touchpad/USB. |
-| Window manager | PARTIAL | UDE window manager `gui/ude/wm.c` + `desktop.c`; `ude-window-manager`, `ude-windows` passed; screenshot shows the UDE desktop shell. |
-| Focus, stacking, raise/lower | PARTIAL | Internals in `gui/ude/desktop.c`/`wm.c`, covered by host tests (`ude-windows`), no X11 EWMH/WM protocol. |
-| Workspaces | PARTIAL | 4 workspaces displayed in the UDE top bar (screenshot, switcher buttons `1 2 3 4`); UDE-only. |
-| Window decorations | PARTIAL | UDE-drawn frames (visible in screenshots, `gui/ude/style.c`/`theme.c`). |
-| Clipboard / ICCCM | PARTIAL | Internal UDE clipboard (`gui/ude/include/ude/ude_clipboard.h`, used by `UEditor.c`, `UFiles.c`, `UTerminal.c`, `desktop.c`); no X selection/ICCCM protocol because there is no X server. |
-| Crash recovery / display recovery | MISSING | No watchdog, no server restart, no mode restore path in `gui/ude` or `cmd_xorg.c`. |
+| X.Org-compatible X server | PARTIAL (faithful X11 wire-protocol server, not X.Org) | `/usr/bin/Xorg` in C11 speaks the real X11 protocol over AF_UNIX `/tmp/X11-X0` with setup/auth, atoms, properties, windows, GCs, events, selections/ICCCM, SHAPE 1.1, RANDR 1.2 and RENDER 0.11 subsets. Guest: `REUNIX_X11_SERVER X11 11.0 extensions SHAPE=1.1 RANDR=1.2 RENDER=0.11`; independent wire probe `/bin/x11wire` → `REUNIX_X11_WIRE_OK` (setup `proto=11.0 release=11000000 vendor=ReUnix X11 base=0x10000000 mask=0x1fffff`, `root=0x81 1280x720 visual=0x21 depth=24`, intern/get atom, window geometry, property round-trip, QueryExtension SHAPE major=128 / RANDR major=140). Not upstream X.Org; no GLX/XKB/Composite/Xinerama/DRI. |
+| IA-32 graphics driver / framebuffer | COMPLETE (multi-mode VBE, no acceleration) | `os/kernel/reunix/dev_fb.c` + `include/reunix/v7_devices.h`: new `REUNIX_FB_IOCTL_SET_MODE 0x5209` and `REUNIX_FB_IOCTL_GET_MODES 0x520a` with modes 640×480, 800×600, 1024×768, 1280×720 @32bpp (default 1280×720); dynamic pitch/size and bounded blits. Live guest: `REUNIX_FB_OK 1280x720x32 phys=0xFD000000`, RandR set `REUNIX_FB_MODE 800x600x32` → `REUNIX_X11_RANDR_SET 800x600` → restore `REUNIX_FB_MODE 1280x720x32` → `REUNIX_X11_RANDR_RESTORE 1280x720`. Still single display, no GPU acceleration, no hardware cursor. |
+| X11 client libraries | PARTIAL (Xlib subset) | Rewritten `os/user/libx11_trueunix.c` with sysroot headers `X11/{X.h,Xlib.h,Xutil.h,extensions/{shape.h,Xrandr.h,Xrender.h}}`; `/bin/x11test` passes display/extensions/atom_names/expose/property_roundtrip/geometry_tree_pointer/cut_buffers/selection_icccm/shape_rectangles/multi_window/unmap_destroy/randr_mode_change/render_subset/wm_protocols/input_*/crash_recovery. Not upstream Xlib; no Xt/Xaw/Xmu/Xft/XKB. |
+| XRandR / display mode changes | COMPLETE (subset: mode enumeration/set/restore) | `XRRGetScreenInfo`/`XRRSetScreenConfig` over the RANDR 1.2 subset; guest: `REUNIX_X11_RANDR_SIZES 4 orig=3 current=3`, `PASS x11test randr_mode_change`, guest framebuffer switches 1280×720 → 800×600 → 1280×720 with mode restore. Rotation/reflection and hotplug are not implemented. |
+| Input (keyboard, mouse) | COMPLETE (subset: PS/2 keyboard + mouse) | Host-driven QEMU input into `/dev/kbd` + `/dev/mouse` reaches X clients: `REUNIX_X11_KEY keycode=38 n=1 ch=a`, `PASS x11test input_key`, `REUNIX_X11_MOUSE x=197 y=88`, `PASS x11test input_mouse`. No hotplug, touchpad, USB or keyboard layout switching. |
+| Window manager | COMPLETE (subset: ICCCM WM in-server) | `os/user/x11_wm.c`: managed frames with title bar and minimize/maximize/close buttons, focus, stacking, move/resize drag logic, 4 workspaces, task/workspace panel. Guest: `PASS x11test wm_protocols`, title-bar close clicks delivered `WM_DELETE_WINDOW` → `PASS x11test wm_delete_window`; multi-window and unmap/destroy focus fallback pass; screenshots show decorated windows. Drag-move/resize code paths exist but were not separately host-click verified in this run. No EWMH extensions. |
+| Focus, stacking, raise/lower | COMPLETE (subset: X11 focus + stacking) | X11 SetInputFocus/GetInputFocus and FocusIn/FocusOut; `PASS x11test multi_window`, `PASS x11test unmap_destroy`; focused-client key delivery verified (`PASS x11test input_key`); click-to-focus changes focused content. |
+| Workspaces | COMPLETE (subset: 4 workspaces) | 4 workspaces with Ctrl+Alt+Right/Left; guest: `REUNIX_X11_WORKSPACE 2` then `REUNIX_X11_WORKSPACE 1`; `w2-workspace2.ppm` shows workspace 2 empty with the switcher on 2. No per-workspace pager drag or naming. |
+| Window decorations | COMPLETE (subset) | Server-drawn frames in `x11_draw.c`: title bar text, accent border, min/max/close buttons, task list and workspace/clock panel. Screenshot `w2-demo-1280x720.ppm` shows three managed decorated windows (ReUnix X11 Terminal, X11 Graphics Demo, Shape + Render Window) plus an override-redirect window, pointer and panel. |
+| Clipboard / ICCCM | COMPLETE (subset: cut buffers + selections + WM protocols) | X11 cut buffers + SELECTION_REQUEST/CLEAR/NOTIFY and ICCCM WM_PROTOCOLS/WM_DELETE_WINDOW/WM_NAME; guest: `PASS x11test cut_buffers`, `PASS x11test selection_icccm`, `PASS x11test wm_protocols`, `PASS x11test wm_delete_window`. Primary/Clipboard text only; no XFIXES/INCR. |
+| Crash recovery / display recovery | COMPLETE (subset: supervisor restart) | `/usr/bin/xwatch` forks/execs `/usr/bin/Xorg`, records PID in `/tmp/Xorg.pid`, restarts on death; guest: `REUNIX_XWATCH_START attempt=1..4`, `/bin/x11test crash` prints `REUNIX_X11_KILLED 11`, supervisor restarts and logs `REUNIX_XORG_READY`, client reconnects `PASS x11test crash_recovery 1280x720`; `w2-recovered.ppm` shows the desktop rebuilt after restart. Clients themselves are not auto-restarted; no session save/restore. |
 
 ---
 

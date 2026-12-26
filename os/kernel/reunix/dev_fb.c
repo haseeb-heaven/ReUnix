@@ -43,15 +43,27 @@ extern unsigned int reunix_rtc_valid;
 #define VBE_DISPI_ENABLED 0x01U
 #define VBE_DISPI_LFB_ENABLED 0x40U
 
-#define REUNIX_FB_WIDTH 1280U
-#define REUNIX_FB_HEIGHT 720U
+#define REUNIX_FB_DEFAULT_WIDTH 1280U
+#define REUNIX_FB_DEFAULT_HEIGHT 720U
 #define REUNIX_FB_BPP 32U
-#define REUNIX_FB_PITCH (REUNIX_FB_WIDTH * 4U)
-#define REUNIX_FB_SIZE_BYTES (REUNIX_FB_PITCH * REUNIX_FB_HEIGHT)
-#define REUNIX_FB_PAGE_COUNT (REUNIX_FB_SIZE_BYTES / PGSZ)
+#define REUNIX_FB_MAX_PAGES 1024U
 
 #define REUNIX_FB_VIRT_BASE 0x80000000U
 #define REUNIX_FB_PT_VADDR 0x7ff99000U
+
+static unsigned int fb_width = REUNIX_FB_DEFAULT_WIDTH;
+static unsigned int fb_height = REUNIX_FB_DEFAULT_HEIGHT;
+static unsigned int fb_pitch = REUNIX_FB_DEFAULT_WIDTH * 4U;
+static unsigned int fb_size_bytes = REUNIX_FB_DEFAULT_WIDTH * 4U * REUNIX_FB_DEFAULT_HEIGHT;
+
+static const struct reunix_fb_mode fb_modes[] = {
+    { 640U, 480U, REUNIX_FB_BPP },
+    { 800U, 600U, REUNIX_FB_BPP },
+    { 1024U, 768U, REUNIX_FB_BPP },
+    { 1280U, 720U, REUNIX_FB_BPP },
+};
+
+#define REUNIX_FB_MODE_COUNT (sizeof(fb_modes) / sizeof(fb_modes[0]))
 
 static unsigned int fb_phys_addr = 0U;
 static int fb_is_open = 0;
@@ -107,10 +119,46 @@ static void map_framebuffer_pages(unsigned int phys_base)
 {
     volatile unsigned int *fb_page_table = (volatile unsigned int *)REUNIX_FB_PT_VADDR;
 
-    for (unsigned int page = 0U; page < REUNIX_FB_PAGE_COUNT; page++) {
+    for (unsigned int page = 0U; page < REUNIX_FB_MAX_PAGES; page++) {
         fb_page_table[page] = (phys_base + page * PGSZ) | 0x13U;
     }
     invd();
+}
+
+static void fb_program_mode(unsigned int width, unsigned int height, unsigned int bpp)
+{
+    vbe_write_reg(VBE_DISPI_INDEX_ENABLE, VBE_DISPI_DISABLED);
+    vbe_write_reg(VBE_DISPI_INDEX_XRES, width);
+    vbe_write_reg(VBE_DISPI_INDEX_YRES, height);
+    vbe_write_reg(VBE_DISPI_INDEX_BPP, bpp);
+    vbe_write_reg(VBE_DISPI_INDEX_VIRT_WIDTH, width);
+    vbe_write_reg(VBE_DISPI_INDEX_X_OFFSET, 0U);
+    vbe_write_reg(VBE_DISPI_INDEX_Y_OFFSET, 0U);
+    vbe_write_reg(VBE_DISPI_INDEX_ENABLE, VBE_DISPI_ENABLED | VBE_DISPI_LFB_ENABLED);
+
+    fb_width = width;
+    fb_height = height;
+    fb_pitch = width * 4U;
+    fb_size_bytes = fb_pitch * height;
+
+    {
+        volatile unsigned int *dst = (volatile unsigned int *)REUNIX_FB_VIRT_BASE;
+        unsigned int words = fb_size_bytes / 4U;
+        for (unsigned int i = 0U; i < words; i++) {
+            dst[i] = 0U;
+        }
+    }
+}
+
+static int fb_find_mode(unsigned int width, unsigned int height, unsigned int bpp)
+{
+    for (unsigned int i = 0U; i < REUNIX_FB_MODE_COUNT; i++) {
+        if (fb_modes[i].width == width && fb_modes[i].height == height &&
+            fb_modes[i].bpp == bpp) {
+            return (int)i;
+        }
+    }
+    return -1;
 }
 
 int fbopen(dev_t dev, int flag)
@@ -135,17 +183,10 @@ int fbopen(dev_t dev, int flag)
         if (fb_boot_time == 0U && time > 0) {
             fb_boot_time = (reunix_u32)time;
         }
-        vbe_write_reg(VBE_DISPI_INDEX_ENABLE, VBE_DISPI_DISABLED);
-        vbe_write_reg(VBE_DISPI_INDEX_XRES, REUNIX_FB_WIDTH);
-        vbe_write_reg(VBE_DISPI_INDEX_YRES, REUNIX_FB_HEIGHT);
-        vbe_write_reg(VBE_DISPI_INDEX_BPP, REUNIX_FB_BPP);
-        vbe_write_reg(VBE_DISPI_INDEX_VIRT_WIDTH, REUNIX_FB_WIDTH);
-        vbe_write_reg(VBE_DISPI_INDEX_X_OFFSET, 0U);
-        vbe_write_reg(VBE_DISPI_INDEX_Y_OFFSET, 0U);
-        vbe_write_reg(VBE_DISPI_INDEX_ENABLE, VBE_DISPI_ENABLED | VBE_DISPI_LFB_ENABLED);
+        fb_program_mode(REUNIX_FB_DEFAULT_WIDTH, REUNIX_FB_DEFAULT_HEIGHT, REUNIX_FB_BPP);
         fb_is_open = 1;
         printf("REUNIX_FB_OK %ux%ux%u phys=0x%x\n",
-               REUNIX_FB_WIDTH, REUNIX_FB_HEIGHT, REUNIX_FB_BPP, fb_phys_addr);
+               fb_width, fb_height, REUNIX_FB_BPP, fb_phys_addr);
     }
     return 0;
 }
@@ -179,13 +220,13 @@ int fbwrite(dev_t dev)
         u.u_error = ENXIO;
         return 0;
     }
-    if (u.u_offset < 0 || (unsigned long)u.u_offset >= REUNIX_FB_SIZE_BYTES) {
+    if (u.u_offset < 0 || (unsigned long)u.u_offset >= fb_size_bytes) {
         return 0;
     }
     offset = (unsigned int)u.u_offset;
     count = (unsigned int)u.u_count;
-    if (count > REUNIX_FB_SIZE_BYTES - offset) {
-        count = REUNIX_FB_SIZE_BYTES - offset;
+    if (count > fb_size_bytes - offset) {
+        count = fb_size_bytes - offset;
     }
     iomove((caddr_t)(REUNIX_FB_VIRT_BASE + offset), (int)count, B_WRITE);
     return 0;
@@ -203,12 +244,49 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
 
     if (cmd == REUNIX_FB_IOCTL_GET_INFO) {
         struct reunix_fb_info info;
-        info.width = REUNIX_FB_WIDTH;
-        info.height = REUNIX_FB_HEIGHT;
-        info.pitch = REUNIX_FB_PITCH;
+        info.width = fb_width;
+        info.height = fb_height;
+        info.pitch = fb_pitch;
         info.bpp = REUNIX_FB_BPP;
         info.phys_addr = fb_phys_addr;
         if (copyout((caddr_t)&info, addr, sizeof(info)) < 0) {
+            u.u_error = EFAULT;
+        }
+        return 0;
+    }
+
+    if (cmd == REUNIX_FB_IOCTL_SET_MODE) {
+        struct reunix_fb_mode mode;
+        int found;
+
+        if (copyin(addr, (caddr_t)&mode, sizeof(mode)) < 0) {
+            u.u_error = EFAULT;
+            return 0;
+        }
+        found = fb_find_mode(mode.width, mode.height, mode.bpp);
+        if (found < 0) {
+            u.u_error = EINVAL;
+            return 0;
+        }
+        if (mode.width != fb_width || mode.height != fb_height) {
+            printf("REUNIX_FB_MODE %ux%ux%u\n", mode.width, mode.height, mode.bpp);
+            fb_program_mode(fb_modes[found].width, fb_modes[found].height, fb_modes[found].bpp);
+        }
+        if (copyout((caddr_t)&mode, addr, sizeof(mode)) < 0) {
+            u.u_error = EFAULT;
+        }
+        return 0;
+    }
+
+    if (cmd == REUNIX_FB_IOCTL_GET_MODES) {
+        struct reunix_fb_mode_list list;
+        list.count = (reunix_u32)REUNIX_FB_MODE_COUNT;
+        for (unsigned int i = 0U; i < REUNIX_FB_MODE_COUNT; i++) {
+            list.modes[i].width = fb_modes[i].width;
+            list.modes[i].height = fb_modes[i].height;
+            list.modes[i].bpp = fb_modes[i].bpp;
+        }
+        if (copyout((caddr_t)&list, addr, sizeof(list)) < 0) {
             u.u_error = EFAULT;
         }
         return 0;
@@ -243,11 +321,11 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
         if (start_y < 0) {
             start_y = 0;
         }
-        if (end_x > (int)REUNIX_FB_WIDTH) {
-            end_x = (int)REUNIX_FB_WIDTH;
+        if (end_x > (int)fb_width) {
+            end_x = (int)fb_width;
         }
-        if (end_y > (int)REUNIX_FB_HEIGHT) {
-            end_y = (int)REUNIX_FB_HEIGHT;
+        if (end_y > (int)fb_height) {
+            end_y = (int)fb_height;
         }
         if (start_x >= end_x || start_y >= end_y) {
             return 0;
@@ -256,13 +334,13 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
         copy_width = (unsigned int)(end_x - start_x);
         row_bytes = copy_width * 4U;
 
-        if (start_x == 0 && copy_width == REUNIX_FB_WIDTH &&
-            blit.src_stride_pixels == REUNIX_FB_WIDTH) {
+        if (start_x == 0 && copy_width == fb_width &&
+            blit.src_stride_pixels == fb_width) {
             unsigned int src_y0 = (unsigned int)(start_y - blit.y);
             unsigned int copy_height = (unsigned int)(end_y - start_y);
             const reunix_u32 *src_ptr = blit.pixels + src_y0 * blit.src_stride_pixels;
             reunix_u32 *dst_ptr = (reunix_u32 *)REUNIX_FB_VIRT_BASE +
-                                  (unsigned int)start_y * REUNIX_FB_WIDTH;
+                                  (unsigned int)start_y * fb_width;
             if (copyin((caddr_t)src_ptr, (caddr_t)dst_ptr,
                        (int)(copy_height * row_bytes)) < 0) {
                 u.u_error = EFAULT;
@@ -276,7 +354,7 @@ int fbioctl(dev_t dev, int cmd, caddr_t addr, int flag)
             unsigned int src_x = (unsigned int)(start_x - blit.x);
             const reunix_u32 *src_ptr = blit.pixels + src_y * blit.src_stride_pixels + src_x;
             reunix_u32 *dst_ptr = (reunix_u32 *)REUNIX_FB_VIRT_BASE +
-                                  (unsigned int)row * REUNIX_FB_WIDTH + (unsigned int)start_x;
+                                  (unsigned int)row * fb_width + (unsigned int)start_x;
             if (copyin((caddr_t)src_ptr, (caddr_t)dst_ptr, (int)row_bytes) < 0) {
                 u.u_error = EFAULT;
                 return 0;

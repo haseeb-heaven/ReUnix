@@ -29,6 +29,21 @@ typedef int8_t reunix_i8;
 #define REUNIX_FB_IOCTL_GET_CPU_STAT 0x5206
 #define REUNIX_FB_IOCTL_GET_PROCS 0x5207
 #define REUNIX_FB_IOCTL_GET_MOUNTS 0x5208
+#define REUNIX_FB_IOCTL_SET_MODE 0x5209
+#define REUNIX_FB_IOCTL_GET_MODES 0x520a
+
+#define REUNIX_FB_MODE_MAX 8
+
+struct reunix_fb_mode {
+    reunix_u32 width;
+    reunix_u32 height;
+    reunix_u32 bpp;
+};
+
+struct reunix_fb_mode_list {
+    reunix_u32 count;
+    struct reunix_fb_mode modes[REUNIX_FB_MODE_MAX];
+};
 
 #define REUNIX_KBD_MOD_SHIFT 0x01U
 #define REUNIX_KBD_MOD_CTRL 0x02U
