@@ -290,8 +290,34 @@ Regressions vs baseline: 0 (see `results.json` `regressions`).
 
 - `threads.pthread_create`: the V7 track has no kernel threads; the project's
   existing mutex/cond/TLS primitives operate across `fork` with shared memory
-  and remain as they were. This is the single remaining `UNSUPPORTED` probe.
+  and remain as they were. The probe now compiles (`pthread_t` is declared) but
+  fails at runtime with `ENOSYS` (errno 38).
 - The 11 `shell.*` failures are the preserved Research Unix V7 `/bin/sh`
   (original Bourne shell), which intentionally remains authentic historical
   software and does not implement POSIX `$(...)`, `$((...))`, `${var:-word}`,
   functions, `command -v`, `set -C`, or last-command pipeline status.
+
+### 9.4 Re-verification on develop HEAD (2026-12-26)
+
+Re-ran the suite on `develop` commit
+`3e25822e9f49f998d871abac75c0876f325b4e9d` after rebuilding the V7 image from
+source (`./tools/build-reunix-image.sh`, image SHA-256
+`5ce2972aa1202b3419cec5625370d464371cbcf5d2d9835c0c4dd90a734e1cfc`) and
+executing `tests/conformance/runner/run-conformance.sh --baseline
+docs/evidence/posix-conformance/results.json` in the QEMU guest:
+
+| Metric | Phase 2 | develop 3e25822e9 | Delta |
+| --- | ---: | ---: | ---: |
+| Total | 127 | 127 | 0 |
+| PASS | 115 | 115 | 0 |
+| FAIL | 11 | 12 | +1 |
+| UNSUPPORTED | 1 | 0 | -1 |
+| NOT_RUN | 0 | 0 | 0 |
+| Pass rate | 90.55% | 90.55% | 0 |
+
+Regressions vs the committed baseline: 0 (`results.json` `regressions` is
+empty). `threads.pthread_create` moved from UNSUPPORTED to FAIL because the
+probe now compiles against the sysroot but `pthread_create` returns `ENOSYS`
+(errno 38); PASS count is unchanged. The remaining 12 failures are the 11
+authentic V7 `/bin/sh` gaps listed in 9.3 plus `threads.pthread_create`.
+Evidence in `docs/evidence/posix-conformance/` was refreshed from this run.
