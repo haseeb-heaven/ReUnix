@@ -61,12 +61,14 @@ QPID=$!
 exec 3>"${WORK}/serial.in"
 
 qmp() {
-    ( printf '{"execute":"qmp_capabilities"}\n%s\n' "$1"; sleep 0.3 ) |
+    command="$1"
+    ( printf '{"execute":"qmp_capabilities"}\n%s\n' "${command}"; sleep 0.3 ) |
         nc -U "${WORK}/qmp.sock" >/dev/null 2>&1 || true
 }
 
 log_contains() {
-    tr -d '\000' < "${WORK}/raw.log" 2>/dev/null | grep -q "$1"
+    marker="$1"
+    tr -d '\000' < "${WORK}/raw.log" 2>/dev/null | grep -q "${marker}"
 }
 
 wait_for() {
@@ -84,7 +86,8 @@ wait_for() {
 }
 
 send_key() {
-    qmp "{\"execute\":\"send-key\",\"arguments\":{\"keys\":[{\"type\":\"qcode\",\"data\":\"$1\"}]}}"
+    key="$1"
+    qmp "{\"execute\":\"send-key\",\"arguments\":{\"keys\":[{\"type\":\"qcode\",\"data\":\"${key}\"}]}}"
     sleep 0.15
 }
 

@@ -84,8 +84,11 @@ static void test_snake_wall_collision(void)
 
     usnake_init(&game, 0);
     UDE_CHECK(usnake_start(&game, 0));
-    for (int step = 0; step < USNAKE_GRID_WIDTH && (events & USNAKE_STEP_DIED) == 0; step++) {
+    for (int step = 0; step < USNAKE_GRID_WIDTH; step++) {
         events = usnake_step(&game);
+        if ((events & USNAKE_STEP_DIED) != 0) {
+            break;
+        }
     }
     UDE_CHECK((events & USNAKE_STEP_DIED) != 0);
     UDE_CHECK_EQUAL_INT(USNAKE_STATE_GAME_OVER, game.state);

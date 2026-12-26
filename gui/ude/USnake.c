@@ -138,6 +138,7 @@ int usnake_step(usnake_game *game)
     int head_y;
     int next_x;
     int next_y;
+    int limit;
     bool eating;
 
     if (game == NULL || game->state != USNAKE_STATE_RUNNING) {
@@ -170,8 +171,12 @@ int usnake_step(usnake_game *game)
         return USNAKE_STEP_DIED;
     }
     eating = (next_x == game->food.x && next_y == game->food.y);
-    for (int index = 0; index < game->length; index++) {
-        if (!eating && index == game->length - 1) {
+    limit = game->length;
+    if (limit > USNAKE_MAX_LENGTH) {
+        limit = USNAKE_MAX_LENGTH;
+    }
+    for (int index = 0; index < limit; index++) {
+        if (!eating && index == limit - 1) {
             continue;
         }
         if (game->body[index].x == next_x && game->body[index].y == next_y) {
@@ -180,16 +185,16 @@ int usnake_step(usnake_game *game)
         }
     }
     if (eating) {
-        if (game->length >= USNAKE_MAX_LENGTH) {
+        if (limit >= USNAKE_MAX_LENGTH) {
             game->state = USNAKE_STATE_GAME_OVER;
             return USNAKE_STEP_DIED;
         }
-        for (int index = game->length; index > 0; index--) {
+        for (int index = limit; index > 0; index--) {
             game->body[index] = game->body[index - 1];
         }
         game->length++;
-    } else {
-        for (int index = game->length - 1; index > 0; index--) {
+    } else if (limit > 1) {
+        for (int index = limit - 1; index > 0; index--) {
             game->body[index] = game->body[index - 1];
         }
     }
@@ -341,9 +346,10 @@ static void draw_centered_text(ude_framebuffer *fb, ude_rect area, int y, const 
     ude_fb_draw_text(fb, area.x + (area.width - width) / 2, y, text, color, 1, area);
 }
 
-static void usnake_window_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context)
+static void usnake_window_draw(ude_window *window, ude_framebuffer *fb, ude_rect area,
+                               void *context) /* NOSONAR: UDE callback fixes non-const window */
 {
-    usnake_game *game = (usnake_game *)context;
+    const usnake_game *game = (const usnake_game *)context;
     ude_rect board;
     ude_rect pause_button;
     ude_rect restart_button;
@@ -418,109 +424,132 @@ static void usnake_window_draw(ude_window *window, ude_framebuffer *fb, ude_rect
                        (ude_color){126, 140, 158});
 }
 
-static bool usnake_window_event(ude_window *window, const ude_event *event, void *context)
+static bool usnake_key_direction(int keycode, char character, usnake_direction *direction)
 {
-    usnake_game *game = (usnake_game *)context;
+    if (keycode == UDE_KEY_UP || character == 'w' || character == 'W') {
+        *direction = USNAKE_DIR_UP;
+        return true;
+    }
+    if (keycode == UDE_KEY_DOWN || character == 's' || character == 'S') {
+        *direction = USNAKE_DIR_DOWN;
+        return true;
+    }
+    if (keycode == UDE_KEY_LEFT || character == 'a' || character == 'A') {
+        *direction = USNAKE_DIR_LEFT;
+        return true;
+    }
+    if (keycode == UDE_KEY_RIGHT || character == 'd' || character == 'D') {
+        *direction = USNAKE_DIR_RIGHT;
+        return true;
+    }
+    return false;
+}
+
+static void usnake_handle_start_pause_key(usnake_game *game, int keycode, uint64_t now)
+{
+    if (game->state == USNAKE_STATE_READY || game->state == USNAKE_STATE_PAUSED) {
+        (void)usnake_start(game, now);
+    } else if (keycode == UDE_KEY_ENTER && game->state == USNAKE_STATE_GAME_OVER) {
+        usnake_init(game, now);
+        (void)usnake_start(game, now);
+    } else {
+        usnake_toggle_pause(game, now);
+    }
+}
+
+static bool usnake_handle_key(ude_window *window, usnake_game *game, const ude_event *event,
+                              uint64_t now)
+{
+    int keycode = event->data.key.keycode;
+    char character = event->data.key.character;
+    usnake_direction direction;
+
+    if (usnake_key_direction(keycode, character, &direction)) {
+        if (game->state != USNAKE_STATE_GAME_OVER) {
+            (void)usnake_set_direction(game, direction);
+            if (game->state == USNAKE_STATE_READY) {
+                (void)usnake_start(game, now);
+            }
+        }
+        return true;
+    }
+    if (character == ' ' || keycode == UDE_KEY_ENTER) {
+        usnake_handle_start_pause_key(game, keycode, now);
+        fprintf(stderr, "REUNIX_SNAKE_APP_PAUSE state=%s\n", usnake_state_name(game->state));
+        return true;
+    }
+    if (character == 'r' || character == 'R') {
+        usnake_init(game, now);
+        return true;
+    }
+    if (character == 'q' || character == 'Q') {
+        (void)ude_wm_close_window(window->manager, window);
+        return true;
+    }
+    return false;
+}
+
+static bool usnake_handle_mouse_down(ude_window *window, usnake_game *game, const ude_event *event,
+                                     uint64_t now)
+{
     ude_rect area = ude_wm_window_content_area(window);
     ude_rect board;
     ude_rect pause_button;
     ude_rect restart_button;
     ude_rect quit_button;
-    uint64_t now = ude_platform_ticks_milliseconds();
     int cell;
+    int x = event->data.mouse.x;
+    int y = event->data.mouse.y;
 
-    if (game == NULL || event == NULL) {
-        return false;
-    }
     usnake_layout(area, &board, &cell, &pause_button, &restart_button, &quit_button);
-
-    if (event->type == UDE_EVENT_KEY_DOWN) {
-        int keycode = event->data.key.keycode;
-        char character = event->data.key.character;
-        usnake_direction direction = game->direction;
-        bool steer = false;
-
-        if (keycode == UDE_KEY_UP || character == 'w' || character == 'W') {
-            direction = USNAKE_DIR_UP;
-            steer = true;
-        } else if (keycode == UDE_KEY_DOWN || character == 's' || character == 'S') {
-            direction = USNAKE_DIR_DOWN;
-            steer = true;
-        } else if (keycode == UDE_KEY_LEFT || character == 'a' || character == 'A') {
-            direction = USNAKE_DIR_LEFT;
-            steer = true;
-        } else if (keycode == UDE_KEY_RIGHT || character == 'd' || character == 'D') {
-            direction = USNAKE_DIR_RIGHT;
-            steer = true;
-        }
-        if (steer) {
-            if (game->state == USNAKE_STATE_GAME_OVER) {
-                return true;
-            }
-            (void)usnake_set_direction(game, direction);
-            if (game->state == USNAKE_STATE_READY) {
-                (void)usnake_start(game, now);
-            }
-            return true;
-        }
-        if (character == ' ' || keycode == UDE_KEY_ENTER) {
-            if (game->state == USNAKE_STATE_READY || game->state == USNAKE_STATE_PAUSED) {
-                (void)usnake_start(game, now);
-            } else if (keycode == UDE_KEY_ENTER && game->state == USNAKE_STATE_GAME_OVER) {
-                usnake_init(game, now);
-                (void)usnake_start(game, now);
-            } else {
-                usnake_toggle_pause(game, now);
-            }
-            fprintf(stderr, "REUNIX_SNAKE_APP_PAUSE state=%s\n", usnake_state_name(game->state));
-            return true;
-        }
-        if (character == 'r' || character == 'R') {
-            usnake_init(game, now);
-            return true;
-        }
-        if (character == 'q' || character == 'Q') {
-            (void)ude_wm_close_window(window->manager, window);
-            return true;
-        }
-        return false;
+    if (ude_rect_contains(quit_button, x, y)) {
+        (void)ude_wm_close_window(window->manager, window);
+        return true;
     }
-
-    if (event->type == UDE_EVENT_MOUSE_DOWN &&
-        event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
-        int x = event->data.mouse.x;
-        int y = event->data.mouse.y;
-
-        if (ude_rect_contains(quit_button, x, y)) {
-            (void)ude_wm_close_window(window->manager, window);
-            return true;
-        }
-        if (ude_rect_contains(restart_button, x, y)) {
+    if (ude_rect_contains(restart_button, x, y)) {
+        usnake_init(game, now);
+        return true;
+    }
+    if (ude_rect_contains(pause_button, x, y)) {
+        usnake_toggle_pause(game, now);
+        fprintf(stderr, "REUNIX_SNAKE_APP_PAUSE state=%s\n", usnake_state_name(game->state));
+        return true;
+    }
+    if (ude_rect_contains(board, x, y)) {
+        int cell_x = (x - board.x) / cell;
+        int cell_y = (y - board.y) / cell;
+        if (game->state == USNAKE_STATE_GAME_OVER) {
             usnake_init(game, now);
-            return true;
         }
-        if (ude_rect_contains(pause_button, x, y)) {
-            usnake_toggle_pause(game, now);
-            fprintf(stderr, "REUNIX_SNAKE_APP_PAUSE state=%s\n", usnake_state_name(game->state));
-            return true;
+        if (game->state == USNAKE_STATE_READY) {
+            (void)usnake_start(game, now);
         }
-        if (ude_rect_contains(board, x, y)) {
-            int cell_x = (x - board.x) / cell;
-            int cell_y = (y - board.y) / cell;
-            if (game->state == USNAKE_STATE_GAME_OVER) {
-                usnake_init(game, now);
-            }
-            if (game->state == USNAKE_STATE_READY) {
-                (void)usnake_start(game, now);
-            }
-            (void)usnake_steer_to_cell(game, cell_x, cell_y);
-            return true;
-        }
+        (void)usnake_steer_to_cell(game, cell_x, cell_y);
+        return true;
     }
     return false;
 }
 
-static bool usnake_window_tick(ude_window *window, uint64_t now_ms, void *context)
+static bool usnake_window_event(ude_window *window, const ude_event *event, void *context)
+{
+    usnake_game *game = (usnake_game *)context;
+    uint64_t now = ude_platform_ticks_milliseconds();
+
+    if (game == NULL || event == NULL) {
+        return false;
+    }
+    if (event->type == UDE_EVENT_KEY_DOWN) {
+        return usnake_handle_key(window, game, event, now);
+    }
+    if (event->type == UDE_EVENT_MOUSE_DOWN &&
+        event->data.mouse.button == UDE_MOUSE_BUTTON_LEFT) {
+        return usnake_handle_mouse_down(window, game, event, now);
+    }
+    return false;
+}
+
+static bool usnake_window_tick(ude_window *window, uint64_t now_ms,
+                               void *context) /* NOSONAR: UDE callback signature */
 {
     usnake_game *game = (usnake_game *)context;
     int events;
@@ -539,9 +568,10 @@ static bool usnake_window_tick(ude_window *window, uint64_t now_ms, void *contex
     return events != 0;
 }
 
-static void usnake_window_close(ude_window *window, void *context)
+static void usnake_window_close(ude_window *window,
+                                void *context) /* NOSONAR: UDE callback signature */
 {
-    usnake_game *game = (usnake_game *)context;
+    const usnake_game *game = (const usnake_game *)context;
 
     (void)window;
     fprintf(stderr, "REUNIX_SNAKE_APP_EXIT score=%d steps=%d\n",
