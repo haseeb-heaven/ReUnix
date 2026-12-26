@@ -22,14 +22,13 @@ static int to_int(const char *s)
 int main(int argc, char **argv)
 {
     int max_restarts = 5;
-    int attempt;
 
     if (argc > 1)
         max_restarts = to_int(argv[1]);
     if (max_restarts < 1)
         max_restarts = 1;
 
-    for (attempt = 0; attempt < max_restarts; attempt++) {
+    for (int attempt = 0; attempt < max_restarts; attempt++) {
         int pid;
         int status = 0;
         pid = v7_fork();

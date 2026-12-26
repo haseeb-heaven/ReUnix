@@ -9,7 +9,7 @@
 
 #include <stdint.h>
 
-#define X11_SOCK_PATH "/tmp/X11-X0"
+#define X11_SOCK_PATH "/usr/reunix-x11.sock"
 #define X11_PROTO_MAJOR 11U
 #define X11_PROTO_MINOR 0U
 #define X11_RELEASE 11000000U
@@ -501,8 +501,7 @@ static inline int x11_keysym_to_ascii(uint32_t ks, char *out, uint16_t state)
 
 static inline uint8_t x11_keysym_to_keycode(uint32_t ks)
 {
-    uint8_t kc;
-    for (kc = 8U; kc <= 0x70U; kc++) {
+    for (int kc = 8U; kc <= 0x70U; kc++) {
         if (x11_keycode_to_keysym(kc, 0U) == ks)
             return kc;
         if (x11_keycode_to_keysym(kc, X11_STATE_SHIFT) == ks)

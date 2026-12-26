@@ -1,14 +1,14 @@
 /* ReUnix project code; not part of original Research Unix V7. */
 /*
  * Compact binary X11 wire protocol for True Unix /usr/bin/Xorg and libX11.a
- * over AF_UNIX (/tmp/X11-X0).
+ * over AF_UNIX (/usr/reunix-x11.sock).
  */
 #ifndef REUNIX_X11_PROTO_H
 #define REUNIX_X11_PROTO_H
 
 #include <stdint.h>
 
-#define TU_X11_SOCK_PATH "/tmp/X11-X0"
+#define TU_X11_SOCK_PATH "/usr/reunix-x11.sock"
 #define TU_X11_MAGIC     0x58313130U
 
 #define TU_X_OP_HELLO          1U

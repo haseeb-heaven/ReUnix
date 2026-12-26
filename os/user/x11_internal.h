@@ -27,6 +27,45 @@
 #define X11_PANEL_H 28
 #define X11_WORKSPACES 4
 
+struct x11_point {
+    int32_t px;
+    int32_t py;
+    int ex;
+    int ey;
+};
+
+struct x11_win_create {
+    int client;
+    uint32_t id;
+    uint32_t parent;
+    int16_t x;
+    int16_t y;
+    uint16_t w;
+    uint16_t h;
+    uint16_t bw;
+    uint8_t depth;
+    uint16_t wclass;
+    uint32_t visual;
+    uint32_t mask;
+    const uint8_t *values;
+};
+
+struct x11_surface {
+    uint32_t *pixels;
+    uint32_t w;
+    uint32_t h;
+};
+
+static inline struct x11_surface x11_surface_make(uint32_t *pixels,
+                                                  uint32_t w, uint32_t h)
+{
+    struct x11_surface s;
+    s.pixels = pixels;
+    s.w = w;
+    s.h = h;
+    return s;
+}
+
 struct x11_rect {
     int16_t x;
     int16_t y;
@@ -52,8 +91,11 @@ struct x11_window {
     int is_frame;
     uint32_t client_win;     /* frame -> content window id */
     uint32_t frame_id;       /* content window -> frame id (0 unmanaged) */
-    int16_t x, y;            /* relative to parent */
-    uint16_t w, h, bw;
+    int16_t x;/* relative to parent */
+    int16_t y;/* relative to parent */
+    uint16_t w;
+    uint16_t h;
+    uint16_t bw;
     uint8_t depth;
     uint8_t class;
     int mapped;
@@ -78,15 +120,18 @@ struct x11_window {
     int workspace;
     int minimized;
     int maximized;
-    int16_t save_x, save_y;
-    uint16_t save_w, save_h;
+    int16_t save_x;
+    int16_t save_y;
+    uint16_t save_w;
+    uint16_t save_h;
 };
 
 struct x11_pixmap {
     int used;
     uint32_t id;
     int client;
-    uint16_t w, h;
+    uint16_t w;
+    uint16_t h;
     uint8_t depth;
     uint32_t *pixels;
     int pixels_mmapped;
@@ -153,11 +198,11 @@ struct x11_pixmap *x11_pixmap_at(uint32_t id);
 struct x11_gc *x11_gc_at(uint32_t id);
 uint32_t *x11_drawable_pixels(uint32_t id, uint32_t *w, uint32_t *h, uint8_t *depth);
 int x11_shape_contains(const struct x11_window *w, const struct x11_rect *rects, int nrects, int x, int y);
-void x11_fill_rect_px(uint32_t *dst, uint32_t dst_w, uint32_t dst_h, int x, int y,
+void x11_fill_rect_px(struct x11_surface s, int x, int y,
                       int width, int height, uint32_t color);
-void x11_text_px(uint32_t *dst, uint32_t dst_w, uint32_t dst_h, int x, int y,
+void x11_text_px(struct x11_surface s, int x, int y,
                  const char *text, uint32_t len, uint32_t color);
-void x11_line_px(uint32_t *dst, uint32_t dst_w, uint32_t dst_h, int x0, int y0,
+void x11_line_px(struct x11_surface s, int x0, int y0,
                  int x1, int y1, uint32_t color);
 void x11_render_all(void);
 void x11_panel_click(int x, int y);
@@ -169,11 +214,7 @@ void x11_emit_event(uint32_t win_id, const uint8_t ev[32], uint32_t mask);
 void x11_send_event_to_client(int client, const uint8_t ev[32]);
 void x11_send_error(int client, uint8_t code, uint16_t seq, uint32_t bad_value,
                     uint8_t major, uint16_t minor);
-struct x11_window *x11_create_window(int client, uint32_t id, uint32_t parent,
-                                     int16_t x, int16_t y, uint16_t w, uint16_t h,
-                                     uint16_t bw, uint8_t depth, uint16_t wclass,
-                                     uint32_t visual, uint32_t mask,
-                                     const uint8_t *values);
+struct x11_window *x11_create_window(const struct x11_win_create *cr);
 int x11_configure_window(struct x11_window *w, uint32_t mask, const uint8_t *values);
 int x11_apply_window_attrs(struct x11_window *w, uint32_t mask, const uint8_t *values);
 void x11_map_window(struct x11_window *w);
@@ -197,8 +238,18 @@ void x11_send_reply(int client, const uint8_t *buf, uint32_t len);
 void x11_send_reply_raw(int client, const uint8_t *buf);
 uint32_t x11_atom_intern(const char *name, int only_if_exists);
 const char *x11_atom_name(uint32_t atom);
-int x11_set_property(uint32_t win_id, uint32_t atom, uint32_t type, uint8_t format,
-                     uint32_t nbytes, const uint8_t *data, int mode, int notify);
+struct x11_prop_set {
+    uint32_t win_id;
+    uint32_t atom;
+    uint32_t type;
+    uint8_t format;
+    uint32_t nbytes;
+    const uint8_t *data;
+    int mode;
+    int notify;
+};
+
+int x11_set_property(const struct x11_prop_set *ps);
 struct x11_prop *x11_find_prop(uint32_t win_id, uint32_t atom);
 int x11_delete_property(uint32_t win_id, uint32_t atom, int notify);
 uint32_t x11_window_title(struct x11_window *w, char *buf, uint32_t cap);

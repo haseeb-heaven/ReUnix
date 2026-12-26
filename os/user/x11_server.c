@@ -1,7 +1,7 @@
 /* ReUnix project code; not part of original Research Unix V7.
  * ReUnix X11 display server (/usr/bin/Xorg): a C11 implementation of the X11
  * wire protocol over /dev/fb0, /dev/mouse and /dev/kbd with AF_UNIX transport
- * (/tmp/X11-X0), core atoms/properties, selections and cut buffers, and the
+ * (/usr/reunix-x11.sock), core atoms/properties, selections and cut buffers, and the
  * SHAPE, RANDR and RENDER extension subsets. */
 
 #include "x11_internal.h"
@@ -35,12 +35,11 @@ static const char *const predefined_atom_names[] = {
 
 static void atoms_init(void)
 {
-    int i;
     if (atoms_initialised)
         return;
     atoms_initialised = 1;
     atom_count = 0;
-    for (i = 0; i < (int)(sizeof(predefined_atom_names) / sizeof(predefined_atom_names[0])); i++) {
+    for (int i = 0; i < (int)(sizeof(predefined_atom_names) / sizeof(predefined_atom_names[0])); i++) {
         atoms[atom_count].id = (uint32_t)(i + 1);
         strncpy(atoms[atom_count].name, predefined_atom_names[i], sizeof(atoms[atom_count].name) - 1U);
         atoms[atom_count].name[sizeof(atoms[atom_count].name) - 1U] = '\0';
@@ -50,13 +49,12 @@ static void atoms_init(void)
 
 uint32_t x11_atom_intern(const char *name, int only_if_exists)
 {
-    int i;
     char clean[32];
     size_t n;
     if (name == NULL)
         return 0U;
     atoms_init();
-    for (i = 0; i < atom_count; i++) {
+    for (int i = 0; i < atom_count; i++) {
         if (strcmp(atoms[i].name, name) == 0)
             return atoms[i].id;
     }
@@ -78,9 +76,8 @@ uint32_t x11_atom_intern(const char *name, int only_if_exists)
 
 const char *x11_atom_name(uint32_t atom)
 {
-    int i;
     atoms_init();
-    for (i = 0; i < atom_count; i++) {
+    for (int i = 0; i < atom_count; i++) {
         if (atoms[i].id == atom)
             return atoms[i].name;
     }
@@ -100,7 +97,7 @@ static void server_sock_send_all(int fd, const void *buf, uint32_t len)
         req.op = V7_SOCKOP_SEND;
         req.a0 = fd;
         req.a1 = (int32_t)(len - off);
-        req.buf = (void *)(p + off);
+        req.buf = (void *)(p + off); /* NOSONAR: kernel socket ABI takes void* */
         n = v7_socketcall(&req);
         if (n <= 0)
             return;
@@ -131,7 +128,6 @@ void x11_send_reply_raw(int client, const uint8_t *buf)
 void x11_send_reply(int client, const uint8_t *buf, uint32_t len)
 {
     uint8_t tmp[4096];
-    uint32_t i;
     if (client < 0 || client >= X11_MAX_CLIENTS || !x11_clients[client].used)
         return;
     if (len > sizeof(tmp)) {
@@ -143,7 +139,7 @@ void x11_send_reply(int client, const uint8_t *buf, uint32_t len)
         server_sock_send_all(x11_clients[client].fd, buf + 32, len - 32U);
         return;
     }
-    for (i = 0; i < len; i++)
+    for (int i = 0; i < len; i++)
         tmp[i] = buf[i];
     if (len >= 4U)
         xw_put16(tmp + 2, (uint16_t)x11_clients[client].seq);
@@ -155,10 +151,9 @@ void x11_send_reply(int client, const uint8_t *buf, uint32_t len)
 struct x11_prop *x11_find_prop(uint32_t win_id, uint32_t atom)
 {
     struct x11_window *w = x11_window_at(win_id);
-    int i;
     if (w == NULL || atom == 0U)
         return NULL;
-    for (i = 0; i < X11_MAX_PROPS; i++) {
+    for (int i = 0; i < X11_MAX_PROPS; i++) {
         if (w->props[i].used && w->props[i].atom == atom)
             return &w->props[i];
     }
@@ -177,12 +172,18 @@ static void property_notify(uint32_t win_id, uint32_t atom, int deleted)
     x11_emit_event(win_id, ev, X11_MASK_PROPERTY_CHANGE);
 }
 
-int x11_set_property(uint32_t win_id, uint32_t atom, uint32_t type, uint8_t format,
-                     uint32_t nbytes, const uint8_t *data, int mode, int notify)
+int x11_set_property(const struct x11_prop_set *ps)
 {
+    uint32_t win_id = ps->win_id;
+    uint32_t atom = ps->atom;
+    uint32_t type = ps->type;
+    uint8_t format = ps->format;
+    uint32_t nbytes = ps->nbytes;
+    const uint8_t *data = ps->data;
+    int mode = ps->mode;
+    int notify = ps->notify;
     struct x11_window *w = x11_window_at(win_id);
     struct x11_prop *p;
-    int i;
     uint8_t *copy;
 
     if (w == NULL || atom == 0U)
@@ -195,7 +196,7 @@ int x11_set_property(uint32_t win_id, uint32_t atom, uint32_t type, uint8_t form
     }
     p = x11_find_prop(win_id, atom);
     if (p == NULL) {
-        for (i = 0; i < X11_MAX_PROPS; i++) {
+        for (int i = 0; i < X11_MAX_PROPS; i++) {
             if (!w->props[i].used) {
                 p = &w->props[i];
                 break;
@@ -262,7 +263,8 @@ int x11_delete_property(uint32_t win_id, uint32_t atom, int notify)
 uint32_t x11_window_title(struct x11_window *w, char *buf, uint32_t cap)
 {
     struct x11_prop *p;
-    uint32_t n, i, o = 0;
+    uint32_t n;
+    uint32_t o = 0;
     if (cap == 0U)
         return 0U;
     if (w == NULL) {
@@ -275,7 +277,7 @@ uint32_t x11_window_title(struct x11_window *w, char *buf, uint32_t cap)
         p = x11_find_prop(w->id, x11_atom_intern("_NET_WM_NAME", 1));
     if (p != NULL && p->format == 8U && p->data != NULL) {
         n = p->nbytes;
-        for (i = 0; i < n && o + 1U < cap; i++) {
+        for (int i = 0; i < n && o + 1U < cap; i++) {
             uint8_t ch = p->data[i];
             if (ch == '\0')
                 break;
@@ -389,8 +391,16 @@ void x11_selection_convert(uint32_t requestor, uint32_t selection, uint32_t targ
     {
         struct x11_prop *rp = x11_find_prop(X11_ROOT_WINDOW, selection);
         if (rp != NULL && rp->data != NULL && property != 0U) {
-            x11_set_property(requestor, property, rp->type, rp->format,
-                             rp->nbytes, rp->data, 0, 0);
+            struct x11_prop_set cps;
+            cps.win_id = requestor;
+            cps.atom = property;
+            cps.type = rp->type;
+            cps.format = rp->format;
+            cps.nbytes = rp->nbytes;
+            cps.data = rp->data;
+            cps.mode = 0;
+            cps.notify = 0;
+            x11_set_property(&cps);
             emit_selection_notify(requestor, selection, target, property);
             return;
         }
@@ -572,7 +582,6 @@ static void gc_parse_values(struct x11_gc *gc, uint32_t mask, const uint8_t *v)
     if (mask & X11_GC_CLIP_MASK) off += 4;
     if (mask & X11_GC_DASH_OFFSET) off += 4;
     if (mask & X11_GC_DASHES) off += 4;
-    if (mask & X11_GC_ARC_MODE) off += 4;
 #undef GET32
 }
 
@@ -634,176 +643,236 @@ static void shape_store_rects(struct x11_window *w, uint8_t kind, uint8_t op,
     }
 }
 
+static void shape_reply_version(int c)
+{
+    uint8_t rep[64];
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    xw_put16(rep + 8, 1U);
+    xw_put16(rep + 10, 1U);
+    x11_send_reply_raw(c, rep);
+}
+
+static void shape_handle_rectangles(int c, const uint8_t *req, uint32_t len)
+{
+    uint8_t op = req[4];
+    uint8_t kind = req[5];
+    struct x11_window *w = x11_window_at(xw_u32(req + 8));
+    int16_t xo = xw_i16(req + 12);
+    int16_t yo = xw_i16(req + 14);
+    int count = (int)((len - 16U) / 8U);
+    struct x11_rect rects[X11_MAX_SHAPE_RECTS];
+    int n = 0;
+    for (int i = 0; i < count && n < X11_MAX_SHAPE_RECTS; i++) {
+        rects[n].x = (int16_t)(xw_i16(req + 16U + (uint32_t)i * 8U) + xo);
+        rects[n].y = (int16_t)(xw_i16(req + 18U + (uint32_t)i * 8U) + yo);
+        rects[n].w = xw_u16(req + 20U + (uint32_t)i * 8U);
+        rects[n].h = xw_u16(req + 22U + (uint32_t)i * 8U);
+        n++;
+    }
+    shape_store_rects(w, kind, op, rects, n);
+    (void)c;
+}
+
+static int shape_bbox_from_pixmap(const struct x11_pixmap *pm, int16_t xo, int16_t yo,
+                                  struct x11_rect *rects)
+{
+    int minx = 0;
+    int miny = 0;
+    int maxx = -1;
+    int maxy = -1;
+    if (pm == NULL || pm->pixels == NULL)
+        return 0;
+    for (int py = 0; py < pm->h; py++) {
+        for (int px = 0; px < pm->w; px++) {
+            if ((pm->pixels[py * pm->w + px] & 0x00ffffffU) == 0U)
+                continue;
+            if (maxx < 0) { minx = px; miny = py; }
+            if (px < minx) minx = px;
+            if (py < miny) miny = py;
+            if (px > maxx) maxx = px;
+            if (py > maxy) maxy = py;
+        }
+    }
+    if (maxx < 0)
+        return 0;
+    rects[0].x = (int16_t)(minx + xo);
+    rects[0].y = (int16_t)(miny + yo);
+    rects[0].w = (uint16_t)(maxx - minx + 1);
+    rects[0].h = (uint16_t)(maxy - miny + 1);
+    return 1;
+}
+
+static void shape_handle_mask(int c, const uint8_t *req)
+{
+    uint8_t op = req[4];
+    uint8_t kind = req[5];
+    struct x11_window *w = x11_window_at(xw_u32(req + 8));
+    struct x11_rect rects[X11_MAX_SHAPE_RECTS];
+    int n = shape_bbox_from_pixmap(x11_pixmap_at(xw_u32(req + 20)),
+                                   xw_i16(req + 12), xw_i16(req + 14), rects);
+    shape_store_rects(w, kind, op, rects, n);
+    (void)c;
+}
+
+static void shape_handle_combine(int c, const uint8_t *req)
+{
+    uint8_t op = req[4];
+    uint8_t kind = req[5];
+    uint8_t src_kind = req[6];
+    struct x11_window *w = x11_window_at(xw_u32(req + 8));
+    struct x11_window *src = x11_window_at(xw_u32(req + 20));
+    struct x11_rect srcrects[X11_MAX_SHAPE_RECTS];
+    int n = 0;
+    shape_get_rects_list(src, src_kind, srcrects, &n);
+    shape_store_rects(w, kind, op, srcrects, n);
+    (void)c;
+}
+
+static void shape_handle_offset(int c, const uint8_t *req)
+{
+    struct x11_window *w = x11_window_at(xw_u32(req + 4));
+    uint8_t kind = req[5];
+    int16_t xo = xw_i16(req + 8);
+    int16_t yo = xw_i16(req + 10);
+    struct x11_rect *r;
+    int n;
+    if (w == NULL)
+        return;
+    r = (kind == X11_SHAPE_CLIP) ? w->shape_clip : w->shape_bounding;
+    n = (kind == X11_SHAPE_CLIP) ? w->n_shape_clip : w->n_shape_bounding;
+    for (int i = 0; i < n; i++) {
+        r[i].x = (int16_t)(r[i].x + xo);
+        r[i].y = (int16_t)(r[i].y + yo);
+    }
+    (void)c;
+}
+
+static void shape_bounding_box(const struct x11_window *w, uint8_t *rep)
+{
+    int bx0 = 0;
+    int by0 = 0;
+    int bx1 = -1;
+    int by1 = -1;
+    if (w == NULL || w->n_shape_bounding <= 0)
+        return;
+    rep[8] = 1;
+    for (int i = 0; i < w->n_shape_bounding; i++) {
+        int x0 = w->shape_bounding[i].x;
+        int y0 = w->shape_bounding[i].y;
+        int x1 = x0 + w->shape_bounding[i].w;
+        int y1 = y0 + w->shape_bounding[i].h;
+        if (bx1 < 0) { bx0 = x0; by0 = y0; bx1 = x1; by1 = y1; }
+        if (x0 < bx0) bx0 = x0;
+        if (y0 < by0) by0 = y0;
+        if (x1 > bx1) bx1 = x1;
+        if (y1 > by1) by1 = y1;
+    }
+    xw_put16(rep + 12, (uint16_t)(int16_t)bx0);
+    xw_put16(rep + 14, (uint16_t)(int16_t)by0);
+    xw_put16(rep + 16, (uint16_t)(bx1 - bx0));
+    xw_put16(rep + 18, (uint16_t)(by1 - by0));
+}
+
+static void shape_handle_query_extents(int c, const uint8_t *req)
+{
+    struct x11_window *w = x11_window_at(xw_u32(req + 4));
+    uint8_t rep[64];
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    shape_bounding_box(w, rep);
+    if (w != NULL && w->n_shape_clip > 0) {
+        rep[9] = 1;
+        xw_put16(rep + 20, (uint16_t)w->shape_clip[0].x);
+        xw_put16(rep + 22, (uint16_t)w->shape_clip[0].y);
+        xw_put16(rep + 24, w->shape_clip[0].w);
+        xw_put16(rep + 26, w->shape_clip[0].h);
+    }
+    x11_send_reply_raw(c, rep);
+}
+
+static void shape_handle_get_rectangles(int c, const uint8_t *req)
+{
+    struct x11_window *w = x11_window_at(xw_u32(req + 4));
+    uint8_t kind = req[8];
+    struct x11_rect rects[X11_MAX_SHAPE_RECTS];
+    uint8_t out[64 + X11_MAX_SHAPE_RECTS * 8];
+    int n = 0;
+    shape_get_rects_list(w, kind, rects, &n);
+    memset(out, 0, sizeof(out));
+    out[0] = 1;
+    xw_put32(out + 8, (uint32_t)n);
+    xw_put32(out + 4, (uint32_t)n * 2U);
+    for (int i = 0; i < n; i++) {
+        xw_put16(out + 32U + (uint32_t)i * 8U + 0, (uint16_t)rects[i].x);
+        xw_put16(out + 32U + (uint32_t)i * 8U + 2, (uint16_t)rects[i].y);
+        xw_put16(out + 32U + (uint32_t)i * 8U + 4, rects[i].w);
+        xw_put16(out + 32U + (uint32_t)i * 8U + 6, rects[i].h);
+    }
+    x11_send_reply(c, out, 32U + (uint32_t)n * 8U);
+}
+
 static void handle_shape_req(int c, const uint8_t *req, uint32_t len)
 {
     uint8_t minor = req[1];
     uint8_t rep[64];
-    (void)len;
 
-    memset(rep, 0, sizeof(rep));
-    rep[0] = 1;
-    if (minor == X11_SHAPE_QUERY_VERSION) {
-        xw_put16(rep + 8, 1U);
-        xw_put16(rep + 10, 1U);
-        x11_send_reply_raw(c, rep);
-        return;
-    }
-    if (minor == X11_SHAPE_RECTANGLES) {
-        uint8_t op = req[4];
-        uint8_t kind = req[5];
-        struct x11_window *w = x11_window_at(xw_u32(req + 8));
-        int16_t xo = xw_i16(req + 12);
-        int16_t yo = xw_i16(req + 14);
-        int count = (int)((len - 16U) / 8U);
-        struct x11_rect rects[X11_MAX_SHAPE_RECTS];
-        int i, n = 0;
-        for (i = 0; i < count && n < X11_MAX_SHAPE_RECTS; i++) {
-            rects[n].x = (int16_t)(xw_i16(req + 16U + (uint32_t)i * 8U) + xo);
-            rects[n].y = (int16_t)(xw_i16(req + 18U + (uint32_t)i * 8U) + yo);
-            rects[n].w = xw_u16(req + 20U + (uint32_t)i * 8U);
-            rects[n].h = xw_u16(req + 22U + (uint32_t)i * 8U);
-            n++;
-        }
-        shape_store_rects(w, kind, op, rects, n);
-        return;
-    }
-    if (minor == X11_SHAPE_MASK) {
-        uint8_t op = req[4];
-        uint8_t kind = req[5];
-        struct x11_window *w = x11_window_at(xw_u32(req + 8));
-        int16_t xo = xw_i16(req + 12);
-        int16_t yo = xw_i16(req + 14);
-        uint32_t src_id = xw_u32(req + 20);
-        struct x11_pixmap *pm = x11_pixmap_at(src_id);
-        struct x11_rect rects[X11_MAX_SHAPE_RECTS];
-        int n = 0;
-        if (pm != NULL && pm->pixels != NULL) {
-            uint32_t py, px;
-            int minx = 0, miny = 0, maxx = -1, maxy = -1;
-            for (py = 0; py < pm->h; py++) {
-                for (px = 0; px < pm->w; px++) {
-                    if (pm->pixels[py * pm->w + px] & 0x00ffffffU) {
-                        if (maxx < 0) { minx = (int)px; miny = (int)py; }
-                        if ((int)px < minx) minx = (int)px;
-                        if ((int)py < miny) miny = (int)py;
-                        if ((int)px > maxx) maxx = (int)px;
-                        if ((int)py > maxy) maxy = (int)py;
-                    }
-                }
-            }
-            if (maxx >= 0) {
-                rects[0].x = (int16_t)(minx + xo);
-                rects[0].y = (int16_t)(miny + yo);
-                rects[0].w = (uint16_t)(maxx - minx + 1);
-                rects[0].h = (uint16_t)(maxy - miny + 1);
-                n = 1;
-            }
-        }
-        shape_store_rects(w, kind, op, rects, n);
-        return;
-    }
-    if (minor == X11_SHAPE_COMBINE) {
-        uint8_t op = req[4];
-        uint8_t kind = req[5];
-        uint8_t src_kind = req[6];
-        struct x11_window *w = x11_window_at(xw_u32(req + 8));
-        struct x11_window *src = x11_window_at(xw_u32(req + 20));
-        struct x11_rect srcrects[X11_MAX_SHAPE_RECTS];
-        int n = 0;
-        shape_get_rects_list(src, src_kind, srcrects, &n);
-        shape_store_rects(w, kind, op, srcrects, n);
-        return;
-    }
-    if (minor == X11_SHAPE_OFFSET) {
-        struct x11_window *w = x11_window_at(xw_u32(req + 4));
-        uint8_t kind = req[5];
-        int16_t xo = xw_i16(req + 8);
-        int16_t yo = xw_i16(req + 10);
-        int i;
-        if (w != NULL) {
-            struct x11_rect *r = (kind == X11_SHAPE_CLIP) ? w->shape_clip : w->shape_bounding;
-            int n = (kind == X11_SHAPE_CLIP) ? w->n_shape_clip : w->n_shape_bounding;
-            for (i = 0; i < n; i++) {
-                r[i].x = (int16_t)(r[i].x + xo);
-                r[i].y = (int16_t)(r[i].y + yo);
-            }
-        }
-        return;
-    }
-    if (minor == X11_SHAPE_QUERY_EXTENTS) {
-        struct x11_window *w = x11_window_at(xw_u32(req + 4));
-        int i;
-        int bx0 = 0, by0 = 0, bx1 = -1, by1 = -1;
-        if (w != NULL && w->n_shape_bounding > 0) {
-            rep[8] = 1;
-            for (i = 0; i < w->n_shape_bounding; i++) {
-                int x0 = w->shape_bounding[i].x, y0 = w->shape_bounding[i].y;
-                int x1 = x0 + w->shape_bounding[i].w, y1 = y0 + w->shape_bounding[i].h;
-                if (bx1 < 0) { bx0 = x0; by0 = y0; bx1 = x1; by1 = y1; }
-                if (x0 < bx0) bx0 = x0;
-                if (y0 < by0) by0 = y0;
-                if (x1 > bx1) bx1 = x1;
-                if (y1 > by1) by1 = y1;
-            }
-            xw_put16(rep + 12, (uint16_t)(int16_t)bx0);
-            xw_put16(rep + 14, (uint16_t)(int16_t)by0);
-            xw_put16(rep + 16, (uint16_t)(bx1 - bx0));
-            xw_put16(rep + 18, (uint16_t)(by1 - by0));
-        }
-        if (w != NULL && w->n_shape_clip > 0) {
-            rep[9] = 1;
-            xw_put16(rep + 20, (uint16_t)w->shape_clip[0].x);
-            xw_put16(rep + 22, (uint16_t)w->shape_clip[0].y);
-            xw_put16(rep + 24, w->shape_clip[0].w);
-            xw_put16(rep + 26, w->shape_clip[0].h);
-        }
-        x11_send_reply_raw(c, rep);
-        return;
-    }
-    if (minor == X11_SHAPE_SELECT_INPUT) {
+    switch (minor) {
+    case X11_SHAPE_QUERY_VERSION:
+        shape_reply_version(c);
+        break;
+    case X11_SHAPE_RECTANGLES:
+        shape_handle_rectangles(c, req, len);
+        break;
+    case X11_SHAPE_MASK:
+        shape_handle_mask(c, req);
+        break;
+    case X11_SHAPE_COMBINE:
+        shape_handle_combine(c, req);
+        break;
+    case X11_SHAPE_OFFSET:
+        shape_handle_offset(c, req);
+        break;
+    case X11_SHAPE_QUERY_EXTENTS:
+        shape_handle_query_extents(c, req);
+        break;
+    case X11_SHAPE_SELECT_INPUT:
+        memset(rep, 0, sizeof(rep));
+        rep[0] = 1;
         rep[1] = 1;
         x11_send_reply_raw(c, rep);
-        return;
-    }
-    if (minor == X11_SHAPE_INPUT_SELECTED) {
+        break;
+    case X11_SHAPE_INPUT_SELECTED:
+        memset(rep, 0, sizeof(rep));
+        rep[0] = 1;
         rep[1] = 0;
         x11_send_reply_raw(c, rep);
-        return;
-    }
-    if (minor == X11_SHAPE_GET_RECTANGLES) {
-        struct x11_window *w = x11_window_at(xw_u32(req + 4));
-        uint8_t kind = req[8];
-        struct x11_rect rects[X11_MAX_SHAPE_RECTS];
-        int n = 0, i;
-        uint8_t out[64 + X11_MAX_SHAPE_RECTS * 8];
-        shape_get_rects_list(w, kind, rects, &n);
-        memset(out, 0, sizeof(out));
-        out[0] = 1;
-        xw_put32(out + 8, (uint32_t)n);
-        xw_put32(out + 4, (uint32_t)n * 2U);
-        for (i = 0; i < n; i++) {
-            xw_put16(out + 32U + (uint32_t)i * 8U + 0, (uint16_t)rects[i].x);
-            xw_put16(out + 32U + (uint32_t)i * 8U + 2, (uint16_t)rects[i].y);
-            xw_put16(out + 32U + (uint32_t)i * 8U + 4, rects[i].w);
-            xw_put16(out + 32U + (uint32_t)i * 8U + 6, rects[i].h);
-        }
-        x11_send_reply(c, out, 32U + (uint32_t)n * 8U);
-        return;
+        break;
+    case X11_SHAPE_GET_RECTANGLES:
+        shape_handle_get_rectangles(c, req);
+        break;
+    default:
+        break;
     }
 }
 
-static const struct { uint16_t w, h; uint32_t id; const char *name; } randr_modes[] = {
+static const struct {
+    uint16_t w;
+    uint16_t h;
+    uint32_t id;
+    const char *name;
+} randr_modes[] = {
     { 640U, 480U, 0x00000100U, "640x480" },
     { 800U, 600U, 0x00000101U, "800x600" },
     { 1024U, 768U, 0x00000102U, "1024x768" },
     { 1280U, 720U, 0x00000103U, "1280x720" },
 };
+
 #define RANDR_MODE_COUNT 4
 
 static int randr_current_mode_index(void)
 {
-    int i;
-    for (i = 0; i < RANDR_MODE_COUNT; i++) {
+    for (int i = 0; i < RANDR_MODE_COUNT; i++) {
         if (randr_modes[i].w == x11_screen_width && randr_modes[i].h == x11_screen_height)
             return i;
     }
@@ -812,12 +881,11 @@ static int randr_current_mode_index(void)
 
 static void randr_set_mode_index(int idx)
 {
-    int i, j;
     if (idx < 0 || idx >= RANDR_MODE_COUNT)
         return;
     if (x11_fb_set_mode(randr_modes[idx].w, randr_modes[idx].h) < 0)
         return;
-    for (i = 0; i < X11_MAX_WINDOWS; i++) {
+    for (int i = 0; i < X11_MAX_WINDOWS; i++) {
         struct x11_window *w = &x11_windows[i];
         if (!w->used)
             continue;
@@ -828,155 +896,209 @@ static void randr_set_mode_index(int idx)
             x11_send_configure_notify(w);
         }
     }
-    (void)j;
+}
+
+static void randr_reply_version(int c)
+{
+    uint8_t rep[32];
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    xw_put32(rep + 8, 1U);
+    xw_put32(rep + 12, 2U);
+    x11_send_reply_raw(c, rep);
+}
+
+static void randr_put_sizes(uint8_t *rep, uint32_t base)
+{
+    for (int i = 0; i < RANDR_MODE_COUNT; i++) {
+        uint32_t off = base + (uint32_t)i * 8U;
+        xw_put16(rep + off + 0, randr_modes[i].w);
+        xw_put16(rep + off + 2, randr_modes[i].h);
+        xw_put16(rep + off + 4, (uint16_t)((randr_modes[i].w * 25U) / 96U));
+        xw_put16(rep + off + 6, (uint16_t)((randr_modes[i].h * 25U) / 96U));
+    }
+}
+
+static void randr_reply_screen_info(int c, const uint8_t *req)
+{
+    uint8_t rep[160];
+    uint32_t root = xw_u32(req + 4);
+    uint32_t sizes_bytes = RANDR_MODE_COUNT * 8U;
+    uint32_t extra = sizes_bytes + 4U;
+    int cur = randr_current_mode_index();
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    xw_put32(rep + 8, root);
+    xw_put32(rep + 12, x11_time_now);
+    xw_put32(rep + 16, x11_time_now);
+    xw_put16(rep + 20, (uint16_t)RANDR_MODE_COUNT);
+    xw_put16(rep + 22, (uint16_t)cur);
+    xw_put16(rep + 24, 1U);
+    xw_put16(rep + 26, 60U);
+    xw_put16(rep + 28, 1U);
+    xw_put32(rep + 4, extra / 4U);
+    rep[1] = 0x0fU;
+    randr_put_sizes(rep, 32U);
+    xw_put16(rep + 32 + sizes_bytes, 60U);
+    xw_put16(rep + 32 + sizes_bytes + 2, 0U);
+    x11_send_reply(c, rep, 32U + extra);
+}
+
+static void randr_reply_set_config(int c, const uint8_t *req)
+{
+    uint8_t rep[32];
+    int size_id = (int)xw_u16(req + 16);
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    if (size_id < 0 || size_id >= RANDR_MODE_COUNT) {
+        rep[1] = 2;
+    } else {
+        randr_set_mode_index(size_id);
+        rep[1] = 0;
+        xw_put32(rep + 8, x11_time_now);
+        xw_put32(rep + 12, x11_time_now);
+        xw_put32(rep + 16, X11_ROOT_WINDOW);
+        xw_put16(rep + 20, 0U);
+    }
+    x11_send_reply_raw(c, rep);
+}
+
+static void randr_reply_size_range(int c)
+{
+    uint8_t rep[32];
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    xw_put16(rep + 8, 640U);
+    xw_put16(rep + 10, 480U);
+    xw_put16(rep + 12, 1280U);
+    xw_put16(rep + 14, 720U);
+    x11_send_reply_raw(c, rep);
+}
+
+static void randr_reply_crtc_info(int c)
+{
+    uint8_t rep[32];
+    int cur = randr_current_mode_index();
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    rep[1] = 0;
+    xw_put32(rep + 8, x11_time_now);
+    xw_put16(rep + 12, 0U);
+    xw_put16(rep + 14, 0U);
+    xw_put16(rep + 16, (uint16_t)x11_screen_width);
+    xw_put16(rep + 18, (uint16_t)x11_screen_height);
+    xw_put32(rep + 20, randr_modes[cur].id);
+    xw_put16(rep + 24, 1U);
+    xw_put16(rep + 26, 1U);
+    xw_put16(rep + 28, 0U);
+    xw_put16(rep + 30, 0U);
+    x11_send_reply_raw(c, rep);
+}
+
+static int randr_mode_index_by_id(uint32_t mode)
+{
+    for (int i = 0; i < RANDR_MODE_COUNT; i++) {
+        if (randr_modes[i].id == mode)
+            return i;
+    }
+    return -1;
+}
+
+static void randr_reply_set_crtc_config(int c, const uint8_t *req)
+{
+    uint8_t rep[32];
+    int found = randr_mode_index_by_id(xw_u32(req + 20));
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    if (found < 0) {
+        rep[1] = 2;
+    } else {
+        randr_set_mode_index(found);
+        rep[1] = 0;
+        xw_put32(rep + 8, x11_time_now);
+    }
+    x11_send_reply_raw(c, rep);
+}
+
+static uint32_t randr_put_mode_entry(uint8_t *out, uint32_t off, int i)
+{
+    uint32_t nm = (uint32_t)strlen(randr_modes[i].name);
+    memset(out + off, 0, 32);
+    xw_put32(out + off + 0, randr_modes[i].id);
+    xw_put16(out + off + 4, randr_modes[i].w);
+    xw_put16(out + off + 6, randr_modes[i].h);
+    xw_put32(out + off + 8, 65000U);
+    xw_put16(out + off + 12, randr_modes[i].w + 8U);
+    xw_put16(out + off + 14, randr_modes[i].w + 16U);
+    xw_put16(out + off + 16, randr_modes[i].w + 32U);
+    xw_put16(out + off + 18, 0U);
+    xw_put16(out + off + 20, randr_modes[i].h + 1U);
+    xw_put16(out + off + 22, randr_modes[i].h + 2U);
+    xw_put16(out + off + 24, randr_modes[i].h + 8U);
+    xw_put16(out + off + 26, (uint16_t)nm);
+    xw_put32(out + off + 28, 0x00000002U);
+    return off + 32U;
+}
+
+static void randr_reply_resources(int c)
+{
+    uint8_t out[400];
+    uint32_t off = 32U;
+    uint32_t names_off;
+    memset(out, 0, sizeof(out));
+    out[0] = 1;
+    xw_put32(out + 8, x11_time_now);
+    xw_put32(out + 12, x11_time_now);
+    xw_put16(out + 16, 1U);
+    xw_put16(out + 18, 1U);
+    xw_put16(out + 20, (uint16_t)RANDR_MODE_COUNT);
+    xw_put32(out + off, 0x000000c1U); off += 4;
+    xw_put32(out + off, 0x000000c2U); off += 4;
+    for (int i = 0; i < RANDR_MODE_COUNT; i++)
+        off = randr_put_mode_entry(out, off, i);
+    for (int i = 0; i < RANDR_MODE_COUNT; i++) {
+        uint32_t nm = (uint32_t)strlen(randr_modes[i].name);
+        memcpy(out + off, randr_modes[i].name, nm);
+        off += xw_pad4(nm);
+    }
+    names_off = off - (32U + 8U + RANDR_MODE_COUNT * 32U);
+    xw_put16(out + 22, (uint16_t)names_off);
+    xw_put32(out + 4, (off - 32U) / 4U);
+    x11_send_reply(c, out, off);
 }
 
 static void handle_randr_req(int c, const uint8_t *req, uint32_t len)
 {
     uint8_t minor = req[1];
-    uint8_t rep[160];
     (void)len;
 
-    memset(rep, 0, sizeof(rep));
-    rep[0] = 1;
-    if (minor == X11_RANDR_QUERY_VERSION) {
-        xw_put32(rep + 8, 1U);
-        xw_put32(rep + 12, 2U);
-        x11_send_reply_raw(c, rep);
-        return;
-    }
-    if (minor == X11_RANDR_GET_SCREEN_INFO) {
-        uint32_t root = xw_u32(req + 4);
-        uint32_t sizes_bytes = RANDR_MODE_COUNT * 8U;
-        uint32_t rates_bytes = 4U;
-        uint32_t extra = sizes_bytes + rates_bytes;
-        int i, cur = randr_current_mode_index();
-        xw_put32(rep + 8, root);
-        xw_put32(rep + 12, x11_time_now);
-        xw_put32(rep + 16, x11_time_now);
-        xw_put16(rep + 20, (uint16_t)RANDR_MODE_COUNT);
-        xw_put16(rep + 22, (uint16_t)cur);
-        xw_put16(rep + 24, 1U); /* normal rotation */
-        xw_put16(rep + 26, 60U);
-        xw_put16(rep + 28, 1U);
-        xw_put32(rep + 4, extra / 4U);
-        rep[1] = 0x0fU; /* all rotations supported */
-        for (i = 0; i < RANDR_MODE_COUNT; i++) {
-            xw_put16(rep + 32 + (uint32_t)i * 8U + 0, randr_modes[i].w);
-            xw_put16(rep + 32 + (uint32_t)i * 8U + 2, randr_modes[i].h);
-            xw_put16(rep + 32 + (uint32_t)i * 8U + 4, (uint16_t)((randr_modes[i].w * 25U) / 96U));
-            xw_put16(rep + 32 + (uint32_t)i * 8U + 6, (uint16_t)((randr_modes[i].h * 25U) / 96U));
-        }
-        xw_put16(rep + 32 + sizes_bytes, 60U);
-        xw_put16(rep + 32 + sizes_bytes + 2, 0U);
-        x11_send_reply(c, rep, 32U + extra);
-        return;
-    }
-    if (minor == X11_RANDR_SET_SCREEN_CONFIG) {
-        int size_id = (int)xw_u16(req + 16);
-        int status = 0;
-        if (size_id < 0 || size_id >= RANDR_MODE_COUNT) {
-            status = 2; /* RRBadMatch */
-            rep[1] = 2;
-        } else {
-            randr_set_mode_index(size_id);
-            rep[1] = 0;
-            xw_put32(rep + 8, x11_time_now);
-            xw_put32(rep + 12, x11_time_now);
-            xw_put32(rep + 16, X11_ROOT_WINDOW);
-            xw_put16(rep + 20, 0U);
-        }
-        (void)status;
-        x11_send_reply_raw(c, rep);
-        return;
-    }
-    if (minor == X11_RANDR_SELECT_INPUT) {
-        return;
-    }
-    if (minor == X11_RANDR_GET_SCREEN_SIZE_RANGE) {
-        xw_put16(rep + 8, 640U);
-        xw_put16(rep + 10, 480U);
-        xw_put16(rep + 12, 1280U);
-        xw_put16(rep + 14, 720U);
-        x11_send_reply_raw(c, rep);
-        return;
-    }
-    if (minor == X11_RANDR_GET_CRTC_INFO) {
-        int cur = randr_current_mode_index();
-        rep[1] = 0;
-        xw_put32(rep + 8, x11_time_now);
-        xw_put16(rep + 12, 0U);
-        xw_put16(rep + 14, 0U);
-        xw_put16(rep + 16, (uint16_t)x11_screen_width);
-        xw_put16(rep + 18, (uint16_t)x11_screen_height);
-        xw_put32(rep + 20, randr_modes[cur].id);
-        xw_put16(rep + 24, 1U);
-        xw_put16(rep + 26, 1U);
-        xw_put16(rep + 28, 0U);
-        xw_put16(rep + 30, 0U);
-        x11_send_reply_raw(c, rep);
-        return;
-    }
-    if (minor == X11_RANDR_SET_CRTC_CONFIG) {
-        uint32_t mode = xw_u32(req + 20);
-        int i, found = -1;
-        for (i = 0; i < RANDR_MODE_COUNT; i++) {
-            if (randr_modes[i].id == mode)
-                found = i;
-        }
-        if (found < 0) {
-            rep[1] = 2;
-        } else {
-            randr_set_mode_index(found);
-            rep[1] = 0;
-            xw_put32(rep + 8, x11_time_now);
-        }
-        x11_send_reply_raw(c, rep);
-        return;
-    }
-    if (minor == X11_RANDR_GET_SCREEN_RESOURCES || minor == X11_RANDR_GET_SCREEN_RESOURCES_CURRENT) {
-        uint32_t crtc = 0x000000c1U;
-        uint32_t output = 0x000000c2U;
-        uint32_t names_off = 0, i;
-        uint8_t out[400];
-        uint32_t off = 32U;
-        memset(out, 0, sizeof(out));
-        out[0] = 1;
-        xw_put32(out + 8, x11_time_now);
-        xw_put32(out + 12, x11_time_now);
-        xw_put16(out + 16, 1U); /* crtcs */
-        xw_put16(out + 18, 1U); /* outputs */
-        xw_put16(out + 20, (uint16_t)RANDR_MODE_COUNT);
-        xw_put32(out + off, crtc); off += 4;
-        xw_put32(out + off, output); off += 4;
-        for (i = 0; i < RANDR_MODE_COUNT; i++) {
-            uint32_t nm = (uint32_t)strlen(randr_modes[i].name);
-            memset(out + off, 0, 32);
-            xw_put32(out + off + 0, randr_modes[i].id);
-            xw_put16(out + off + 4, randr_modes[i].w);
-            xw_put16(out + off + 6, randr_modes[i].h);
-            xw_put32(out + off + 8, 65000U);
-            xw_put16(out + off + 12, randr_modes[i].w + 8U);
-            xw_put16(out + off + 14, randr_modes[i].w + 16U);
-            xw_put16(out + off + 16, randr_modes[i].w + 32U);
-            xw_put16(out + off + 18, 0U);
-            xw_put16(out + off + 20, randr_modes[i].h + 1U);
-            xw_put16(out + off + 22, randr_modes[i].h + 2U);
-            xw_put16(out + off + 24, randr_modes[i].h + 8U);
-            xw_put16(out + off + 26, (uint16_t)nm);
-            xw_put32(out + off + 28, 0x00000002U); /* preferred */
-            off += 32;
-        }
-        for (i = 0; i < RANDR_MODE_COUNT; i++) {
-            uint32_t nm = (uint32_t)strlen(randr_modes[i].name);
-            memcpy(out + off, randr_modes[i].name, nm);
-            off += xw_pad4(nm);
-        }
-        names_off = off - (32U + 8U + RANDR_MODE_COUNT * 32U);
-        xw_put16(out + 22, (uint16_t)names_off);
-        xw_put32(out + 4, (off - 32U) / 4U);
-        x11_send_reply(c, out, off);
-        return;
+    switch (minor) {
+    case X11_RANDR_QUERY_VERSION:
+        randr_reply_version(c);
+        break;
+    case X11_RANDR_GET_SCREEN_INFO:
+        randr_reply_screen_info(c, req);
+        break;
+    case X11_RANDR_SET_SCREEN_CONFIG:
+        randr_reply_set_config(c, req);
+        break;
+    case X11_RANDR_SELECT_INPUT:
+        break;
+    case X11_RANDR_GET_SCREEN_SIZE_RANGE:
+        randr_reply_size_range(c);
+        break;
+    case X11_RANDR_GET_CRTC_INFO:
+        randr_reply_crtc_info(c);
+        break;
+    case X11_RANDR_SET_CRTC_CONFIG:
+        randr_reply_set_crtc_config(c, req);
+        break;
+    case X11_RANDR_GET_SCREEN_RESOURCES:
+    case X11_RANDR_GET_SCREEN_RESOURCES_CURRENT:
+        randr_reply_resources(c);
+        break;
+    default:
+        break;
     }
 }
 
@@ -996,480 +1118,629 @@ static struct x11_render_picture rpics[16];
 
 static struct x11_render_picture *rpic_at(uint32_t id)
 {
-    int i;
-    for (i = 0; i < 16; i++) {
+    for (int i = 0; i < 16; i++) {
         if (rpics[i].used && rpics[i].id == id)
             return &rpics[i];
     }
     return NULL;
 }
 
+static struct x11_render_picture *rpic_alloc(int client, uint32_t pid)
+{
+    for (int i = 0; i < 16; i++) {
+        if (!rpics[i].used) {
+            struct x11_render_picture *p = &rpics[i];
+            memset(p, 0, sizeof(*p));
+            p->used = 1;
+            p->id = pid;
+            p->client = client;
+            p->alpha = 0xffffU;
+            return p;
+        }
+    }
+    return NULL;
+}
+
+static void render_reply_version(int c)
+{
+    uint8_t rep[32];
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    xw_put32(rep + 8, 0U);
+    xw_put32(rep + 12, 11U);
+    x11_send_reply_raw(c, rep);
+}
+
+static void render_reply_formats(int c)
+{
+    uint8_t rep[256];
+    uint32_t off = 32U;
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    xw_put32(rep + 8, 1U);
+    xw_put32(rep + 12, 1U);
+    xw_put32(rep + 16, 1U);
+    xw_put32(rep + 20, 1U);
+    xw_put32(rep + 24, 0U);
+    xw_put32(rep + off + 0, 1U);
+    rep[off + 4] = 1U;
+    rep[off + 5] = 32U;
+    xw_put16(rep + off + 6, 0U);
+    xw_put16(rep + off + 8, 16U);
+    xw_put16(rep + off + 10, 0xffU);
+    xw_put16(rep + off + 12, 8U);
+    xw_put16(rep + off + 14, 0xffU);
+    xw_put16(rep + off + 16, 0U);
+    xw_put16(rep + off + 18, 0xffU);
+    xw_put16(rep + off + 20, 24U);
+    xw_put16(rep + off + 22, 0xffU);
+    xw_put32(rep + off + 24, 0U);
+    off += 28U;
+    xw_put32(rep + off + 0, 1U);
+    xw_put32(rep + off + 4, 0U);
+    off += 8U;
+    rep[off] = 24U;
+    xw_put16(rep + off + 2, 1U);
+    xw_put32(rep + off + 4, 0U);
+    off += 8U;
+    xw_put32(rep + off + 0, X11_ROOT_VISUAL);
+    xw_put32(rep + off + 4, 1U);
+    off += 8U;
+    xw_put32(rep + 4, (off - 32U) / 4U);
+    x11_send_reply(c, rep, off);
+}
+
+static void render_handle_create_picture(int c, const uint8_t *req)
+{
+    struct x11_render_picture *p = rpic_alloc(c, xw_u32(req + 4));
+    if (p != NULL) {
+        p->drawable = xw_u32(req + 8);
+        p->solid = 0;
+    }
+}
+
+static void render_handle_solid_fill(int c, const uint8_t *req)
+{
+    struct x11_render_picture *p = rpic_alloc(c, xw_u32(req + 4));
+    uint16_t red = xw_u16(req + 8);
+    uint16_t green = xw_u16(req + 10);
+    uint16_t blue = xw_u16(req + 12);
+    uint16_t alpha = xw_u16(req + 14);
+    if (p == NULL)
+        return;
+    p->solid = 1;
+    p->color = 0xff000000U | ((uint32_t)(red >> 8) << 16) |
+               ((uint32_t)(green >> 8) << 8) | (uint32_t)(blue >> 8);
+    p->alpha = alpha;
+}
+
+struct render_blend {
+    uint32_t scolor;
+    uint32_t a;
+};
+
+static void render_blend_px(uint32_t *dp, uint32_t dw, int dx, int dy,
+                            const struct render_blend *bl)
+{
+    uint32_t dc = dp[(uint32_t)dy * dw + (uint32_t)dx];
+    uint32_t r = (((bl->scolor >> 16) & 0xffU) * bl->a +
+                  ((dc >> 16) & 0xffU) * (65535U - bl->a)) / 65535U;
+    uint32_t g = (((bl->scolor >> 8) & 0xffU) * bl->a +
+                  ((dc >> 8) & 0xffU) * (65535U - bl->a)) / 65535U;
+    uint32_t b = ((bl->scolor & 0xffU) * bl->a +
+                  (dc & 0xffU) * (65535U - bl->a)) / 65535U;
+    dp[(uint32_t)dy * dw + (uint32_t)dx] = 0xff000000U | (r << 16) | (g << 8) | b;
+}
+
+struct render_sources {
+    const struct x11_render_picture *src;
+    const struct x11_render_picture *mask;
+    const uint32_t *sp;
+    const uint32_t *mp;
+    uint32_t sw;
+    uint32_t sh;
+    uint32_t mw;
+    uint32_t mh;
+    int16_t xsrc;
+    int16_t ysrc;
+};
+
+static int render_compute_blend(const struct render_sources *rs, int x, int y,
+                                struct render_blend *bl)
+{
+    bl->a = 0xffffU;
+    if (rs->src == NULL)
+        return 0;
+    if (rs->src->solid) {
+        bl->scolor = rs->src->color;
+        bl->a = rs->src->alpha;
+    } else {
+        int sx = rs->xsrc + x;
+        int sy = rs->ysrc + y;
+        if (rs->sp == NULL || sx < 0 || sy < 0 ||
+            sx >= (int)rs->sw || sy >= (int)rs->sh)
+            return 0;
+        bl->scolor = rs->sp[(uint32_t)sy * rs->sw + (uint32_t)sx] | 0xff000000U;
+    }
+    if (rs->mask == NULL)
+        return 1;
+    if (rs->mask->solid) {
+        bl->a = (uint32_t)(((uint64_t)bl->a * rs->mask->alpha) / 65535U);
+        return 1;
+    }
+    if (rs->mp == NULL)
+        return 1;
+    {
+        int mx = rs->xsrc + x;
+        int my = rs->ysrc + y;
+        uint32_t mc;
+        if (mx < 0 || my < 0 || mx >= (int)rs->mw || my >= (int)rs->mh)
+            return 0;
+        mc = rs->mp[(uint32_t)my * rs->mw + (uint32_t)mx];
+        bl->a = (uint32_t)(((uint64_t)bl->a * ((mc >> 24) & 0xffU)) / 255U);
+    }
+    return 1;
+}
+
+static void render_handle_composite(int c, const uint8_t *req)
+{
+    struct x11_render_picture *dst = rpic_at(xw_u32(req + 16));
+    struct render_sources rs;
+    uint32_t dw = 0;
+    uint32_t dh = 0;
+    uint8_t dd = 0;
+    uint32_t *dp;
+    int16_t xdst = xw_i16(req + 28);
+    int16_t ydst = xw_i16(req + 30);
+    int w = (int)xw_u16(req + 32);
+    int h = (int)xw_u16(req + 34);
+
+    (void)c;
+    if (dst == NULL)
+        return;
+    dp = x11_drawable_pixels(dst->drawable, &dw, &dh, &dd);
+    if (dp == NULL)
+        return;
+    memset(&rs, 0, sizeof(rs));
+    rs.src = rpic_at(xw_u32(req + 8));
+    rs.mask = rpic_at(xw_u32(req + 12));
+    rs.xsrc = xw_i16(req + 20);
+    rs.ysrc = xw_i16(req + 22);
+    if (rs.src != NULL && !rs.src->solid)
+        rs.sp = x11_drawable_pixels(rs.src->drawable, &rs.sw, &rs.sh, &dd);
+    if (rs.mask != NULL && !rs.mask->solid)
+        rs.mp = x11_drawable_pixels(rs.mask->drawable, &rs.mw, &rs.mh, &dd);
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            int dx = xdst + x;
+            int dy = ydst + y;
+            struct render_blend bl;
+            if (dx < 0 || dy < 0 || dx >= (int)dw || dy >= (int)dh)
+                continue;
+            if (render_compute_blend(&rs, x, y, &bl))
+                render_blend_px(dp, dw, dx, dy, &bl);
+        }
+    }
+}
+
+static void render_blend_rect(uint32_t *dp, uint32_t dw, uint32_t dh,
+                              int rx, int ry, int rw, int rh,
+                              uint32_t color, uint16_t alpha)
+{
+    for (int y = ry; y < ry + rh; y++) {
+        for (int x = rx; x < rx + rw; x++) {
+            struct render_blend bl;
+            if (x < 0 || y < 0 || x >= (int)dw || y >= (int)dh)
+                continue;
+            bl.scolor = color;
+            bl.a = alpha;
+            render_blend_px(dp, dw, x, y, &bl);
+        }
+    }
+}
+
+static void render_handle_fill_rectangles(int c, const uint8_t *req, uint32_t len)
+{
+    struct x11_render_picture *dst = rpic_at(xw_u32(req + 8));
+    uint16_t red = xw_u16(req + 12);
+    uint16_t green = xw_u16(req + 14);
+    uint16_t blue = xw_u16(req + 16);
+    uint16_t alpha = xw_u16(req + 18);
+    uint32_t color = 0xff000000U | ((uint32_t)(red >> 8) << 16) |
+                     ((uint32_t)(green >> 8) << 8) | (uint32_t)(blue >> 8);
+    uint32_t dw = 0;
+    uint32_t dh = 0;
+    uint8_t dd = 0;
+    uint32_t *dp;
+    int n = (int)((len - 20U) / 8U);
+
+    (void)c;
+    if (dst == NULL)
+        return;
+    dp = x11_drawable_pixels(dst->drawable, &dw, &dh, &dd);
+    if (dp == NULL)
+        return;
+    for (int i = 0; i < n; i++) {
+        int rx = xw_i16(req + 20U + (uint32_t)i * 8U);
+        int ry = xw_i16(req + 22U + (uint32_t)i * 8U);
+        int rw = xw_u16(req + 24U + (uint32_t)i * 8U);
+        int rh = xw_u16(req + 26U + (uint32_t)i * 8U);
+        if (alpha == 0xffffU)
+            x11_fill_rect_px(x11_surface_make(dp, dw, dh), rx, ry, rw, rh, color);
+        else
+            render_blend_rect(dp, dw, dh, rx, ry, rw, rh, color, alpha);
+    }
+}
+
 static void handle_render_req(int c, const uint8_t *req, uint32_t len)
 {
     uint8_t minor = req[1];
-    uint8_t rep[256];
-    (void)len;
 
-    memset(rep, 0, sizeof(rep));
-    rep[0] = 1;
-    if (minor == X11_RENDER_QUERY_VERSION) {
-        xw_put32(rep + 8, 0U);
-        xw_put32(rep + 12, 11U);
-        x11_send_reply_raw(c, rep);
-        return;
-    }
-    if (minor == X11_RENDER_QUERY_PICT_FORMATS) {
-        uint32_t off = 32U;
-        memset(rep, 0, sizeof(rep));
-        rep[0] = 1;
-        xw_put32(rep + 8, 1U);  /* numFormats */
-        xw_put32(rep + 12, 1U); /* numScreens */
-        xw_put32(rep + 16, 1U); /* numDepths */
-        xw_put32(rep + 20, 1U); /* numVisuals */
-        xw_put32(rep + 24, 0U); /* numSubpixel */
-        /* PictFormat ARGB32 id=1, Direct, depth 32 */
-        xw_put32(rep + off + 0, 1U);
-        rep[off + 4] = 1U;
-        rep[off + 5] = 32U;
-        xw_put16(rep + off + 6, 0U);
-        xw_put16(rep + off + 8, 16U);
-        xw_put16(rep + off + 10, 0xffU);
-        xw_put16(rep + off + 12, 8U);
-        xw_put16(rep + off + 14, 0xffU);
-        xw_put16(rep + off + 16, 0U);
-        xw_put16(rep + off + 18, 0xffU);
-        xw_put16(rep + off + 20, 24U);
-        xw_put16(rep + off + 22, 0xffU);
-        xw_put32(rep + off + 24, 0U);
-        off += 28U;
-        /* PictScreen: nDepth=1, fallback=0 */
-        xw_put32(rep + off + 0, 1U);
-        xw_put32(rep + off + 4, 0U);
-        off += 8U;
-        /* PictDepth: depth=24, nPictVisuals=1 */
-        rep[off] = 24U;
-        xw_put16(rep + off + 2, 1U);
-        xw_put32(rep + off + 4, 0U);
-        off += 8U;
-        /* PictVisual: root visual + format id 1 */
-        xw_put32(rep + off + 0, X11_ROOT_VISUAL);
-        xw_put32(rep + off + 4, 1U);
-        off += 8U;
-        xw_put32(rep + 4, (off - 32U) / 4U);
-        x11_send_reply(c, rep, off);
-        return;
-    }
-    if (minor == X11_RENDER_CREATE_PICTURE) {
-        int i;
-        struct x11_render_picture *p = NULL;
-        uint32_t pid = xw_u32(req + 4);
-        for (i = 0; i < 16; i++) {
-            if (!rpics[i].used) { p = &rpics[i]; break; }
-        }
-        if (p != NULL) {
-            memset(p, 0, sizeof(*p));
-            p->used = 1;
-            p->id = pid;
-            p->client = c;
-            p->drawable = xw_u32(req + 8);
-            p->solid = 0;
-            p->alpha = 0xffffU;
-        }
-        return;
-    }
-    if (minor == X11_RENDER_FREE_PICTURE) {
+    switch (minor) {
+    case X11_RENDER_QUERY_VERSION:
+        render_reply_version(c);
+        break;
+    case X11_RENDER_QUERY_PICT_FORMATS:
+        render_reply_formats(c);
+        break;
+    case X11_RENDER_CREATE_PICTURE:
+        render_handle_create_picture(c, req);
+        break;
+    case X11_RENDER_FREE_PICTURE: {
         struct x11_render_picture *p = rpic_at(xw_u32(req + 4));
         if (p != NULL)
             p->used = 0;
-        return;
+        break;
     }
-    if (minor == 33) { /* CreateSolidFill (0.10) */
-        int i;
-        struct x11_render_picture *p = NULL;
-        uint32_t pid = xw_u32(req + 4);
-        uint16_t red = xw_u16(req + 8), green = xw_u16(req + 10);
-        uint16_t blue = xw_u16(req + 12), alpha = xw_u16(req + 14);
-        for (i = 0; i < 16; i++) {
-            if (!rpics[i].used) { p = &rpics[i]; break; }
-        }
-        if (p != NULL) {
-            memset(p, 0, sizeof(*p));
-            p->used = 1;
-            p->id = pid;
-            p->client = c;
-            p->solid = 1;
-            p->color = 0xff000000U | ((uint32_t)(red >> 8) << 16) |
-                       ((uint32_t)(green >> 8) << 8) | (uint32_t)(blue >> 8);
-            p->alpha = alpha;
-        }
-        return;
-    }
-    if (minor == X11_RENDER_COMPOSITE) {
-        uint32_t src_id = xw_u32(req + 8);
-        uint32_t mask_id = xw_u32(req + 12);
-        uint32_t dst_id = xw_u32(req + 16);
-        int16_t xsrc = xw_i16(req + 20), ysrc = xw_i16(req + 22);
-        int16_t xdst = xw_i16(req + 28), ydst = xw_i16(req + 30);
-        uint16_t w = xw_u16(req + 32), h = xw_u16(req + 34);
-        struct x11_render_picture *src = rpic_at(src_id);
-        struct x11_render_picture *dst = rpic_at(dst_id);
-        struct x11_render_picture *mask = mask_id ? rpic_at(mask_id) : NULL;
-        uint32_t dw = 0, dh = 0;
-        uint8_t dd = 0;
-        uint32_t *dp;
-        uint32_t sw = 0, sh = 0;
-        uint8_t sd = 0;
-        uint32_t *sp = NULL;
-        uint32_t *mp = NULL;
-        uint32_t mw = 0, mh = 0;
-        uint8_t md = 0;
-        int x, y;
-
-        if (dst == NULL)
-            return;
-        dp = x11_drawable_pixels(dst->drawable, &dw, &dh, &dd);
-        if (dp == NULL)
-            return;
-        if (src != NULL && !src->solid)
-            sp = x11_drawable_pixels(src->drawable, &sw, &sh, &sd);
-        if (mask != NULL && !mask->solid)
-            mp = x11_drawable_pixels(mask->drawable, &mw, &mh, &md);
-        for (y = 0; y < (int)h; y++) {
-            for (x = 0; x < (int)w; x++) {
-                int dx = xdst + x, dy = ydst + y;
-                uint32_t scolor;
-                uint32_t a = 0xffffU;
-                if (dx < 0 || dy < 0 || dx >= (int)dw || dy >= (int)dh)
-                    continue;
-                if (src == NULL)
-                    continue;
-                if (src->solid) {
-                    scolor = src->color;
-                    a = src->alpha;
-                } else {
-                    int sx = xsrc + x, sy = ysrc + y;
-                    if (sp == NULL || sx < 0 || sy < 0 || sx >= (int)sw || sy >= (int)sh)
-                        continue;
-                    scolor = sp[(uint32_t)sy * sw + (uint32_t)sx] | 0xff000000U;
-                }
-                if (mask != NULL) {
-                    if (mask->solid) {
-                        a = (uint32_t)(((uint64_t)a * mask->alpha) / 65535U);
-                    } else if (mp != NULL) {
-                        int mx = xsrc + x, my = ysrc + y;
-                        if (mx < 0 || my < 0 || mx >= (int)mw || my >= (int)mh)
-                            continue;
-                        {
-                            uint32_t mc = mp[(uint32_t)my * mw + (uint32_t)mx];
-                            uint32_t ma = (mc >> 24) & 0xffU;
-                            a = (uint32_t)(((uint64_t)a * ma) / 255U);
-                        }
-                    }
-                }
-                {
-                    uint32_t dc = dp[(uint32_t)dy * dw + (uint32_t)dx];
-                    uint32_t r = (((scolor >> 16) & 0xffU) * a + ((dc >> 16) & 0xffU) * (65535U - a)) / 65535U;
-                    uint32_t g = (((scolor >> 8) & 0xffU) * a + ((dc >> 8) & 0xffU) * (65535U - a)) / 65535U;
-                    uint32_t b = ((scolor & 0xffU) * a + (dc & 0xffU) * (65535U - a)) / 65535U;
-                    dp[(uint32_t)dy * dw + (uint32_t)dx] = 0xff000000U | (r << 16) | (g << 8) | b;
-                }
-            }
-        }
-        return;
-    }
-    if (minor == X11_RENDER_FILL_RECTANGLES) {
-        uint32_t dst_id = xw_u32(req + 8);
-        uint16_t red = xw_u16(req + 12), green = xw_u16(req + 14);
-        uint16_t blue = xw_u16(req + 16), alpha = xw_u16(req + 18);
-        struct x11_render_picture *dst = rpic_at(dst_id);
-        uint32_t dw = 0, dh = 0, w = 0, h = 0;
-        uint8_t dd = 0;
-        uint32_t *dp;
-        uint32_t color = 0xff000000U | ((uint32_t)(red >> 8) << 16) |
-                         ((uint32_t)(green >> 8) << 8) | (uint32_t)(blue >> 8);
-        int i, n = (int)((len - 20U) / 8U);
-        if (dst == NULL)
-            return;
-        dp = x11_drawable_pixels(dst->drawable, &dw, &dh, &dd);
-        if (dp == NULL)
-            return;
-        for (i = 0; i < n; i++) {
-            int rx = xw_i16(req + 20U + (uint32_t)i * 8U);
-            int ry = xw_i16(req + 22U + (uint32_t)i * 8U);
-            int rw = xw_u16(req + 24U + (uint32_t)i * 8U);
-            int rh = xw_u16(req + 26U + (uint32_t)i * 8U);
-            if (alpha == 0xffffU) {
-                x11_fill_rect_px(dp, dw, dh, rx, ry, rw, rh, color);
-            } else {
-                int x, y;
-                for (y = ry; y < ry + rh; y++) {
-                    for (x = rx; x < rx + rw; x++) {
-                        if (x < 0 || y < 0 || x >= (int)dw || y >= (int)dh)
-                            continue;
-                        {
-                            uint32_t dc = dp[(uint32_t)y * dw + (uint32_t)x];
-                            uint32_t r = (((color >> 16) & 0xffU) * alpha + ((dc >> 16) & 0xffU) * (65535U - alpha)) / 65535U;
-                            uint32_t g = (((color >> 8) & 0xffU) * alpha + ((dc >> 8) & 0xffU) * (65535U - alpha)) / 65535U;
-                            uint32_t b = ((color & 0xffU) * alpha + (dc & 0xffU) * (65535U - alpha)) / 65535U;
-                            dp[(uint32_t)y * dw + (uint32_t)x] = 0xff000000U | (r << 16) | (g << 8) | b;
-                        }
-                    }
-                }
-            }
-        }
-        (void)w; (void)h;
-        return;
+    case 33:
+        render_handle_solid_fill(c, req);
+        break;
+    case X11_RENDER_COMPOSITE:
+        render_handle_composite(c, req);
+        break;
+    case X11_RENDER_FILL_RECTANGLES:
+        render_handle_fill_rectangles(c, req, len);
+        break;
+    default:
+        break;
     }
 }
 
 /* ---------- request dispatch ---------- */
 
+static void draw_clear_area(int c, const uint8_t *req)
+{
+    uint16_t x;
+    uint16_t y;
+    uint16_t ww;
+    uint16_t hh;
+    struct x11_window *w = x11_window_at(xw_u32(req + 4));
+    (void)c;
+    if (w == NULL || w->pixels == NULL)
+        return;
+    x = xw_u16(req + 8);
+    y = xw_u16(req + 10);
+    ww = xw_u16(req + 12);
+    hh = xw_u16(req + 14);
+    if (ww == 0U) ww = (uint16_t)(w->w - x);
+    if (hh == 0U) hh = (uint16_t)(w->h - y);
+    x11_fill_rect_px(x11_surface_make(w->pixels, w->w, w->h), x, y, ww, hh, w->bg_pixel);
+    if (req[1]) {
+        uint8_t ev[32];
+        memset(ev, 0, sizeof(ev));
+        ev[0] = X11_EV_EXPOSE;
+        xw_put32(ev + 4, w->id);
+        xw_put16(ev + 8, x);
+        xw_put16(ev + 10, y);
+        xw_put16(ev + 12, ww);
+        xw_put16(ev + 14, hh);
+        x11_emit_event(w->id, ev, X11_MASK_EXPOSURE);
+    }
+}
+
+static void draw_copy_area(int c, const uint8_t *req)
+{
+    uint32_t src_id = xw_u32(req + 4);
+    uint32_t dst_id = xw_u32(req + 8);
+    int sx = xw_i16(req + 16);
+    int sy = xw_i16(req + 18);
+    int dx = xw_i16(req + 20);
+    int dy = xw_i16(req + 22);
+    int cw = xw_u16(req + 24);
+    int ch = xw_u16(req + 26);
+    uint32_t dw = 0;
+    uint32_t dh = 0;
+    uint32_t sw = 0;
+    uint32_t sh = 0;
+    uint8_t td = 0;
+    uint32_t *sp = x11_drawable_pixels(src_id, &sw, &sh, &td);
+    uint32_t *tp = x11_drawable_pixels(dst_id, &dw, &dh, &td);
+    (void)c;
+    if (sp == NULL || tp == NULL)
+        return;
+    for (int y = 0; y < ch; y++) {
+        int ty = dy + y;
+        int fy = sy + y;
+        if (ty < 0 || fy < 0 || ty >= (int)dh || fy >= (int)sh)
+            continue;
+        for (int x = 0; x < cw; x++) {
+            int tx = dx + x;
+            int fx = sx + x;
+            if (tx < 0 || fx < 0 || tx >= (int)dw || fx >= (int)sw)
+                continue;
+            tp[(uint32_t)ty * dw + (uint32_t)tx] = sp[(uint32_t)fy * sw + (uint32_t)fx];
+        }
+    }
+}
+
+static uint32_t put_image_color(const uint8_t *req, uint32_t len, uint8_t format,
+                                uint16_t iw, int y, int x, uint32_t *off)
+{
+    if (format == 2U) {
+        uint32_t color;
+        if (*off + 4U > len)
+            return 0U;
+        color = xw_u32(req + *off);
+        *off += 4U;
+        return color | 0xff000000U;
+    }
+    {
+        uint32_t rowbytes = (uint32_t)((iw + 31) / 32 * 4);
+        uint32_t byte_off = (uint32_t)y * rowbytes + (uint32_t)(x / 8);
+        if (24U + byte_off >= len)
+            return 0U;
+        return 0xff000000U | ((req[24U + byte_off] & (0x80U >> (x % 8))) ? 0x00ffffffU : 0U);
+    }
+}
+
+static void draw_put_image(int c, const uint8_t *req, uint32_t len)
+{
+    uint8_t format = req[1];
+    uint32_t gw = 0;
+    uint32_t gh = 0;
+    uint8_t gd = 0;
+    uint32_t *dp = x11_drawable_pixels(xw_u32(req + 4), &gw, &gh, &gd);
+    uint16_t iw = xw_u16(req + 12);
+    uint16_t ih = xw_u16(req + 14);
+    int16_t dx = xw_i16(req + 16);
+    int16_t dy = xw_i16(req + 18);
+    uint32_t off = 24U;
+    (void)c;
+    if (dp == NULL)
+        return;
+    for (int y = 0; y < (int)ih; y++) {
+        for (int x = 0; x < (int)iw; x++) {
+            int tx = dx + x;
+            int ty = dy + y;
+            uint32_t color = put_image_color(req, len, format, iw, y, x, &off);
+            if (format == 2U && off > len)
+                return;
+            if (tx < 0 || ty < 0 || tx >= (int)gw || ty >= (int)gh)
+                continue;
+            dp[(uint32_t)ty * gw + (uint32_t)tx] = color;
+        }
+    }
+}
+
+static void draw_get_image(int c, const uint8_t *req)
+{
+    uint32_t gw = 0;
+    uint32_t gh = 0;
+    uint8_t gd = 0;
+    uint32_t *dp = x11_drawable_pixels(xw_u32(req + 4), &gw, &gh, &gd);
+    uint16_t iw = xw_u16(req + 12);
+    uint16_t ih = xw_u16(req + 14);
+    int16_t x0 = xw_i16(req + 8);
+    int16_t y0 = xw_i16(req + 10);
+    uint32_t total;
+    uint32_t off = 32U;
+    uint8_t out[32 + 65536];
+    if (dp == NULL || (uint32_t)iw * ih > 16384U)
+        return;
+    memset(out, 0, sizeof(out));
+    out[0] = 1;
+    out[1] = gd;
+    xw_put32(out + 8, X11_ROOT_VISUAL);
+    total = (uint32_t)iw * (uint32_t)ih * 4U;
+    xw_put32(out + 4, total / 4U);
+    for (int y = 0; y < ih; y++) {
+        for (int x = 0; x < iw; x++) {
+            int tx = x0 + x;
+            int ty = y0 + y;
+            uint32_t color = 0xff000000U;
+            if (tx >= 0 && ty >= 0 && tx < (int)gw && ty < (int)gh)
+                color = dp[(uint32_t)ty * gw + (uint32_t)tx];
+            if (off + 4U <= sizeof(out)) {
+                xw_put32(out + off, color);
+                off += 4U;
+            }
+        }
+    }
+    x11_send_reply(c, out, 32U + total);
+}
+
+static void draw_image_text8(int c, const uint8_t *req, uint32_t len)
+{
+    uint32_t slen = req[1];
+    uint32_t gw = 0;
+    uint32_t gh = 0;
+    uint8_t gd = 0;
+    uint32_t *dp = x11_drawable_pixels(xw_u32(req + 4), &gw, &gh, &gd);
+    struct x11_gc *gc = x11_gc_at(xw_u32(req + 8));
+    uint32_t fg = (gc ? gc->foreground : 0xff000000U) | 0xff000000U;
+    int16_t x = xw_i16(req + 12);
+    int16_t y = xw_i16(req + 14);
+    (void)c;
+    if (dp == NULL)
+        return;
+    if (16U + slen > len) slen = len - 16U;
+    x11_text_px(x11_surface_make(dp, gw, gh), x, y,
+                (const char *)(req + 16), slen, fg);
+}
+
+static void draw_poly_text8(int c, const uint8_t *req, uint32_t len)
+{
+    uint32_t gw = 0;
+    uint32_t gh = 0;
+    uint8_t gd = 0;
+    uint32_t *dp = x11_drawable_pixels(xw_u32(req + 4), &gw, &gh, &gd);
+    struct x11_gc *gc = x11_gc_at(xw_u32(req + 8));
+    uint32_t fg = (gc ? gc->foreground : 0xff000000U) | 0xff000000U;
+    int x = xw_i16(req + 12);
+    int y = xw_i16(req + 14);
+    uint32_t off = 16U;
+    (void)c;
+    if (dp == NULL)
+        return;
+    while (off < len) {
+        uint8_t n = req[off++];
+        if (n == 255U) {
+            if (off + 4U > len)
+                return;
+            off += 4U;
+            continue;
+        }
+        if (off + n > len)
+            return;
+        x11_text_px(x11_surface_make(dp, gw, gh), x, y,
+                    (const char *)(req + off), n, fg);
+        x += (int)n * 6;
+        off = xw_pad4(off + n);
+    }
+}
+
+static void draw_poly_points(const uint8_t *req, uint32_t len,
+                             struct x11_surface s, uint32_t fg, int lines)
+{
+    int n = (int)((len - 12U) / 4U);
+    int16_t px = 0;
+    int16_t py = 0;
+    for (int i = 0; i < n; i++) {
+        int16_t x = xw_i16(req + 12U + (uint32_t)i * 4U);
+        int16_t y = xw_i16(req + 14U + (uint32_t)i * 4U);
+        if (!lines)
+            x11_fill_rect_px(s, x, y, 1, 1, fg);
+        else if (i > 0)
+            x11_line_px(s, px, py, x, y, fg);
+        px = x;
+        py = y;
+    }
+}
+
+static void draw_poly_segments(const uint8_t *req, uint32_t len,
+                               struct x11_surface s, uint32_t fg)
+{
+    int n = (int)((len - 12U) / 8U);
+    for (int i = 0; i < n; i++) {
+        x11_line_px(s, xw_i16(req + 12U + (uint32_t)i * 8U),
+                    xw_i16(req + 14U + (uint32_t)i * 8U),
+                    xw_i16(req + 16U + (uint32_t)i * 8U),
+                    xw_i16(req + 18U + (uint32_t)i * 8U), fg);
+    }
+}
+
+static void draw_poly_rectangles(const uint8_t *req, uint32_t len,
+                                 struct x11_surface s, uint32_t fg, int filled)
+{
+    int n = (int)((len - 12U) / 8U);
+    for (int i = 0; i < n; i++) {
+        int16_t rx = xw_i16(req + 12U + (uint32_t)i * 8U);
+        int16_t ry = xw_i16(req + 14U + (uint32_t)i * 8U);
+        uint16_t rw = xw_u16(req + 16U + (uint32_t)i * 8U);
+        uint16_t rh = xw_u16(req + 18U + (uint32_t)i * 8U);
+        if (filled) {
+            x11_fill_rect_px(s, rx, ry, rw, rh, fg);
+        } else {
+            x11_line_px(s, rx, ry, rx + rw - 1, ry, fg);
+            x11_line_px(s, rx, ry + rh - 1, rx + rw - 1, ry + rh - 1, fg);
+            x11_line_px(s, rx, ry, rx, ry + rh - 1, fg);
+            x11_line_px(s, rx + rw - 1, ry, rx + rw - 1, ry + rh - 1, fg);
+        }
+    }
+}
+
+static void draw_handle_shape_op(int c, const uint8_t *req, uint32_t len, uint8_t op)
+{
+    uint32_t gw = 0;
+    uint32_t gh = 0;
+    uint8_t gd = 0;
+    uint32_t *dp = x11_drawable_pixels(xw_u32(req + 4), &gw, &gh, &gd);
+    struct x11_gc *gc = x11_gc_at(xw_u32(req + 8));
+    uint32_t fg = (gc ? gc->foreground : 0xff000000U) | 0xff000000U;
+    struct x11_surface s;
+    (void)c;
+    if (dp == NULL)
+        return;
+    s = x11_surface_make(dp, gw, gh);
+    if (op == X11_OP_POLY_POINT || op == X11_OP_POLY_LINE) {
+        draw_poly_points(req, len, s, fg, op == X11_OP_POLY_LINE);
+    } else if (op == X11_OP_POLY_SEGMENT) {
+        draw_poly_segments(req, len, s, fg);
+    } else if (op == X11_OP_POLY_FILL_RECTANGLE) {
+        draw_poly_rectangles(req, len, s, fg, 1);
+    } else {
+        draw_poly_rectangles(req, len, s, fg, 0);
+    }
+}
+
 static void handle_draw_request(int c, const uint8_t *req, uint32_t len)
 {
     uint8_t op = req[0];
-    struct x11_window *w;
-    struct x11_gc *gc;
-    uint32_t drawable;
-    uint32_t gw = 0, gh = 0;
-    uint8_t gd = 0;
-    uint32_t *dp;
-    uint32_t fg;
 
-    if (op == X11_OP_CLEAR_AREA) {
-        uint16_t x, y, ww, hh;
-        w = x11_window_at(xw_u32(req + 4));
-        if (w == NULL || w->pixels == NULL)
-            return;
-        x = xw_u16(req + 8);
-        y = xw_u16(req + 10);
-        ww = xw_u16(req + 12);
-        hh = xw_u16(req + 14);
-        if (ww == 0U) ww = (uint16_t)(w->w - x);
-        if (hh == 0U) hh = (uint16_t)(w->h - y);
-        x11_fill_rect_px(w->pixels, w->w, w->h, x, y, ww, hh, w->bg_pixel);
-        if (req[1]) {
-            uint8_t ev[32];
-            memset(ev, 0, sizeof(ev));
-            ev[0] = X11_EV_EXPOSE;
-            xw_put32(ev + 4, w->id);
-            xw_put16(ev + 8, x);
-            xw_put16(ev + 10, y);
-            xw_put16(ev + 12, ww);
-            xw_put16(ev + 14, hh);
-            x11_emit_event(w->id, ev, X11_MASK_EXPOSURE);
-        }
-        return;
+    switch (op) {
+    case X11_OP_CLEAR_AREA:
+        draw_clear_area(c, req);
+        break;
+    case X11_OP_COPY_AREA:
+        draw_copy_area(c, req);
+        break;
+    case X11_OP_PUT_IMAGE:
+        draw_put_image(c, req, len);
+        break;
+    case X11_OP_GET_IMAGE:
+        draw_get_image(c, req);
+        break;
+    case X11_OP_IMAGE_TEXT8:
+        draw_image_text8(c, req, len);
+        break;
+    case X11_OP_POLY_TEXT8:
+        draw_poly_text8(c, req, len);
+        break;
+    case X11_OP_POLY_POINT:
+    case X11_OP_POLY_LINE:
+    case X11_OP_POLY_SEGMENT:
+    case X11_OP_POLY_RECTANGLE:
+    case X11_OP_POLY_FILL_RECTANGLE:
+        draw_handle_shape_op(c, req, len, op);
+        break;
+    default:
+        break;
     }
-    if (op == X11_OP_COPY_AREA) {
-        uint32_t src_id = xw_u32(req + 4);
-        uint32_t dst_id = xw_u32(req + 8);
-        int sx = xw_i16(req + 16), sy = xw_i16(req + 18);
-        int dx = xw_i16(req + 20), dy = xw_i16(req + 22);
-        int cw = xw_u16(req + 24), ch = xw_u16(req + 26);
-        uint32_t dw = 0, dh = 0, sw = 0, sh = 0;
-        uint8_t td;
-        uint32_t *sp = x11_drawable_pixels(src_id, &sw, &sh, &td);
-        uint32_t *tp = x11_drawable_pixels(dst_id, &dw, &dh, &td);
-        int x, y;
-        if (sp == NULL || tp == NULL)
-            return;
-        for (y = 0; y < ch; y++) {
-            int ty = dy + y, fy = sy + y;
-            if (ty < 0 || fy < 0 || ty >= (int)dh || fy >= (int)sh)
-                continue;
-            for (x = 0; x < cw; x++) {
-                int tx = dx + x, fx = sx + x;
-                if (tx < 0 || fx < 0 || tx >= (int)dw || fx >= (int)sw)
-                    continue;
-                tp[(uint32_t)ty * dw + (uint32_t)tx] = sp[(uint32_t)fy * sw + (uint32_t)fx];
-            }
-        }
-        return;
-    }
-    if (op == X11_OP_PUT_IMAGE) {
-        uint8_t format = req[1];
-        uint16_t iw, ih;
-        int16_t dx, dy;
-        uint32_t off;
-        int y, x;
-        drawable = xw_u32(req + 4);
-        dp = x11_drawable_pixels(drawable, &gw, &gh, &gd);
-        if (dp == NULL)
-            return;
-        iw = xw_u16(req + 12);
-        ih = xw_u16(req + 14);
-        dx = xw_i16(req + 16);
-        dy = xw_i16(req + 18);
-        off = 24U;
-        for (y = 0; y < (int)ih; y++) {
-            for (x = 0; x < (int)iw; x++) {
-                int tx = dx + x, ty = dy + y;
-                uint32_t color = 0xff000000U;
-                if (format == 2U) { /* ZPixmap */
-                    if (off + 4U > len)
-                        break;
-                    color = xw_u32(req + off);
-                    off += 4U;
-                } else {
-                    uint32_t rowbytes = (uint32_t)((iw + 31) / 32 * 4);
-                    uint32_t byte_off = (uint32_t)y * rowbytes + (uint32_t)(x / 8);
-                    if (24U + byte_off >= len)
-                        break;
-                    if (req[24U + byte_off] & (0x80U >> (x % 8)))
-                        color |= 0x00ffffffU;
-                }
-                if (tx < 0 || ty < 0 || tx >= (int)gw || ty >= (int)gh)
-                    continue;
-                dp[(uint32_t)ty * gw + (uint32_t)tx] = color;
-            }
-        }
-        return;
-    }
-    if (op == X11_OP_GET_IMAGE) {
-        uint8_t format = req[1];
-        uint16_t iw = xw_u16(req + 12), ih = xw_u16(req + 14);
-        int16_t x0 = xw_i16(req + 8), y0 = xw_i16(req + 10);
-        uint32_t total, off = 32U, x, y;
-        uint8_t out[32 + 65536];
-        drawable = xw_u32(req + 4);
-        dp = x11_drawable_pixels(drawable, &gw, &gh, &gd);
-        if (dp == NULL || (uint32_t)iw * ih > 16384U)
-            return;
-        memset(out, 0, sizeof(out));
-        out[0] = 1;
-        out[1] = gd;
-        xw_put32(out + 8, X11_ROOT_VISUAL);
-        total = (uint32_t)iw * (uint32_t)ih * 4U;
-        xw_put32(out + 4, total / 4U);
-        for (y = 0; y < ih; y++) {
-            for (x = 0; x < iw; x++) {
-                int tx = x0 + (int)x, ty = y0 + (int)y;
-                uint32_t color = 0xff000000U;
-                if (tx >= 0 && ty >= 0 && tx < (int)gw && ty < (int)gh)
-                    color = dp[(uint32_t)ty * gw + (uint32_t)tx];
-                if (off + 4U <= sizeof(out)) {
-                    xw_put32(out + off, color);
-                    off += 4U;
-                }
-            }
-        }
-        (void)format;
-        x11_send_reply(c, out, 32U + total);
-        return;
-    }
-    if (op == X11_OP_IMAGE_TEXT8) {
-        uint32_t slen = req[1];
-        int16_t x, y;
-        drawable = xw_u32(req + 4);
-        dp = x11_drawable_pixels(drawable, &gw, &gh, &gd);
-        if (dp == NULL)
-            return;
-        gc = x11_gc_at(xw_u32(req + 8));
-        fg = gc ? gc->foreground : 0xff000000U;
-        x = xw_i16(req + 12);
-        y = xw_i16(req + 14);
-        if (slen > 255U) slen = 255U;
-        if (16U + slen > len) slen = len - 16U;
-        x11_text_px(dp, gw, gh, x, y, (const char *)(req + 16), slen, fg | 0xff000000U);
-        return;
-    }
-    if (op == X11_OP_POLY_TEXT8) {
-        int16_t x = xw_i16(req + 12), y = xw_i16(req + 14);
-        uint32_t off = 16U;
-        drawable = xw_u32(req + 4);
-        dp = x11_drawable_pixels(drawable, &gw, &gh, &gd);
-        if (dp == NULL)
-            return;
-        gc = x11_gc_at(xw_u32(req + 8));
-        fg = gc ? gc->foreground : 0xff000000U;
-        while (off < len) {
-            uint8_t n = req[off++];
-            if (n == 255U) {
-                if (off + 4U > len) break;
-                off += 4U;
-                continue;
-            }
-            if (off + n > len) break;
-            x11_text_px(dp, gw, gh, x, y, (const char *)(req + off), n, fg | 0xff000000U);
-            x += (int)n * 6;
-            off += n;
-            off = xw_pad4(off);
-        }
-        return;
-    }
-    if (op == X11_OP_POLY_POINT || op == X11_OP_POLY_LINE || op == X11_OP_POLY_SEGMENT ||
-        op == X11_OP_POLY_RECTANGLE || op == X11_OP_POLY_FILL_RECTANGLE) {
-        drawable = xw_u32(req + 4);
-        dp = x11_drawable_pixels(drawable, &gw, &gh, &gd);
-        if (dp == NULL)
-            return;
-        gc = x11_gc_at(xw_u32(req + 8));
-        fg = (gc ? gc->foreground : 0xff000000U) | 0xff000000U;
-        if (op == X11_OP_POLY_POINT || op == X11_OP_POLY_LINE) {
-            int n = (int)((len - 12U) / 4U);
-            int i;
-            int16_t px = 0, py = 0;
-            for (i = 0; i < n; i++) {
-                int16_t x = xw_i16(req + 12U + (uint32_t)i * 4U);
-                int16_t y = xw_i16(req + 14U + (uint32_t)i * 4U);
-                if (op == X11_OP_POLY_POINT)
-                    x11_fill_rect_px(dp, gw, gh, x, y, 1, 1, fg);
-                else if (i > 0)
-                    x11_line_px(dp, gw, gh, px, py, x, y, fg);
-                px = x;
-                py = y;
-            }
-        } else if (op == X11_OP_POLY_SEGMENT) {
-            int n = (int)((len - 12U) / 8U);
-            int i;
-            for (i = 0; i < n; i++) {
-                x11_line_px(dp, gw, gh,
-                            xw_i16(req + 12U + (uint32_t)i * 8U),
-                            xw_i16(req + 14U + (uint32_t)i * 8U),
-                            xw_i16(req + 16U + (uint32_t)i * 8U),
-                            xw_i16(req + 18U + (uint32_t)i * 8U), fg);
-            }
-        } else {
-            int n = (int)((len - 12U) / 8U);
-            int i;
-            for (i = 0; i < n; i++) {
-                int16_t rx = xw_i16(req + 12U + (uint32_t)i * 8U);
-                int16_t ry = xw_i16(req + 14U + (uint32_t)i * 8U);
-                uint16_t rw = xw_u16(req + 16U + (uint32_t)i * 8U);
-                uint16_t rh = xw_u16(req + 18U + (uint32_t)i * 8U);
-                if (op == X11_OP_POLY_FILL_RECTANGLE) {
-                    x11_fill_rect_px(dp, gw, gh, rx, ry, rw, rh, fg);
-                } else {
-                    x11_line_px(dp, gw, gh, rx, ry, rx + rw - 1, ry, fg);
-                    x11_line_px(dp, gw, gh, rx, ry + rh - 1, rx + rw - 1, ry + rh - 1, fg);
-                    x11_line_px(dp, gw, gh, rx, ry, rx, ry + rh - 1, fg);
-                    x11_line_px(dp, gw, gh, rx + rw - 1, ry, rx + rw - 1, ry + rh - 1, fg);
-                }
-            }
-        }
-        return;
-    }
-    (void)c;
 }
 
-static void handle_request(int c, const uint8_t *req, uint32_t len)
+static void dispatch_win_a(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
 {
-    uint8_t op = req[0];
-    uint32_t seq;
-
-    x11_clients[c].seq++;
-    seq = x11_clients[c].seq;
-
+    (void)len;
     switch (op) {
     case X11_OP_CREATE_WINDOW: {
         struct x11_window *w;
         if (len < 32U)
             break;
-        w = x11_create_window(c, xw_u32(req + 4), xw_u32(req + 8),
-                              xw_i16(req + 12), xw_i16(req + 14),
-                              xw_u16(req + 16), xw_u16(req + 18),
-                              xw_u16(req + 20), req[1], xw_u16(req + 22),
-                              xw_u32(req + 24), xw_u32(req + 28), req + 32);
+        struct x11_win_create cr;
+        cr.client = c;
+        cr.id = xw_u32(req + 4);
+        cr.parent = xw_u32(req + 8);
+        cr.x = xw_i16(req + 12);
+        cr.y = xw_i16(req + 14);
+        cr.w = xw_u16(req + 16);
+        cr.h = xw_u16(req + 18);
+        cr.bw = xw_u16(req + 20);
+        cr.depth = req[1];
+        cr.wclass = xw_u16(req + 22);
+        cr.visual = xw_u32(req + 24);
+        cr.mask = xw_u32(req + 28);
+        cr.values = req + 32;
+        w = x11_create_window(&cr);
         if (w == NULL)
             x11_send_error(c, X11_ERR_ALLOC, (uint16_t)seq, xw_u32(req + 4), op, 0);
         break;
@@ -1532,6 +1803,15 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         }
         break;
     }
+    default:
+        break;
+    }
+}
+
+static void dispatch_win_b(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+{
+    (void)len;
+    switch (op) {
     case X11_OP_MAP_WINDOW: {
         struct x11_window *w = x11_window_at(xw_u32(req + 4));
         if (w != NULL)
@@ -1607,7 +1887,9 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         uint32_t win_id = xw_u32(req + 4);
         struct x11_window *w = x11_window_at(win_id);
         uint8_t rep[32 + X11_MAX_WINDOWS * 4];
-        int i, n = 0, off = 32;
+        int i;
+        int n = 0;
+        int off = 32;
         if (w == NULL) {
             x11_send_error(c, X11_ERR_WINDOW, (uint16_t)seq, win_id, op, 0);
             break;
@@ -1628,6 +1910,15 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         x11_send_reply(c, rep, (uint32_t)off);
         break;
     }
+    default:
+        break;
+    }
+}
+
+static void dispatch_atom(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+{
+    (void)len;
+    switch (op) {
     case X11_OP_INTERN_ATOM: {
         uint32_t n = xw_u16(req + 4);
         char name[64];
@@ -1673,7 +1964,16 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         uint32_t nbytes = nitems * (format / 8U);
         if (24U + nbytes > len)
             nbytes = len > 24U ? len - 24U : 0U;
-        if (x11_set_property(win_id, prop, type, format, nbytes, req + 24, mode, 1) < 0)
+        struct x11_prop_set cps;
+        cps.win_id = win_id;
+        cps.atom = prop;
+        cps.type = type;
+        cps.format = format;
+        cps.nbytes = nbytes;
+        cps.data = req + 24;
+        cps.mode = mode;
+        cps.notify = 1;
+        if (x11_set_property(&cps) < 0)
             x11_send_error(c, X11_ERR_WINDOW, (uint16_t)seq, win_id, op, 0);
         break;
     }
@@ -1689,7 +1989,9 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         uint32_t long_len = xw_u32(req + 20);
         struct x11_prop *p = x11_find_prop(win_id, prop);
         uint8_t rep[32 + 512];
-        uint32_t total, copy_bytes, off;
+        uint32_t total;
+        uint32_t copy_bytes;
+        uint32_t off;
         if (p == NULL || (req_type != 0U && p->type != req_type)) {
             memset(rep, 0, sizeof(rep));
             rep[0] = 1;
@@ -1726,7 +2028,9 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         uint32_t win_id = xw_u32(req + 4);
         struct x11_window *w = x11_window_at(win_id);
         uint8_t rep[32 + X11_MAX_PROPS * 4];
-        int i, n = 0, off = 32;
+        int i;
+        int n = 0;
+        int off = 32;
         if (w == NULL) {
             x11_send_error(c, X11_ERR_WINDOW, (uint16_t)seq, win_id, op, 0);
             break;
@@ -1744,6 +2048,15 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         x11_send_reply(c, rep, (uint32_t)off);
         break;
     }
+    default:
+        break;
+    }
+}
+
+static void dispatch_sel(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+{
+    (void)len;
+    switch (op) {
     case X11_OP_SET_SELECTION_OWNER:
         x11_selection_set_owner(xw_u32(req + 8), xw_u32(req + 4));
         break;
@@ -1783,6 +2096,15 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         }
         break;
     }
+    default:
+        break;
+    }
+}
+
+static void dispatch_input(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+{
+    (void)len;
+    switch (op) {
     case X11_OP_GRAB_POINTER: {
         uint8_t rep[32];
         memset(rep, 0, sizeof(rep));
@@ -1801,13 +2123,6 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
     case X11_OP_ALLOW_EVENTS:
     case X11_OP_GRAB_SERVER:
     case X11_OP_UNGRAB_SERVER:
-    case X11_OP_NO_OPERATION:
-    case X11_OP_BELL:
-    case X11_OP_OPEN_FONT:
-    case X11_OP_CLOSE_FONT:
-    case X11_OP_FREE_COLORMAP:
-    case X11_OP_FREE_COLORS:
-        break;
     case X11_OP_GRAB_KEYBOARD: {
         uint8_t rep[32];
         memset(rep, 0, sizeof(rep));
@@ -1819,7 +2134,8 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
     case X11_OP_QUERY_POINTER: {
         struct x11_window *w = x11_window_at(xw_u32(req + 4));
         uint8_t rep[32];
-        int ax = 0, ay = 0;
+        int ax = 0;
+        int ay = 0;
         memset(rep, 0, sizeof(rep));
         rep[0] = 1;
         rep[1] = 1;
@@ -1846,7 +2162,10 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         struct x11_window *src = x11_window_at(xw_u32(req + 4));
         struct x11_window *dst = x11_window_at(xw_u32(req + 8));
         int sx = xw_i16(req + 12), sy = xw_i16(req + 14);
-        int sax = 0, say = 0, dax = 0, day = 0;
+        int sax = 0;
+        int say = 0;
+        int dax = 0;
+        int day = 0;
         uint8_t rep[32];
         if (src != NULL) x11_window_abs_xy(src, &sax, &say);
         if (dst != NULL) x11_window_abs_xy(dst, &dax, &day);
@@ -1861,7 +2180,8 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
     case X11_OP_WARP_POINTER: {
         uint32_t dest = xw_u32(req + 4);
         struct x11_window *w = x11_window_at(dest);
-        int ax = 0, ay = 0;
+        int ax = 0;
+        int ay = 0;
         int px = xw_i16(req + 20), py = xw_i16(req + 22);
         if (w != NULL) {
             x11_window_abs_xy(w, &ax, &ay);
@@ -1904,6 +2224,17 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         x11_send_reply(c, rep, 40U);
         break;
     }
+    default:
+        break;
+    }
+}
+
+static void dispatch_res(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+{
+    (void)len;
+    switch (op) {
+    case X11_OP_OPEN_FONT:
+    case X11_OP_CLOSE_FONT:
     case X11_OP_CREATE_PIXMAP: {
         uint32_t pid = xw_u32(req + 4);
         uint16_t pw = xw_u16(req + 12), ph = xw_u16(req + 14);
@@ -1970,6 +2301,18 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
             g->used = 0;
         break;
     }
+    default:
+        break;
+    }
+}
+
+static void dispatch_misc_a(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+{
+    (void)len;
+    switch (op) {
+    case X11_OP_FREE_COLORMAP:
+    case X11_OP_FREE_COLORS:
+        break;
     case X11_OP_ALLOC_COLOR: {
         uint16_t r = xw_u16(req + 8), g = xw_u16(req + 10), b = xw_u16(req + 12);
         uint8_t rep[32];
@@ -1987,7 +2330,9 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
     case X11_OP_LOOKUP_COLOR: {
         uint32_t n = xw_u16(req + 8);
         char name[32];
-        uint16_t r = 0, g = 0, b = 0;
+        uint16_t r = 0;
+        uint16_t g = 0;
+        uint16_t b = 0;
         uint8_t rep[32];
         if (n >= sizeof(name)) n = sizeof(name) - 1U;
         if (12U + n > len) n = len > 12U ? len - 12U : 0U;
@@ -2039,7 +2384,10 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         uint32_t n = xw_u16(req + 4);
         char name[32];
         uint8_t rep[32];
-        uint8_t present = 0, major = 0, ev = 0, err = 0;
+        uint8_t present = 0;
+        uint8_t major = 0;
+        uint8_t ev = 0;
+        uint8_t err = 0;
         if (n >= sizeof(name)) n = sizeof(name) - 1U;
         if (8U + n > len) n = len > 8U ? len - 8U : 0U;
         memcpy(name, req + 8, n);
@@ -2083,6 +2431,17 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         x11_send_reply(c, rep, off);
         break;
     }
+    default:
+        break;
+    }
+}
+
+static void dispatch_misc_b(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+{
+    (void)len;
+    switch (op) {
+    case X11_OP_NO_OPERATION:
+    case X11_OP_BELL:
     case X11_OP_SET_CLOSE_DOWN_MODE:
         break;
     case X11_OP_KILL_CLIENT:
@@ -2116,19 +2475,50 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
         break;
     }
     default:
-        if (op == X11_EXT_SHAPE_OPCODE) {
-            handle_shape_req(c, req, len);
-        } else if (op == X11_EXT_RANDR_OPCODE) {
-            handle_randr_req(c, req, len);
-        } else if (op == X11_EXT_RENDER_OPCODE) {
-            handle_render_req(c, req, len);
-        } else if (op >= X11_OP_CLEAR_AREA && op <= X11_OP_POLY_TEXT16) {
-            handle_draw_request(c, req, len);
-        } else {
-            x11_send_error(c, X11_ERR_REQUEST, (uint16_t)seq, len, op, 0);
-        }
         break;
     }
+}
+
+static void dispatch_extension(int c, const uint8_t *req, uint32_t len,
+                                uint8_t op, uint32_t seq)
+{
+    if (op == X11_EXT_SHAPE_OPCODE)
+        handle_shape_req(c, req, len);
+    else if (op == X11_EXT_RANDR_OPCODE)
+        handle_randr_req(c, req, len);
+    else if (op == X11_EXT_RENDER_OPCODE)
+        handle_render_req(c, req, len);
+    else
+        x11_send_error(c, X11_ERR_REQUEST, (uint16_t)seq, len, op, 0);
+}
+
+static void handle_request(int c, const uint8_t *req, uint32_t len)
+{
+    uint8_t op = req[0];
+    uint32_t seq;
+
+    x11_clients[c].seq++;
+    seq = x11_clients[c].seq;
+    if (op >= 1 && op <= 7)
+        dispatch_win_a(c, req, len, op, seq);
+    else if (op >= 8 && op <= 15)
+        dispatch_win_b(c, req, len, op, seq);
+    else if (op >= 16 && op <= 21)
+        dispatch_atom(c, req, len, op, seq);
+    else if (op >= 22 && op <= 25)
+        dispatch_sel(c, req, len, op, seq);
+    else if (op >= 26 && op <= 44)
+        dispatch_input(c, req, len, op, seq);
+    else if (op >= 45 && op <= 60)
+        dispatch_res(c, req, len, op, seq);
+    else if (op >= 61 && op <= 77)
+        handle_draw_request(c, req, len);
+    else if (op >= 78 && op <= 99)
+        dispatch_misc_a(c, req, len, op, seq);
+    else if (op >= 100 && op <= 127)
+        dispatch_misc_b(c, req, len, op, seq);
+    else
+        dispatch_extension(c, req, len, op, seq);
 }
 
 /* ---------- connection buffer handling ---------- */
@@ -2165,51 +2555,68 @@ static int client_append(int c, const uint8_t *data, uint32_t n)
     return 0;
 }
 
+static int client_finish_setup(int c, struct x11_client *cl)
+{
+    uint32_t nlen;
+    uint32_t dlen;
+    uint32_t total;
+    uint8_t order;
+
+    if (cl->inlen < 12U)
+        return 1;
+    order = cl->inbuf[0];
+    if (order != 0x6cU && order != 0x42U) {
+        x11_drop_client(c);
+        return -1;
+    }
+    if (order == 0x42U) {
+        send_setup_failure(c, "Big-endian clients are not supported");
+        x11_drop_client(c);
+        return -1;
+    }
+    nlen = xw_u16(cl->inbuf + 6);
+    dlen = xw_u16(cl->inbuf + 8);
+    total = 12U + xw_pad4(nlen) + xw_pad4(dlen);
+    if (cl->inlen < total)
+        return 1;
+    cl->setup_done = 1;
+    cl->seq = 0;
+    client_consume(c, total);
+    send_setup_success(c);
+    return 0;
+}
+
+static int client_process_request(int c, struct x11_client *cl)
+{
+    uint32_t rlen;
+    if (cl->inlen < 4U)
+        return 1;
+    rlen = (uint32_t)xw_u16(cl->inbuf + 2) * 4U;
+    if (rlen < 4U || rlen > 262144U) {
+        x11_drop_client(c);
+        return -1;
+    }
+    if (cl->inlen < rlen)
+        return 1;
+    handle_request(c, cl->inbuf, rlen);
+    client_consume(c, rlen);
+    return 0;
+}
+
 static void process_client_buffer(int c)
 {
     struct x11_client *cl = &x11_clients[c];
     for (;;) {
+        int rc;
         if (!cl->setup_done) {
-            uint32_t nlen, dlen, total, i;
-            uint8_t order;
-            if (cl->inlen < 12U)
+            rc = client_finish_setup(c, cl);
+            if (rc != 0)
                 return;
-            order = cl->inbuf[0];
-            if (order != 0x6cU && order != 0x42U) {
-                x11_drop_client(c);
-                return;
-            }
-            if (order == 0x42U) {
-                send_setup_failure(c, "Big-endian clients are not supported");
-                x11_drop_client(c);
-                return;
-            }
-            nlen = xw_u16(cl->inbuf + 6);
-            dlen = xw_u16(cl->inbuf + 8);
-            total = 12U + xw_pad4(nlen) + xw_pad4(dlen);
-            if (cl->inlen < total)
-                return;
-            cl->setup_done = 1;
-            cl->seq = 0;
-            for (i = 0; i < 12U + total; i++)
-                ; /* no-op to keep loop structure clear */
-            client_consume(c, total);
-            send_setup_success(c);
             continue;
         }
-        if (cl->inlen < 4U)
+        rc = client_process_request(c, cl);
+        if (rc != 0)
             return;
-        {
-            uint32_t rlen = (uint32_t)xw_u16(cl->inbuf + 2) * 4U;
-            if (rlen < 4U || rlen > 262144U) {
-                x11_drop_client(c);
-                return;
-            }
-            if (cl->inlen < rlen)
-                return;
-            handle_request(c, cl->inbuf, rlen);
-            client_consume(c, rlen);
-        }
     }
 }
 
@@ -2238,7 +2645,6 @@ static void client_readable(int c)
         process_client_buffer(c);
         if (!x11_clients[c].used)
             return;
-        process_client_buffer(c);
         if (n < (int)sizeof(tmp))
             break;
     }
@@ -2248,8 +2654,7 @@ static void client_readable(int c)
 
 static void init_root_window(void)
 {
-    int i;
-    for (i = 0; i < X11_MAX_WINDOWS; i++) {
+    for (int i = 0; i < X11_MAX_WINDOWS; i++) {
         if (!x11_windows[i].used) {
             struct x11_window *r = &x11_windows[i];
             memset(r, 0, sizeof(*r));
@@ -2269,14 +2674,116 @@ static void init_root_window(void)
     }
 }
 
+static int server_listen_socket(void)
+{
+    struct v7_sock_req sreq;
+    int srv_fd;
+
+    v7_unlink(X11_SOCK_PATH);
+    memset(&sreq, 0, sizeof(sreq));
+    sreq.op = V7_SOCKOP_SOCKET;
+    sreq.a0 = V7_AF_UNIX;
+    sreq.a1 = V7_SOCK_STREAM;
+    srv_fd = v7_socketcall(&sreq);
+    if (srv_fd < 0) {
+        printf("FAIL Xorg: socket failed\n");
+        return -1;
+    }
+    memset(&sreq, 0, sizeof(sreq));
+    sreq.op = V7_SOCKOP_BIND;
+    sreq.a0 = srv_fd;
+    strncpy(sreq.path, X11_SOCK_PATH, sizeof(sreq.path) - 1U);
+    if (v7_socketcall(&sreq) < 0) {
+        printf("FAIL Xorg: bind failed\n");
+        return -1;
+    }
+    memset(&sreq, 0, sizeof(sreq));
+    sreq.op = V7_SOCKOP_LISTEN;
+    sreq.a0 = srv_fd;
+    sreq.a1 = 8;
+    if (v7_socketcall(&sreq) < 0) {
+        printf("FAIL Xorg: listen failed\n");
+        return -1;
+    }
+    return srv_fd;
+}
+
+static void accept_new_client(int srv_fd)
+{
+    struct v7_sock_req areq;
+    int cfd;
+    memset(&areq, 0, sizeof(areq));
+    areq.op = V7_SOCKOP_ACCEPT;
+    areq.a0 = srv_fd;
+    cfd = v7_socketcall(&areq);
+    if (cfd < 0)
+        return;
+    for (int i = 0; i < X11_MAX_CLIENTS; i++) {
+        if (!x11_clients[i].used) {
+            memset(&x11_clients[i], 0, sizeof(x11_clients[i]));
+            x11_clients[i].used = 1;
+            x11_clients[i].fd = cfd;
+            x11_clients[i].resource_base = 0x10000000U + (uint32_t)i * 0x00200000U;
+            x11_clients[i].resource_mask = X11_ID_MASK;
+            return;
+        }
+    }
+    v7_close(cfd);
+}
+
+static void build_poll_set(int srv_fd, struct v7_pollfd *pfds,
+                           int *map_idx, uint32_t *nfds)
+{
+    *nfds = 0;
+    pfds[0].fd = srv_fd;
+    pfds[0].events = V7_POLLIN;
+    pfds[0].revents = 0;
+    map_idx[0] = -1;
+    *nfds = 1;
+    for (int i = 0; i < X11_MAX_CLIENTS; i++) {
+        if (x11_clients[i].used) {
+            pfds[*nfds].fd = x11_clients[i].fd;
+            pfds[*nfds].events = V7_POLLIN;
+            pfds[*nfds].revents = 0;
+            map_idx[*nfds] = i;
+            (*nfds)++;
+        }
+    }
+}
+
+static void handle_poll_events(int srv_fd, struct v7_pollfd *pfds,
+                               int *map_idx, uint32_t nfds)
+{
+    if ((pfds[0].revents & V7_POLLIN) != 0)
+        accept_new_client(srv_fd);
+    for (uint32_t i = 1; i < nfds; i++) {
+        if (pfds[i].revents & (V7_POLLIN | V7_POLLHUP | V7_POLLERR)) {
+            int c = map_idx[i];
+            if (x11_clients[c].used)
+                client_readable(c);
+        }
+    }
+}
+
+static void server_tick(int srv_fd)
+{
+    struct v7_pollfd pfds[X11_MAX_CLIENTS + 1];
+    int map_idx[X11_MAX_CLIENTS + 1];
+    uint32_t nfds = 0;
+
+    build_poll_set(srv_fd, pfds, map_idx, &nfds);
+    if (v7_poll(pfds, nfds, 40) > 0)
+        handle_poll_events(srv_fd, pfds, map_idx, nfds);
+    x11_input_poll();
+    x11_render_all();
+}
+
 int x11_server_main(void)
 {
     int srv_fd;
-    uint32_t sreq_out;
-    int i;
 
     atoms_init();
-    for (i = 0; i < X11_MAX_CLIENTS; i++) {
+    for (int i = 0; i < X11_MAX_CLIENTS; i++) {
         memset(&x11_clients[i], 0, sizeof(x11_clients[i]));
         x11_clients[i].fd = -1;
     }
@@ -2284,109 +2791,14 @@ int x11_server_main(void)
         return 1;
     init_root_window();
     x11_time_now = x11_now_sec();
-
-    v7_unlink(X11_SOCK_PATH);
-    {
-        struct v7_sock_req sreq;
-        memset(&sreq, 0, sizeof(sreq));
-        sreq.op = V7_SOCKOP_SOCKET;
-        sreq.a0 = V7_AF_UNIX;
-        sreq.a1 = V7_SOCK_STREAM;
-        srv_fd = v7_socketcall(&sreq);
-        if (srv_fd < 0) {
-            printf("FAIL Xorg: socket failed\n");
-            return 1;
-        }
-        memset(&sreq, 0, sizeof(sreq));
-        sreq.op = V7_SOCKOP_BIND;
-        sreq.a0 = srv_fd;
-        strncpy(sreq.path, X11_SOCK_PATH, sizeof(sreq.path) - 1U);
-        if (v7_socketcall(&sreq) < 0) {
-            printf("FAIL Xorg: bind failed\n");
-            return 1;
-        }
-        memset(&sreq, 0, sizeof(sreq));
-        sreq.op = V7_SOCKOP_LISTEN;
-        sreq.a0 = srv_fd;
-        sreq.a1 = 8;
-        if (v7_socketcall(&sreq) < 0) {
-            printf("FAIL Xorg: listen failed\n");
-            return 1;
-        }
-    }
-    (void)sreq_out;
+    srv_fd = server_listen_socket();
+    if (srv_fd < 0)
+        return 1;
     x11_render_all();
     printf("REUNIX_XORG_READY %ux%ux32\n", x11_screen_width, x11_screen_height);
     printf("REUNIX_X11_SERVER X11 %u.%u extensions SHAPE=1.1 RANDR=1.2 RENDER=0.11\n",
            X11_PROTO_MAJOR, X11_PROTO_MINOR);
     fflush(stdout);
-
-    for (;;) {
-        struct v7_pollfd pfds[X11_MAX_CLIENTS + 1];
-        int map_idx[X11_MAX_CLIENTS + 1];
-        uint32_t nfds = 0;
-        int dirty = 0;
-
-        pfds[nfds].fd = srv_fd;
-        pfds[nfds].events = V7_POLLIN;
-        pfds[nfds].revents = 0;
-        map_idx[nfds++] = -1;
-        for (i = 0; i < X11_MAX_CLIENTS; i++) {
-            if (x11_clients[i].used) {
-                pfds[nfds].fd = x11_clients[i].fd;
-                pfds[nfds].events = V7_POLLIN;
-                pfds[nfds].revents = 0;
-                map_idx[nfds++] = i;
-            }
-        }
-        if (v7_poll(pfds, nfds, 40) > 0) {
-            if (pfds[0].revents & V7_POLLIN) {
-                struct v7_sock_req areq;
-                int cfd;
-                memset(&areq, 0, sizeof(areq));
-                areq.op = V7_SOCKOP_ACCEPT;
-                areq.a0 = srv_fd;
-                cfd = v7_socketcall(&areq);
-                if (cfd >= 0) {
-                    int placed = 0;
-                    for (i = 0; i < X11_MAX_CLIENTS; i++) {
-                        if (!x11_clients[i].used) {
-                            memset(&x11_clients[i], 0, sizeof(x11_clients[i]));
-                            x11_clients[i].used = 1;
-                            x11_clients[i].fd = cfd;
-                            x11_clients[i].resource_base = 0x10000000U + (uint32_t)i * 0x00200000U;
-                            x11_clients[i].resource_mask = X11_ID_MASK;
-                            placed = 1;
-                            break;
-                        }
-                    }
-                    if (!placed)
-                        v7_close(cfd);
-                    dirty = 1;
-                }
-            }
-            for (i = 1; i < (int)nfds; i++) {
-                if (pfds[i].revents & (V7_POLLIN | V7_POLLHUP | V7_POLLERR)) {
-                    int c = map_idx[i];
-                    if (x11_clients[c].used) {
-                        client_readable(c);
-                        dirty = 1;
-                    }
-                }
-            }
-        }
-        {
-            uint32_t before = x11_time_now;
-            x11_input_poll();
-            if (x11_time_now != before)
-                dirty = 1;
-        }
-        /* Redraw whenever input changed or the cursor/window state may have
-         * changed; client draw requests always set dirty above. */
-        if (dirty)
-            x11_render_all();
-        else if (x11_pointer_x >= 0)
-            x11_render_all();
-    }
-    return 0;
+    for (;;)
+        server_tick(srv_fd);
 }

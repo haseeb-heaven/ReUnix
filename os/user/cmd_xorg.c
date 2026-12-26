@@ -20,7 +20,7 @@ static void write_pid_file(void)
     while (t > 0)
         buf[n++] = tmp[--t];
     buf[n++] = '\n';
-    fd = v7_creat("/tmp/Xorg.pid", 0644);
+    fd = v7_creat("/usr/reunix-xorg.pid", 0644);
     if (fd >= 0) {
         v7_write(fd, buf, (size_t)n);
         v7_close(fd);

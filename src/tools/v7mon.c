@@ -19,7 +19,6 @@ int main(int argc, char **argv)
     char cmd[512];
     char buf[1024];
     size_t len = 0;
-    int i;
     int waited = 0;
 
     if (argc < 3) {
@@ -27,7 +26,7 @@ int main(int argc, char **argv)
         return 2;
     }
     port = atoi(argv[1]);
-    for (i = 2; i < argc; i++) {
+    for (int i = 2; i < argc; i++) {
         size_t n = strlen(argv[i]);
         if (len + n + 2 >= sizeof(cmd))
             break;
