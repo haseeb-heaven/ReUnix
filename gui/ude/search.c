@@ -38,7 +38,7 @@ void ude_search_init(ude_search_state *state)
     memset(state, 0, sizeof(*state));
 }
 
-#define UDE_SEARCH_DIR_BATCH 48
+#define UDE_SEARCH_DIR_BATCH 8
 #define UDE_SEARCH_MAX_SCAN 256
 
 static void search_directory(ude_search_state *state, const char *directory, const char *query,

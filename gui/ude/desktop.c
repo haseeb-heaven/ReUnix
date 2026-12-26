@@ -14,6 +14,7 @@
 #include "reunix/version.h"
 
 #include "ude/UApps.h"
+#include "ude/UAppsExtra.h"
 #include "ude/UGames.h"
 #include "ude/USnake.h"
 #include "ude/UEditor.h"
@@ -57,37 +58,37 @@ static int start_menu_count = 0;
  */
 static const ude_app_catalog_entry ude_start_menu_fallback[] = {
     {0, "Apps", "Apps", "System", "::", {0x06, 0xb6, 0xd4},
-     UDE_DESKTOP_ACTION_OPEN_APP_MANAGER, false},
+     UDE_DESKTOP_ACTION_OPEN_APP_MANAGER, false, "MODERN"},
     {0, "Terminal", "Term", "System", ">_", {0x22, 0xc5, 0x5e},
-     UDE_DESKTOP_ACTION_LAUNCH_TERMINAL, false},
+     UDE_DESKTOP_ACTION_LAUNCH_TERMINAL, false, "MODERN"},
     {0, "Files", "Files", "System", "[]", {0x3d, 0xae, 0xe9},
-     UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER, false},
+     UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER, false, "MODERN"},
     {0, "Editor", "Edit", "Office", "Ed", {0xf5, 0x9e, 0x0b},
-     UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR, false},
+     UDE_DESKTOP_ACTION_LAUNCH_TEXT_EDITOR, false, "MODERN"},
     {0, "Paint", "Paint", "Graphics", "Pt", {0xa8, 0x55, 0xf7},
-     UDE_DESKTOP_ACTION_OPEN_PAINT, false},
+     UDE_DESKTOP_ACTION_OPEN_PAINT, false, "MODERN"},
     {0, "Trash", "Trash", "System", "Tr", {0xef, 0x44, 0x44},
-     UDE_DESKTOP_ACTION_OPEN_TRASH, false},
+     UDE_DESKTOP_ACTION_OPEN_TRASH, false, "MODERN"},
     {0, "Calculator", "Calc", "Utilities", "+=", {0x06, 0xb6, 0xd4},
-     UDE_DESKTOP_ACTION_OPEN_CALCULATOR, false},
+     UDE_DESKTOP_ACTION_OPEN_CALCULATOR, false, "MODERN"},
     {0, "Calendar", "Clock", "Utilities", "31", {0xec, 0x48, 0x99},
-     UDE_DESKTOP_ACTION_OPEN_CLOCK, false},
+     UDE_DESKTOP_ACTION_OPEN_CLOCK, false, "MODERN"},
     {0, "Monitor", "Sysmon", "System", "%%", {0x8b, 0x5c, 0xf6},
-     UDE_DESKTOP_ACTION_OPEN_SYSMON, false},
+     UDE_DESKTOP_ACTION_OPEN_SYSMON, false, "MODERN"},
     {0, "Utilities", "Utils", "AT&T Unix", "$ ", {0x10, 0xb9, 0x81},
-     UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER, false},
+     UDE_DESKTOP_ACTION_OPEN_CMD_BROWSER, false, "MODERN"},
     {0, "Settings", "Prefs", "System", "* ", {0xf4, 0x3f, 0x5e},
-     UDE_DESKTOP_ACTION_OPEN_SETTINGS, false},
+     UDE_DESKTOP_ACTION_OPEN_SETTINGS, false, "MODERN"},
     {0, "Nuklear Studio", "UNuklear", "Utilities", "Nk", {0x14, 0xb8, 0xa6},
-     UDE_DESKTOP_ACTION_OPEN_NUKLEAR, false},
+     UDE_DESKTOP_ACTION_OPEN_NUKLEAR, false, "MODERN"},
     {0, "Games", "Games", "Games", "Gm", {0xa8, 0x55, 0xf7},
-     UDE_DESKTOP_ACTION_OPEN_GAMES, false},
-    {0, "[MODERN] Snake", "Snake", "Games", "Sn", {0x22, 0xc5, 0x5e},
-     UDE_DESKTOP_ACTION_OPEN_SNAKE, false},
+     UDE_DESKTOP_ACTION_OPEN_GAMES, false, "MODERN"},
+    {0, "Snake", "Snake", "Games", "Sn", {0x22, 0xc5, 0x5e},
+     UDE_DESKTOP_ACTION_OPEN_SNAKE, false, "MODERN"},
     {0, "Lock Screen", "Lock", "System", "@|", {0xdc, 0x26, 0x26},
-     UDE_DESKTOP_ACTION_LOCK_SESSION, false},
+     UDE_DESKTOP_ACTION_LOCK_SESSION, false, "MODERN"},
     {0, "Log Out", "Out", "System", "->", {0xdc, 0x26, 0x26},
-     UDE_DESKTOP_ACTION_SIGN_OUT, false},
+     UDE_DESKTOP_ACTION_SIGN_OUT, false, "MODERN"},
 };
 
 static void desktop_load_start_menu(void)
@@ -545,6 +546,7 @@ static void desktop_close_all_windows(ude_desktop *desktop)
         }
     }
     ude_apps_reset();
+    ude_apps_extra_reset();
     ude_editor_window_reset();
     ude_terminal_window_reset();
     ude_fileman_window_reset();
@@ -1044,6 +1046,8 @@ static void draw_reunix_emblem(ude_framebuffer *framebuffer, int cx, int cy)
 enum {
     UDE_SETTINGS_PAGE_APPEARANCE = 0,
     UDE_SETTINGS_PAGE_DESKTOP,
+    UDE_SETTINGS_PAGE_DISPLAY,
+    UDE_SETTINGS_PAGE_ACCESSIBILITY,
     UDE_SETTINGS_PAGE_WIDGETS,
     UDE_SETTINGS_PAGE_INPUT,
     UDE_SETTINGS_PAGE_SESSION,
@@ -1052,7 +1056,7 @@ enum {
 };
 
 static const char *const settings_page_names[UDE_SETTINGS_PAGE_COUNT] = {
-    "Appearance", "Desktop", "Widgets", "Input", "Session", "About",
+    "Appearance", "Desktop", "Display", "A11y", "Widgets", "Input", "Session", "About",
 };
 
 static ude_rect settings_tab_rect(ude_rect content, int index)
@@ -1225,6 +1229,49 @@ static void draw_settings_window(ude_window *window, ude_framebuffer *framebuffe
                              "Reduce motion", desktop->reduce_motion);
         draw_settings_button(framebuffer, settings_toggle_rect(content_area, 5), theme,
                              "Show Desktop", false);
+    } else if (page == UDE_SETTINGS_PAGE_DISPLAY) {
+        ude_display_info dinfo;
+        char line[160];
+
+        memset(&dinfo, 0, sizeof(dinfo));
+        (void)ude_platform_get_display_info(&dinfo);
+        snprintf(line, sizeof(line), "Framebuffer %dx%d @ %d bpp (phys 0x%x)",
+                 desktop->framebuffer->width, desktop->framebuffer->height,
+                 desktop->framebuffer->bytes_per_pixel * 8,
+                 (unsigned)dinfo.physical_address);
+        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 40, line,
+                         theme->text, 1, content_area);
+        snprintf(line, sizeof(line), "Workspaces: %d  (click to cycle 2/4/6)",
+                 desktop->window_manager.workspace_count);
+        draw_settings_button(framebuffer, settings_toggle_rect(content_area, 0), theme, line,
+                             false);
+        draw_settings_toggle(framebuffer, settings_toggle_rect(content_area, 1), theme,
+                             "Top panel", desktop->panel_visible);
+        draw_settings_toggle(framebuffer, settings_toggle_rect(content_area, 2), theme,
+                             "Bottom dock", desktop->dock_visible);
+        draw_settings_toggle(framebuffer, settings_toggle_rect(content_area, 3), theme,
+                             "Desktop icons", desktop->show_desktop_icons);
+        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 168,
+                         "Resolution changes are served by the X11 RANDR mode path (Xorg).",
+                         theme->text_muted, 1, content_area);
+    } else if (page == UDE_SETTINGS_PAGE_ACCESSIBILITY) {
+        char label[64];
+
+        draw_settings_toggle(framebuffer, settings_toggle_rect(content_area, 0), theme,
+                             "High contrast theme", desktop->high_contrast);
+        draw_settings_toggle(framebuffer, settings_toggle_rect(content_area, 1), theme,
+                             "Reduce motion", desktop->reduce_motion);
+        draw_settings_toggle(framebuffer, settings_toggle_rect(content_area, 2), theme,
+                             "Night light (warm tint)", desktop->night_light);
+        snprintf(label, sizeof(label), "Pointer speed: %s",
+                 desktop->pointer_speed > 1 ? "Fast 2x" : "Normal 1x");
+        draw_settings_button(framebuffer, settings_toggle_rect(content_area, 3), theme, label,
+                             false);
+        draw_settings_toggle(framebuffer, settings_toggle_rect(content_area, 4), theme,
+                             "24-hour clock", desktop->clock_24h);
+        ude_fb_draw_text(framebuffer, content_area.x + 16, content_area.y + 190,
+                         "Accessibility toggles apply immediately and persist.", theme->text_muted,
+                         1, content_area);
     } else if (page == UDE_SETTINGS_PAGE_WIDGETS) {
         for (int index = 0; index < desktop->widgets.count; index++) {
             const ude_widget *widget = &desktop->widgets.widgets[index];
@@ -1462,6 +1509,79 @@ static bool handle_settings_event(ude_window *window, const ude_event *event, vo
         if (point_in_rect(event->data.mouse.x, event->data.mouse.y,
                           settings_toggle_rect(content_area, 5))) {
             ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_SHOW_DESKTOP);
+            return true;
+        }
+    } else if (page == UDE_SETTINGS_PAGE_DISPLAY) {
+        if (point_in_rect(event->data.mouse.x, event->data.mouse.y,
+                          settings_toggle_rect(content_area, 0))) {
+            int next = 2;
+
+            if (desktop->window_manager.workspace_count == 2)
+                next = 4;
+            else if (desktop->window_manager.workspace_count == 4)
+                next = 6;
+            (void)ude_wm_set_workspace_count(&desktop->window_manager, next);
+            desktop_save_user_prefs(desktop);
+            mark_scene_dirty(desktop);
+            return true;
+        }
+        if (point_in_rect(event->data.mouse.x, event->data.mouse.y,
+                          settings_toggle_rect(content_area, 1))) {
+            desktop->panel_visible = !desktop->panel_visible;
+            desktop_update_work_area(desktop);
+            desktop_save_user_prefs(desktop);
+            mark_scene_dirty(desktop);
+            return true;
+        }
+        if (point_in_rect(event->data.mouse.x, event->data.mouse.y,
+                          settings_toggle_rect(content_area, 2))) {
+            desktop->dock_visible = !desktop->dock_visible;
+            desktop_update_work_area(desktop);
+            desktop_save_user_prefs(desktop);
+            mark_scene_dirty(desktop);
+            return true;
+        }
+        if (point_in_rect(event->data.mouse.x, event->data.mouse.y,
+                          settings_toggle_rect(content_area, 3))) {
+            ude_desktop_execute_action(desktop, UDE_DESKTOP_ACTION_TOGGLE_ICONS);
+            desktop_save_user_prefs(desktop);
+            return true;
+        }
+    } else if (page == UDE_SETTINGS_PAGE_ACCESSIBILITY) {
+        if (point_in_rect(event->data.mouse.x, event->data.mouse.y,
+                          settings_toggle_rect(content_area, 0))) {
+            ude_desktop_set_theme(desktop, desktop->theme == ude_theme_by_name("High Contrast")
+                                              ? ude_theme_dark()
+                                              : ude_theme_by_name("High Contrast"));
+            desktop->high_contrast = desktop->theme == ude_theme_by_name("High Contrast");
+            desktop_save_user_prefs(desktop);
+            return true;
+        }
+        if (point_in_rect(event->data.mouse.x, event->data.mouse.y,
+                          settings_toggle_rect(content_area, 1))) {
+            desktop->reduce_motion = !desktop->reduce_motion;
+            desktop_save_user_prefs(desktop);
+            return true;
+        }
+        if (point_in_rect(event->data.mouse.x, event->data.mouse.y,
+                          settings_toggle_rect(content_area, 2))) {
+            desktop->night_light = !desktop->night_light;
+            desktop_save_user_prefs(desktop);
+            mark_scene_dirty(desktop);
+            return true;
+        }
+        if (point_in_rect(event->data.mouse.x, event->data.mouse.y,
+                          settings_toggle_rect(content_area, 3))) {
+            desktop->pointer_speed = desktop->pointer_speed > 1 ? 1 : 2;
+            desktop_save_user_prefs(desktop);
+            return true;
+        }
+        if (point_in_rect(event->data.mouse.x, event->data.mouse.y,
+                          settings_toggle_rect(content_area, 4))) {
+            desktop->clock_24h = !desktop->clock_24h;
+            format_display_clock(desktop, desktop->clock_text, sizeof(desktop->clock_text));
+            desktop_save_user_prefs(desktop);
+            mark_scene_dirty(desktop);
             return true;
         }
     } else if (page == UDE_SETTINGS_PAGE_WIDGETS) {
@@ -2033,37 +2153,63 @@ static void draw_desktop_background(void *context, ude_framebuffer *framebuffer,
     draw_desktop_widgets(desktop, framebuffer);
 }
 
-static void draw_software_cursor(ude_framebuffer *framebuffer, int cursor_x, int cursor_y)
+static void draw_software_cursor(ude_framebuffer *framebuffer, int cursor_x, int cursor_y,
+                                 ude_cursor_shape shape)
 {
-    static const char *const cursor_rows[14] = {
-        "X...........",
-        "XX..........",
-        "XWX.........",
-        "XWWX........",
-        "XWWWX.......",
-        "XWWWWX......",
-        "XWWWWWX.....",
-        "XWWWWWWX....",
-        "XWWWWWWWX...",
-        "XWWWWWXXXX..",
-        "XWWXWWX.....",
-        "XWX.XWWX....",
-        "XX...XWWX...",
-        "X.....XX....",
-    };
+    const char *const *cursor_rows = ude_cursor_bitmap(shape);
+    int hot_x = 0;
+    int hot_y = 0;
 
-    for (int row = 0; row < 14; row++) {
-        for (int col = 0; col < 12; col++) {
+    ude_cursor_hotspot(shape, &hot_x, &hot_y);
+    for (int row = 0; row < UDE_CURSOR_HEIGHT; row++) {
+        for (int col = 0; col < UDE_CURSOR_WIDTH; col++) {
             char pixel = cursor_rows[row][col];
+            int px = cursor_x - hot_x + col;
+            int py = cursor_y - hot_y + row;
+            if (px < 0 || py < 0 || px >= framebuffer->width || py >= framebuffer->height) {
+                continue;
+            }
             if (pixel == 'X') {
-                ude_fb_put_pixel(framebuffer, cursor_x + col, cursor_y + row,
-                                 (ude_color){0x0f, 0x17, 0x2a});
+                ude_fb_put_pixel(framebuffer, px, py, (ude_color){0x0f, 0x17, 0x2a});
             } else if (pixel == 'W') {
-                ude_fb_put_pixel(framebuffer, cursor_x + col, cursor_y + row,
-                                 (ude_color){0xf8, 0xfa, 0xfc});
+                ude_fb_put_pixel(framebuffer, px, py, (ude_color){0xf8, 0xfa, 0xfc});
             }
         }
     }
+}
+
+static ude_cursor_shape desktop_pointer_shape_at(ude_desktop *desktop, int x, int y)
+{
+    int height = desktop->framebuffer != NULL ? desktop->framebuffer->height : 720;
+    ude_wm_hit hit;
+
+    if (desktop->start_menu_open || desktop->context_menu_open ||
+        desktop->taskbar_menu_open || desktop->quick_settings_open ||
+        desktop->notification_center_open || desktop->overview_open) {
+        return UDE_CURSOR_HAND;
+    }
+    if (y < UDE_DESKTOP_TOP_PANEL_HEIGHT ||
+        y >= height - UDE_DESKTOP_TASKBAR_HEIGHT) {
+        return UDE_CURSOR_HAND;
+    }
+    for (int index = 0; index < desktop->icon_count; index++) {
+        if (ude_rect_contains(desktop->icons[index].bounds, x, y)) {
+            return UDE_CURSOR_HAND;
+        }
+    }
+    hit = ude_wm_hit_test(&desktop->window_manager, x, y);
+    if (hit.window != NULL) {
+        if (hit.region == UDE_WM_HIT_CLOSE_BUTTON ||
+            hit.region == UDE_WM_HIT_MINIMIZE_BUTTON ||
+            hit.region == UDE_WM_HIT_MAXIMIZE_BUTTON ||
+            hit.region == UDE_WM_HIT_TITLE) {
+            return UDE_CURSOR_HAND;
+        }
+        if (hit.region == UDE_WM_HIT_RESIZE_CORNER) {
+            return UDE_CURSOR_RESIZE_HORIZONTAL;
+        }
+    }
+    return UDE_CURSOR_ARROW;
 }
 
 static void draw_login_overlay(const ude_desktop *desktop, ude_framebuffer *framebuffer, const ude_theme *theme)
@@ -2647,8 +2793,13 @@ static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
                              selected ? theme->title_text : theme->text, 1, row);
             {
                 int name_width = ude_font_text_width(name, 1);
+                const char *origin = entries[index].origin != NULL ? entries[index].origin
+                                                                   : "MODERN";
+                int origin_width = ude_font_text_width(origin, 1);
                 ude_fb_draw_text(framebuffer, row.x + 40 + name_width, row.y + 6, category,
                                  theme->text_muted, 1, row);
+                ude_fb_draw_text(framebuffer, row.x + row.width - origin_width - 6, row.y + 6,
+                                 origin, theme->text_muted, 1, row);
             }
         }
         if (entry_count == 0) {
@@ -2789,7 +2940,8 @@ static void draw_desktop_overlay(void *context, ude_framebuffer *framebuffer)
     draw_notification_popup(desktop, framebuffer, theme);
 
     if (!desktop->skip_software_cursor) {
-        draw_software_cursor(framebuffer, desktop->pointer_x, desktop->pointer_y);
+        draw_software_cursor(framebuffer, desktop->pointer_x, desktop->pointer_y,
+                             (ude_cursor_shape)desktop->pointer_shape);
     }
 }
 
@@ -3321,6 +3473,7 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
     desktop->scene_dirty = true;
     desktop->dirty_full = true;
     desktop->pointer_x = framebuffer->width / 2;
+    desktop->pointer_shape = UDE_CURSOR_ARROW;
     desktop->pointer_y = framebuffer->height / 2;
     snprintf(desktop->working_directory, sizeof(desktop->working_directory), "%s",
              working_directory != NULL ? working_directory : "/");
@@ -3367,6 +3520,7 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
     ude_fileman_window_set_gui_callback(open_file_as_gui, desktop);
     ude_editor_window_reset();
     ude_apps_reset();
+    ude_apps_extra_reset();
 
     add_desktop_icon(desktop, "Apps", "::", (ude_color){0x06, 0xb6, 0xd4},
                      UDE_DESKTOP_ACTION_OPEN_APP_MANAGER);
@@ -3812,6 +3966,67 @@ void ude_desktop_set_wallpaper(ude_desktop *desktop, int index)
     mark_scene_dirty(desktop);
 }
 
+bool ude_desktop_request_screenshot(ude_desktop *desktop)
+{
+    if (desktop == NULL) {
+        return false;
+    }
+    desktop->screenshot_requested = true;
+    snprintf(desktop->screenshot_status, sizeof(desktop->screenshot_status), "Capturing...");
+    mark_scene_dirty(desktop);
+    return true;
+}
+
+const char *ude_desktop_screenshot_status(const ude_desktop *desktop)
+{
+    if (desktop == NULL) {
+        return "";
+    }
+    return desktop->screenshot_status;
+}
+
+bool ude_desktop_process_screenshot(ude_desktop *desktop)
+{
+    char path[64];
+    char error[UDE_ERROR_CAPACITY] = {0};
+    ude_ppm_surface surface;
+    bool ok;
+
+    if (desktop == NULL || desktop->framebuffer == NULL) {
+        return false;
+    }
+    desktop->screenshot_requested = false;
+    desktop->screenshot_counter++;
+    snprintf(path, sizeof(path), "/tmp/ude-shot-%d.ppm", desktop->screenshot_counter); /* NOSONAR: single-user V7 /tmp scratch */
+    surface.pixels = desktop->framebuffer->pixels;
+    surface.width = desktop->framebuffer->width;
+    surface.height = desktop->framebuffer->height;
+    surface.pitch = desktop->framebuffer->pitch;
+    surface.bytes_per_pixel = desktop->framebuffer->bytes_per_pixel;
+    surface.scale = 4;
+    ok = ude_platform_write_ppm_scaled(path, &surface, error, sizeof(error));
+    if (ok) {
+        snprintf(desktop->screenshot_status, sizeof(desktop->screenshot_status),
+                 "Saved %s (%dx%d)", path, desktop->framebuffer->width / 4,
+                 desktop->framebuffer->height / 4);
+    } else {
+        snprintf(desktop->screenshot_status, sizeof(desktop->screenshot_status),
+                 "Capture failed: %s", error);
+    }
+    mark_scene_dirty(desktop);
+    return ok;
+}
+
+static bool desktop_screenshot_request_bridge(void *context)
+{
+    return ude_desktop_request_screenshot((ude_desktop *)context);
+}
+
+static const char *desktop_screenshot_status_bridge(const void *context)
+{
+    return ude_desktop_screenshot_status((const ude_desktop *)context);
+}
+
 bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
 {
     switch ((int)action) {
@@ -3905,6 +4120,23 @@ bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
         return ude_app_open_games(&desktop->window_manager, app_launch_bridge, desktop);
     case UDE_DESKTOP_ACTION_OPEN_SNAKE:
         return ude_app_open_snake(&desktop->window_manager);
+    case UDE_DESKTOP_ACTION_OPEN_ARCHIVE:
+        return ude_app_open_archive(&desktop->window_manager, desktop->working_directory);
+    case UDE_DESKTOP_ACTION_OPEN_SCREENSHOT:
+        return ude_app_open_screenshot(&desktop->window_manager, desktop_screenshot_request_bridge,
+                                       desktop_screenshot_status_bridge, desktop);
+    case UDE_DESKTOP_ACTION_OPEN_DISKUSAGE:
+        return ude_app_open_diskusage(&desktop->window_manager, desktop->working_directory);
+    case UDE_DESKTOP_ACTION_OPEN_PACKAGES:
+        return ude_app_open_packages(&desktop->window_manager);
+    case UDE_DESKTOP_ACTION_OPEN_MENU_EDITOR:
+        return ude_app_open_menueditor(&desktop->window_manager);
+    case UDE_DESKTOP_ACTION_OPEN_CLOCK_APP:
+        return ude_app_open_clock(&desktop->window_manager, &desktop->clock_24h);
+    case UDE_DESKTOP_ACTION_OPEN_BROWSER:
+        return ude_app_open_browser(&desktop->window_manager, NULL);
+    case UDE_DESKTOP_ACTION_OPEN_DOCUMENTS:
+        return ude_app_open_document(&desktop->window_manager, "/etc/motd");
     case UDE_DESKTOP_ACTION_SWITCHER_NEXT:
     case UDE_DESKTOP_ACTION_SWITCHER_PREVIOUS: {
         int direction = (action == UDE_DESKTOP_ACTION_SWITCHER_NEXT) ? 1 : -1;
@@ -4536,6 +4768,8 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
         if (desktop->pointer_y >= desktop->framebuffer->height) {
             desktop->pointer_y = desktop->framebuffer->height - 1;
         }
+        desktop->pointer_shape =
+            (int)desktop_pointer_shape_at(desktop, desktop->pointer_x, desktop->pointer_y);
 
         if (desktop->dragging_widget_index >= 0 &&
             desktop->dragging_widget_index < desktop->widgets.count) {

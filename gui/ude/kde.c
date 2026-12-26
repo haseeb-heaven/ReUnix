@@ -2,6 +2,8 @@
 
 #include "ude/ude_kde.h"
 
+#include "ude/ude_menu.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -94,6 +96,8 @@ int ude_kde_launcher_build(int category_index, const char *query,
     for (int index = 0; index < catalog_count && result_count < capacity; index++) {
         const ude_app_catalog_entry *entry = &entries[index];
         const char *normalized = ude_kde_catalog_category(entry->category);
+        if (!ude_menu_is_enabled(entry->identifier))
+            continue;
         bool searching = query != NULL && query[0] != '\0';
         bool include = false;
 
@@ -119,6 +123,7 @@ int ude_kde_launcher_build(int category_index, const char *query,
         out[result_count].glyph = entry->glyph;
         out[result_count].action = entry->action;
         out[result_count].favourite = entry->pinned;
+        out[result_count].origin = entry->origin != NULL ? entry->origin : "MODERN";
         result_count++;
     }
     return result_count;
@@ -223,7 +228,7 @@ typedef struct kde_candidate {
     ude_krunner_result result;
 } kde_candidate;
 
-#define UDE_KDE_KRUNNER_CANDIDATES 64
+#define UDE_KDE_KRUNNER_CANDIDATES 24
 
 static const char *kde_basename(const char *path)
 {

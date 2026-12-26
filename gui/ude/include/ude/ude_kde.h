@@ -18,7 +18,7 @@
 #include "ude/ude_search.h"
 #include "ude/ude_wm.h"
 
-#define UDE_KDE_LAUNCHER_MAX_ITEMS 24
+#define UDE_KDE_LAUNCHER_MAX_ITEMS 32
 #define UDE_KDE_KRUNNER_MAX_RESULTS 12
 #define UDE_KDE_TASK_MAX UDE_MAX_WINDOWS
 
@@ -34,6 +34,7 @@ typedef struct ude_kde_launcher_entry {
     const char *glyph;
     ude_desktop_action action;
     bool favourite;
+    const char *origin;
 } ude_kde_launcher_entry;
 
 int ude_kde_category_count(void);

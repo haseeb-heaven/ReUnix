@@ -21,6 +21,7 @@ add_executable(ude-tests
     test_terminal.c
     test_utrash.c
     test_version.c
+    test_w6_apps.c
     test_windows.c
     test_wm.c
 )
@@ -55,3 +56,4 @@ add_test(NAME ude-terminal COMMAND ude-tests terminal)
 add_test(NAME ude-utrash COMMAND ude-tests utrash)
 add_test(NAME ude-windows COMMAND ude-tests windows)
 add_test(NAME ude-snake COMMAND ude-tests snake)
+add_test(NAME ude-w6-apps COMMAND ude-tests w6-apps)

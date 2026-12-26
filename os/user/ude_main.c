@@ -12,6 +12,7 @@
 #include "ude/ude_desktop.h"
 #include "ude/UEditor.h"
 #include "ude/ude_event.h"
+#include "ude/ude_cursor.h"
 #include "ude/ude_fb.h"
 #include "ude/UFiles.h"
 #include "ude/ude_font.h"
@@ -19,38 +20,49 @@
 #include "ude/UTerminal.h"
 
 #define BLIT_STRIP_ROWS 32
-#define CURSOR_PATCH_WIDTH 12
-#define CURSOR_PATCH_HEIGHT 14
+#define CURSOR_PATCH_WIDTH UDE_CURSOR_WIDTH
+#define CURSOR_PATCH_HEIGHT UDE_CURSOR_HEIGHT
 
 void reunix_v7_set_active_user(const char *username);
 
 static uint32_t *blit_strip_buffer = NULL;
 
-static const char *const cursor_bitmap[CURSOR_PATCH_HEIGHT] = {
-    "X...........",
-    "XX..........",
-    "XWX.........",
-    "XWWX........",
-    "XWWWX.......",
-    "XWWWWX......",
-    "XWWWWWX.....",
-    "XWWWWWWX....",
-    "XWWWWWWWX...",
-    "XWWWWWXXXX..",
-    "XWWXWWX.....",
-    "XWX.XWWX....",
-    "XX...XWWX...",
-    "X.....XX....",
-};
+static uint32_t present_pixel32(const ude_framebuffer *framebuffer, int x, int y)
+{
+    const uint8_t *pixel = framebuffer->pixels + (size_t)y * (size_t)framebuffer->pitch +
+                           (size_t)x * (size_t)framebuffer->bytes_per_pixel;
+
+    if (framebuffer->format == UDE_PIXEL_FORMAT_RGB565) {
+        uint32_t value = (uint32_t)pixel[0] | ((uint32_t)pixel[1] << 8);
+        uint32_t red = (value >> 11) & 0x1fU;
+        uint32_t green = (value >> 5) & 0x3fU;
+        uint32_t blue = value & 0x1fU;
+
+        red = (red << 3) | (red >> 2);
+        green = (green << 2) | (green >> 4);
+        blue = (blue << 3) | (blue >> 2);
+        return (red << 16) | (green << 8) | blue;
+    }
+    return ((uint32_t)pixel[0] << 16) | ((uint32_t)pixel[1] << 8) | (uint32_t)pixel[2];
+}
 
 static void present_cursor_patch(int fb_fd, const ude_framebuffer *framebuffer,
-                     int patch_x, int patch_y, bool draw_cursor)
+                                 int pointer_x, int pointer_y, bool draw_cursor,
+                                 ude_cursor_shape shape)
 {
     uint32_t patch[CURSOR_PATCH_WIDTH * CURSOR_PATCH_HEIGHT];
+    const char *const *bitmap = ude_cursor_bitmap(shape);
     struct reunix_fb_blit blit;
+    int hot_x;
+    int hot_y;
+    int patch_x;
+    int patch_y;
     int width;
     int height;
 
+    ude_cursor_hotspot(shape, &hot_x, &hot_y);
+    patch_x = pointer_x - hot_x;
+    patch_y = pointer_y - hot_y;
     if (patch_x < 0) {
         patch_x = 0;
     }
@@ -71,20 +83,17 @@ static void present_cursor_patch(int fb_fd, const ude_framebuffer *framebuffer,
     }
 
     for (int row = 0; row < height; row++) {
-        const uint8_t *src = framebuffer->pixels +
-                             (size_t)(patch_y + row) * (size_t)framebuffer->pitch +
-                             (size_t)patch_x * 3U;
         for (int col = 0; col < width; col++) {
-            char pixel = draw_cursor ? cursor_bitmap[row][col] : '.';
+            char pixel = draw_cursor && col < CURSOR_PATCH_WIDTH
+                             ? bitmap[row][col]
+                             : '.';
             if (pixel == 'X') {
                 patch[row * width + col] = 0x000f172aU;
             } else if (pixel == 'W') {
                 patch[row * width + col] = 0x00f8fafcU;
             } else {
-                uint32_t red = src[col * 3 + 0];
-                uint32_t green = src[col * 3 + 1];
-                uint32_t blue = src[col * 3 + 2];
-                patch[row * width + col] = (red << 16) | (green << 8) | blue;
+                patch[row * width + col] =
+                    present_pixel32(framebuffer, patch_x + col, patch_y + row);
             }
         }
     }
@@ -99,7 +108,7 @@ static void present_cursor_patch(int fb_fd, const ude_framebuffer *framebuffer,
 }
 
 static void present_rect(int fb_fd, const ude_framebuffer *framebuffer, ude_rect rect,
-             int cursor_x, int cursor_y)
+             int cursor_x, int cursor_y, ude_cursor_shape cursor_shape)
 {
     int cx1 = rect.x < 0 ? 0 : rect.x;
     int cy1 = rect.y < 0 ? 0 : rect.y;
@@ -126,15 +135,9 @@ static void present_rect(int fb_fd, const ude_framebuffer *framebuffer, ude_rect
             rows = BLIT_STRIP_ROWS;
         }
         for (int row = 0; row < rows; row++) {
-            const uint8_t *src =
-                framebuffer->pixels + (size_t)(y0 + row) * (size_t)framebuffer->pitch +
-                (size_t)clipped.x * 3U;
             uint32_t *dst = blit_strip_buffer + (size_t)row * (size_t)clipped.width;
             for (int x = 0; x < clipped.width; x++) {
-                uint32_t red = src[x * 3 + 0];
-                uint32_t green = src[x * 3 + 1];
-                uint32_t blue = src[x * 3 + 2];
-                dst[x] = (red << 16) | (green << 8) | blue;
+                dst[x] = present_pixel32(framebuffer, clipped.x + x, y0 + row);
             }
         }
 
@@ -147,16 +150,26 @@ static void present_rect(int fb_fd, const ude_framebuffer *framebuffer, ude_rect
         v7_ioctl(fb_fd, REUNIX_FB_IOCTL_BLIT_RECT, &blit);
     }
 
-    if (cursor_x < clipped.x + clipped.width &&
-        cursor_x + CURSOR_PATCH_WIDTH > clipped.x &&
-        cursor_y < clipped.y + clipped.height &&
-        cursor_y + CURSOR_PATCH_HEIGHT > clipped.y) {
-        present_cursor_patch(fb_fd, framebuffer, cursor_x, cursor_y, true);
+    {
+        int hot_x;
+        int hot_y;
+        int origin_x;
+        int origin_y;
+
+        ude_cursor_hotspot(cursor_shape, &hot_x, &hot_y);
+        origin_x = cursor_x - hot_x;
+        origin_y = cursor_y - hot_y;
+        if (origin_x < clipped.x + clipped.width &&
+            origin_x + CURSOR_PATCH_WIDTH > clipped.x &&
+            origin_y < clipped.y + clipped.height &&
+            origin_y + CURSOR_PATCH_HEIGHT > clipped.y) {
+            present_cursor_patch(fb_fd, framebuffer, cursor_x, cursor_y, true, cursor_shape);
+        }
     }
 }
 
 static void present_full_framebuffer(int fb_fd, const ude_framebuffer *framebuffer,
-                         int cursor_x, int cursor_y)
+                         int cursor_x, int cursor_y, ude_cursor_shape cursor_shape)
 {
     int width = framebuffer->width;
     int height = framebuffer->height;
@@ -173,14 +186,9 @@ static void present_full_framebuffer(int fb_fd, const ude_framebuffer *framebuff
             rows = BLIT_STRIP_ROWS;
         }
         for (int row = 0; row < rows; row++) {
-            const uint8_t *src =
-                framebuffer->pixels + (size_t)(y0 + row) * (size_t)framebuffer->pitch;
             uint32_t *dst = blit_strip_buffer + (size_t)row * (size_t)width;
             for (int x = 0; x < width; x++) {
-                uint32_t red = src[x * 3 + 0];
-                uint32_t green = src[x * 3 + 1];
-                uint32_t blue = src[x * 3 + 2];
-                dst[x] = (red << 16) | (green << 8) | blue;
+                dst[x] = present_pixel32(framebuffer, x, y0 + row);
             }
         }
 
@@ -193,7 +201,71 @@ static void present_full_framebuffer(int fb_fd, const ude_framebuffer *framebuff
         v7_ioctl(fb_fd, REUNIX_FB_IOCTL_BLIT_RECT, &blit);
     }
 
-    present_cursor_patch(fb_fd, framebuffer, cursor_x, cursor_y, true);
+    present_cursor_patch(fb_fd, framebuffer, cursor_x, cursor_y, true, cursor_shape);
+}
+
+typedef struct present_cursor {
+    int x;
+    int y;
+    ude_cursor_shape shape;
+} present_cursor;
+
+static bool cursor_moved(int pointer_x, int pointer_y, ude_cursor_shape want_shape,
+                         const present_cursor *presented)
+{
+    return pointer_x != presented->x || pointer_y != presented->y ||
+           want_shape != presented->shape;
+}
+
+static void refresh_presentation(int fb_fd, const ude_framebuffer *framebuffer,
+                                 ude_desktop *desktop, int pointer_x, int pointer_y,
+                                 ude_cursor_shape want_shape, present_cursor *presented)
+{
+    bool was_full = desktop->dirty_full;
+    bool was_has_rect = desktop->has_dirty_rect;
+    ude_rect was_rect = desktop->dirty_rect;
+    bool moved = cursor_moved(pointer_x, pointer_y, want_shape, presented);
+
+    desktop->scene_dirty = false;
+    desktop->dirty_full = false;
+    desktop->has_dirty_rect = false;
+    ude_desktop_render(desktop);
+    if (desktop->dirty_full) {
+        was_full = true;
+        desktop->scene_dirty = false;
+        desktop->dirty_full = false;
+        desktop->has_dirty_rect = false;
+        ude_desktop_render(desktop);
+    }
+    if (was_full || !was_has_rect) {
+        present_full_framebuffer(fb_fd, framebuffer, pointer_x, pointer_y, want_shape);
+    } else {
+        if (moved) {
+            present_cursor_patch(fb_fd, framebuffer, presented->x, presented->y, false,
+                                 presented->shape);
+        }
+        present_rect(fb_fd, framebuffer, was_rect, pointer_x, pointer_y, want_shape);
+        if (moved) {
+            present_cursor_patch(fb_fd, framebuffer, pointer_x, pointer_y, true, want_shape);
+        }
+    }
+    presented->x = pointer_x;
+    presented->y = pointer_y;
+    presented->shape = want_shape;
+}
+
+static void update_cursor_only(int fb_fd, const ude_framebuffer *framebuffer, int pointer_x,
+                               int pointer_y, ude_cursor_shape want_shape,
+                               present_cursor *presented)
+{
+    if (!cursor_moved(pointer_x, pointer_y, want_shape, presented)) {
+        return;
+    }
+    present_cursor_patch(fb_fd, framebuffer, presented->x, presented->y, false, presented->shape);
+    present_cursor_patch(fb_fd, framebuffer, pointer_x, pointer_y, true, want_shape);
+    presented->x = pointer_x;
+    presented->y = pointer_y;
+    presented->shape = want_shape;
 }
 
 static int load_user_accounts(ude_user_account *accounts, int max_accounts)
@@ -324,7 +396,7 @@ static bool run_boot_splash(int fb_fd, int kbd_fd, ude_framebuffer *framebuffer)
                          (ude_color){148, 163, 184}, 1,
                          ude_rect_make(0, 0, framebuffer->width, framebuffer->height));
 
-        present_full_framebuffer(fb_fd, framebuffer, -100, -100);
+        present_full_framebuffer(fb_fd, framebuffer, -100, -100, UDE_CURSOR_ARROW);
 
         for (int sub = 0; sub < 4; sub++) {
             if (kbd_fd >= 0 &&
@@ -351,8 +423,7 @@ int main(int argc, char **argv, char **envp)
     bool session_launched = false;
     int pointer_x;
     int pointer_y;
-    int presented_cursor_x;
-    int presented_cursor_y;
+    present_cursor presented_cursor = {0, 0, UDE_CURSOR_ARROW};
     uint8_t prev_buttons = 0;
 
     (void)argc;
@@ -390,7 +461,7 @@ int main(int argc, char **argv, char **envp)
     }
 
     if (!ude_fb_create(&framebuffer, (int)fb_info.width, (int)fb_info.height,
-                       UDE_PIXEL_FORMAT_RGB888)) {
+                       UDE_PIXEL_FORMAT_RGB565)) {
         fprintf(stderr, "ude: unable to create framebuffer\n");
         free(blit_strip_buffer);
         if (kbd_fd >= 0) {
@@ -432,10 +503,11 @@ int main(int argc, char **argv, char **envp)
 
     ude_desktop_tick(&desktop);
     ude_desktop_render(&desktop);
-    present_full_framebuffer(fb_fd, &framebuffer, pointer_x, pointer_y);
+    present_full_framebuffer(fb_fd, &framebuffer, pointer_x, pointer_y, UDE_CURSOR_ARROW);
     desktop.scene_dirty = false;
-    presented_cursor_x = pointer_x;
-    presented_cursor_y = pointer_y;
+    presented_cursor.x = pointer_x;
+    presented_cursor.y = pointer_y;
+    presented_cursor.shape = UDE_CURSOR_ARROW;
 
     fprintf(stderr, "REUNIX_UDE_READY %ux%ux%u\n",
             fb_info.width, fb_info.height, fb_info.bpp);
@@ -545,6 +617,9 @@ int main(int argc, char **argv, char **envp)
         }
 
         ude_desktop_tick(&desktop);
+        if (desktop.screenshot_requested) {
+            (void)ude_desktop_process_screenshot(&desktop);
+        }
 
         if (!desktop.login_active && !desktop.lock_active) {
             reunix_v7_set_active_user(desktop.active_username);
@@ -558,44 +633,17 @@ int main(int argc, char **argv, char **envp)
         }
 
         if (desktop.scene_dirty) {
-            bool was_full = desktop.dirty_full;
-            bool was_has_rect = desktop.has_dirty_rect;
-            ude_rect was_rect = desktop.dirty_rect;
-            desktop.scene_dirty = false;
-            desktop.dirty_full = false;
-            desktop.has_dirty_rect = false;
-            ude_desktop_render(&desktop);
-            if (desktop.dirty_full) {
-                was_full = true;
-                desktop.scene_dirty = false;
-                desktop.dirty_full = false;
-                desktop.has_dirty_rect = false;
-                ude_desktop_render(&desktop);
-            }
-            if (was_full || !was_has_rect) {
-                present_full_framebuffer(fb_fd, &framebuffer, pointer_x, pointer_y);
-            } else {
-                if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y) {
-                    present_cursor_patch(fb_fd, &framebuffer, presented_cursor_x,
-                                         presented_cursor_y, false);
-                }
-                present_rect(fb_fd, &framebuffer, was_rect, pointer_x, pointer_y);
-                if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y) {
-                    present_cursor_patch(fb_fd, &framebuffer, pointer_x, pointer_y, true);
-                }
-            }
-            presented_cursor_x = pointer_x;
-            presented_cursor_y = pointer_y;
+            ude_cursor_shape want_shape = (ude_cursor_shape)desktop.pointer_shape;
+
+            refresh_presentation(fb_fd, &framebuffer, &desktop, pointer_x, pointer_y,
+                                 want_shape, &presented_cursor);
             if (desktop.anim_active) {
                 int one = 1;
                 v7_ioctl(fb_fd, REUNIX_FB_IOCTL_WAIT_TICK, &one);
             }
-        } else if (pointer_x != presented_cursor_x || pointer_y != presented_cursor_y) {
-            present_cursor_patch(fb_fd, &framebuffer, presented_cursor_x, presented_cursor_y,
-                                 false);
-            present_cursor_patch(fb_fd, &framebuffer, pointer_x, pointer_y, true);
-            presented_cursor_x = pointer_x;
-            presented_cursor_y = pointer_y;
+        } else {
+            update_cursor_only(fb_fd, &framebuffer, pointer_x, pointer_y,
+                               (ude_cursor_shape)desktop.pointer_shape, &presented_cursor);
         }
 
         if (!had_event && !desktop.scene_dirty && !desktop.anim_active) {

@@ -38,11 +38,14 @@ os/user/ude_main.c
 os/user/v7_auth.c
 gui/ude/UApps.c
 gui/ude/USnake.c
+gui/ude/UAppsExtra.c
+gui/ude/menu.c
 gui/ude/accounts.c
 gui/ude/UGames.c
 gui/ude/catalog.c
 gui/ude/kde.c
 gui/ude/compositor.c
+gui/ude/cursor.c
 gui/ude/desktop.c
 gui/ude/devices.c
 gui/ude/font.c

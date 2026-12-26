@@ -15,11 +15,14 @@ typedef enum ude_file_manager_prompt_action {
     UDE_FILE_MANAGER_PROMPT_NEW_DIRECTORY,
     UDE_FILE_MANAGER_PROMPT_COPY,
     UDE_FILE_MANAGER_PROMPT_RENAME,
-    UDE_FILE_MANAGER_PROMPT_DELETE
+    UDE_FILE_MANAGER_PROMPT_DELETE,
+    UDE_FILE_MANAGER_PROMPT_SEARCH,
+    UDE_FILE_MANAGER_PROMPT_CHMOD
 } ude_file_manager_prompt_action;
 
 typedef struct ude_file_manager {
     char current_path[UDE_PATH_CAPACITY];
+    char filter[UDE_PATH_CAPACITY];
     ude_directory_entry entries[UDE_DIRECTORY_ENTRY_CAPACITY];
     int entry_count;
     int selected_index;
@@ -45,6 +48,8 @@ bool ude_fileman_copy_to_clipboard(ude_file_manager *manager);
 bool ude_fileman_paste_from_clipboard(ude_file_manager *manager);
 bool ude_fileman_rename_selected(ude_file_manager *manager, const char *new_name);
 bool ude_fileman_delete_selected(ude_file_manager *manager);
+bool ude_fileman_chmod_selected(ude_file_manager *manager, int mode);
+bool ude_fileman_set_filter(ude_file_manager *manager, const char *filter);
 bool ude_fileman_compress_selected(ude_file_manager *manager);
 bool ude_fileman_extract_selected(ude_file_manager *manager);
 void ude_fileman_set_status(ude_file_manager *manager, const char *text);

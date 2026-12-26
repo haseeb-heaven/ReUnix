@@ -1,5 +1,7 @@
 /* ReUnix project code; not part of original AT&T Bell Labs Unix V7. */
 
+#define _XOPEN_SOURCE 700
+
 #include "ude/ude_platform.h"
 
 #include <dirent.h>
@@ -14,6 +16,7 @@
 #include <sys/types.h>
 #include <sys/utsname.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -411,6 +414,23 @@ bool ude_platform_rename_path(const char *from_path, const char *to_path, char *
     return true;
 }
 
+bool ude_platform_chmod_path(const char *path, int mode, char *error, size_t error_capacity)
+{
+    if (path == NULL || path[0] == '\0' || mode < 0 || mode > 0777) {
+        ude_platform_set_error(error, error_capacity, "invalid chmod request");
+        return false;
+    }
+
+    if (chmod(path, (mode_t)mode) != 0) {
+        ude_platform_set_errno_error(error, error_capacity, "chmod ", path);
+        return false;
+    }
+
+    if (error != NULL && error_capacity > 0)
+        error[0] = '\0';
+    return true;
+}
+
 bool ude_platform_copy_file(const char *from_path, const char *to_path, char *error,
                             size_t error_capacity)
 {
@@ -573,6 +593,169 @@ bool ude_platform_spawn_shell(ude_process *process, const char *working_director
     return true;
 }
 
+bool ude_platform_spawn_shell_pty(ude_process *process, const char *working_directory,
+                                  char *error, size_t error_capacity)
+{
+    int master;
+    int sync_pipe[2] = {-1, -1};
+    char sync_byte;
+    const char *slave_name;
+    pid_t child_identifier;
+
+    if (process == NULL) {
+        ude_platform_set_error(error, error_capacity, "invalid process handle");
+        return false;
+    }
+    master = posix_openpt(O_RDWR | O_NOCTTY);
+    if (master < 0) {
+        return ude_platform_spawn_shell(process, working_directory, error, error_capacity);
+    }
+    if (grantpt(master) != 0 || unlockpt(master) != 0) {
+        close(master);
+        return ude_platform_spawn_shell(process, working_directory, error, error_capacity);
+    }
+    slave_name = ptsname(master);
+    if (slave_name == NULL) {
+        close(master);
+        return ude_platform_spawn_shell(process, working_directory, error, error_capacity);
+    }
+
+    memset(process, 0, sizeof(*process));
+    process->input_descriptor = -1;
+    process->output_descriptor = -1;
+
+    if (pipe(sync_pipe) != 0) {
+        close(master);
+        ude_platform_set_errno_error(error, error_capacity, "pipe", "");
+        return false;
+    }
+
+    child_identifier = fork();
+    if (child_identifier < 0) {
+        close(master);
+        close(sync_pipe[0]);
+        close(sync_pipe[1]);
+        ude_platform_set_errno_error(error, error_capacity, "fork", "");
+        return false;
+    }
+    if (child_identifier == 0) {
+        int slave;
+        close(sync_pipe[0]);
+        (void)setsid();
+        slave = open(slave_name, O_RDWR);
+        if (slave < 0) {
+            _exit(126);
+        }
+        {
+            struct termios tio;
+            if (tcgetattr(slave, &tio) == 0) {
+                tio.c_lflag &= (tcflag_t)~ECHO;
+                tio.c_iflag |= ICRNL;
+                (void)tcsetattr(slave, TCSANOW, &tio);
+            }
+        }
+        if (dup2(slave, STDIN_FILENO) < 0 || dup2(slave, STDOUT_FILENO) < 0 ||
+            dup2(slave, STDERR_FILENO) < 0) {
+            _exit(126);
+        }
+        if (slave > 2) {
+            close(slave);
+        }
+        close(master);
+        (void)!write(sync_pipe[1], "R", 1);
+        close(sync_pipe[1]);
+        if (working_directory != NULL && working_directory[0] != '\0') {
+            (void)chdir(working_directory);
+        }
+        execl("/bin/sh", "sh", "-i", (char *)NULL);
+        _exit(127);
+    }
+
+    close(sync_pipe[1]);
+    (void)read(sync_pipe[0], &sync_byte, 1);
+    close(sync_pipe[0]);
+    {
+        int flags = fcntl(master, F_GETFL, 0);
+        if (flags >= 0) {
+            (void)fcntl(master, F_SETFL, flags | O_NONBLOCK);
+        }
+    }
+    process->identifier = (int)child_identifier;
+    process->input_descriptor = master;
+    process->output_descriptor = master;
+    process->alive = true;
+    process->is_pty = true;
+    process->exit_status = 0;
+    if (error != NULL && error_capacity > 0) {
+        error[0] = '\0';
+    }
+    return true;
+}
+
+bool ude_platform_process_is_pty(const ude_process *process)
+{
+    return process != NULL && process->is_pty;
+}
+
+bool ude_platform_run_command(const char *command, char *output, size_t capacity)
+{
+    FILE *pipe;
+    size_t total = 0;
+
+    if (output == NULL || capacity == 0) {
+        return false;
+    }
+    output[0] = '\0';
+    if (command == NULL || command[0] == '\0') {
+        return false;
+    }
+    pipe = popen(command, "r");
+    if (pipe == NULL) {
+        return false;
+    }
+    while (total + 1U < capacity) {
+        size_t read_count = fread(output + total, 1, capacity - total - 1U, pipe);
+        if (read_count == 0) {
+            break;
+        }
+        total += read_count;
+    }
+    output[total] = '\0';
+    (void)pclose(pipe);
+    while (total > 0U && (output[total - 1U] == '\n' || output[total - 1U] == '\r')) {
+        output[--total] = '\0';
+    }
+    return true;
+}
+
+int ude_platform_get_mounts(ude_mount_info *mounts, int capacity)
+{
+    if (mounts == NULL || capacity <= 0) {
+        return 0;
+    }
+    memset(&mounts[0], 0, sizeof(mounts[0]));
+    snprintf(mounts[0].device, sizeof(mounts[0].device), "/dev/host");
+    snprintf(mounts[0].directory, sizeof(mounts[0].directory), "/");
+    mounts[0].total_blocks = 1024U * 1024U;
+    mounts[0].free_blocks = 512U * 1024U;
+    mounts[0].inode_blocks = 65536U;
+    mounts[0].free_inodes = 32768U;
+    return 1;
+}
+
+bool ude_platform_get_display_info(ude_display_info *information)
+{
+    if (information == NULL) {
+        return false;
+    }
+    memset(information, 0, sizeof(*information));
+    information->width = 1280;
+    information->height = 720;
+    information->bits_per_pixel = 32;
+    information->physical_address = 0;
+    return true;
+}
+
 bool ude_platform_process_alive(ude_process *process)
 {
     int child_status = 0;
@@ -646,31 +829,56 @@ int ude_platform_process_write(ude_process *process, const char *buffer, size_t 
     return (int)written_total;
 }
 
-void ude_platform_process_close(ude_process *process)
+static pid_t wait_child_for(pid_t child, int *child_status, int attempts)
+{
+    for (int attempt = 0; attempt < attempts; attempt++) {
+        struct timespec pause_time = {0, 10000000L};
+        pid_t reaped = waitpid(child, child_status, WNOHANG);
+
+        if (reaped != 0) {
+            return reaped;
+        }
+        nanosleep(&pause_time, NULL);
+    }
+    return 0;
+}
+
+static void reap_child_process(ude_process *process, pid_t child)
 {
     int child_status = 0;
+    pid_t reaped;
 
+    kill(child, SIGTERM);
+    reaped = wait_child_for(child, &child_status, 20);
+    if (reaped == 0) {
+        kill(child, SIGKILL);
+        reaped = wait_child_for(child, &child_status, 10);
+    }
+    if (reaped == child) {
+        if (WIFEXITED(child_status))
+            process->exit_status = WEXITSTATUS(child_status);
+        else if (WIFSIGNALED(child_status))
+            process->exit_status = 128 + WTERMSIG(child_status);
+    }
+}
+
+void ude_platform_process_close(ude_process *process)
+{
     if (process == NULL)
         return;
 
     if (process->input_descriptor >= 0) {
         close(process->input_descriptor);
-        process->input_descriptor = -1;
     }
-
-    if (process->output_descriptor >= 0) {
+    if (process->output_descriptor >= 0 &&
+        process->output_descriptor != process->input_descriptor) {
         close(process->output_descriptor);
-        process->output_descriptor = -1;
     }
+    process->input_descriptor = -1;
+    process->output_descriptor = -1;
 
     if (process->alive && process->identifier > 0) {
-        kill((pid_t)process->identifier, SIGTERM);
-        if (waitpid((pid_t)process->identifier, &child_status, 0) == process->identifier) {
-            if (WIFEXITED(child_status))
-                process->exit_status = WEXITSTATUS(child_status);
-            else if (WIFSIGNALED(child_status))
-                process->exit_status = 128 + WTERMSIG(child_status);
-        }
+        reap_child_process(process, (pid_t)process->identifier);
     }
 
     process->alive = false;
@@ -791,4 +999,109 @@ bool ude_platform_write_file(const char *path, const char *data, size_t length, 
     if (error != NULL && error_capacity > 0)
         error[0] = '\0';
     return true;
+}
+
+bool ude_platform_write_ppm(const char *path, const uint8_t *rgb, int width, int height, int pitch,
+                            char *error, size_t error_capacity)
+{
+    FILE *file;
+    char header[64];
+
+    if (path == NULL || rgb == NULL || width <= 0 || height <= 0) {
+        ude_platform_set_error(error, error_capacity, "invalid ppm request");
+        return false;
+    }
+    file = fopen(path, "wb");
+    if (file == NULL) {
+        ude_platform_set_error(error, error_capacity, "cannot open screenshot file");
+        return false;
+    }
+    snprintf(header, sizeof(header), "P6\n%d %d\n255\n", width, height);
+    fwrite(header, 1, strlen(header), file);
+    for (int row = 0; row < height; row++) {
+        fwrite(rgb + (size_t)row * (size_t)pitch, 1, (size_t)width * 3U, file);
+    }
+    fclose(file);
+    return true;
+}
+
+bool ude_platform_write_ppm_scaled(const char *path, const ude_ppm_surface *surface, char *error,
+                                   size_t error_capacity)
+{
+    FILE *file;
+    char header[64];
+    int out_width;
+    int out_height;
+    unsigned char row_buffer[320 * 3];
+    const uint8_t *rgb;
+    int width;
+    int height;
+    int pitch;
+    int bytes_per_pixel;
+    int scale;
+
+    if (path == NULL || surface == NULL || surface->pixels == NULL ||
+        surface->width <= 0 || surface->height <= 0 ||
+        (surface->bytes_per_pixel != 2 && surface->bytes_per_pixel != 3) ||
+        surface->pitch < surface->width * surface->bytes_per_pixel || surface->scale < 1) {
+        ude_platform_set_error(error, error_capacity, "invalid ppm request");
+        return false;
+    }
+    rgb = surface->pixels;
+    width = surface->width;
+    height = surface->height;
+    pitch = surface->pitch;
+    bytes_per_pixel = surface->bytes_per_pixel;
+    scale = surface->scale;
+    out_width = width / scale;
+    out_height = height / scale;
+    if (out_width <= 0 || out_height <= 0 || out_width > 320) {
+        ude_platform_set_error(error, error_capacity, "invalid ppm size");
+        return false;
+    }
+    file = fopen(path, "wb");
+    if (file == NULL) {
+        ude_platform_set_error(error, error_capacity, "cannot open screenshot file");
+        return false;
+    }
+    snprintf(header, sizeof(header), "P6\n%d %d\n255\n", out_width, out_height);
+    fwrite(header, 1, strlen(header), file);
+    for (int out_y = 0; out_y < out_height; out_y++) {
+        const uint8_t *src = rgb + (size_t)(out_y * scale) * (size_t)pitch;
+
+        for (int out_x = 0; out_x < out_width; out_x++) {
+            const uint8_t *pixel = src + (size_t)(out_x * scale) * (size_t)bytes_per_pixel;
+
+            if (bytes_per_pixel == 2) {
+                uint32_t value = (uint32_t)pixel[0] | ((uint32_t)pixel[1] << 8);
+                uint32_t red = (value >> 11) & 0x1fU;
+                uint32_t green = (value >> 5) & 0x3fU;
+                uint32_t blue = value & 0x1fU;
+
+                row_buffer[out_x * 3 + 0] = (uint8_t)((red << 3) | (red >> 2));
+                row_buffer[out_x * 3 + 1] = (uint8_t)((green << 2) | (green >> 4));
+                row_buffer[out_x * 3 + 2] = (uint8_t)((blue << 3) | (blue >> 2));
+            } else {
+                row_buffer[out_x * 3 + 0] = pixel[0];
+                row_buffer[out_x * 3 + 1] = pixel[1];
+                row_buffer[out_x * 3 + 2] = pixel[2];
+            }
+        }
+        fwrite(row_buffer, 1, (size_t)out_width * 3U, file);
+    }
+    fclose(file);
+    return true;
+}
+
+bool ude_platform_http_get(const char *host, int port, const char *path, char *response, /* NOSONAR: shared platform API */
+                           size_t capacity, char *error, size_t error_capacity)
+{
+    (void)host;
+    (void)port;
+    (void)path;
+    (void)response;
+    (void)capacity;
+    ude_platform_set_error(error, error_capacity,
+                           "HTTP browser requires the QEMU guest network stack");
+    return false;
 }
