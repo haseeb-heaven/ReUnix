@@ -247,7 +247,7 @@ static void archive_press_button(archive_state *state, int index)
     };
     const char *name;
     char quoted[UDE_PATH_CAPACITY];
-    char command[512];
+    char command[1024];
     const char *source = "archive.cpio";
 
     if (index == 5) {
