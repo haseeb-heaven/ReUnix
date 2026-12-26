@@ -56,7 +56,7 @@ AT&T UnixWare 1.0 (SVR4.2) running ReUnix Desktop 1.0, a native C11/Xlib desktop
 
 **UnixWare 1.0 base image — release `v0.1.0-sysv-uw`:** [reunix-sysv-unixware10-base.img](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.img) · [reunix-sysv-unixware10-base.iso](https://github.com/haseeb-heaven/ReUnix/releases/download/v0.1.0-sysv-uw/reunix-sysv-unixware10-base.iso) · [release notes](https://github.com/haseeb-heaven/ReUnix/releases/tag/v0.1.0-sysv-uw)
 
-> **Running the System V images:** entries 2, 3, and the base image need the Tenox LEMU QEMU build with the `wd8003` NIC. See [tools/sysv/README.md](tools/sysv/README.md) for the launch command and environment setup.
+> **Running the images:** copy-paste one-line download-and-boot commands for all four live releases (V7, ReUnix Desktop 1.0, KDE 1.1.2 and the UnixWare 1.0 base) are in [docs/RUN_COMMANDS.md](docs/RUN_COMMANDS.md). Entries 2, 3, and the base image need the Tenox LEMU QEMU build with the `wd8003` NIC; see [tools/sysv/README.md](tools/sysv/README.md) for the launcher and environment setup.
 
 ## 🎯 Mission
 
