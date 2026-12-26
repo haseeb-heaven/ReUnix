@@ -832,23 +832,46 @@ int ude_platform_process_write(ude_process *process, const char *buffer, size_t 
 void ude_platform_process_close(ude_process *process)
 {
     int child_status = 0;
+    pid_t child;
+    pid_t reaped = 0;
 
     if (process == NULL)
         return;
 
     if (process->input_descriptor >= 0) {
         close(process->input_descriptor);
-        process->input_descriptor = -1;
     }
-
-    if (process->output_descriptor >= 0) {
+    if (process->output_descriptor >= 0 &&
+        process->output_descriptor != process->input_descriptor) {
         close(process->output_descriptor);
-        process->output_descriptor = -1;
     }
+    process->input_descriptor = -1;
+    process->output_descriptor = -1;
 
     if (process->alive && process->identifier > 0) {
-        kill((pid_t)process->identifier, SIGTERM);
-        if (waitpid((pid_t)process->identifier, &child_status, 0) == process->identifier) {
+        child = (pid_t)process->identifier;
+        kill(child, SIGTERM);
+        for (int attempt = 0; attempt < 20; attempt++) {
+            struct timespec pause_time = {0, 10000000L};
+
+            reaped = waitpid(child, &child_status, WNOHANG);
+            if (reaped != 0) {
+                break;
+            }
+            nanosleep(&pause_time, NULL);
+        }
+        if (reaped == 0) {
+            kill(child, SIGKILL);
+            for (int attempt = 0; attempt < 10 && reaped == 0; attempt++) {
+                struct timespec pause_time = {0, 10000000L};
+
+                reaped = waitpid(child, &child_status, WNOHANG);
+                if (reaped == 0) {
+                    nanosleep(&pause_time, NULL);
+                }
+            }
+        }
+        if (reaped == child) {
             if (WIFEXITED(child_status))
                 process->exit_status = WEXITSTATUS(child_status);
             else if (WIFSIGNALED(child_status))
