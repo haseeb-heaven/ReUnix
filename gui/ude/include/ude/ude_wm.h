@@ -63,6 +63,7 @@ typedef void (*ude_window_draw_function)(ude_window *window, ude_framebuffer *fr
                                          ude_rect content_area, void *context);
 typedef bool (*ude_window_event_function)(ude_window *window, const ude_event *event,
                                           void *context);
+typedef bool (*ude_window_tick_function)(ude_window *window, uint64_t now_ms, void *context);
 typedef void (*ude_window_close_function)(ude_window *window, void *context);
 
 struct ude_window {
@@ -88,6 +89,7 @@ struct ude_window {
     ude_window_draw_function draw;
     ude_window_event_function handle_event;
     ude_window_close_function close;
+    ude_window_tick_function tick;
     ude_window_manager *manager;
 };
 

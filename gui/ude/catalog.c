@@ -37,6 +37,8 @@ static const ude_app_catalog_entry catalog_entries[] = {
      UDE_DESKTOP_ACTION_OPEN_NUKLEAR, false},
     {16, "Games", "Games", "Games", "Gm", {0xa8, 0x55, 0xf7},
      UDE_DESKTOP_ACTION_OPEN_GAMES, false},
+    {17, "[MODERN] Snake", "Snake", "Games", "Sn", {0x22, 0xc5, 0x5e},
+     UDE_DESKTOP_ACTION_OPEN_SNAKE, false},
 };
 
 const ude_app_catalog_entry *ude_catalog_entries(void)

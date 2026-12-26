@@ -258,8 +258,8 @@ static void test_task_switcher_and_tray(void)
     UDE_CHECK(ude_fb_create(&framebuffer, 1024, 768, UDE_PIXEL_FORMAT_RGB888));
     ude_desktop_init(&desktop, &framebuffer, ".");
 
-    /* Every catalog icon, including the ninth entry, is now created. */
-    UDE_CHECK_EQUAL_INT(9, desktop.icon_count);
+    /* Every catalog icon, including the ninth and tenth entries, is now created. */
+    UDE_CHECK_EQUAL_INT(10, desktop.icon_count);
 
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_TERMINAL));
     UDE_CHECK(ude_desktop_execute_action(&desktop, UDE_DESKTOP_ACTION_LAUNCH_FILE_MANAGER));

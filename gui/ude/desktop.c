@@ -15,6 +15,7 @@
 
 #include "ude/UApps.h"
 #include "ude/UGames.h"
+#include "ude/USnake.h"
 #include "ude/UEditor.h"
 #include "ude/UFiles.h"
 #include "ude/ude_font.h"
@@ -81,6 +82,8 @@ static const ude_app_catalog_entry ude_start_menu_fallback[] = {
      UDE_DESKTOP_ACTION_OPEN_NUKLEAR, false},
     {0, "Games", "Games", "Games", "Gm", {0xa8, 0x55, 0xf7},
      UDE_DESKTOP_ACTION_OPEN_GAMES, false},
+    {0, "[MODERN] Snake", "Snake", "Games", "Sn", {0x22, 0xc5, 0x5e},
+     UDE_DESKTOP_ACTION_OPEN_SNAKE, false},
     {0, "Lock Screen", "Lock", "System", "@|", {0xdc, 0x26, 0x26},
      UDE_DESKTOP_ACTION_LOCK_SESSION, false},
     {0, "Log Out", "Out", "System", "->", {0xdc, 0x26, 0x26},
@@ -505,6 +508,7 @@ static ude_icon_kind desktop_action_icon(ude_desktop_action action)
     case UDE_DESKTOP_ACTION_OPEN_SYSMON:
         return UDE_ICON_MONITOR;
     case UDE_DESKTOP_ACTION_OPEN_GAMES:
+    case UDE_DESKTOP_ACTION_OPEN_SNAKE:
         return UDE_ICON_GAMES;
     case UDE_DESKTOP_ACTION_OPEN_PAINT:
         return UDE_ICON_PAINT;
@@ -3382,6 +3386,8 @@ void ude_desktop_init(ude_desktop *desktop, ude_framebuffer *framebuffer, const 
                      UDE_DESKTOP_ACTION_OPEN_NUKLEAR);
     add_desktop_icon(desktop, "Games", "Gm", (ude_color){0xa8, 0x55, 0xf7},
                      UDE_DESKTOP_ACTION_OPEN_GAMES);
+    add_desktop_icon(desktop, "Snake", "Sn", (ude_color){0x22, 0xc5, 0x5e},
+                     UDE_DESKTOP_ACTION_OPEN_SNAKE);
     snprintf(desktop->trash_directory, sizeof(desktop->trash_directory), "/tmp/trash_root");
     ude_trash_set_directory(desktop->trash_directory);
 }
@@ -3897,6 +3903,8 @@ bool ude_desktop_execute_action(ude_desktop *desktop, ude_desktop_action action)
     }
     case UDE_DESKTOP_ACTION_OPEN_GAMES:
         return ude_app_open_games(&desktop->window_manager, app_launch_bridge, desktop);
+    case UDE_DESKTOP_ACTION_OPEN_SNAKE:
+        return ude_app_open_snake(&desktop->window_manager);
     case UDE_DESKTOP_ACTION_SWITCHER_NEXT:
     case UDE_DESKTOP_ACTION_SWITCHER_PREVIOUS: {
         int direction = (action == UDE_DESKTOP_ACTION_SWITCHER_NEXT) ? 1 : -1;
@@ -5307,6 +5315,7 @@ bool ude_desktop_handle_event(ude_desktop *desktop, const ude_event *event)
             ude_desktop_action shortcut_action;
             if (ude_shortcuts_match(&desktop->shortcuts, event, &shortcut_action)) {
                 ude_desktop_execute_action(desktop, shortcut_action);
+                mark_scene_dirty(desktop);
                 return true;
             }
         }
@@ -5375,6 +5384,24 @@ void ude_desktop_tick_at(ude_desktop *desktop, uint64_t now)
             !desktop->start_menu_open && !desktop->context_menu_open &&
             desktop->open_menu_index < 0) {
             mark_rect_dirty(desktop, ude_wm_window_content_area(active));
+        } else {
+            mark_scene_dirty(desktop);
+        }
+    }
+    for (int index = 0; index < UDE_MAX_WINDOWS; index++) {
+        ude_window *window = &desktop->window_manager.windows[index];
+
+        if (!window->in_use || window->tick == NULL ||
+            window->state == UDE_WINDOW_STATE_MINIMIZED || window->workspace_hidden) {
+            continue;
+        }
+        if (!window->tick(window, now, window->application_context)) {
+            continue;
+        }
+        if (window == ude_wm_active_window(&desktop->window_manager) && !desktop->login_active &&
+            !desktop->start_menu_open && !desktop->context_menu_open &&
+            desktop->open_menu_index < 0) {
+            mark_rect_dirty(desktop, ude_wm_window_content_area(window));
         } else {
             mark_scene_dirty(desktop);
         }

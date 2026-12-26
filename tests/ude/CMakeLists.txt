@@ -16,6 +16,7 @@ add_executable(ude-tests
     test_platform.c
     test_rtc.c
     test_shell_features.c
+    test_snake.c
     test_system_experience.c
     test_terminal.c
     test_utrash.c
@@ -53,3 +54,4 @@ add_test(NAME ude-system-experience COMMAND ude-tests system-experience)
 add_test(NAME ude-terminal COMMAND ude-tests terminal)
 add_test(NAME ude-utrash COMMAND ude-tests utrash)
 add_test(NAME ude-windows COMMAND ude-tests windows)
+add_test(NAME ude-snake COMMAND ude-tests snake)

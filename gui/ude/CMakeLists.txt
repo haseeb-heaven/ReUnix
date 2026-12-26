@@ -19,6 +19,7 @@ target_include_directories(ude_core PUBLIC
 
 add_library(ude_host STATIC
     UApps.c
+    USnake.c
     accounts.c
     UGames.c
     catalog.c
