@@ -188,6 +188,7 @@ void rd_draw_panel(Desktop *dt) /* NOSONAR */
     int i;
     int x;
     time_t now;
+    struct tm tmv;
     const struct tm *tm;
     char tbuf[16];
     char dbuf[32];
@@ -236,7 +237,8 @@ void rd_draw_panel(Desktop *dt) /* NOSONAR */
     }
 
     now = time(0);
-    tm = localtime(&now); /* NOSONAR */
+    localtime_r(&now, &tmv);
+    tm = &tmv;
     snprintf(tbuf, sizeof(tbuf), "%02d:%02d", tm->tm_hour, tm->tm_min);
     strftime(dbuf, sizeof(dbuf), "%a %d %b", tm);
     {
@@ -1130,7 +1132,10 @@ int main(int argc, char **argv)
         }
         {
             time_t now = time(0);
-            const struct tm *tm = localtime(&now); /* NOSONAR */
+            struct tm tmv;
+            const struct tm *tm;
+            localtime_r(&now, &tmv);
+            tm = &tmv;
             if (tm->tm_min != dt->last_clock_min) {
                 dt->last_clock_min = tm->tm_min;
                 rd_draw_panel(dt);
