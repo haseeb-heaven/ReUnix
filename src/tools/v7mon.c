@@ -6,6 +6,8 @@
  *   v7mon <monitor-port> <command...>     one human-monitor command by telnet
  */
 
+#define _POSIX_C_SOURCE 200809L
+
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <poll.h>
