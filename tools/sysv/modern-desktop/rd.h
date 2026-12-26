@@ -2,6 +2,7 @@
 #ifndef RD_H
 #define RD_H
 
+#include <time.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <ft2build.h>
@@ -105,6 +106,7 @@ void rd_text_draw_n(Canvas *c, RApp *a, int font, int x, int baseline, const cha
 void rd_text_draw_center(Canvas *c, RApp *a, int font, int cx, int baseline, const char *s, rd_color col, int alpha);
 
 void rd_present(RApp *a, Window win, Canvas *c);
+void rd_localtime(time_t t, struct tm *out);
 
 /* icon kinds */
 #define ICON_FOLDER 1

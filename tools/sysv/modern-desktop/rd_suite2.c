@@ -31,7 +31,7 @@ extern char *ptsname(int);
 static int pty_open(char *slave, int slsz)
 {
     int fd;
-    char *n;
+    const char *n;
     fd = open("/dev/ptmx", O_RDWR);
     if (fd < 0) return -1;
     if (grantpt(fd) != 0 || unlockpt(fd) != 0) {
@@ -50,8 +50,7 @@ static int pty_open(char *slave, int slsz)
 
 static void term_clear(Win *w)
 {
-    int i;
-    for (i = 0; i < 64; i++) {
+    for (int i = 0; i < 64; i++) {
         w->tlen[i] = 0;
         w->tlines[i][0] = 0;
     }
@@ -62,17 +61,64 @@ static void term_clear(Win *w)
     w->tdirty = 1;
 }
 
+static void term_scroll(Win *w)
+{
+    int i;
+    for (i = 0; i < 63; i++) {
+        memcpy(w->tlines[i], w->tlines[i + 1], 128);
+        w->tlen[i] = w->tlen[i + 1];
+    }
+    memset(w->tlines[63], 0, 128);
+    w->tlen[63] = 0;
+}
+
 static void term_newline(Win *w)
 {
     w->trow++;
     w->tcol = 0;
     if (w->trow >= 64) {
-        memmove(w->tlines[0], w->tlines[1], 63 * 128);
-        memmove(w->tlen, w->tlen + 1, 63 * sizeof(int));
+        term_scroll(w);
         w->trow = 63;
-        memset(w->tlines[63], 0, 128);
-        w->tlen[63] = 0;
     }
+}
+
+static void term_tab(Win *w)
+{
+    int nc = (w->tcol / 8 + 1) * 8;
+    while (w->tcol < nc && w->tcol < 127) {
+        w->tlines[w->trow][w->tcol++] = ' ';
+    }
+    if (w->tcol > w->tlen[w->trow]) w->tlen[w->trow] = w->tcol;
+}
+
+static void term_esc_feed(Win *w, unsigned char c)
+{
+    if (w->tesc == 1) {
+        int ok = (c == '[' || c == '(' || c == ')');
+        w->tesc = ok ? 2 : 0;
+        return;
+    }
+    if ((c >= '0' && c <= '9') || c == ';') return;
+    if (c >= '@' && c <= '~') {
+        w->tesc = 0;
+        return;
+    }
+    w->tesc = (c == 27) ? 1 : 0;
+}
+
+static void term_putc(Win *w, unsigned char c)
+{
+    if (c == 27) { w->tesc = 1; return; }
+    if (c == '\r') { w->tcol = 0; return; }
+    if (c == '\n') { term_newline(w); return; }
+    if (c == '\b') { if (w->tcol > 0) w->tcol--; return; }
+    if (c == '\a') return;
+    if (c == '\t') { term_tab(w); return; }
+    if (c < 32 || c > 126) return;
+    if (w->tcol >= 127) term_newline(w);
+    w->tlines[w->trow][w->tcol] = (char)c;
+    w->tcol++;
+    if (w->tcol > w->tlen[w->trow]) w->tlen[w->trow] = w->tcol;
 }
 
 static void term_feed(Win *w, const char *buf, int n)
@@ -81,39 +127,10 @@ static void term_feed(Win *w, const char *buf, int n)
     for (i = 0; i < n; i++) { /* NOSONAR */
         unsigned char c = (unsigned char)buf[i];
         if (w->tesc) {
-            if (w->tesc == 1) {
-                w->tesc = (c == '[' || c == '(' || c == ')') ? 2 : 0;
-            } else if ((c >= '0' && c <= '9') || c == ';') {
-                /* parameter byte */
-            } else if (c >= '@' && c <= '~') {
-                w->tesc = 0;
-            } else if (c == 27) {
-                w->tesc = 1;
-            } else {
-                w->tesc = 0;
-            }
+            term_esc_feed(w, c);
             continue;
         }
-        if (c == 27) { w->tesc = 1; continue; }
-        if (c == '\r') { w->tcol = 0; continue; }
-        if (c == '\n') { term_newline(w); continue; }
-        if (c == '\b') { if (w->tcol > 0) w->tcol--; continue; }
-        if (c == '\a') continue;
-        if (c == '\t') {
-            int nc = (w->tcol / 8 + 1) * 8;
-            while (w->tcol < nc && w->tcol < 127) {
-                w->tlines[w->trow][w->tcol++] = ' ';
-            }
-            if (w->tcol > w->tlen[w->trow]) w->tlen[w->trow] = w->tcol;
-            continue;
-        }
-        if (c < 32 || c > 126) continue;
-        if (w->tcol >= 127) {
-            term_newline(w);
-        }
-        w->tlines[w->trow][w->tcol] = (char)c;
-        w->tcol++;
-        if (w->tcol > w->tlen[w->trow]) w->tlen[w->trow] = w->tcol;
+        term_putc(w, c);
     }
     w->tdirty = 1;
 }
@@ -175,47 +192,75 @@ void app_term_close(Win *w)
     }
 }
 
+static void term_shell_exit(Win *w)
+{
+    term_feed(w, "\r\n[shell exited]\r\n", 17);
+    close(w->tfd);
+    w->tfd = -1;
+}
+
+static void term_poll_win(Win *w)
+{
+    for (;;) {
+        char buf[1024];
+        ssize_t n;
+        int st;
+        int wp;
+        n = read(w->tfd, buf, sizeof(buf));
+        if (n > 0) {
+            term_feed(w, buf, (int)n);
+            continue;
+        }
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return;
+        if (n < 0 && errno == EINTR) continue;
+        if (n == 0) {
+            if (w->tpid <= 0) return;
+            wp = (int)waitpid((pid_t)w->tpid, &st, WNOHANG);
+            if (wp != w->tpid) return;
+            w->tpid = -1;
+            term_shell_exit(w);
+            return;
+        }
+        if (w->tpid > 0) {
+            waitpid((pid_t)w->tpid, &st, WNOHANG);
+            w->tpid = -1;
+        }
+        term_shell_exit(w);
+        return;
+    }
+}
+
 void app_term_poll(Desktop *dt)
 {
     int i;
     for (i = 0; i < RD_MAX_WINS; i++) { /* NOSONAR */
         Win *w = &dt->wins[i];
         if (!w->used || !w->internal || w->app != RD_APP_TERM2 || w->tfd < 0) continue;
-        for (;;) {
-            char buf[1024];
-            ssize_t n;
-            int st;
-            n = read(w->tfd, buf, sizeof(buf));
-            if (n > 0) {
-                term_feed(w, buf, (int)n);
-                continue;
-            }
-            if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
-            if (n < 0 && errno == EINTR) continue;
-            if (n == 0) {
-                int dead = 0;
-                int wp = -2;
-                if (w->tpid > 0) { wp = (int)waitpid((pid_t)w->tpid, &st, WNOHANG); if (wp == w->tpid) dead = 1; }
-                if (!dead) break;
-                w->tpid = -1;
-                term_feed(w, "\r\n[shell exited]\r\n", 17);
-                close(w->tfd);
-                w->tfd = -1;
-                break;
-            }
-            /* read error (e.g. EIO after slave close): reap child */
-            if (w->tpid > 0) {
-                waitpid((pid_t)w->tpid, &st, WNOHANG);
-                w->tpid = -1;
-            }
-            term_feed(w, "\r\n[shell exited]\r\n", 17);
-            close(w->tfd);
-            w->tfd = -1;
-            break;
-        }
+        term_poll_win(w);
         if (w->tdirty && !w->minimized) {
             w->tdirty = 0;
             app_term_draw(dt, i);
+        }
+    }
+}
+
+static void term_draw_rows(Desktop *dt, int idx, int maxrow, int rows)
+{
+    Win *w = &dt->wins[idx];
+    RApp *a = &dt->g;
+    int top = 44;
+    int line_h = 16;
+    int start = maxrow - rows + 1;
+    int i;
+    if (start < 0) start = 0;
+    for (i = 0; i < rows; i++) { /* NOSONAR */
+        int li = start + i;
+        int yy = top + i * line_h;
+        if (li > maxrow) break;
+        rd_text_draw_n(&w->cv, a, RD_FONT_MONO, 10, yy + 12, w->tlines[li], w->tlen[li], C_TEXT, 255);
+        if (li == w->trow && w->tscroll == 0 && w->tcol > 0) {
+            int cxp = 10 + rd_text_width_n(a, RD_FONT_MONO, w->tlines[li], w->tcol);
+            cv_fill_rect(&w->cv, cxp, yy + 1, 8, line_h - 2, C_ACCENT);
         }
     }
 }
@@ -225,7 +270,6 @@ void app_term_draw(Desktop *dt, int idx) /* NOSONAR */
     Win *w = &dt->wins[idx];
     RApp *a = &dt->g;
     int rows;
-    int i;
     int top = 44;
     int line_h = 16;
     int maxrow;
@@ -237,27 +281,13 @@ void app_term_draw(Desktop *dt, int idx) /* NOSONAR */
     rd_text_draw(&w->cv, a, RD_FONT_BOLD, 48, 27, "Terminal - /bin/sh (AT&T Bourne shell)", C_TEXT, 255);
     rd_text_draw(&w->cv, a, RD_FONT_SMALL, w->cw - 16 - rd_text_width(a, RD_FONT_SMALL, "pty  |  MODERN"), 27,
                  "pty  |  MODERN", C_MUTED, 255);
-
     rows = (w->ch - top - 8) / line_h;
     if (rows < 1) rows = 1;
     maxrow = w->trow;
     if (w->tscroll > 0) maxrow = w->trow - w->tscroll;
     if (maxrow >= 64) maxrow = 63;
     if (w->tscroll > 63) w->tscroll = 63;
-    {
-        int start = maxrow - rows + 1;
-        if (start < 0) start = 0;
-        for (i = 0; i < rows; i++) { /* NOSONAR */
-            int li = start + i;
-            int yy = top + i * line_h;
-            if (li > maxrow) break;
-            rd_text_draw_n(&w->cv, a, RD_FONT_MONO, 10, yy + 12, w->tlines[li], w->tlen[li], C_TEXT, 255);
-            if (li == w->trow && w->tscroll == 0 && w->tcol > 0) {
-                int cxp = 10 + rd_text_width_n(a, RD_FONT_MONO, w->tlines[li], w->tcol);
-                cv_fill_rect(&w->cv, cxp, yy + 1, 8, line_h - 2, C_ACCENT);
-            }
-        }
-    }
+    term_draw_rows(dt, idx, maxrow, rows);
     rd_text_draw(&w->cv, a, RD_FONT_SMALL, w->cw - 16 - rd_text_width(a, RD_FONT_SMALL, "scroll: wheel"), w->ch - 8,
                  "scroll: wheel", C_DIM, 255);
     rd_present(a, w->client, &w->cv);
@@ -441,6 +471,49 @@ void app_img_init(Win *w)
     img_reload(0, w);
 }
 
+static void img_draw_bitmap(Desktop *dt, int idx)
+{
+    Win *w = &dt->wins[idx];
+    int top = 92;
+    int availw;
+    int availh;
+    int dw;
+    int dh;
+    int ox;
+    int oy;
+    int y;
+    int x;
+    if (!w->img_rgb || w->img_w <= 0 || w->img_h <= 0) return;
+    availw = w->cw - 16;
+    availh = w->ch - top - 30;
+    if (availw < 10) availw = 10;
+    if (availh < 10) availh = 10;
+    dw = w->img_w;
+    dh = w->img_h;
+    if (dw > availw) {
+        dh = dh * availw / dw;
+        dw = availw;
+    }
+    if (dh > availh) {
+        dw = dw * availh / dh;
+        dh = availh;
+    }
+    if (dw < 1) dw = 1;
+    if (dh < 1) dh = 1;
+    ox = (w->cw - dw) / 2;
+    oy = top + (availh - dh) / 2;
+    cv_shadow_round(&w->cv, ox - 6, oy - 6, dw + 12, dh + 12, 8, 8, 90);
+    for (y = 0; y < dh; y++) { /* NOSONAR */
+        int sy = y * w->img_h / dh;
+        for (x = 0; x < dw; x++) { /* NOSONAR */
+            int sx = x * w->img_w / dw;
+            const unsigned char *p = w->img_rgb + ((size_t)sy * (size_t)w->img_w + (size_t)sx) * 3;
+            rd_color col = RD_RGB(p[0], p[1], p[2]);
+            cv_fill_rect(&w->cv, ox + x, oy + y, 1, 1, col);
+        }
+    }
+}
+
 void app_img_draw(Desktop *dt, int idx) /* NOSONAR */
 {
     Win *w = &dt->wins[idx];
@@ -469,43 +542,7 @@ void app_img_draw(Desktop *dt, int idx) /* NOSONAR */
     } else {
         rd_text_draw(&w->cv, a, RD_FONT_SMALL, 232, 69, "no .ppm files in /work/reunix/screenshots (use the Screenshot tool)", C_MUTED, 255);
     }
-    if (w->img_rgb && w->img_w > 0 && w->img_h > 0) {
-        int top = 92;
-        int availw = w->cw - 16;
-        int availh = w->ch - top - 30;
-        int dw;
-        int dh;
-        int ox;
-        int oy;
-        int y;
-        int x;
-        if (availw < 10) availw = 10;
-        if (availh < 10) availh = 10;
-        dw = w->img_w;
-        dh = w->img_h;
-        if (dw > availw) {
-            dh = dh * availw / dw;
-            dw = availw;
-        }
-        if (dh > availh) {
-            dw = dw * availh / dh;
-            dh = availh;
-        }
-        if (dw < 1) dw = 1;
-        if (dh < 1) dh = 1;
-        ox = (w->cw - dw) / 2;
-        oy = top + (availh - dh) / 2;
-        cv_shadow_round(&w->cv, ox - 6, oy - 6, dw + 12, dh + 12, 8, 8, 90);
-        for (y = 0; y < dh; y++) { /* NOSONAR */
-            int sy = y * w->img_h / dh;
-            for (x = 0; x < dw; x++) { /* NOSONAR */
-                int sx = x * w->img_w / dw;
-                unsigned char *p = w->img_rgb + ((size_t)sy * (size_t)w->img_w + (size_t)sx) * 3;
-                rd_color col = RD_RGB(p[0], p[1], p[2]);
-                cv_fill_rect(&w->cv, ox + x, oy + y, 1, 1, col);
-            }
-        }
-    }
+    img_draw_bitmap(dt, idx);
     rd_present(a, w->client, &w->cv);
 }
 
@@ -589,6 +626,49 @@ void app_disk_init(Win *w)
     disk_scan(0, w);
 }
 
+static rd_color pct_color(int pct)
+{
+    if (pct > 85) return C_RED;
+    if (pct > 60) return C_YELLOW;
+    return C_GREEN;
+}
+
+static int disk_pct(const char *line)
+{
+    const char *s = line;
+    while (*s) {
+        if (*s == '%') {
+            const char *e = s;
+            const char *b = s;
+            int mult = 1;
+            int pct = 0;
+            while (b > line && b[-1] >= '0' && b[-1] <= '9') b--;
+            while (e > b) {
+                e--;
+                pct += (*e - '0') * mult;
+                mult *= 10;
+            }
+            return pct;
+        }
+        s++;
+    }
+    return 0;
+}
+
+static void disk_draw_row(Desktop *dt, int idx, int li, int yy)
+{
+    Win *w = &dt->wins[idx];
+    RApp *a = &dt->g;
+    int pct;
+    int barw;
+    rd_text_draw_n(&w->cv, a, RD_FONT_MONO, 14, yy, w->disk_lines[li], w->cw - 28, C_TEXT, 255);
+    pct = disk_pct(w->disk_lines[li]);
+    if (pct <= 0) return;
+    barw = (w->cw - 28) * pct / 100;
+    cv_round_rect(&w->cv, 14, yy + 6, w->cw - 28, 8, 4, C_SURFACE2);
+    if (barw > 4) cv_round_rect(&w->cv, 14, yy + 6, barw, 8, 4, pct_color(pct));
+}
+
 void app_disk_draw(Desktop *dt, int idx) /* NOSONAR */
 {
     Win *w = &dt->wins[idx];
@@ -612,34 +692,7 @@ void app_disk_draw(Desktop *dt, int idx) /* NOSONAR */
             rd_text_draw(&w->cv, a, RD_FONT_SMALL, 14, yy, w->disk_lines[li], C_ACCENT, 255);
             continue;
         }
-        rd_text_draw_n(&w->cv, a, RD_FONT_MONO, 14, yy, w->disk_lines[li], w->cw - 28, C_TEXT, 255);
-        {
-            int pct = 0;
-            const char *s = w->disk_lines[li];
-            while (*s) {
-                if (*s == '%') {
-                    int k = (int)(s - w->disk_lines[li]) - 1;
-                    int v = 0;
-                    while (k >= 0 && w->disk_lines[li][k] >= '0' && w->disk_lines[li][k] <= '9') {
-                        int pw = 1;
-                        int j;
-                        for (j = 0; j < (int)(s - w->disk_lines[li]) - 1 - k; j++) pw *= 10;
-                        v += (w->disk_lines[li][k] - '0') * pw;
-                        k--;
-                    }
-                    pct = v;
-                    break;
-                }
-                s++;
-            }
-            if (pct > 0) {
-                int barw = (w->cw - 28) * pct / 100;
-                cv_round_rect(&w->cv, 14, yy + 6, w->cw - 28, 8, 4, C_SURFACE2);
-                if (barw > 4) cv_round_rect(&w->cv, 14, yy + 6, barw, 8, 4, pct > 85 ? C_RED : (pct > 60 ? C_YELLOW : C_GREEN));
-            }
-            yy += 20;
-            i = i;
-        }
+        disk_draw_row(dt, idx, li, yy);
     }
     cv_fill_rect(&w->cv, 0, w->ch - 30, w->cw, 30, RD_RGB(11, 15, 23));
     rd_text_draw(&w->cv, a, RD_FONT_SMALL, 14, w->ch - 11, "df -k  |  du -sk  |  click to refresh  |  wheel scroll", C_MUTED, 255);
@@ -770,7 +823,7 @@ void app_arch_click(Desktop *dt, int idx, int x, int y, int button)
         }
         if (x >= w->cw - 110 && x <= w->cw - 14) {
             char cmd[700];
-            mkdir("/work/reunix/extracted", 0755);
+            mkdir("/work/reunix/extracted", 0700);
             if (strstr(w->arch_path, ".tar.Z") != 0) {
                 snprintf(cmd, sizeof(cmd), "cd /work/reunix/extracted && /usr/bin/compress -dc %s | /bin/tar xvf - 2>&1", w->arch_path);
             } else if (strstr(w->arch_path, ".tar") != 0) {
@@ -992,11 +1045,65 @@ static void pkg_mkdirs(const char *path)
     for (p = buf + 1; *p; p++) {
         if (*p == '/') {
             *p = 0;
-            mkdir(buf, 0755);
+            mkdir(buf, 0700);
             *p = '/';
         }
     }
-    mkdir(buf, 0755);
+    mkdir(buf, 0700);
+}
+
+static void pkg_latest_version(const char *name, char *latest, int lsz)
+{
+    char vpath[512];
+    char mpath[512];
+    DIR *vd;
+    const struct dirent *vde;
+    FILE *fp;
+    latest[0] = 0;
+    snprintf(vpath, sizeof(vpath), PKG_REPO "/%s", name);
+    vd = opendir(vpath);
+    if (!vd) return;
+    while ((vde = readdir(vd)) != 0) {
+        if (vde->d_name[0] == '.') continue;
+        snprintf(mpath, sizeof(mpath), PKG_REPO "/%s/%s/MANIFEST", name, vde->d_name);
+        fp = fopen(mpath, "r");
+        if (!fp) continue;
+        fclose(fp);
+        if (strcmp(vde->d_name, latest) > 0) {
+            strncpy(latest, vde->d_name, (size_t)lsz - 1);
+            latest[lsz - 1] = 0;
+        }
+    }
+    closedir(vd);
+}
+
+static void pkg_installed_state(const char *name, char *state, int ssz)
+{
+    char inst[400];
+    FILE *fp;
+    state[0] = 0;
+    snprintf(inst, sizeof(inst), PKG_ROOT "/%s.installed", name);
+    fp = fopen(inst, "r");
+    if (!fp) return;
+    if (fgets(state, ssz, fp)) {
+        size_t l = strlen(state);
+        while (l > 0 && (state[l - 1] == '\n' || state[l - 1] == '\r')) state[--l] = 0;
+    }
+    fclose(fp);
+}
+
+static void pkg_add_line(Win *w, const char *name)
+{
+    char latest[64];
+    char state[64];
+    pkg_latest_version(name, latest, (int)sizeof(latest));
+    if (!latest[0]) return;
+    pkg_installed_state(name, state, (int)sizeof(state));
+    if (state[0])
+        snprintf(w->pkg_lines[w->pkg_n], RD_PROC_LINE, "%s  latest %s  installed %s", name, latest, state);
+    else
+        snprintf(w->pkg_lines[w->pkg_n], RD_PROC_LINE, "%s  latest %s  not installed", name, latest);
+    w->pkg_n++;
 }
 
 static void pkg_scan(Desktop *dt, Win *w)
@@ -1011,47 +1118,8 @@ static void pkg_scan(Desktop *dt, Win *w)
         return;
     }
     while ((de = readdir(dp)) != 0 && w->pkg_n < RD_MAX_LINES) {
-        char vpath[512];
-        char latest[64];
-        char state[64];
-        char inst[400];
-        char mpath[512];
-        DIR *vd;
-        const struct dirent *vde;
-        FILE *fp;
         if (de->d_name[0] == '.') continue;
-        snprintf(vpath, sizeof(vpath), PKG_REPO "/%s", de->d_name);
-        latest[0] = 0;
-        vd = opendir(vpath);
-        if (!vd) continue;
-        while ((vde = readdir(vd)) != 0) {
-            if (vde->d_name[0] == '.') continue;
-            snprintf(mpath, sizeof(mpath), PKG_REPO "/%s/%s/MANIFEST", de->d_name, vde->d_name);
-            fp = fopen(mpath, "r");
-            if (!fp) continue;
-            fclose(fp);
-            if (strcmp(vde->d_name, latest) > 0) {
-                strncpy(latest, vde->d_name, sizeof(latest) - 1);
-                latest[sizeof(latest) - 1] = 0;
-            }
-        }
-        closedir(vd);
-        if (!latest[0]) continue;
-        snprintf(inst, sizeof(inst), PKG_ROOT "/%s.installed", de->d_name);
-        state[0] = 0;
-        fp = fopen(inst, "r");
-        if (fp) {
-            if (fgets(state, sizeof(state), fp)) {
-                size_t l = strlen(state);
-                while (l > 0 && (state[l - 1] == '\n' || state[l - 1] == '\r')) state[--l] = 0;
-            }
-            fclose(fp);
-        }
-        if (state[0])
-            snprintf(w->pkg_lines[w->pkg_n], RD_PROC_LINE, "%s  latest %s  installed %s", de->d_name, latest, state);
-        else
-            snprintf(w->pkg_lines[w->pkg_n], RD_PROC_LINE, "%s  latest %s  not installed", de->d_name, latest);
-        w->pkg_n++;
+        pkg_add_line(w, de->d_name);
     }
     closedir(dp);
     snprintf(w->pkg_state, sizeof(w->pkg_state), "%d packages in repo  |  state in /work/reunix/pkg  |  offline install", w->pkg_n);
@@ -1082,6 +1150,47 @@ static int pkg_manifest_read(const char *pkg, const char *ver, char files[][96],
     return n;
 }
 
+static int pkg_install_file(Win *w, const char *pkg, const char *ver, const char *fname, unsigned long expect)
+{
+    char src[512];
+    char dst[512];
+    char dir[512];
+    char *sl;
+    size_t l;
+    snprintf(src, sizeof(src), PKG_REPO "/%s/%s/%s", pkg, ver, fname);
+    if (fnv1a_file(src) != expect) {
+        snprintf(w->pkg_state, sizeof(w->pkg_state), "integrity check failed: %s", fname);
+        return -1;
+    }
+    snprintf(dst, sizeof(dst), "%s/%s/%s", PKG_ROOT, pkg, fname);
+    sl = strrchr(dst, '/');
+    if (sl) {
+        l = (size_t)(sl - dst);
+        if (l >= sizeof(dir)) l = sizeof(dir) - 1;
+        memcpy(dir, dst, l);
+        dir[l] = 0;
+        pkg_mkdirs(dir);
+    }
+    if (copy_file(src, dst) != 0) {
+        snprintf(w->pkg_state, sizeof(w->pkg_state), "copy failed: %s", fname);
+        return -1;
+    }
+    return 0;
+}
+
+static void pkg_mark_installed(const char *pkg, const char *ver)
+{
+    char st[512];
+    FILE *fp;
+    snprintf(st, sizeof(st), PKG_ROOT "/%s.installed", pkg);
+    pkg_mkdirs(PKG_ROOT);
+    fp = fopen(st, "w");
+    if (fp) {
+        fprintf(fp, "%s\n", ver);
+        fclose(fp);
+    }
+}
+
 static int pkg_install(Desktop *dt, Win *w, const char *pkg, const char *ver)
 {
     char files[32][96];
@@ -1089,52 +1198,18 @@ static int pkg_install(Desktop *dt, Win *w, const char *pkg, const char *ver)
     int n;
     int i;
     int ok = 0;
+    (void)dt;
     n = pkg_manifest_read(pkg, ver, files, hash, 32);
     if (n <= 0) {
         snprintf(w->pkg_state, sizeof(w->pkg_state), "manifest missing for %s/%s", pkg, ver);
         return -1;
     }
     for (i = 0; i < n; i++) { /* NOSONAR */
-        char src[512];
-        char dst[512];
-        unsigned long h;
-        snprintf(src, sizeof(src), PKG_REPO "/%s/%s/%s", pkg, ver, files[i]);
-        h = fnv1a_file(src);
-        if (h != hash[i]) {
-            snprintf(w->pkg_state, sizeof(w->pkg_state), "integrity check failed: %s", files[i]);
-            return -1;
-        }
-        snprintf(dst, sizeof(dst), "%s/%s/%s", PKG_ROOT, pkg, files[i]);
-        {
-            char dir[512];
-            char *sl = strrchr(dst, '/');
-            if (sl) {
-                size_t l = (size_t)(sl - dst);
-                if (l >= sizeof(dir)) l = sizeof(dir) - 1;
-                memcpy(dir, dst, l);
-                dir[l] = 0;
-                pkg_mkdirs(dir);
-            }
-        }
-        if (copy_file(src, dst) != 0) {
-            snprintf(w->pkg_state, sizeof(w->pkg_state), "copy failed: %s", files[i]);
-            return -1;
-        }
+        if (pkg_install_file(w, pkg, ver, files[i], hash[i]) != 0) return -1;
         ok++;
     }
-    {
-        char st[512];
-        FILE *fp;
-        snprintf(st, sizeof(st), PKG_ROOT "/%s.installed", pkg);
-        pkg_mkdirs(PKG_ROOT);
-        fp = fopen(st, "w");
-        if (fp) {
-            fprintf(fp, "%s\n", ver);
-            fclose(fp);
-        }
-    }
+    pkg_mark_installed(pkg, ver);
     snprintf(w->pkg_state, sizeof(w->pkg_state), "installed %s %s (%d files)", pkg, ver, ok);
-    (void)dt;
     return 0;
 }
 
@@ -1299,12 +1374,74 @@ void app_pkg_draw(Desktop *dt, int idx) /* NOSONAR */
     rd_present(a, w->client, &w->cv);
 }
 
+static void pkg_refresh_keep(Desktop *dt, Win *w, const char *keep)
+{
+    pkg_scan(dt, w);
+    if (keep[0]) {
+        strncpy(w->pkg_state, keep, sizeof(w->pkg_state) - 1);
+        w->pkg_state[sizeof(w->pkg_state) - 1] = 0;
+    }
+}
+
+static void pkg_keep_state(char *keep, size_t ksz, const Win *w)
+{
+    strncpy(keep, w->pkg_state, ksz - 1);
+    keep[ksz - 1] = 0;
+}
+
+static void pkg_click_install(Desktop *dt, Win *w, const char *pkg)
+{
+    char vpath[512];
+    char ver[64];
+    char keep[160];
+    DIR *dp;
+    const struct dirent *de;
+    keep[0] = 0;
+    ver[0] = 0;
+    snprintf(vpath, sizeof(vpath), PKG_REPO "/%s", pkg);
+    dp = opendir(vpath);
+    if (dp) {
+        while ((de = readdir(dp)) != 0) {
+            char mp[600];
+            FILE *mf;
+            if (de->d_name[0] == '.') continue;
+            snprintf(mp, sizeof(mp), PKG_REPO "/%s/%s/MANIFEST", pkg, de->d_name);
+            mf = fopen(mp, "r");
+            if (!mf) continue;
+            fclose(mf);
+            if (!ver[0] || strcmp(de->d_name, ver) > 0) {
+                strncpy(ver, de->d_name, sizeof(ver) - 1);
+                ver[sizeof(ver) - 1] = 0;
+            }
+        }
+        closedir(dp);
+    }
+    if (!ver[0]) snprintf(w->pkg_state, sizeof(w->pkg_state), "no version dir under %s (pkg=%s)", vpath, pkg);
+    if (ver[0]) pkg_install(dt, w, pkg, ver);
+    pkg_keep_state(keep, sizeof(keep), w);
+    pkg_refresh_keep(dt, w, keep);
+}
+
+static void pkg_click_remove(Desktop *dt, Win *w, const char *pkg)
+{
+    char keep[160];
+    pkg_remove(dt, w, pkg);
+    pkg_keep_state(keep, sizeof(keep), w);
+    pkg_refresh_keep(dt, w, keep);
+}
+
+static void pkg_click_rollback(Desktop *dt, Win *w, const char *pkg)
+{
+    char keep[160];
+    pkg_rollback(dt, w, pkg);
+    pkg_keep_state(keep, sizeof(keep), w);
+    pkg_refresh_keep(dt, w, keep);
+}
+
 void app_pkg_click(Desktop *dt, int idx, int x, int y, int button)
 {
     Win *w = &dt->wins[idx];
     char pkg[64];
-    char keep[160];
-    keep[0] = 0;
     (void)button;
     if (y >= 96 && y < 96 + w->pkg_n * 24) {
         int row = (y - 96) / 24;
@@ -1317,54 +1454,12 @@ void app_pkg_click(Desktop *dt, int idx, int x, int y, int button)
     if (y < 52 || y > 78) return;
     if (w->pkg_n <= 0) return;
     pkg_name_of(w, w->pkg_sel, pkg, (int)sizeof(pkg));
-    if (x >= 14 && x <= 90) {
-        char vpath[512];
-        char ver[64];
-        FILE *fp;
-        DIR *dp;
-        const struct dirent *de;
-        ver[0] = 0;
-        snprintf(vpath, sizeof(vpath), PKG_REPO "/%s", pkg);
-        dp = opendir(vpath);
-        if (dp) {
-            while ((de = readdir(dp)) != 0) {
-                char mp[600];
-                FILE *mf;
-                if (de->d_name[0] == '.') continue;
-                snprintf(mp, sizeof(mp), PKG_REPO "/%s/%s/MANIFEST", pkg, de->d_name);
-                mf = fopen(mp, "r");
-                if (!mf) continue;
-                fclose(mf);
-                if (!ver[0] || strcmp(de->d_name, ver) > 0) {
-                    strncpy(ver, de->d_name, sizeof(ver) - 1);
-                    ver[sizeof(ver) - 1] = 0;
-                }
-            }
-            closedir(dp);
-        }
-        (void)fp;
-        if (!ver[0]) snprintf(w->pkg_state, sizeof(w->pkg_state), "no version dir under %s (pkg=%s)", vpath, pkg);
-        if (ver[0]) pkg_install(dt, w, pkg, ver);
-        strncpy(keep, w->pkg_state, sizeof(keep) - 1);
-        pkg_scan(dt, w);
-        if (keep[0]) { strncpy(w->pkg_state, keep, sizeof(w->pkg_state) - 1); w->pkg_state[sizeof(w->pkg_state) - 1] = 0; }
-    } else if (x >= 96 && x <= 172) {
-        pkg_remove(dt, w, pkg);
-        strncpy(keep, w->pkg_state, sizeof(keep) - 1);
-        pkg_scan(dt, w);
-        if (keep[0]) { strncpy(w->pkg_state, keep, sizeof(w->pkg_state) - 1); w->pkg_state[sizeof(w->pkg_state) - 1] = 0; }
-    } else if (x >= 178 && x <= 254) {
-        pkg_verify(dt, w, pkg);
-    } else if (x >= 260 && x <= 352) {
-        pkg_rollback(dt, w, pkg);
-        strncpy(keep, w->pkg_state, sizeof(keep) - 1);
-        pkg_scan(dt, w);
-        if (keep[0]) { strncpy(w->pkg_state, keep, sizeof(w->pkg_state) - 1); w->pkg_state[sizeof(w->pkg_state) - 1] = 0; }
-    } else if (x >= 358 && x <= 434) {
-        pkg_scan(dt, w);
-    } else {
-        return;
-    }
+    if (x >= 14 && x <= 90) pkg_click_install(dt, w, pkg);
+    else if (x >= 96 && x <= 172) pkg_click_remove(dt, w, pkg);
+    else if (x >= 178 && x <= 254) pkg_verify(dt, w, pkg);
+    else if (x >= 260 && x <= 352) pkg_click_rollback(dt, w, pkg);
+    else if (x >= 358 && x <= 434) pkg_scan(dt, w);
+    else return;
     app_pkg_draw(dt, idx);
 }
 

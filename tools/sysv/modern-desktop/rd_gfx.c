@@ -855,3 +855,87 @@ void rd_done(RApp *a)
         XCloseDisplay(a->dpy);
     }
 }
+
+static long rd_tz_east_secs(void)
+{
+    char tzbuf[64];
+    const char *tz = getenv("TZ");
+    FILE *fp;
+    int i = 0;
+    int sign = 1;
+    int hh = 0;
+    int mm = 0;
+    if (!tz || !tz[0]) {
+        fp = fopen("/etc/TZ", "r");
+        if (fp) {
+            if (fgets(tzbuf, (int)sizeof(tzbuf), fp)) {
+                size_t l = strlen(tzbuf);
+                while (l > 0 && (tzbuf[l - 1] == '\n' || tzbuf[l - 1] == '\r' || tzbuf[l - 1] == ' ')) tzbuf[--l] = 0;
+                tz = tzbuf;
+            }
+            fclose(fp);
+        }
+    }
+    if (!tz) return 0;
+    while (tz[i] && !(tz[i] >= '0' && tz[i] <= '9') && tz[i] != '+' && tz[i] != '-') i++;
+    if (tz[i] == '+') { sign = -1; i++; }
+    else if (tz[i] == '-') { sign = 1; i++; }
+    if (!(tz[i] >= '0' && tz[i] <= '9')) return 0;
+    while (tz[i] >= '0' && tz[i] <= '9') { hh = hh * 10 + (tz[i] - '0'); i++; }
+    if (tz[i] == ':') {
+        i++;
+        while (tz[i] >= '0' && tz[i] <= '9') { mm = mm * 10 + (tz[i] - '0'); i++; }
+    }
+    return (long)sign * (long)(hh * 3600 + mm * 60);
+}
+
+static void rd_days_to_date(long days, int *yy, int *mm, int *dd)
+{
+    long z = days + 719468L;
+    long era = (z >= 0 ? z : z - 146096L) / 146097L;
+    long doe = z - era * 146097L;
+    long yoe = (doe - doe / 1460L + doe / 36524L - doe / 146096L) / 365L;
+    long y = yoe + era * 400L;
+    long doy = doe - (365L * yoe + yoe / 4L - yoe / 100L);
+    long mp = (5L * doy + 2L) / 153L;
+    long d = doy - (153L * mp + 2L) / 5L + 1L;
+    long m = mp < 10L ? mp + 3L : mp - 9L;
+    if (m <= 2L) y++;
+    *yy = (int)y;
+    *mm = (int)m;
+    *dd = (int)d;
+}
+
+static int rd_day_of_year(int y, int m, int d)
+{
+    static const int cum[12] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
+    int n = cum[m - 1] + d - 1;
+    if (m > 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0)) n++;
+    return n;
+}
+
+void rd_localtime(time_t t, struct tm *out)
+{
+    long secs = (long)t + rd_tz_east_secs();
+    long days = secs / 86400L;
+    long rem = secs % 86400L;
+    int y = 0;
+    int mo = 1;
+    int d = 1;
+    if (rem < 0) {
+        rem += 86400L;
+        days -= 1L;
+    }
+    memset(out, 0, sizeof(*out));
+    rd_days_to_date(days, &y, &mo, &d);
+    out->tm_hour = (int)(rem / 3600L);
+    out->tm_min = (int)((rem % 3600L) / 60L);
+    out->tm_sec = (int)(rem % 60L);
+    out->tm_mday = d;
+    out->tm_mon = mo - 1;
+    out->tm_year = y - 1900;
+    out->tm_wday = (int)((days + 4L) % 7L);
+    if (out->tm_wday < 0) out->tm_wday += 7;
+    out->tm_yday = rd_day_of_year(y, mo, d);
+    out->tm_isdst = 0;
+}

@@ -31,20 +31,22 @@ static double calc_apply(double a, double b, int op)
     case 2: return a - b;
     case 3: return a * b;
     case 4: return b != 0.0 ? a / b : 0.0;
+    default: break;
     }
     return b;
 }
 
 static const char *calc_key(int row, int col)
 {
-    switch (row) {
-    case 0: return col == 0 ? "C" : col == 1 ? "CE" : col == 2 ? "%" : "/";
-    case 1: return col == 0 ? "7" : col == 1 ? "8" : col == 2 ? "9" : "*";
-    case 2: return col == 0 ? "4" : col == 1 ? "5" : col == 2 ? "6" : "-";
-    case 3: return col == 0 ? "1" : col == 1 ? "2" : col == 2 ? "3" : "+";
-    case 4: return col == 0 ? "0" : col == 1 ? "" : col == 2 ? "." : "=";
-    }
-    return "";
+    static const char *keys[5][4] = {
+        { "C", "CE", "%", "/" },
+        { "7", "8", "9", "*" },
+        { "4", "5", "6", "-" },
+        { "1", "2", "3", "+" },
+        { "0", "", ".", "=" }
+    };
+    if (row < 0 || row >= 5 || col < 0 || col >= 4) return "";
+    return keys[row][col];
 }
 
 static void calc_reset(Win *w)
@@ -54,6 +56,70 @@ static void calc_reset(Win *w)
     w->calc_enter = 1;
     w->calc_acc = 0.0;
     strcpy(w->calc_disp, "0");
+}
+
+static int calc_div_zero(Win *w, double cur)
+{
+    if (w->calc_op == 4 && cur == 0.0) {
+        w->calc_err = 1;
+        w->calc_op = 0;
+        w->calc_enter = 1;
+        strcpy(w->calc_disp, "Error");
+        return 1;
+    }
+    return 0;
+}
+
+static void calc_do_equals(Win *w)
+{
+    double cur;
+    double res;
+    if (!w->calc_op) return;
+    cur = atof(w->calc_disp);
+    if (calc_div_zero(w, cur)) return;
+    res = calc_apply(w->calc_acc, cur, w->calc_op);
+    w->calc_op = 0;
+    w->calc_enter = 1;
+    w->calc_acc = res;
+    calc_set_num(w, res);
+}
+
+static int calc_op_of(char ch)
+{
+    if (ch == '+') return 1;
+    if (ch == '-') return 2;
+    if (ch == '*') return 3;
+    if (ch == '/') return 4;
+    return 0;
+}
+
+static void calc_do_op(Win *w, int op)
+{
+    double cur = atof(w->calc_disp);
+    if (w->calc_op && !w->calc_enter) {
+        if (calc_div_zero(w, cur)) return;
+        cur = calc_apply(w->calc_acc, cur, w->calc_op);
+        calc_set_num(w, cur);
+    }
+    w->calc_acc = cur;
+    w->calc_op = op;
+    w->calc_enter = 1;
+}
+
+static void calc_digit(Win *w, char ch)
+{
+    size_t l;
+    if (w->calc_enter || strcmp(w->calc_disp, "0") == 0) {
+        w->calc_disp[0] = ch;
+        w->calc_disp[1] = 0;
+        w->calc_enter = 0;
+        return;
+    }
+    l = strlen(w->calc_disp);
+    if (l < sizeof(w->calc_disp) - 2) {
+        w->calc_disp[l] = ch;
+        w->calc_disp[l + 1] = 0;
+    }
 }
 
 static void calc_press(Win *w, const char *k)
@@ -69,45 +135,13 @@ static void calc_press(Win *w, const char *k)
         }
         return;
     }
-    if (w->calc_err) {
-        calc_reset(w);
-    }
+    if (w->calc_err) calc_reset(w);
     if (strcmp(k, "=") == 0) {
-        if (w->calc_op) {
-            double cur = atof(w->calc_disp);
-            double res;
-            if (w->calc_op == 4 && cur == 0.0) {
-                w->calc_err = 1;
-                w->calc_op = 0;
-                w->calc_enter = 1;
-                strcpy(w->calc_disp, "Error");
-                return;
-            }
-            res = calc_apply(w->calc_acc, cur, w->calc_op);
-            w->calc_op = 0;
-            w->calc_enter = 1;
-            w->calc_acc = res;
-            calc_set_num(w, res);
-        }
+        calc_do_equals(w);
         return;
     }
-    if (strcmp(k, "+") == 0 || strcmp(k, "-") == 0 || strcmp(k, "*") == 0 || strcmp(k, "/") == 0) {
-        int op = k[0] == '+' ? 1 : k[0] == '-' ? 2 : k[0] == '*' ? 3 : 4;
-        double cur = atof(w->calc_disp);
-        if (w->calc_op && !w->calc_enter) {
-            if (w->calc_op == 4 && cur == 0.0) {
-                w->calc_err = 1;
-                w->calc_op = 0;
-                w->calc_enter = 1;
-                strcpy(w->calc_disp, "Error");
-                return;
-            }
-            cur = calc_apply(w->calc_acc, cur, w->calc_op);
-            calc_set_num(w, cur);
-        }
-        w->calc_acc = cur;
-        w->calc_op = op;
-        w->calc_enter = 1;
+    if (k[1] == 0 && calc_op_of(k[0])) {
+        calc_do_op(w, calc_op_of(k[0]));
         return;
     }
     if (strcmp(k, "%") == 0) {
@@ -124,20 +158,7 @@ static void calc_press(Win *w, const char *k)
         if (strchr(w->calc_disp, '.') == 0 && strlen(w->calc_disp) < sizeof(w->calc_disp) - 3) strcat(w->calc_disp, ".");
         return;
     }
-    if (k[0] >= '0' && k[0] <= '9') {
-        if (w->calc_enter) {
-            w->calc_disp[0] = k[0];
-            w->calc_disp[1] = 0;
-            w->calc_enter = 0;
-        } else if (strcmp(w->calc_disp, "0") == 0) {
-            w->calc_disp[0] = k[0];
-            w->calc_disp[1] = 0;
-        } else if (strlen(w->calc_disp) < sizeof(w->calc_disp) - 2) {
-            size_t l = strlen(w->calc_disp);
-            w->calc_disp[l] = k[0];
-            w->calc_disp[l + 1] = 0;
-        }
-    }
+    if (k[0] >= '0' && k[0] <= '9') calc_digit(w, k[0]);
 }
 
 void app_calc_init(Win *w)
@@ -316,7 +337,7 @@ static void cal_month(int offset, int *yr, int *mo)
     struct tm tmv;
     int y;
     int m;
-    tmv = *localtime(&now);
+    rd_localtime(now, &tmv);
     y = tmv.tm_year + 1900;
     m = tmv.tm_mon + 1 + offset;
     while (m <= 0) {
@@ -354,7 +375,7 @@ void app_clock_draw(Desktop *dt, int idx) /* NOSONAR */
     int today;
     int grid_y;
     char buf[64];
-    tmv = *localtime(&now);
+    rd_localtime(now, &tmv);
 
     cv_resize(&w->cv, w->cw, w->ch);
     cv_fill_rect(&w->cv, 0, 0, w->cw, w->ch, RD_RGB(13, 18, 27));

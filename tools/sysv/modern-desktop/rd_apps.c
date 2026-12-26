@@ -206,6 +206,164 @@ void app_files_draw(Desktop *dt, int idx) /* NOSONAR */
     rd_present(a, w->client, &w->cv);
 }
 
+static int is_archive_name(const char *name)
+{
+    return strstr(name, ".tar") != 0 || strstr(name, ".cpio") != 0 || strstr(name, ".Z") != 0;
+}
+
+static void files_place_click(Desktop *dt, int idx, int y)
+{
+    Win *w = &dt->wins[idx];
+    int row = (y - 44) / 38;
+    if (y >= 44 && row >= 0 && row < 4) {
+        strcpy(w->cwd, places_path[row]);
+        w->sel = -1;
+        w->scroll = 0;
+        app_files_draw(dt, idx);
+    }
+}
+
+static void files_go_up(Desktop *dt, int idx)
+{
+    Win *w = &dt->wins[idx];
+    char *slash = strrchr(w->cwd, '/');
+    if (slash && slash != w->cwd) {
+        *slash = 0;
+    } else {
+        strcpy(w->cwd, "/");
+    }
+    w->sel = -1;
+    w->scroll = 0;
+    app_files_draw(dt, idx);
+}
+
+static void files_copy_sel(Desktop *dt, Win *w, RD_DirEnt *list, int n)
+{
+    char src[1024];
+    if (w->sel < 0 || w->sel >= n) return;
+    join_path(src, (int)sizeof(src), w->cwd, list[w->sel].name);
+    strncpy(dt->clip_path, src, sizeof(dt->clip_path) - 1);
+    dt->clip_path[sizeof(dt->clip_path) - 1] = 0;
+    strncpy(dt->clip_name, list[w->sel].name, sizeof(dt->clip_name) - 1);
+    dt->clip_name[sizeof(dt->clip_name) - 1] = 0;
+}
+
+static void files_paste(Desktop *dt, Win *w)
+{
+    FILE *in;
+    FILE *out;
+    char dst[1024];
+    const char *slash;
+    unsigned char buf[4096];
+    size_t rn;
+    if (!dt->clip_path[0]) return;
+    in = fopen(dt->clip_path, "rb");
+    if (!in) return;
+    slash = strrchr(dt->clip_name, '/');
+    join_path(dst, (int)sizeof(dst), w->cwd, slash ? slash + 1 : dt->clip_name);
+    out = fopen(dst, "wb");
+    if (out) {
+        while ((rn = fread(buf, 1, sizeof(buf), in)) > 0) fwrite(buf, 1, rn, out);
+        fclose(out);
+    }
+    fclose(in);
+}
+
+static void files_rename_sel(Win *w, RD_DirEnt *list, int n)
+{
+    if (w->sel < 0 || w->sel >= n) return;
+    w->fprompt = 1;
+    strncpy(w->fbuf, list[w->sel].name, sizeof(w->fbuf) - 1);
+    w->fbuf[sizeof(w->fbuf) - 1] = 0;
+}
+
+static void files_delete_sel(Win *w, RD_DirEnt *list, int n)
+{
+    char src[1024];
+    if (w->sel < 0 || w->sel >= n) return;
+    join_path(src, (int)sizeof(src), w->cwd, list[w->sel].name);
+    if (list[w->sel].isdir) rmdir(src);
+    else unlink(src);
+    w->sel = -1;
+}
+
+static void files_perm_sel(Win *w, RD_DirEnt *list, int n)
+{
+    char src[1024];
+    struct stat st;
+    mode_t nm;
+    if (w->sel < 0 || w->sel >= n) return;
+    join_path(src, (int)sizeof(src), w->cwd, list[w->sel].name);
+    if (stat(src, &st) != 0) return;
+    nm = (st.st_mode & 0777);
+    if (nm & 0111) nm = nm & ~0111;
+    else nm = nm | 0111;
+    chmod(src, nm);
+}
+
+static void files_find_prompt(Win *w)
+{
+    w->fprompt = 2;
+    strncpy(w->fbuf, w->fsearch, sizeof(w->fbuf) - 1);
+    w->fbuf[sizeof(w->fbuf) - 1] = 0;
+}
+
+static int files_toolbar_action(Desktop *dt, int idx, int x, int y)
+{
+    Win *w = &dt->wins[idx];
+    RD_DirEnt list[RD_MAX_FILES];
+    int n;
+    int bw;
+    int bi;
+    if (!(x >= 150 && y >= w->ch - 58 && y < w->ch - 26)) return 0;
+    bw = (w->cw - 150 - 16) / 6;
+    bi = (x - 158) / bw;
+    if (bi < 0 || bi > 5) return 1;
+    n = files_scan(w->cwd, list, RD_MAX_FILES, w->fsearch);
+    if (bi == 0) files_copy_sel(dt, w, list, n);
+    else if (bi == 1) files_paste(dt, w);
+    else if (bi == 2) files_rename_sel(w, list, n);
+    else if (bi == 3) files_delete_sel(w, list, n);
+    else if (bi == 4) files_perm_sel(w, list, n);
+    else files_find_prompt(w);
+    w->scroll = 0;
+    w->sel = -1;
+    app_files_draw(dt, idx);
+    return 1;
+}
+
+static void files_row_click(Desktop *dt, int idx, RD_DirEnt *list, int n, int y)
+{
+    Win *w = &dt->wins[idx];
+    int row;
+    long now;
+    int dbl;
+    char path[1024];
+    if (!(y >= 54 && y < w->ch - 58)) return;
+    row = (y - 54) / 32 + w->scroll;
+    if (row < 0 || row >= n) return;
+    now = rd_now_ms();
+    dbl = (row == w->last_sel && now - w->last_click_ms < 600);
+    w->last_sel = row;
+    w->last_click_ms = now;
+    if (dbl && list[row].isdir) {
+        join_path(path, (int)sizeof(path), w->cwd, list[row].name);
+        strncpy(w->cwd, path, sizeof(w->cwd) - 1);
+        w->cwd[sizeof(w->cwd) - 1] = 0;
+        w->sel = -1;
+        w->scroll = 0;
+    } else if (dbl && !list[row].isdir && is_archive_name(list[row].name)) {
+        join_path(path, (int)sizeof(path), w->cwd, list[row].name);
+        strncpy(dt->arch_req, path, sizeof(dt->arch_req) - 1);
+        dt->arch_req[sizeof(dt->arch_req) - 1] = 0;
+        rd_launch_app(dt, RD_ACTION_ARCH);
+        w->sel = row;
+    } else {
+        w->sel = row;
+    }
+    app_files_draw(dt, idx);
+}
+
 void app_files_click(Desktop *dt, int idx, int x, int y, int button)
 {
     Win *w = &dt->wins[idx];
@@ -213,125 +371,16 @@ void app_files_click(Desktop *dt, int idx, int x, int y, int button)
     int n;
     (void)button;
     if (x < 150) {
-        int row = (y - 44) / 38;
-        if (y >= 44 && row >= 0 && row < 4) {
-            strcpy(w->cwd, places_path[row]);
-            w->sel = -1;
-            w->scroll = 0;
-            app_files_draw(dt, idx);
-        }
+        files_place_click(dt, idx, y);
         return;
     }
     if (y < 48) {
-        if (x >= 164 && x <= 226 && y >= 10 && y <= 38) {
-            char *slash = strrchr(w->cwd, '/');
-            if (slash && slash != w->cwd) {
-                *slash = 0;
-            } else {
-                strcpy(w->cwd, "/");
-            }
-            w->sel = -1;
-            w->scroll = 0;
-            app_files_draw(dt, idx);
-        }
+        if (x >= 164 && x <= 226 && y >= 10 && y <= 38) files_go_up(dt, idx);
         return;
     }
-    if (x >= 150 && y >= w->ch - 58 && y < w->ch - 26) {
-        int bw = (w->cw - 150 - 16) / 6;
-        int bi = (x - 158) / bw;
-        char src[1024];
-        char dst[1024];
-        if (bi < 0 || bi > 5) return;
-        n = files_scan(w->cwd, list, RD_MAX_FILES, w->fsearch);
-        if (bi == 0) { /* Copy */
-            if (w->sel >= 0 && w->sel < n) {
-                join_path(src, (int)sizeof(src), w->cwd, list[w->sel].name);
-                strncpy(dt->clip_path, src, sizeof(dt->clip_path) - 1);
-                dt->clip_path[sizeof(dt->clip_path) - 1] = 0;
-                strncpy(dt->clip_name, list[w->sel].name, sizeof(dt->clip_name) - 1);
-                dt->clip_name[sizeof(dt->clip_name) - 1] = 0;
-            }
-        } else if (bi == 1) { /* Paste */
-            if (dt->clip_path[0]) {
-                FILE *in = fopen(dt->clip_path, "rb");
-                char *slash = strrchr(dt->clip_name, '/');
-                if (in) {
-                    FILE *out;
-                    join_path(dst, (int)sizeof(dst), w->cwd, slash ? slash + 1 : dt->clip_name);
-                    out = fopen(dst, "wb");
-                    if (out) {
-                        unsigned char buf[4096];
-                        size_t rn;
-                        while ((rn = fread(buf, 1, sizeof(buf), in)) > 0) fwrite(buf, 1, rn, out);
-                        fclose(out);
-                    }
-                    fclose(in);
-                }
-            }
-        } else if (bi == 2) { /* Rename */
-            if (w->sel >= 0 && w->sel < n) {
-                w->fprompt = 1;
-                strncpy(w->fbuf, list[w->sel].name, sizeof(w->fbuf) - 1);
-                w->fbuf[sizeof(w->fbuf) - 1] = 0;
-            }
-        } else if (bi == 3) { /* Delete */
-            if (w->sel >= 0 && w->sel < n) {
-                join_path(src, (int)sizeof(src), w->cwd, list[w->sel].name);
-                if (list[w->sel].isdir) rmdir(src);
-                else unlink(src);
-                w->sel = -1;
-            }
-        } else if (bi == 4) { /* Perm */
-            if (w->sel >= 0 && w->sel < n) {
-                struct stat st;
-                join_path(src, (int)sizeof(src), w->cwd, list[w->sel].name);
-                if (stat(src, &st) == 0) {
-                    mode_t nm = (st.st_mode & 0777);
-                    if (nm & 0111) nm = nm & ~0111;
-                    else nm = nm | 0111;
-                    chmod(src, nm);
-                }
-            }
-        } else if (bi == 5) { /* Find */
-            w->fprompt = 2;
-            strncpy(w->fbuf, w->fsearch, sizeof(w->fbuf) - 1);
-            w->fbuf[sizeof(w->fbuf) - 1] = 0;
-        }
-        w->scroll = 0;
-        w->sel = -1;
-        app_files_draw(dt, idx);
-        return;
-    }
+    if (files_toolbar_action(dt, idx, x, y)) return;
     n = files_scan(w->cwd, list, RD_MAX_FILES, w->fsearch);
-    if (y >= 54 && y < w->ch - 58) {
-        int row = (y - 54) / 32 + w->scroll;
-        if (row >= 0 && row < n) {
-            long now = rd_now_ms();
-            int dbl = (row == w->last_sel && now - w->last_click_ms < 600);
-            w->last_sel = row;
-            w->last_click_ms = now;
-            if (dbl && list[row].isdir) {
-                char path[1024];
-                join_path(path, (int)sizeof(path), w->cwd, list[row].name);
-                strncpy(w->cwd, path, sizeof(w->cwd) - 1);
-                w->cwd[sizeof(w->cwd) - 1] = 0;
-                w->sel = -1;
-                w->scroll = 0;
-            } else if (dbl && !list[row].isdir &&
-                       (strstr(list[row].name, ".tar") != 0 || strstr(list[row].name, ".cpio") != 0 ||
-                        strstr(list[row].name, ".Z") != 0)) {
-                char path[1024];
-                join_path(path, (int)sizeof(path), w->cwd, list[row].name);
-                strncpy(dt->arch_req, path, sizeof(dt->arch_req) - 1);
-                dt->arch_req[sizeof(dt->arch_req) - 1] = 0;
-                rd_launch_app(dt, RD_ACTION_ARCH);
-                w->sel = row;
-            } else {
-                w->sel = row;
-            }
-            app_files_draw(dt, idx);
-        }
-    }
+    files_row_click(dt, idx, list, n, y);
 }
 
 void app_files_key(Desktop *dt, int idx, XKeyEvent *ev)
@@ -426,80 +475,77 @@ static void editor_save(Desktop *dt, int idx)
     app_editor_draw(dt, idx);
 }
 
-void app_editor_draw(Desktop *dt, int idx) /* NOSONAR */
+static int editor_line_starts(const Win *w, int *starts)
+{
+    int i;
+    int nlines = 1;
+    starts[0] = 0;
+    for (i = 0; i < w->elen && nlines < 1024; i++) {
+        if (w->ebuf[i] == 10) starts[nlines++] = i + 1;
+
+    }
+    return nlines;
+}
+
+static int editor_current_line(const Win *w, const int *starts, int nlines)
+{
+    int i;
+    int cur = 0;
+    for (i = 0; i < nlines; i++) {
+        if (starts[i] <= w->ecursor) cur = i;
+    }
+    return cur;
+}
+
+static void editor_draw_lines(Desktop *dt, int idx, const int *starts, int nlines, int cur_line)
 {
     Win *w = &dt->wins[idx];
     RApp *a = &dt->g;
     int line_h = 18;
     int top = 54;
     int status_h = 26;
-    int visible;
-    int line_idx;
-    int cur_line;
+    int visible = (w->ch - top - status_h - 6) / line_h;
     int i;
-    int nlines;
-    int start;
-    int end;
-    int line_starts[1024];
     char num[16];
-    cv_resize(&w->cv, w->cw, w->ch);
-    cv_fill_rect(&w->cv, 0, 0, w->cw, w->ch, RD_RGB(13, 18, 27));
-
-    cv_fill_rect(&w->cv, 0, 0, w->cw, 44, RD_RGB(19, 26, 39));
-    cv_fill_rect(&w->cv, 0, 43, w->cw, 1, C_BORDER);
-    cv_draw_icon(&w->cv, ICON_EDITOR, 12, 8, 26);
-    rd_text_draw(&w->cv, a, RD_FONT_BOLD, 48, 27, "ReUnix Editor", C_TEXT, 255);
-    rd_text_draw(&w->cv, a, RD_FONT_SMALL, 156, 27, w->epath, C_MUTED, 255);
-    {
-        const char *hint = "Ctrl+S Save  Ctrl+O Open  Ctrl+W Save As  Ctrl+F Find";
-        rd_text_draw(&w->cv, a, RD_FONT_SMALL, w->cw - 16 - rd_text_width(a, RD_FONT_SMALL, hint), 27, hint, C_DIM, 255);
-    }
-
-    /* compute line starts */
-    nlines = 1;
-    line_starts[0] = 0;
-    for (i = 0; i < w->elen && nlines < 1024; i++) { /* NOSONAR */
-        if (w->ebuf[i] == '\n') {
-            line_starts[nlines++] = i + 1;
-        }
-    }
-    cur_line = 0;
-    for (i = 0; i < nlines; i++) { /* NOSONAR */
-        if (line_starts[i] <= w->ecursor) cur_line = i;
-    }
-    visible = (w->ch - top - status_h - 6) / line_h;
     if (visible < 1) visible = 1;
     if (cur_line < w->escroll) w->escroll = cur_line;
     if (cur_line >= w->escroll + visible) w->escroll = cur_line - visible + 1;
     if (w->escroll < 0) w->escroll = 0;
-
-    for (i = 0; i < visible; i++) { /* NOSONAR */
+    for (i = 0; i < visible; i++) {
         int li = w->escroll + i;
         int yy = top + i * line_h;
+        int start;
+        int end;
         int prefix;
+        int cx;
         if (li >= nlines) break;
-        start = line_starts[li];
-        end = (li + 1 < nlines) ? line_starts[li + 1] - 1 : w->elen;
+        start = starts[li];
+        end = (li + 1 < nlines) ? starts[li + 1] - 1 : w->elen;
         snprintf(num, sizeof(num), "%d", li + 1);
         rd_text_draw(&w->cv, a, RD_FONT_SMALL, 40 - rd_text_width(a, RD_FONT_SMALL, num), yy + 13, num, C_DIM, 255);
         rd_text_draw_n(&w->cv, a, RD_FONT_MONO, 54, yy + 13, w->ebuf + start, end - start, C_TEXT, 255);
-        if (li == cur_line) {
-            prefix = w->ecursor - start;
-            if (prefix < 0) prefix = 0;
-            if (prefix > end - start) prefix = end - start;
-            {
-                int cx = 54 + rd_text_width_n(a, RD_FONT_MONO, w->ebuf + start, prefix);
-                cv_fill_rect(&w->cv, cx, yy + 1, 2, line_h - 2, C_ACCENT);
-            }
-        }
+        if (li != cur_line) continue;
+        prefix = w->ecursor - start;
+        if (prefix < 0) prefix = 0;
+        if (prefix > end - start) prefix = end - start;
+        cx = 54 + rd_text_width_n(a, RD_FONT_MONO, w->ebuf + start, prefix);
+        cv_fill_rect(&w->cv, cx, yy + 1, 2, line_h - 2, C_ACCENT);
     }
-    line_idx = cur_line;
-    (void)line_idx;
+}
 
+static void editor_draw_status(Desktop *dt, int idx)
+{
+    Win *w = &dt->wins[idx];
+    RApp *a = &dt->g;
+    int status_h = 26;
+    char num[16];
+    const char *lbl;
     cv_fill_rect(&w->cv, 0, w->ch - status_h, w->cw, status_h, w->eprompt ? RD_RGB(40, 58, 96) : RD_RGB(11, 15, 23));
     cv_fill_rect(&w->cv, 0, w->ch - status_h, w->cw, 1, C_BORDER);
     if (w->eprompt) {
-        const char *lbl = w->eprompt == 1 ? "Open file: " : (w->eprompt == 2 ? "Save as: " : "Find: ");
+        if (w->eprompt == 1) lbl = "Open file: ";
+        else if (w->eprompt == 2) lbl = "Save as: ";
+        else lbl = "Find: ";
         rd_text_draw(&w->cv, a, RD_FONT_SMALL, 14, w->ch - 9, lbl, C_TEXT, 255);
         rd_text_draw(&w->cv, a, RD_FONT_SMALL, 14 + rd_text_width(a, RD_FONT_SMALL, lbl), w->ch - 9, w->ebuf2, C_TEXT, 255);
     } else {
@@ -508,6 +554,28 @@ void app_editor_draw(Desktop *dt, int idx) /* NOSONAR */
     snprintf(num, sizeof(num), "%d bytes%s", w->elen, w->edirty ? "  |  modified" : "");
     rd_text_draw(&w->cv, a, RD_FONT_SMALL, w->cw - 14 - rd_text_width(a, RD_FONT_SMALL, num), w->ch - 9, num,
                  w->edirty ? C_YELLOW : C_DIM, 255);
+}
+
+void app_editor_draw(Desktop *dt, int idx)
+{
+    Win *w = &dt->wins[idx];
+    RApp *a = &dt->g;
+    int line_starts[1024];
+    int nlines;
+    int cur_line;
+    const char *hint = "Ctrl+S Save  Ctrl+O Open  Ctrl+W Save As  Ctrl+F Find";
+    cv_resize(&w->cv, w->cw, w->ch);
+    cv_fill_rect(&w->cv, 0, 0, w->cw, w->ch, RD_RGB(13, 18, 27));
+    cv_fill_rect(&w->cv, 0, 0, w->cw, 44, RD_RGB(19, 26, 39));
+    cv_fill_rect(&w->cv, 0, 43, w->cw, 1, C_BORDER);
+    cv_draw_icon(&w->cv, ICON_EDITOR, 12, 8, 26);
+    rd_text_draw(&w->cv, a, RD_FONT_BOLD, 48, 27, "ReUnix Editor", C_TEXT, 255);
+    rd_text_draw(&w->cv, a, RD_FONT_SMALL, 156, 27, w->epath, C_MUTED, 255);
+    rd_text_draw(&w->cv, a, RD_FONT_SMALL, w->cw - 16 - rd_text_width(a, RD_FONT_SMALL, hint), 27, hint, C_DIM, 255);
+    nlines = editor_line_starts(w, line_starts);
+    cur_line = editor_current_line(w, line_starts, nlines);
+    editor_draw_lines(dt, idx, line_starts, nlines, cur_line);
+    editor_draw_status(dt, idx);
     rd_present(a, w->client, &w->cv);
 }
 

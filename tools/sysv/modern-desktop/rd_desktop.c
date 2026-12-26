@@ -365,7 +365,7 @@ void rd_draw_panel(Desktop *dt) /* NOSONAR */
     }
 
     now = time(0);
-    tmv = *localtime(&now);
+    rd_localtime(now, &tmv);
     tm = &tmv;
     snprintf(tbuf, sizeof(tbuf), "%02d:%02d", tm->tm_hour, tm->tm_min);
     strftime(dbuf, sizeof(dbuf), "%a %d %b", tm);
@@ -443,7 +443,6 @@ void rd_draw_menu(Desktop *dt)
 {
     RApp *a = &dt->g;
     Canvas *c = &dt->menu_cv;
-    int i;
     int h = MENU_H;
     cv_resize(c, MENU_W, h);
     cv_round_rect_grad(c, 0, 0, MENU_W, h, 14, RD_RGB(25, 34, 51), RD_RGB(14, 20, 31));
@@ -452,9 +451,9 @@ void rd_draw_menu(Desktop *dt)
     rd_text_draw(c, a, RD_FONT_SMALL, MENU_W - 18 - rd_text_width(a, RD_FONT_SMALL, "ReUnix Desktop 1.0 Preview"), 26,
                  "ReUnix Desktop 1.0 Preview", C_DIM, 255);
     cv_fill_rect(c, 14, 42, MENU_W - 28, 1, C_BORDER);
-    i = 0;
     {
         int row = 0;
+        int i;
         for (i = 0; i < RD_NUM_ACTIONS; i++) { /* NOSONAR */
             int y;
             if (dt->menu_hidden[i]) continue;
@@ -864,6 +863,60 @@ int rd_launch_app(Desktop *dt, int action)
     return -1;
 }
 
+static int clamp_byte(int v)
+{
+    if (v > 255) return 255;
+    if (v < 0) return 0;
+    return v;
+}
+
+static void wallpaper_pixel(int theme, int x, int y, float bx, float by, float px, float py,
+                            int br, int bg, int bb, unsigned char *out)
+{
+    int r = br;
+    int g = bg;
+    int b = bb;
+    float d2 = bx + by;
+    if (d2 < 1.0f) {
+        float k = 1.0f - d2;
+        k = k * k;
+        r += (int)(18.0f * k);
+        g += (int)(48.0f * k);
+        b += (int)(98.0f * k);
+    }
+    d2 = px + py;
+    if (d2 < 1.0f) {
+        float k = 1.0f - d2;
+        k = k * k;
+        r += (int)(62.0f * k);
+        g += (int)(24.0f * k);
+        b += (int)(94.0f * k);
+    }
+    if ((x & 47) == 0 && (y & 47) == 0) {
+        r += 10;
+        g += 12;
+        b += 18;
+    }
+    r = clamp_byte(r);
+    g = clamp_byte(g);
+    b = clamp_byte(b);
+    if (theme == 1) {
+        int gv = (r + g + b) / 3;
+        r = gv;
+        g = gv;
+        b = clamp_byte(gv + 8);
+    } else if (theme == 2) {
+        int tr = b + 40;
+        int tg = (g + b) / 2;
+        r = clamp_byte(tr);
+        g = clamp_byte(tg - 20);
+        b = r / 4;
+    }
+    out[0] = (unsigned char)r;
+    out[1] = (unsigned char)g;
+    out[2] = (unsigned char)b;
+}
+
 static void draw_desktop(Desktop *dt) /* NOSONAR */
 {
     RApp *a = &dt->g;
@@ -901,45 +954,7 @@ static void draw_desktop(Desktop *dt) /* NOSONAR */
         blue_y = dy * dy;
         purple_y = dy2 * dy2;
         for (x = 0; x < W; x++) { /* NOSONAR */
-            int r = br;
-            int g = bg;
-            int b = bb;
-            float d2 = blue_x[x] + blue_y;
-            if (d2 < 1.0f) {
-                float k = 1.0f - d2;
-                k = k * k;
-                r += (int)(18.0f * k);
-                g += (int)(48.0f * k);
-                b += (int)(98.0f * k);
-            }
-            d2 = purple_x[x] + purple_y;
-            if (d2 < 1.0f) {
-                float k = 1.0f - d2;
-                k = k * k;
-                r += (int)(62.0f * k);
-                g += (int)(24.0f * k);
-                b += (int)(94.0f * k);
-            }
-            if ((x & 47) == 0 && (y & 47) == 0) {
-                r += 10; g += 12; b += 18;
-            }
-            if (r > 255) r = 255;
-            if (g > 255) g = 255;
-            if (b > 255) b = 255;
-            if (dt->theme == 1) {
-                int gv = (r + g + b) / 3;
-                r = gv; g = gv; b = gv + 8;
-                if (b > 255) b = 255;
-            } else if (dt->theme == 2) {
-                int tr = b + 40;
-                int tg = (g + b) / 2;
-                r = tr > 255 ? 255 : tr;
-                g = tg - 20 < 0 ? 0 : tg - 20;
-                b = r / 4;
-            }
-            row[x * 3] = (unsigned char)r;
-            row[x * 3 + 1] = (unsigned char)g;
-            row[x * 3 + 2] = (unsigned char)b;
+            wallpaper_pixel(dt->theme, x, y, blue_x[x], blue_y, purple_x[x], purple_y, br, bg, bb, row + x * 3);
         }
     }
     free(blue_x);
@@ -1012,6 +1027,29 @@ static void create_windows(Desktop *dt)
     XSync(dpy, False);
 }
 
+typedef struct {
+    const char *name;
+    int action;
+} OpenKey;
+
+static const OpenKey open_keys[] = {
+    { "files", RD_ACTION_FILES },
+    { "editor", RD_ACTION_EDITOR },
+    { "calc", RD_ACTION_CALC },
+    { "clock", RD_ACTION_CLOCK },
+    { "proc", RD_ACTION_PROC },
+    { "term", RD_ACTION_TERM2 },
+    { "img", RD_ACTION_IMG },
+    { "arch", RD_ACTION_ARCH },
+    { "disk", RD_ACTION_DISK },
+    { "settings", RD_ACTION_SETTINGS },
+    { "pkg", RD_ACTION_PKG },
+    { "menued", RD_ACTION_MENUED },
+    { "info", RD_ACTION_INFO },
+    { "terminal", RD_ACTION_TERM },
+    { "vi", RD_ACTION_VI }
+};
+
 static void auto_open(Desktop *dt)
 {
     const char *env = getenv("REUNIX_DESKTOP_OPEN");
@@ -1023,24 +1061,16 @@ static void auto_open(Desktop *dt)
     buf[sizeof(buf) - 1] = 0;
     p = buf;
     while (*p) {
+        unsigned int i;
         q = strchr(p, ',');
         if (q) *q = 0;
-        while (*p == ' ' || *p == '\t') p++;
-        if (strcmp(p, "files") == 0) rd_launch_app(dt, RD_ACTION_FILES);
-        else if (strcmp(p, "editor") == 0) rd_launch_app(dt, RD_ACTION_EDITOR);
-        else if (strcmp(p, "calc") == 0) rd_launch_app(dt, RD_ACTION_CALC);
-        else if (strcmp(p, "clock") == 0) rd_launch_app(dt, RD_ACTION_CLOCK);
-        else if (strcmp(p, "proc") == 0) rd_launch_app(dt, RD_ACTION_PROC);
-        else if (strcmp(p, "term") == 0) rd_launch_app(dt, RD_ACTION_TERM2);
-        else if (strcmp(p, "img") == 0) rd_launch_app(dt, RD_ACTION_IMG);
-        else if (strcmp(p, "arch") == 0) rd_launch_app(dt, RD_ACTION_ARCH);
-        else if (strcmp(p, "disk") == 0) rd_launch_app(dt, RD_ACTION_DISK);
-        else if (strcmp(p, "settings") == 0) rd_launch_app(dt, RD_ACTION_SETTINGS);
-        else if (strcmp(p, "pkg") == 0) rd_launch_app(dt, RD_ACTION_PKG);
-        else if (strcmp(p, "menued") == 0) rd_launch_app(dt, RD_ACTION_MENUED);
-        else if (strcmp(p, "info") == 0) rd_launch_app(dt, RD_ACTION_INFO);
-        else if (strcmp(p, "terminal") == 0) rd_launch_app(dt, RD_ACTION_TERM);
-        else if (strcmp(p, "vi") == 0) rd_launch_app(dt, RD_ACTION_VI);
+        while (*p == ' ' || *p == '	') p++;
+        for (i = 0; i < sizeof(open_keys) / sizeof(open_keys[0]); i++) {
+            if (strcmp(p, open_keys[i].name) == 0) {
+                rd_launch_app(dt, open_keys[i].action);
+                break;
+            }
+        }
         if (!q) break;
         p = q + 1;
     }
@@ -1081,15 +1111,15 @@ static void handle_button_press(Desktop *dt, XButtonEvent *ev) /* NOSONAR */
             int i;
             for (i = 0; i < dt->task_count; i++) { /* NOSONAR */
                 if (ev->x >= dt->task_x[i] && ev->x <= dt->task_x[i] + dt->task_w[i] && ev->y >= 6 && ev->y <= 32) {
-                    int wi = dt->task_win[i];
-                    if (dt->wins[wi].minimized) { /* NOSONAR */
-                        dt->wins[wi].minimized = 0;
-                        XMapWindow(dpy, dt->wins[wi].frame);
-                        focus_win(dt, wi);
-                    } else if (dt->focus == wi) {
-                        minimize_win(dt, wi);
+                    int twi = dt->task_win[i];
+                    if (dt->wins[twi].minimized) { /* NOSONAR */
+                        dt->wins[twi].minimized = 0;
+                        XMapWindow(dpy, dt->wins[twi].frame);
+                        focus_win(dt, twi);
+                    } else if (dt->focus == twi) {
+                        minimize_win(dt, twi);
                     } else {
-                        focus_win(dt, wi);
+                        focus_win(dt, twi);
                     }
                     return;
                 }
@@ -1367,7 +1397,7 @@ void rd_screenshot(Desktop *dt)
     unsigned char rev_r[256];
     unsigned char rev_g[256];
     unsigned char rev_b[256];
-    mkdir("/work/reunix/screenshots", 0755);
+    mkdir("/work/reunix/screenshots", 0700);
     for (i = 0; i < 256; i++) {
         rev_r[i] = (unsigned char)i;
         rev_g[i] = (unsigned char)i;
@@ -1412,7 +1442,7 @@ void rd_screenshot(Desktop *dt)
     }
 }
 
-void rd_settings_save(Desktop *dt)
+void rd_settings_save(const Desktop *dt)
 {
     FILE *fp = fopen("/work/reunix/desktop.conf", "w");
     if (!fp) return;
@@ -1437,12 +1467,11 @@ static void rd_settings_load(Desktop *dt)
     dt->accent = ac;
 }
 
-void rd_menu_save(Desktop *dt)
+void rd_menu_save(const Desktop *dt)
 {
     FILE *fp = fopen("/work/reunix/menu.conf", "w");
-    int i;
     if (!fp) return;
-    for (i = 0; i < RD_NUM_ACTIONS; i++) fprintf(fp, "%d %d\n", i, dt->menu_hidden[i]);
+    for (int i = 0; i < RD_NUM_ACTIONS; i++) fprintf(fp, "%d %d\n", i, dt->menu_hidden[i]);
     fclose(fp);
 }
 
@@ -1573,12 +1602,70 @@ static void handle_event(Desktop *dt, XEvent *ev) /* NOSONAR */
     }
 }
 
+static void install_key_grabs(Desktop *dt)
+{
+    RApp *a = &dt->g;
+    KeyCode ktab = XKeysymToKeycode(a->dpy, XK_Tab);
+    KeyCode kleft = XKeysymToKeycode(a->dpy, XK_Left);
+    KeyCode kright = XKeysymToKeycode(a->dpy, XK_Right);
+    if (ktab) XGrabKey(a->dpy, ktab, Mod1Mask, a->root, False, GrabModeAsync, GrabModeAsync);
+    if (kleft) XGrabKey(a->dpy, kleft, ControlMask | Mod1Mask, a->root, False, GrabModeAsync, GrabModeAsync);
+    if (kright) XGrabKey(a->dpy, kright, ControlMask | Mod1Mask, a->root, False, GrabModeAsync, GrabModeAsync);
+    XFlush(a->dpy);
+}
+
+static void tick_clock(Desktop *dt)
+{
+    time_t now = time(0);
+    struct tm tmv;
+    int i;
+    rd_localtime(now, &tmv);
+    if (tmv.tm_min != dt->last_clock_min) {
+        dt->last_clock_min = tmv.tm_min;
+        rd_draw_panel(dt);
+    }
+    if (tmv.tm_sec != dt->last_clock_sec) {
+        dt->last_clock_sec = tmv.tm_sec;
+        if (tmv.tm_sec % 5 == 0) {
+            for (i = 0; i < RD_MAX_WINS; i++) { /* NOSONAR */
+                Win *w = &dt->wins[i];
+                if (w->used && w->internal && w->app == RD_APP_CLOCK && !w->minimized)
+                    app_clock_draw(dt, i);
+            }
+        }
+    }
+    if (dt->notif_active && rd_now_ms() > dt->notif_until) {
+        XUnmapWindow(dt->g.dpy, dt->notif_win);
+        dt->notif_active = 0;
+    }
+}
+
+static void event_loop(Desktop *dt)
+{
+    RApp *a = &dt->g;
+    int xfd = ConnectionNumber(a->dpy);
+    for (;;) {
+        fd_set fds;
+        struct timeval tv;
+        FD_ZERO(&fds);
+        FD_SET(xfd, &fds);
+        tv.tv_sec = 1;
+        tv.tv_usec = 0;
+        if (select(xfd + 1, &fds, 0, 0, &tv) < 0) break;
+        while (XPending(a->dpy)) {
+            XEvent ev;
+            XNextEvent(a->dpy, &ev);
+            handle_event(dt, &ev);
+        }
+        tick_clock(dt);
+        app_term_poll(dt);
+    }
+}
+
 int main(int argc, char **argv)
 {
     Desktop *dt;
     RApp *a;
-    int xfd;
-    int running = 1;
     (void)argc;
     (void)argv;
     dt = (Desktop *)calloc(1, sizeof(Desktop));
@@ -1599,59 +1686,11 @@ int main(int argc, char **argv)
     rd_settings_load(dt);
     rd_menu_load(dt);
     create_windows(dt);
-    {
-        KeyCode ktab = XKeysymToKeycode(a->dpy, XK_Tab);
-        KeyCode kleft = XKeysymToKeycode(a->dpy, XK_Left);
-        KeyCode kright = XKeysymToKeycode(a->dpy, XK_Right);
-        if (ktab) XGrabKey(a->dpy, ktab, Mod1Mask, a->root, False, GrabModeAsync, GrabModeAsync);
-        if (kleft) XGrabKey(a->dpy, kleft, ControlMask | Mod1Mask, a->root, False, GrabModeAsync, GrabModeAsync);
-        if (kright) XGrabKey(a->dpy, kright, ControlMask | Mod1Mask, a->root, False, GrabModeAsync, GrabModeAsync);
-        XFlush(a->dpy);
-    }
+    install_key_grabs(dt);
     draw_desktop(dt);
     rd_draw_panel(dt);
     rd_draw_dock(dt);
     auto_open(dt);
-    xfd = ConnectionNumber(a->dpy);
-    while (running) {
-        fd_set fds;
-        struct timeval tv;
-        int maxfd = xfd;
-        FD_ZERO(&fds);
-        FD_SET(xfd, &fds);
-        tv.tv_sec = 1;
-        tv.tv_usec = 0;
-        if (select(maxfd + 1, &fds, 0, 0, &tv) < 0) break;
-        while (XPending(a->dpy)) {
-            XEvent ev;
-            XNextEvent(a->dpy, &ev);
-            handle_event(dt, &ev);
-        }
-        {
-            time_t now = time(0);
-            struct tm tmv;
-            tmv = *localtime(&now);
-            if (tmv.tm_min != dt->last_clock_min) {
-                dt->last_clock_min = tmv.tm_min;
-                rd_draw_panel(dt);
-            }
-            if (tmv.tm_sec != dt->last_clock_sec) {
-                int i;
-                dt->last_clock_sec = tmv.tm_sec;
-                if (tmv.tm_sec % 5 == 0) {
-                    for (i = 0; i < RD_MAX_WINS; i++) { /* NOSONAR */
-                        Win *w = &dt->wins[i];
-                        if (w->used && w->internal && w->app == RD_APP_CLOCK && !w->minimized)
-                            app_clock_draw(dt, i);
-                    }
-                }
-            }
-        }
-        app_term_poll(dt);
-        if (dt->notif_active && rd_now_ms() > dt->notif_until) {
-            XUnmapWindow(a->dpy, dt->notif_win);
-            dt->notif_active = 0;
-        }
-    }
+    event_loop(dt);
     return 0;
 }
