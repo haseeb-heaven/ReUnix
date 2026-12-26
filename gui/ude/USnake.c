@@ -346,8 +346,7 @@ static void draw_centered_text(ude_framebuffer *fb, ude_rect area, int y, const 
     ude_fb_draw_text(fb, area.x + (area.width - width) / 2, y, text, color, 1, area);
 }
 
-static void usnake_window_draw(ude_window *window, ude_framebuffer *fb, ude_rect area,
-                               void *context) /* NOSONAR: UDE callback fixes non-const window */
+static void usnake_window_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context) /* NOSONAR */
 {
     const usnake_game *game = (const usnake_game *)context;
     ude_rect board;
@@ -548,8 +547,7 @@ static bool usnake_window_event(ude_window *window, const ude_event *event, void
     return false;
 }
 
-static bool usnake_window_tick(ude_window *window, uint64_t now_ms,
-                               void *context) /* NOSONAR: UDE callback signature */
+static bool usnake_window_tick(ude_window *window, uint64_t now_ms, void *context) /* NOSONAR */
 {
     usnake_game *game = (usnake_game *)context;
     int events;
@@ -568,8 +566,7 @@ static bool usnake_window_tick(ude_window *window, uint64_t now_ms,
     return events != 0;
 }
 
-static void usnake_window_close(ude_window *window,
-                                void *context) /* NOSONAR: UDE callback signature */
+static void usnake_window_close(ude_window *window, void *context) /* NOSONAR */
 {
     const usnake_game *game = (const usnake_game *)context;
 
