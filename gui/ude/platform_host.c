@@ -1,5 +1,7 @@
 /* ReUnix project code; not part of original AT&T Bell Labs Unix V7. */
 
+#define _XOPEN_SOURCE 700
+
 #include "ude/ude_platform.h"
 
 #include <dirent.h>

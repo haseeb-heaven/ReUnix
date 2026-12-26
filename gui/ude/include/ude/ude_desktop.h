@@ -100,7 +100,7 @@ typedef struct ude_desktop {
     bool exit_requested;
     bool screenshot_requested;
     int screenshot_counter;
-    char screenshot_status[160];
+    char screenshot_status[256];
     char working_directory[256];
     char clock_text[16];
     uint64_t last_clock_update_ms;

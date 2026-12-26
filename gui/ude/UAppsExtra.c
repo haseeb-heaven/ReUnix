@@ -162,7 +162,7 @@ static ude_rect archive_button_rect(ude_rect area, int index)
 static void archive_draw(ude_window *window, ude_framebuffer *fb, ude_rect area, void *context) /* NOSONAR: ude_window_* callback ABI */
 {
     archive_state *state = (archive_state *)context;
-    char header[160];
+    char header[300];
     int list_top = area.y + 26;
     int list_height = area.height - 126;
     int rows = list_height / 16;
@@ -454,6 +454,20 @@ typedef struct diskusage_state {
 
 static diskusage_state diskusage_ctx;
 
+static void extra_copy_bounded(char *destination, size_t capacity, const char *source)
+{
+    size_t index = 0;
+
+    if (destination == NULL || capacity == 0 || source == NULL) {
+        return;
+    }
+    while (index + 1 < capacity && source[index] != '\0') {
+        destination[index] = source[index];
+        index++;
+    }
+    destination[index] = '\0';
+}
+
 static void diskusage_refresh(void)
 {
     char error[UDE_ERROR_CAPACITY] = {0};
@@ -473,7 +487,7 @@ static void diskusage_refresh(void)
         }
         {
             du_entry *entry = &diskusage_ctx.entries[diskusage_ctx.entry_count++];
-            snprintf(entry->name, sizeof(entry->name), "%s", listing[index].name);
+            extra_copy_bounded(entry->name, sizeof(entry->name), listing[index].name);
             entry->size = listing[index].size;
             diskusage_ctx.total_bytes += listing[index].size;
             if (listing[index].size > diskusage_ctx.largest) {
@@ -1084,7 +1098,7 @@ typedef struct browser_state {
     char url[128];
     bool editing;
     char page_text[2048];
-    char status[160];
+    char status[384];
 } browser_state;
 
 static browser_state browser_ctx;
@@ -1345,7 +1359,7 @@ bool ude_app_open_browser(ude_window_manager *manager, const char *initial_url)
 typedef struct document_state {
     char path[UDE_PATH_CAPACITY];
     char content[3072];
-    char status[128];
+    char status[448];
 } document_state;
 
 static document_state document_ctx;
