@@ -829,12 +829,41 @@ int ude_platform_process_write(ude_process *process, const char *buffer, size_t 
     return (int)written_total;
 }
 
-void ude_platform_process_close(ude_process *process)
+static pid_t wait_child_for(pid_t child, int *child_status, int attempts)
+{
+    for (int attempt = 0; attempt < attempts; attempt++) {
+        struct timespec pause_time = {0, 10000000L};
+        pid_t reaped = waitpid(child, child_status, WNOHANG);
+
+        if (reaped != 0) {
+            return reaped;
+        }
+        nanosleep(&pause_time, NULL);
+    }
+    return 0;
+}
+
+static void reap_child_process(ude_process *process, pid_t child)
 {
     int child_status = 0;
-    pid_t child;
-    pid_t reaped = 0;
+    pid_t reaped;
 
+    kill(child, SIGTERM);
+    reaped = wait_child_for(child, &child_status, 20);
+    if (reaped == 0) {
+        kill(child, SIGKILL);
+        reaped = wait_child_for(child, &child_status, 10);
+    }
+    if (reaped == child) {
+        if (WIFEXITED(child_status))
+            process->exit_status = WEXITSTATUS(child_status);
+        else if (WIFSIGNALED(child_status))
+            process->exit_status = 128 + WTERMSIG(child_status);
+    }
+}
+
+void ude_platform_process_close(ude_process *process)
+{
     if (process == NULL)
         return;
 
@@ -849,34 +878,7 @@ void ude_platform_process_close(ude_process *process)
     process->output_descriptor = -1;
 
     if (process->alive && process->identifier > 0) {
-        child = (pid_t)process->identifier;
-        kill(child, SIGTERM);
-        for (int attempt = 0; attempt < 20; attempt++) {
-            struct timespec pause_time = {0, 10000000L};
-
-            reaped = waitpid(child, &child_status, WNOHANG);
-            if (reaped != 0) {
-                break;
-            }
-            nanosleep(&pause_time, NULL);
-        }
-        if (reaped == 0) {
-            kill(child, SIGKILL);
-            for (int attempt = 0; attempt < 10 && reaped == 0; attempt++) {
-                struct timespec pause_time = {0, 10000000L};
-
-                reaped = waitpid(child, &child_status, WNOHANG);
-                if (reaped == 0) {
-                    nanosleep(&pause_time, NULL);
-                }
-            }
-        }
-        if (reaped == child) {
-            if (WIFEXITED(child_status))
-                process->exit_status = WEXITSTATUS(child_status);
-            else if (WIFSIGNALED(child_status))
-                process->exit_status = 128 + WTERMSIG(child_status);
-        }
+        reap_child_process(process, (pid_t)process->identifier);
     }
 
     process->alive = false;
