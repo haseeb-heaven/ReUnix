@@ -650,9 +650,9 @@ int snprintf(char *buffer, size_t capacity, const char *format, ...)
     return result;
 }
 
-static FILE stdin_file = {0, 0, 0};
-static FILE stdout_file = {1, 0, 0};
-static FILE stderr_file = {2, 0, 0};
+static FILE stdin_file = {0, 0, 0, -1};
+static FILE stdout_file = {1, 0, 0, -1};
+static FILE stderr_file = {2, 0, 0, -1};
 FILE *stdin = &stdin_file;
 FILE *stdout = &stdout_file;
 FILE *stderr = &stderr_file;
@@ -701,6 +701,7 @@ fopen(const char *path, const char *mode)
     file->fd = fd;
     file->error = 0;
     file->eof = 0;
+    file->unget = -1;
     return file;
 }
 
@@ -749,6 +750,12 @@ int fgetc(FILE *stream)
     if (stream == NULL || stream->fd < 0) {
         return EOF;
     }
+    if (stream->unget >= 0) {
+        int pushed = stream->unget;
+        stream->unget = -1;
+        stream->eof = 0;
+        return pushed;
+    }
     n = v7_read(stream->fd, &byte, 1);
     if (n < 0) {
         stream->error = 1;
@@ -764,6 +771,16 @@ int fgetc(FILE *stream)
 int getchar(void)
 {
     return fgetc(stdin);
+}
+
+int ungetc(int ch, FILE *stream)
+{
+    if (stream == NULL || ch == EOF) {
+        return EOF;
+    }
+    stream->unget = (int)(unsigned char)ch;
+    stream->eof = 0;
+    return ch;
 }
 
 char *fgets(char *buf, int size, FILE *stream)

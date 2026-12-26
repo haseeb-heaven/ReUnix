@@ -6,8 +6,14 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-VERSION_NUM=$(sed -n '1s/-[^-]*$//p' "$ROOT/VERSION" | tr -d '[:space:]')
-IMAGE="$ROOT/build-x86/reunix-${VERSION_NUM}-x86.img"
+VERSION_STR=$(tr -d '[:space:]' < "$ROOT/VERSION")
+VERSION_NUM=$(printf '%s' "$VERSION_STR" | sed -n '1s/-[^-]*$//p')
+ARTIFACT_ID="$VERSION_NUM"
+case "$VERSION_STR" in
+    *-v[0-9]*) ARTIFACT_ID="${VERSION_STR##*-}-${VERSION_NUM}" ;;
+    *) ;;
+esac
+IMAGE="$ROOT/build-x86/reunix-${ARTIFACT_ID}-x86.img"
 LOG="$ROOT/build-x86/boot-test.log"
 MEM="32M"
 BOOT_WAIT=10
