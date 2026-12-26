@@ -41,4 +41,10 @@ int open(const char *pathname, int flags, ...);
 int creat(const char *pathname, mode_t mode);
 int fcntl(int fd, int cmd, ...);
 
+#define O_NOFOLLOW 0x20000
+#define O_CLOEXEC 0x80000
+#define O_DIRECTORY 0x10000
+#define O_NOCTTY 0x100
+#define O_SYNC 0x101000
+#define AT_FDCWD -100
 #endif

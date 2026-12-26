@@ -33,4 +33,15 @@ struct tm *localtime(const time_t *timep);
 struct tm *gmtime(const time_t *timep);
 time_t mktime(struct tm *tm);
 
+size_t strftime(char *output, size_t capacity, const char *format, const struct tm *tm_pointer);
+struct tm *gmtime_r(const time_t *timep, struct tm *result);
+struct tm *localtime_r(const time_t *timep, struct tm *result);
+char *ctime(const time_t *timep);
+char *asctime(const struct tm *tm_pointer);
+double difftime(time_t end, time_t beginning);
+time_t mktime(struct tm *tm);
+time_t timegm(struct tm *tm);
+int clock_settime(int clk_id, const struct timespec *tp);
+extern long timezone;
+extern int daylight;
 #endif

@@ -50,4 +50,31 @@ int getopt(int argc, char *const argv[], const char *optstring);
 extern char *optarg;
 extern int optind, opterr, optopt;
 
+int isatty(int fd);
+int execv(const char *path, char *const argv[]);
+int execvp(const char *file, char *const argv[]);
+unsigned int sleep(unsigned int seconds);
+int usleep(unsigned int microseconds);
+long sysconf(int name);
+int getpagesize(void);
+int gethostname(char *name, size_t length);
+int fsync(int fd);
+pid_t vfork(void);
+off_t lseek64(int fd, off_t offset, int whence);
+int ftruncate(int fd, off_t length);
+int truncate(const char *path, off_t length);
+long pathconf(const char *path, int name);
+long fpathconf(int fd, int name);
+#define _SC_ARG_MAX 0
+#define _SC_OPEN_MAX 4
+#define _SC_PAGESIZE 30
+#define _SC_NPROCESSORS_ONLN 84
+#define _PC_NAME_MAX 3
+#define _PC_PATH_MAX 4
+pid_t getppid(void);
+uid_t geteuid(void);
+gid_t getegid(void);
+int sched_yield(void);
+int lockf(int fd, int cmd, long length);
+#define F_OK 0
 #endif

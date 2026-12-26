@@ -18,4 +18,13 @@
 #define PATH_MAX   256
 #define NAME_MAX   14
 
+#define SSIZE_MAX 2147483647
+#define PAGESIZE 4096
+#define SYMLINK_MAX 4095
+#define MB_LEN_MAX 4
+#define OPEN_MAX 64
+#define _POSIX_PATH_MAX PATH_MAX
+#define NGROUPS_MAX 32
+#define ARG_MAX 4096
+#define CHILD_MAX 64
 #endif

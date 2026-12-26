@@ -50,4 +50,23 @@ int vsprintf(char *buffer, const char *format, va_list args);
 int fseek(FILE *stream, long offset, int whence);
 long ftell(FILE *stream);
 int rename(const char *oldpath, const char *newpath);
+void perror(const char *prefix);
+int fileno(FILE *stream);
+int remove(const char *path);
+FILE *fdopen(int fd, const char *mode);
+int fseeko(FILE *stream, long offset, int whence);
+long ftello(FILE *stream);
+int getc(FILE *stream);
+int ungetc(int ch, FILE *stream);
+int fputc(int ch, FILE *stream);
+int setvbuf(FILE *stream, char *buffer, int mode, size_t size);
+void setbuf(FILE *stream, char *buffer);
+#define _IOFBF 0
+#define _IOLBF 1
+#define _IONBF 2
+#define FILENAME_MAX 256
+FILE *freopen(const char *path, const char *mode, FILE *stream);
+int fscanf(FILE *stream, const char *format, ...);
+void clearerr(FILE *stream);
+int vfprintf(FILE *stream, const char *format, va_list args);
 #endif

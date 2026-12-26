@@ -1,0 +1,1421 @@
+/* ReUnix project code; not part of original Research Unix V7. */
+/* Additional POSIX/C library functions required by upstream GLib and GTK
+   sources; implemented in C11 over the ReUnix syscall layer. */
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <signal.h>
+#include <time.h>
+#include <locale.h>
+#include <pwd.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <sys/ioctl.h>
+#include <sys/time.h>
+#include <sys/utsname.h>
+#include <netinet/in.h>
+#include <mntent.h>
+#include <arpa/nameser.h>
+#include "v7_sys.h"
+
+void abort(void)
+{
+    _exit(134);
+}
+
+long atol(const char *text)
+{
+    return strtol(text, NULL, 10);
+}
+
+double strtod(const char *text, char **end_pointer)
+{
+    const char *cursor = text;
+    double value = 0.0;
+    double fraction = 0.0;
+    double divisor = 1.0;
+    int exponent = 0;
+    int sign = 1;
+    int seen_digit = 0;
+
+    while (*cursor == ' ' || *cursor == '\t' || *cursor == '\n' || *cursor == '\r')
+        cursor++;
+    if (*cursor == '-') {
+        sign = -1;
+        cursor++;
+    } else if (*cursor == '+') {
+        cursor++;
+    }
+    while (*cursor >= '0' && *cursor <= '9') {
+        value = value * 10.0 + (double)(*cursor - '0');
+        cursor++;
+        seen_digit = 1;
+    }
+    if (*cursor == '.') {
+        cursor++;
+        while (*cursor >= '0' && *cursor <= '9') {
+            divisor *= 10.0;
+            fraction += (double)(*cursor - '0') / divisor;
+            seen_digit = 1;
+            cursor++;
+        }
+    }
+    value += fraction;
+    if (*cursor == 'e' || *cursor == 'E') {
+        const char *saved = cursor;
+        int exp_sign = 1;
+        cursor++;
+        if (*cursor == '-') {
+            exp_sign = -1;
+            cursor++;
+        } else if (*cursor == '+') {
+            cursor++;
+        }
+        if (*cursor < '0' || *cursor > '9') {
+            cursor = saved;
+        } else {
+            while (*cursor >= '0' && *cursor <= '9') {
+                exponent = exponent * 10 + (*cursor - '0');
+                cursor++;
+            }
+            exponent *= exp_sign;
+        }
+        while (exponent > 0) {
+            value *= 10.0;
+            exponent--;
+        }
+        while (exponent < 0) {
+            value /= 10.0;
+            exponent++;
+        }
+    }
+    if (end_pointer != NULL)
+        *end_pointer = (char *)(seen_digit ? cursor : text);
+    return sign * value;
+}
+
+void *bsearch(const void *key, const void *base, size_t count, size_t size,
+              int (*compare)(const void *, const void *))
+{
+    size_t low = 0;
+    size_t high = count;
+
+    while (low < high) {
+        size_t middle = low + (high - low) / 2;
+        const void *element = (const char *)base + middle * size;
+        int order = compare(key, element);
+        if (order == 0)
+            return (void *)element;
+        if (order < 0)
+            high = middle;
+        else
+            low = middle + 1;
+    }
+    return NULL;
+}
+
+size_t strspn(const char *text, const char *accept)
+{
+    size_t count = 0;
+    while (text[count] != '\0' && strchr(accept, text[count]) != NULL)
+        count++;
+    return count;
+}
+
+size_t strcspn(const char *text, const char *reject)
+{
+    size_t count = 0;
+    while (text[count] != '\0' && strchr(reject, text[count]) == NULL)
+        count++;
+    return count;
+}
+
+char *strpbrk(const char *text, const char *accept)
+{
+    while (*text != '\0') {
+        if (strchr(accept, *text) != NULL)
+            return (char *)text;
+        text++;
+    }
+    return NULL;
+}
+
+int strcoll(const char *left, const char *right)
+{
+    return strcmp(left, right);
+}
+
+size_t strxfrm(char *destination, const char *source, size_t count)
+{
+    size_t length = strlen(source);
+    if (count > 0) {
+        size_t copy = length < count - 1 ? length : count - 1;
+        memcpy(destination, source, copy);
+        destination[copy] = '\0';
+    }
+    return length;
+}
+
+char *strtok_r(char *text, const char *delimiters, char **state)
+{
+    char *start;
+    char *end;
+
+    if (text == NULL)
+        text = *state;
+    if (text == NULL)
+        return NULL;
+    start = text + strspn(text, delimiters);
+    if (*start == '\0') {
+        *state = NULL;
+        return NULL;
+    }
+    end = start + strcspn(start, delimiters);
+    if (*end == '\0') {
+        *state = NULL;
+    } else {
+        *end = '\0';
+        *state = end + 1;
+    }
+    return start;
+}
+
+char *strtok(char *text, const char *delimiters)
+{
+    static char *state;
+    return strtok_r(text, delimiters, &state);
+}
+
+int isatty(int fd)
+{
+    int descriptor = fd;
+    struct v7_winsize size;
+    if (v7_ioctl(descriptor, 0x5413, &size) == 0)
+        return 1;
+    return 0;
+}
+
+int fileno(FILE *stream)
+{
+    return stream != NULL ? stream->fd : -1;
+}
+
+void perror(const char *prefix)
+{
+    int error_number = errno;
+    if (prefix != NULL && *prefix != '\0')
+        fprintf(stderr, "%s: %s\n", prefix, strerror(error_number));
+    else
+        fprintf(stderr, "%s\n", strerror(error_number));
+}
+
+int execv(const char *path, char *const argv[])
+{
+    extern char **environ;
+    return execve(path, argv, environ);
+}
+
+int execvp(const char *file, char *const argv[])
+{
+    if (strchr(file, '/') != NULL)
+        return execv(file, argv);
+    return -1;
+}
+
+unsigned int sleep(unsigned int seconds)
+{
+    struct timespec request;
+    request.tv_sec = (time_t)seconds;
+    request.tv_nsec = 0;
+    nanosleep(&request, NULL);
+    return 0;
+}
+
+int usleep(unsigned int microseconds)
+{
+    struct timespec request;
+    request.tv_sec = (time_t)(microseconds / 1000000U);
+    request.tv_nsec = (int32_t)((microseconds % 1000000U) * 1000U);
+    nanosleep(&request, NULL);
+    return 0;
+}
+
+long sysconf(int name)
+{
+    switch (name) {
+    case 30: /* _SC_PAGESIZE */
+        return 4096;
+    case 84: /* _SC_NPROCESSORS_ONLN */
+        return 1;
+    case 0: /* _SC_ARG_MAX */
+        return 4096;
+    case 4: /* _SC_OPEN_MAX */
+        return 64;
+    default:
+        errno = EINVAL;
+        return -1;
+    }
+}
+
+int getpagesize(void)
+{
+    return 4096;
+}
+
+int gethostname(char *name, size_t length)
+{
+    if (length > 0) {
+        strncpy(name, "reunix", length - 1);
+        name[length - 1] = '\0';
+    }
+    return 0;
+}
+
+static const struct lconv v7_locale_conv = {
+    ".",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+};
+
+struct lconv *localeconv(void)
+{
+    return (struct lconv *)&v7_locale_conv;
+}
+
+static const char *const v7_weekday_abbrev[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+static const char *const v7_weekday_full[7] = {
+    "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
+};
+static const char *const v7_month_abbrev[12] = {
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+};
+static const char *const v7_month_full[12] = {
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+};
+
+static size_t v7_append(char *output, size_t capacity, size_t used, const char *text)
+{
+    while (*text != '\0' && used + 1 < capacity)
+        output[used++] = *text++;
+    output[used] = '\0';
+    return used;
+}
+
+static size_t v7_append_number(char *output, size_t capacity, size_t used, int value, int width, char pad)
+{
+    char digits[16];
+    int count = 0;
+    unsigned int magnitude = value < 0 ? (unsigned int)(-value) : (unsigned int)value;
+
+    if (value < 0 && used + 1 < capacity)
+        output[used++] = '-';
+    do {
+        digits[count++] = (char)('0' + (magnitude % 10U));
+        magnitude /= 10U;
+    } while (magnitude > 0 && count < 12);
+    while (count < width && used + 1 < capacity) {
+        output[used++] = pad;
+        width--;
+    }
+    while (count > 0 && used + 1 < capacity)
+        output[used++] = digits[--count];
+    output[used] = '\0';
+    return used;
+}
+
+size_t strftime(char *output, size_t capacity, const char *format, const struct tm *tm_pointer)
+{
+    size_t used = 0;
+
+    if (capacity == 0)
+        return 0;
+    output[0] = '\0';
+    for (const char *cursor = format; *cursor != '\0'; cursor++) {
+        if (*cursor != '%') {
+            if (used + 1 < capacity) {
+                output[used++] = *cursor;
+                output[used] = '\0';
+            }
+            continue;
+        }
+        cursor++;
+        switch (*cursor) {
+        case 'Y': used = v7_append_number(output, capacity, used, tm_pointer->tm_year + 1900, 0, '0'); break;
+        case 'y': used = v7_append_number(output, capacity, used, (tm_pointer->tm_year + 1900) % 100, 2, '0'); break;
+        case 'm': used = v7_append_number(output, capacity, used, tm_pointer->tm_mon + 1, 2, '0'); break;
+        case 'd': used = v7_append_number(output, capacity, used, tm_pointer->tm_mday, 2, '0'); break;
+        case 'e': used = v7_append_number(output, capacity, used, tm_pointer->tm_mday, 2, ' '); break;
+        case 'H': used = v7_append_number(output, capacity, used, tm_pointer->tm_hour, 2, '0'); break;
+        case 'I': used = v7_append_number(output, capacity, used,
+                                          tm_pointer->tm_hour % 12 == 0 ? 12 : tm_pointer->tm_hour % 12, 2, '0'); break;
+        case 'M': used = v7_append_number(output, capacity, used, tm_pointer->tm_min, 2, '0'); break;
+        case 'S': used = v7_append_number(output, capacity, used, tm_pointer->tm_sec, 2, '0'); break;
+        case 'j': used = v7_append_number(output, capacity, used, tm_pointer->tm_yday + 1, 3, '0'); break;
+        case 'w': used = v7_append_number(output, capacity, used, tm_pointer->tm_wday, 0, '0'); break;
+        case 'u': used = v7_append_number(output, capacity, used, tm_pointer->tm_wday == 0 ? 7 : tm_pointer->tm_wday, 0, '0'); break;
+        case 'a': used = v7_append(output, capacity, used, v7_weekday_abbrev[tm_pointer->tm_wday % 7]); break;
+        case 'A': used = v7_append(output, capacity, used, v7_weekday_full[tm_pointer->tm_wday % 7]); break;
+        case 'b': case 'h': used = v7_append(output, capacity, used, v7_month_abbrev[tm_pointer->tm_mon % 12]); break;
+        case 'B': used = v7_append(output, capacity, used, v7_month_full[tm_pointer->tm_mon % 12]); break;
+        case 'p': used = v7_append(output, capacity, used, tm_pointer->tm_hour < 12 ? "AM" : "PM"); break;
+        case 'Z': used = v7_append(output, capacity, used, "UTC"); break;
+        case '%': used = v7_append(output, capacity, used, "%"); break;
+        case 'c':
+            used = strftime(output + used, capacity - used, "%a %b %e %H:%M:%S %Y", tm_pointer);
+            used = strlen(output);
+            break;
+        case 'x':
+            used = strftime(output + used, capacity - used, "%m/%d/%y", tm_pointer);
+            used = strlen(output);
+            break;
+        case 'X':
+            used = strftime(output + used, capacity - used, "%H:%M:%S", tm_pointer);
+            used = strlen(output);
+            break;
+        default:
+            if (used + 1 < capacity) {
+                output[used++] = '%';
+                output[used++] = *cursor;
+                output[used] = '\0';
+            }
+            break;
+        }
+    }
+    return used;
+}
+
+void (*signal(int signal_number, void (*handler)(int)))(int)
+{
+    if (v7_signal(signal_number, handler == SIG_IGN ? 1 : (handler == SIG_DFL ? 0 :
+                   (int)(intptr_t)handler)) < 0)
+        return SIG_ERR;
+    return SIG_DFL;
+}
+
+struct passwd *getpwnam(const char *name)
+{
+    static struct passwd entry;
+    static char name_buffer[64];
+    static char home_buffer[64];
+    static char shell_buffer[64];
+    (void)name;
+    strncpy(name_buffer, "root", sizeof(name_buffer) - 1);
+    strncpy(home_buffer, "/root", sizeof(home_buffer) - 1);
+    strncpy(shell_buffer, "/bin/sh", sizeof(shell_buffer) - 1);
+    entry.pw_name = name_buffer;
+    entry.pw_passwd = (char *)"";
+    entry.pw_uid = 0;
+    entry.pw_gid = 0;
+    entry.pw_gecos = name_buffer;
+    entry.pw_dir = home_buffer;
+    entry.pw_shell = shell_buffer;
+    return &entry;
+}
+
+struct passwd *getpwuid(uid_t uid)
+{
+    (void)uid;
+    return getpwnam("root");
+}
+
+int getpwuid_r(uid_t uid, struct passwd *entry, char *buffer, size_t buffer_size, struct passwd **result)
+{
+    struct passwd *found = getpwuid(uid);
+    if (found == NULL || buffer_size < 16) {
+        *result = NULL;
+        return found == NULL ? ENOENT : ERANGE;
+    }
+    (void)buffer;
+    *entry = *found;
+    *result = entry;
+    return 0;
+}
+
+int uname(struct utsname *name)
+{
+    if (name == NULL)
+        return -1;
+    strncpy(name->sysname, "ReUnix", sizeof(name->sysname) - 1);
+    name->sysname[sizeof(name->sysname) - 1] = '\0';
+    strncpy(name->nodename, "reunix", sizeof(name->nodename) - 1);
+    name->nodename[sizeof(name->nodename) - 1] = '\0';
+    strncpy(name->release, "7", sizeof(name->release) - 1);
+    name->release[sizeof(name->release) - 1] = '\0';
+    strncpy(name->version, "Research Unix V7", sizeof(name->version) - 1);
+    name->version[sizeof(name->version) - 1] = '\0';
+    strncpy(name->machine, "i386", sizeof(name->machine) - 1);
+    name->machine[sizeof(name->machine) - 1] = '\0';
+    return 0;
+}
+
+#include <pthread.h>
+#include <assert.h>
+#include <ctype.h>
+#include <inttypes.h>
+#include <utime.h>
+#include <dirent.h>
+#include "v7_pthread.h"
+
+void __assert_fail(const char *expression, const char *file, int line)
+{
+    fprintf(stderr, "assertion failed: %s (%s:%d)\n", expression, file, line);
+    abort();
+}
+
+int isblank(int ch)
+{
+    return ch == ' ' || ch == '\t';
+}
+
+int isxdigit(int ch)
+{
+    return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F');
+}
+
+int ispunct(int ch)
+{
+    return ch > 32 && ch < 127 && !isalnum(ch);
+}
+
+int iscntrl(int ch)
+{
+    return (ch >= 0 && ch < 32) || ch == 127;
+}
+
+int isgraph(int ch)
+{
+    return ch > 32 && ch < 127;
+}
+
+int isascii(int ch)
+{
+    return ch >= 0 && ch < 128;
+}
+
+int toascii(int ch)
+{
+    return ch & 0x7F;
+}
+
+char *strsignal(int signal_number)
+{
+    switch (signal_number) {
+    case 1: return "Hangup";
+    case 2: return "Interrupt";
+    case 3: return "Quit";
+    case 4: return "Illegal instruction";
+    case 6: return "Aborted";
+    case 9: return "Killed";
+    case 11: return "Segmentation fault";
+    case 13: return "Broken pipe";
+    case 14: return "Alarm clock";
+    case 15: return "Terminated";
+    default: return "Unknown signal";
+    }
+}
+
+char *strerror_r(int error_number, char *buffer, size_t length)
+{
+    const char *message = strerror(error_number);
+    if (buffer != NULL && length > 0) {
+        strncpy(buffer, message, length - 1);
+        buffer[length - 1] = '\0';
+        return buffer;
+    }
+    return (char *)message;
+}
+
+int remove(const char *path)
+{
+    return unlink(path);
+}
+
+FILE *fdopen(int fd, const char *mode)
+{
+    (void)mode;
+    FILE *stream = fopen("/dev/null", "r");
+    if (stream != NULL)
+        stream->fd = fd;
+    return stream;
+}
+
+int getc(FILE *stream)
+{
+    return fgetc(stream);
+}
+
+int ungetc(int ch, FILE *stream)
+{
+    (void)stream;
+    return ch;
+}
+
+int remove_symbol_placeholder(void);
+int fsync(int fd)
+{
+    (void)fd;
+    return 0;
+}
+
+int ftruncate(int fd, off_t length)
+{
+    (void)fd;
+    (void)length;
+    errno = ENOSYS;
+    return -1;
+}
+
+int truncate(const char *path, off_t length)
+{
+    (void)path;
+    (void)length;
+    errno = ENOSYS;
+    return -1;
+}
+
+long pathconf(const char *path, int name)
+{
+    (void)path;
+    (void)name;
+    return 256;
+}
+
+long fpathconf(int fd, int name)
+{
+    (void)fd;
+    (void)name;
+    return 256;
+}
+
+long long strtoll(const char *text, char **end, int base)
+{
+    return (long long)strtol(text, end, base);
+}
+
+unsigned long long strtoull(const char *text, char **end, int base)
+{
+    return (unsigned long long)strtoul(text, end, base);
+}
+
+int system(const char *command)
+{
+    (void)command;
+    errno = ENOSYS;
+    return -1;
+}
+
+pid_t gettid(void)
+{
+    return getpid();
+}
+
+char *getlogin(void)
+{
+    static char name[] = "root";
+    return name;
+}
+
+pthread_t pthread_self(void)
+{
+    return 1U;
+}
+
+int pthread_equal(pthread_t left, pthread_t right)
+{
+    return left == right;
+}
+
+int pthread_once(pthread_once_t *once, void (*initializer)(void))
+{
+    if (once == NULL || initializer == NULL)
+        return EINVAL;
+    if (__sync_bool_compare_and_swap(once, 0, 1))
+        initializer();
+    return 0;
+}
+
+int pthread_mutex_trylock(pthread_mutex_t *mutex)
+{
+    if (mutex == NULL)
+        return EINVAL;
+    if (__sync_bool_compare_and_swap(&mutex->state, 0U, 1U))
+        return 0;
+    return EBUSY;
+}
+
+int pthread_mutexattr_init(pthread_mutexattr_t *attr)
+{
+    if (attr == NULL)
+        return EINVAL;
+    attr->flags = 0;
+    return 0;
+}
+
+int pthread_mutexattr_destroy(pthread_mutexattr_t *attr)
+{
+    (void)attr;
+    return 0;
+}
+
+int pthread_mutexattr_settype(pthread_mutexattr_t *attr, int type)
+{
+    if (attr == NULL)
+        return EINVAL;
+    attr->flags = type;
+    return 0;
+}
+
+int pthread_condattr_init(pthread_condattr_t *attr)
+{
+    if (attr == NULL)
+        return EINVAL;
+    attr->flags = 0;
+    return 0;
+}
+
+int pthread_condattr_destroy(pthread_condattr_t *attr)
+{
+    (void)attr;
+    return 0;
+}
+
+int pthread_condattr_setclock(pthread_condattr_t *attr, int clock_id)
+{
+    if (attr == NULL)
+        return EINVAL;
+    attr->flags = clock_id;
+    return 0;
+}
+
+int pthread_condattr_getclock(const pthread_condattr_t *attr, int *clock_id)
+{
+    if (attr == NULL || clock_id == NULL)
+        return EINVAL;
+    *clock_id = attr->flags;
+    return 0;
+}
+
+int pthread_cond_timedwait(pthread_cond_t *cond, pthread_mutex_t *mutex, const struct timespec *abstime)
+{
+    struct timespec now;
+    uint32_t observed;
+
+    if (cond == NULL || mutex == NULL)
+        return EINVAL;
+    observed = cond->seq;
+    pthread_mutex_unlock(mutex);
+    for (;;) {
+        struct timespec pause;
+        if (clock_gettime(CLOCK_REALTIME, &now) == 0 && abstime != NULL) {
+            if (now.tv_sec > abstime->tv_sec ||
+                (now.tv_sec == abstime->tv_sec && now.tv_nsec >= abstime->tv_nsec)) {
+                pthread_mutex_lock(mutex);
+                return 110;
+            }
+        }
+        if (cond->seq != observed)
+            break;
+        pause.tv_sec = 0;
+        pause.tv_nsec = 1000000;
+        nanosleep(&pause, NULL);
+    }
+    pthread_mutex_lock(mutex);
+    return 0;
+}
+
+int pthread_attr_init(pthread_attr_t *attr)
+{
+    if (attr == NULL)
+        return EINVAL;
+    attr->flags = 0;
+    attr->stacksize = 65536;
+    return 0;
+}
+
+int pthread_attr_destroy(pthread_attr_t *attr)
+{
+    (void)attr;
+    return 0;
+}
+
+int pthread_attr_setstacksize(pthread_attr_t *attr, size_t size)
+{
+    if (attr == NULL)
+        return EINVAL;
+    attr->stacksize = size;
+    return 0;
+}
+
+int pthread_attr_getstacksize(const pthread_attr_t *attr, size_t *size)
+{
+    if (attr == NULL || size == NULL)
+        return EINVAL;
+    *size = attr->stacksize;
+    return 0;
+}
+
+int pthread_attr_setdetachstate(pthread_attr_t *attr, int state)
+{
+    if (attr == NULL)
+        return EINVAL;
+    attr->flags = state;
+    return 0;
+}
+
+int pthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*start)(void *), void *arg)
+{
+    (void)thread;
+    (void)attr;
+    (void)start;
+    (void)arg;
+    errno = ENOSYS;
+    return ENOSYS;
+}
+
+int pthread_join(pthread_t thread, void **result)
+{
+    (void)thread;
+    (void)result;
+    return ESRCH;
+}
+
+int pthread_detach(pthread_t thread)
+{
+    (void)thread;
+    return 0;
+}
+
+void pthread_exit(void *result)
+{
+    (void)result;
+    _exit(0);
+}
+
+int pthread_sigmask(int how, const sigset_t *set, sigset_t *oldset)
+{
+    return sigprocmask(how, set, oldset);
+}
+
+int pthread_setname_np(pthread_t thread, const char *name)
+{
+    (void)thread;
+    (void)name;
+    return 0;
+}
+
+int clock_settime(int clk_id, const struct timespec *tp)
+{
+    (void)clk_id;
+    (void)tp;
+    errno = ENOSYS;
+    return -1;
+}
+
+struct tm *gmtime_r(const time_t *timep, struct tm *result)
+{
+    struct tm *converted = gmtime(timep);
+    if (converted == NULL)
+        return NULL;
+    *result = *converted;
+    return result;
+}
+
+struct tm *localtime_r(const time_t *timep, struct tm *result)
+{
+    struct tm *converted = localtime(timep);
+    if (converted == NULL)
+        return NULL;
+    *result = *converted;
+    return result;
+}
+
+char *asctime(const struct tm *tm_pointer)
+{
+    static char buffer[32];
+    static const char *const names[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+    static const char *const months[12] = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    };
+    snprintf(buffer, sizeof(buffer), "%s %s %2d %02d:%02d:%02d %d",
+             names[tm_pointer->tm_wday % 7], months[tm_pointer->tm_mon % 12],
+             tm_pointer->tm_mday, tm_pointer->tm_hour, tm_pointer->tm_min,
+             tm_pointer->tm_sec, tm_pointer->tm_year + 1900);
+    return buffer;
+}
+
+char *ctime(const time_t *timep)
+{
+    return asctime(localtime(timep));
+}
+
+double difftime(time_t end, time_t beginning)
+{
+    return (double)(end - beginning);
+}
+
+time_t timegm(struct tm *tm_pointer)
+{
+    return mktime(tm_pointer);
+}
+
+long timezone = 0;
+int daylight = 0;
+
+#include <stdint.h>
+
+int posix_memalign(void **pointer, size_t alignment, size_t size)
+{
+    void *block;
+
+    if (pointer == NULL || alignment == 0 || (alignment & (alignment - 1)) != 0 ||
+        alignment % sizeof(void *) != 0)
+        return EINVAL;
+    block = malloc(size + alignment + sizeof(void *));
+    if (block == NULL)
+        return ENOMEM;
+    {
+        uintptr_t address = (uintptr_t)block + sizeof(void *);
+        uintptr_t aligned = (address + alignment - 1) & ~(uintptr_t)(alignment - 1);
+        ((void **)(aligned))[-1] = block;
+        *pointer = (void *)aligned;
+    }
+    return 0;
+}
+
+void *memalign(size_t alignment, size_t size)
+{
+    void *pointer = NULL;
+    if (posix_memalign(&pointer, alignment, size) != 0)
+        return NULL;
+    return pointer;
+}
+
+void *aligned_alloc(size_t alignment, size_t size)
+{
+    return memalign(alignment, size);
+}
+
+int atexit(void (*function)(void))
+{
+    (void)function;
+    return 0;
+}
+
+void rewinddir(DIR *directory)
+{
+    (void)directory;
+}
+
+int sched_yield(void)
+{
+    return 0;
+}
+
+int strcasecmp(const char *left, const char *right)
+{
+    while (*left != '\0' && *right != '\0') {
+        int l = tolower((unsigned char)*left);
+        int r = tolower((unsigned char)*right);
+        if (l != r)
+            return l - r;
+        left++;
+        right++;
+    }
+    return tolower((unsigned char)*left) - tolower((unsigned char)*right);
+}
+
+int strncasecmp(const char *left, const char *right, size_t count)
+{
+    while (count > 0 && *left != '\0' && *right != '\0') {
+        int l = tolower((unsigned char)*left);
+        int r = tolower((unsigned char)*right);
+        if (l != r)
+            return l - r;
+        left++;
+        right++;
+        count--;
+    }
+    if (count == 0)
+        return 0;
+    return tolower((unsigned char)*left) - tolower((unsigned char)*right);
+}
+
+#include <fnmatch.h>
+
+static int v7_fnmatch_internal(const char *pattern, const char *text, int flags)
+{
+    while (*pattern != '\0') {
+        if (*pattern == '*') {
+            while (*pattern == '*')
+                pattern++;
+            if (*pattern == '\0')
+                return 0;
+            while (*text != '\0') {
+                if (v7_fnmatch_internal(pattern, text, flags) == 0)
+                    return 0;
+                text++;
+            }
+            return FNM_NOMATCH;
+        }
+        if (*pattern == '?') {
+            if (*text == '\0')
+                return FNM_NOMATCH;
+            pattern++;
+            text++;
+            continue;
+        }
+        if (*pattern == '[') {
+            int negate = 0;
+            int matched = 0;
+            pattern++;
+            if (*pattern == '!' || *pattern == '^') {
+                negate = 1;
+                pattern++;
+            }
+            while (*pattern != '\0' && *pattern != ']') {
+                if (pattern[1] == '-' && pattern[2] != '\0' && pattern[2] != ']') {
+                    if ((unsigned char)*text >= (unsigned char)pattern[0] &&
+                        (unsigned char)*text <= (unsigned char)pattern[2])
+                        matched = 1;
+                    pattern += 3;
+                } else {
+                    if (*text == *pattern)
+                        matched = 1;
+                    pattern++;
+                }
+            }
+            if (*pattern == ']')
+                pattern++;
+            if (*text == '\0' || matched == negate)
+                return FNM_NOMATCH;
+            text++;
+            continue;
+        }
+        if (*pattern == '\\' && !(flags & FNM_NOESCAPE) && pattern[1] != '\0')
+            pattern++;
+        if (*pattern != *text)
+            return FNM_NOMATCH;
+        pattern++;
+        if (*text != '\0')
+            text++;
+    }
+    return *text == '\0' ? 0 : FNM_NOMATCH;
+}
+
+int fnmatch(const char *pattern, const char *text, int flags)
+{
+    return v7_fnmatch_internal(pattern, text, flags);
+}
+
+intmax_t strtoimax(const char *text, char **end, int base)
+{
+    return (intmax_t)strtol(text, end, base);
+}
+
+uintmax_t strtoumax(const char *text, char **end, int base)
+{
+    return (uintmax_t)strtoul(text, end, base);
+}
+
+intmax_t imaxabs(intmax_t value)
+{
+    return value < 0 ? -value : value;
+}
+
+int utime(const char *path, const struct utimbuf *times)
+{
+    (void)path;
+    (void)times;
+    errno = ENOSYS;
+    return -1;
+}
+
+int nanosleep(const struct timespec *request, struct timespec *remaining)
+{
+    struct v7_pollfd empty;
+    int milliseconds;
+
+    if (request == NULL)
+        return -1;
+    if (remaining != NULL) {
+        remaining->tv_sec = 0;
+        remaining->tv_nsec = 0;
+    }
+    milliseconds = (int)(request->tv_sec * 1000 + (request->tv_nsec + 999999) / 1000000);
+    if (milliseconds <= 0)
+        return 0;
+    empty.fd = -1;
+    empty.events = 0;
+    empty.revents = 0;
+    v7_poll(&empty, 0U, milliseconds);
+    return 0;
+}
+
+int pthread_rwlock_tryrdlock(pthread_rwlock_t *rwlock)
+{
+    if (rwlock == NULL)
+        return EINVAL;
+    if (rwlock->writer != 0)
+        return EBUSY;
+    rwlock->readers++;
+    return 0;
+}
+
+int pthread_rwlock_trywrlock(pthread_rwlock_t *rwlock)
+{
+    if (rwlock == NULL)
+        return EINVAL;
+    if (rwlock->writer != 0 || rwlock->readers > 0)
+        return EBUSY;
+    rwlock->writer = 1;
+    return 0;
+}
+
+int pthread_key_delete(pthread_key_t key)
+{
+    return v7_tls_set(key, NULL) == 0 ? 0 : EINVAL;
+}
+
+int getpwnam_r(const char *name, struct passwd *entry, char *buffer, size_t buffer_size, struct passwd **result)
+{
+    struct passwd *found = getpwnam(name);
+    if (found == NULL || buffer_size < 16) {
+        *result = NULL;
+        return found == NULL ? ENOENT : ERANGE;
+    }
+    (void)buffer;
+    *entry = *found;
+    *result = entry;
+    return 0;
+}
+
+FILE *freopen(const char *path, const char *mode, FILE *stream)
+{
+    (void)path;
+    (void)mode;
+    return stream;
+}
+
+int fscanf(FILE *stream, const char *format, ...)
+{
+    (void)stream;
+    (void)format;
+    return EOF;
+}
+
+#include <sys/uio.h>
+#include <sys/stat.h>
+
+pid_t getppid(void)
+{
+    return 1;
+}
+
+uid_t geteuid(void)
+{
+    return getuid();
+}
+
+gid_t getegid(void)
+{
+    return getgid();
+}
+
+int sprintf(char *buffer, const char *format, ...)
+{
+    va_list arguments;
+    int written;
+
+    va_start(arguments, format);
+    written = vsnprintf(buffer, 0x7FFFFFFFU, format, arguments);
+    va_end(arguments);
+    return written;
+}
+
+int vsprintf(char *buffer, const char *format, va_list arguments)
+{
+    return vsnprintf(buffer, 0x7FFFFFFFU, format, arguments);
+}
+
+int setvbuf(FILE *stream, char *buffer, int mode, size_t size)
+{
+    (void)stream;
+    (void)buffer;
+    (void)mode;
+    (void)size;
+    return 0;
+}
+
+ssize_t readv(int fd, const struct iovec *iov, int iov_count)
+{
+    ssize_t total = 0;
+    for (int index = 0; index < iov_count; index++) {
+        ssize_t done = read(fd, iov[index].iov_base, iov[index].iov_len);
+        if (done < 0)
+            return total > 0 ? total : -1;
+        total += done;
+        if ((size_t)done < iov[index].iov_len)
+            break;
+    }
+    return total;
+}
+
+ssize_t writev(int fd, const struct iovec *iov, int iov_count)
+{
+    ssize_t total = 0;
+    for (int index = 0; index < iov_count; index++) {
+        ssize_t done = write(fd, iov[index].iov_base, iov[index].iov_len);
+        if (done < 0)
+            return total > 0 ? total : -1;
+        total += done;
+    }
+    return total;
+}
+
+int statvfs(const char *path, struct statvfs *result)
+{
+    (void)path;
+    if (result == NULL)
+        return -1;
+    memset(result, 0, sizeof(*result));
+    result->f_bsize = 4096;
+    result->f_frsize = 4096;
+    result->f_namemax = 14;
+    return 0;
+}
+
+int fstatvfs(int fd, struct statvfs *result)
+{
+    (void)fd;
+    return statvfs("", result);
+}
+
+ssize_t sendmsg(int sockfd, const struct msghdr *msg, int flags)
+{
+    (void)msg;
+    (void)flags;
+    return send(sockfd, NULL, 0, 0);
+}
+
+ssize_t recvmsg(int sockfd, struct msghdr *msg, int flags)
+{
+    (void)sockfd;
+    (void)msg;
+    (void)flags;
+    errno = ENOSYS;
+    return -1;
+}
+
+const struct in6_addr in6addr_any = IN6ADDR_ANY_INIT;
+const struct in6_addr in6addr_loopback = IN6ADDR_LOOPBACK_INIT;
+
+int inet_pton(int family, const char *text, void *address)
+{
+    (void)family;
+    (void)text;
+    (void)address;
+    return 0;
+}
+
+const char *inet_ntop(int family, const void *address, char *text, size_t size)
+{
+    (void)family;
+    (void)address;
+    if (text != NULL && size > 0)
+        text[0] = '\0';
+    return text;
+}
+
+#include <netdb.h>
+
+struct servent *getservbyname(const char *name, const char *proto)
+{
+    (void)name;
+    (void)proto;
+    return NULL;
+}
+
+struct servent *getservbyport(int port, const char *proto)
+{
+    (void)port;
+    (void)proto;
+    return NULL;
+}
+
+struct hostent *gethostbyname(const char *name)
+{
+    (void)name;
+    return NULL;
+}
+
+int setsockopt(int sockfd, int level, int optname, const void *optval, socklen_t optlen)
+{
+    (void)sockfd;
+    (void)level;
+    (void)optname;
+    (void)optval;
+    (void)optlen;
+    errno = ENOSYS;
+    return -1;
+}
+
+int getsockname(int sockfd, struct sockaddr *addr, socklen_t *addrlen)
+{
+    (void)sockfd;
+    (void)addr;
+    (void)addrlen;
+    errno = ENOSYS;
+    return -1;
+}
+
+int getpeername(int sockfd, struct sockaddr *addr, socklen_t *addrlen)
+{
+    (void)sockfd;
+    (void)addr;
+    (void)addrlen;
+    errno = ENOSYS;
+    return -1;
+}
+
+int accept4(int sockfd, struct sockaddr *addr, socklen_t *addrlen, int flags)
+{
+    (void)flags;
+    return accept(sockfd, addr, addrlen);
+}
+
+FILE *setmntent(const char *filename, const char *type)
+{
+    return fopen(filename, type);
+}
+
+struct mntent *getmntent(FILE *stream)
+{
+    (void)stream;
+    return NULL;
+}
+
+int endmntent(FILE *stream)
+{
+    if (stream != NULL)
+        fclose(stream);
+    return 1;
+}
+
+char *hasmntopt(const struct mntent *entry, const char *option)
+{
+    (void)entry;
+    (void)option;
+    return NULL;
+}
+
+int dn_comp(const char *src, unsigned char *dst, int dstsiz, unsigned char **dnptrs, unsigned char **lastdnptr)
+{
+    (void)src; (void)dst; (void)dstsiz; (void)dnptrs; (void)lastdnptr;
+    return -1;
+}
+
+int dn_expand(const unsigned char *msg, const unsigned char *eomorig, const unsigned char *comp_dn, char *exp_dn, int length)
+{
+    (void)msg; (void)eomorig; (void)comp_dn; (void)exp_dn; (void)length;
+    return -1;
+}
+
+int ns_name_uncompress(const unsigned char *msg, const unsigned char *eom, const unsigned char *src, char *dst, size_t dstsiz)
+{
+    (void)msg; (void)eom; (void)src; (void)dst; (void)dstsiz;
+    return -1;
+}
+
+int ns_name_compress(const char *src, unsigned char *dst, size_t dstsiz, const unsigned char **dnptrs, const unsigned char **lastdnptr)
+{
+    (void)src; (void)dst; (void)dstsiz; (void)dnptrs; (void)lastdnptr;
+    return -1;
+}
+
+int ns_name_skip(const unsigned char **ptrptr, const unsigned char *eom)
+{
+    (void)ptrptr; (void)eom;
+    return -1;
+}
+
+const char *ns_strerror(int result)
+{
+    (void)result;
+    return "Resolver error";
+}
+
+int inet_aton(const char *text, struct in_addr *address)
+{
+    unsigned int parts[4] = { 0, 0, 0, 0 };
+    int index = 0;
+    const char *cursor = text;
+
+    if (text == NULL || address == NULL)
+        return 0;
+    while (*cursor != '\0') {
+        if (*cursor < '0' || *cursor > '9')
+            return 0;
+        parts[index] = parts[index] * 10U + (unsigned int)(*cursor - '0');
+        if (parts[index] > 255U)
+            return 0;
+        cursor++;
+        if (*cursor == '.') {
+            index++;
+            if (index > 3)
+                return 0;
+            cursor++;
+        } else if (*cursor != '\0') {
+            return 0;
+        }
+    }
+    address->s_addr = (parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3];
+    return 1;
+}
+
+int fstatat(int fd, const char *path, struct stat *st, int flags)
+{
+    (void)fd;
+    if (flags & 0x100)
+        return lstat(path, st);
+    return stat(path, st);
+}
+
+int futimens(int fd, const void *times)
+{
+    (void)fd;
+    (void)times;
+    return 0;
+}
+
+int utimensat(int fd, const char *path, const void *times, int flags)
+{
+    (void)fd;
+    (void)path;
+    (void)times;
+    (void)flags;
+    return 0;
+}
