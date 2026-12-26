@@ -202,7 +202,8 @@ void x11_line_px(struct x11_surface s, int x0, int y0,
     int more = 1;
     int guard = 0;
 
-    while (more && guard++ < 8192) {
+    while (more && guard < 8192) {
+        guard++;
         if (s.pixels != NULL && x0 >= 0 && y0 >= 0 &&
             x0 < (int)s.w && y0 < (int)s.h)
             s.pixels[(uint32_t)y0 * s.w + (uint32_t)x0] = color | 0xff000000U;
@@ -307,7 +308,7 @@ static void draw_frame_decoration(struct x11_surface dst, const struct x11_windo
     x11_fill_rect_px(dst, fx, fy, fw, fh, accent);
     x11_fill_rect_px(dst, fx + X11_FRAME_BORDER, fy + X11_FRAME_BORDER,
                      fw - 2 * X11_FRAME_BORDER, X11_TITLE_H - X11_FRAME_BORDER, title_bg);
-    tlen = x11_window_title((struct x11_window *)content, title, sizeof(title));
+    tlen = x11_window_title(content, title, sizeof(title));
     x11_fill_rect_px(dst, fx + X11_FRAME_BORDER, fy + 4, 3, 3, 0xff3daee9U);
     x11_text_px(dst, fx + 12, fy + 15, title, tlen, text_color);
     bx = fx + fw - X11_FRAME_BORDER - X11_BTN_SIZE - 3;

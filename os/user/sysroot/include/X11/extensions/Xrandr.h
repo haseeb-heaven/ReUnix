@@ -49,8 +49,10 @@ struct _XRRModeInfo {
 
 typedef struct {
     Time timestamp;
-    int x, y;
-    unsigned int width, height;
+    int x;
+    int y;
+    unsigned int width;
+    unsigned int height;
     RRMode mode;
     Rotation rotation;
     Rotation rotations;

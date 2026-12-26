@@ -207,8 +207,10 @@ typedef uint16_t Rotation;
 #define Opposite 4
 
 typedef struct {
-    short x, y;
-    unsigned short width, height;
+    short x;
+    short y;
+    unsigned short width;
+    unsigned short height;
 } XRectangle;
 
 #endif

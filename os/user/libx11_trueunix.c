@@ -1648,9 +1648,9 @@ int XPending(Display *display)
         pfd.events = POLLIN;
         pfd.revents = 0;
         if (poll(&pfd, 1, 0) <= 0)
-            break;
+            return display->q.ev_count;
         if (read_event_packet(display, pkt, 100) < 0)
-            break;
+            return display->q.ev_count;
         push_event(display, pkt);
     }
     return display->q.ev_count;

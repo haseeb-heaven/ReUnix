@@ -65,6 +65,22 @@ static int read_prop_bytes(Display *dpy, Window w, Atom prop, Atom type,
     return atype != None && format == 8 && *data != NULL;
 }
 
+static Display *wait_for_reconnect(void)
+{
+    for (int i = 0; i < 40; i++) {
+        struct pollfd pfd;
+        Display *rdpy;
+        pfd.fd = -1;
+        pfd.events = 0;
+        pfd.revents = 0;
+        poll(&pfd, 0, 500);
+        rdpy = XOpenDisplay(":0");
+        if (rdpy != NULL)
+            return rdpy;
+    }
+    return NULL;
+}
+
 static int crash_test(void)
 {
     int fd = open("/usr/reunix-xorg.pid", O_RDONLY);
@@ -93,14 +109,8 @@ static int crash_test(void)
     kill(pid, 9);
     printf("REUNIX_X11_KILLED %d\n", pid);
     fflush(stdout);
-    for (i = 0; i < 40 && rdpy == NULL; i++) {
-        struct pollfd pfd;
-        pfd.fd = -1;
-        pfd.events = 0;
-        pfd.revents = 0;
-        poll(&pfd, 0, 500);
-        rdpy = XOpenDisplay(":0");
-    }
+    rdpy = wait_for_reconnect();
+    (void)i;
     if (rdpy != NULL) {
         printf("PASS x11test crash_recovery %dx%d\n",
                XDisplayWidth(rdpy, 0), XDisplayHeight(rdpy, 0));
@@ -114,8 +124,18 @@ static int crash_test(void)
 
 static void test_extensions(struct test_client *t)
 {
-    int sh_ev = 0, sh_err = 0, rr_ev = 0, rr_err = 0, re_ev = 0, re_err = 0;
-    int sh_major = 0, sh_minor = 0, rr_major = 0, rr_minor = 0, re_major = 0, re_minor = 0;
+    int sh_ev = 0;
+    int sh_err = 0;
+    int rr_ev = 0;
+    int rr_err = 0;
+    int re_ev = 0;
+    int re_err = 0;
+    int sh_major = 0;
+    int sh_minor = 0;
+    int rr_major = 0;
+    int rr_minor = 0;
+    int re_major = 0;
+    int re_minor = 0;
     int ok = XShapeQueryExtension(t->dpy, &sh_ev, &sh_err) &&
              XRRQueryExtension(t->dpy, &rr_ev, &rr_err) &&
              XRenderQueryExtension(t->dpy, &re_ev, &re_err);
@@ -204,8 +224,18 @@ static void test_geometry(struct test_client *t)
     Window r = 0;
     Window p = 0;
     Window *children = NULL;
-    int x = 0, y = 0, rx = 0, ry = 0, wx = 0, wy = 0;
-    unsigned int w = 0, h = 0, bw = 0, depth = 0, nc = 0, mask = 0;
+    int x = 0;
+    int y = 0;
+    int rx = 0;
+    int ry = 0;
+    int wx = 0;
+    int wy = 0;
+    unsigned int w = 0;
+    unsigned int h = 0;
+    unsigned int bw = 0;
+    unsigned int depth = 0;
+    unsigned int nc = 0;
+    unsigned int mask = 0;
     XWindowAttributes attrs;
     int ok;
     ok = XGetGeometry(t->dpy, t->win, &r, &x, &y, &w, &h, &bw, &depth) &&
@@ -283,9 +313,18 @@ static void test_cut_and_selection(struct test_client *t)
 static void test_shape(struct test_client *t)
 {
     XRectangle rects[2];
-    Bool bshaped = False, cshaped = False;
-    int bx = 0, by = 0, cx = 0, cy = 0, nrects = 0, ordering = 0;
-    unsigned int bw2 = 0, bh = 0, cw = 0, ch = 0;
+    Bool bshaped = False;
+    Bool cshaped = False;
+    int bx = 0;
+    int by = 0;
+    int cx = 0;
+    int cy = 0;
+    int nrects = 0;
+    int ordering = 0;
+    unsigned int bw2 = 0;
+    unsigned int bh = 0;
+    unsigned int cw = 0;
+    unsigned int ch = 0;
     XRectangle *list;
     rects[0].x = 0; rects[0].y = 0; rects[0].width = 200; rects[0].height = 100;
     rects[1].x = 0; rects[1].y = 100; rects[1].width = 80; rects[1].height = 40;
@@ -319,13 +358,19 @@ static void test_second_window(struct test_client *t)
 static void test_randr(struct test_client *t)
 {
     XRRScreenConfiguration *cfg = XRRGetScreenInfo(t->dpy, t->root);
-    int nsizes = 0, cur = -1, orig = -1;
+    int nsizes = 0;
+    int cur = -1;
+    int orig = -1;
     int ok = 0;
     XRRScreenSize *sizes;
     Rotation rot = 0;
-    unsigned int gw = 0, gh = 0, gbw = 0, gd = 0;
+    unsigned int gw = 0;
+    unsigned int gh = 0;
+    unsigned int gbw = 0;
+    unsigned int gd = 0;
     Window rr = 0;
-    int gx = 0, gy = 0;
+    int gx = 0;
+    int gy = 0;
     if (cfg == NULL) {
         CHECK(0, "randr_mode_change");
         return;

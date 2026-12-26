@@ -252,7 +252,7 @@ struct x11_prop_set {
 int x11_set_property(const struct x11_prop_set *ps);
 struct x11_prop *x11_find_prop(uint32_t win_id, uint32_t atom);
 int x11_delete_property(uint32_t win_id, uint32_t atom, int notify);
-uint32_t x11_window_title(struct x11_window *w, char *buf, uint32_t cap);
+uint32_t x11_window_title(const struct x11_window *w, char *buf, uint32_t cap);
 void x11_selection_set_owner(uint32_t selection, uint32_t owner);
 uint32_t x11_selection_owner(uint32_t selection);
 void x11_selection_convert(uint32_t requestor, uint32_t selection, uint32_t target,

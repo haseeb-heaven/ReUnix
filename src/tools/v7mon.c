@@ -65,24 +65,29 @@ int main(int argc, char **argv)
         fprintf(stderr, "v7mon: send failed\n");
         return 1;
     }
-    while (waited < 3000) {
-        struct pollfd pfd;
-        ssize_t n;
-        pfd.fd = fd;
-        pfd.events = POLLIN;
-        pfd.revents = 0;
-        if (poll(&pfd, 1, 200) <= 0) {
-            waited += 200;
-            continue;
+    {
+        int done = 0;
+        while (!done && waited < 3000) {
+            struct pollfd pfd;
+            ssize_t n;
+            pfd.fd = fd;
+            pfd.events = POLLIN;
+            pfd.revents = 0;
+            if (poll(&pfd, 1, 200) <= 0) {
+                waited += 200;
+                continue;
+            }
+            n = recv(fd, buf, sizeof(buf) - 1U, 0);
+            if (n <= 0) {
+                done = 1;
+            } else {
+                buf[n] = '\0';
+                fputs(buf, stdout);
+                waited += 50;
+                if (strstr(buf, "screendump") != NULL)
+                    done = 1;
+            }
         }
-        n = recv(fd, buf, sizeof(buf) - 1U, 0);
-        if (n <= 0)
-            break;
-        buf[n] = '\0';
-        fputs(buf, stdout);
-        waited += 50;
-        if (strstr(buf, "screendump") != NULL)
-            break;
     }
     close(fd);
     return 0;

@@ -260,7 +260,7 @@ int x11_delete_property(uint32_t win_id, uint32_t atom, int notify)
     return 0;
 }
 
-uint32_t x11_window_title(struct x11_window *w, char *buf, uint32_t cap)
+uint32_t x11_window_title(const struct x11_window *w, char *buf, uint32_t cap)
 {
     struct x11_prop *p;
     uint32_t n;
@@ -581,7 +581,6 @@ static void gc_parse_values(struct x11_gc *gc, uint32_t mask, const uint8_t *v)
     if (mask & X11_GC_CLIP_Y) off += 4;
     if (mask & X11_GC_CLIP_MASK) off += 4;
     if (mask & X11_GC_DASH_OFFSET) off += 4;
-    if (mask & X11_GC_DASHES) off += 4;
 #undef GET32
 }
 
@@ -1718,9 +1717,10 @@ static void handle_draw_request(int c, const uint8_t *req, uint32_t len)
     }
 }
 
-static void dispatch_win_a(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+static void dispatch_win_create(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
 {
     (void)len;
+    (void)seq;
     switch (op) {
     case X11_OP_CREATE_WINDOW: {
         struct x11_window *w;
@@ -1781,6 +1781,16 @@ static void dispatch_win_a(int c, const uint8_t *req, uint32_t len, uint8_t op, 
     case X11_OP_DESTROY_WINDOW:
         x11_destroy_window(xw_u32(req + 4), 1);
         break;
+    default:
+        break;
+    }
+}
+
+static void dispatch_win_change(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+{
+    (void)len;
+    (void)seq;
+    switch (op) {
     case X11_OP_DESTROY_SUBWINDOWS: {
         uint32_t parent = xw_u32(req + 4);
         int i;
@@ -1808,9 +1818,10 @@ static void dispatch_win_a(int c, const uint8_t *req, uint32_t len, uint8_t op, 
     }
 }
 
-static void dispatch_win_b(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+static void dispatch_win_mapops(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
 {
     (void)len;
+    (void)seq;
     switch (op) {
     case X11_OP_MAP_WINDOW: {
         struct x11_window *w = x11_window_at(xw_u32(req + 4));
@@ -1842,6 +1853,16 @@ static void dispatch_win_b(int c, const uint8_t *req, uint32_t len, uint8_t op, 
         }
         break;
     }
+    default:
+        break;
+    }
+}
+
+static void dispatch_win_props(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+{
+    (void)len;
+    (void)seq;
+    switch (op) {
     case X11_OP_CONFIGURE_WINDOW: {
         struct x11_window *w = x11_window_at(xw_u32(req + 4));
         if (w != NULL)
@@ -1915,9 +1936,10 @@ static void dispatch_win_b(int c, const uint8_t *req, uint32_t len, uint8_t op, 
     }
 }
 
-static void dispatch_atom(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+static void dispatch_atom_names(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
 {
     (void)len;
+    (void)seq;
     switch (op) {
     case X11_OP_INTERN_ATOM: {
         uint32_t n = xw_u16(req + 4);
@@ -1954,6 +1976,16 @@ static void dispatch_atom(int c, const uint8_t *req, uint32_t len, uint8_t op, u
         x11_send_reply(c, rep, 32U + xw_pad4(n));
         break;
     }
+    default:
+        break;
+    }
+}
+
+static void dispatch_atom_props(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
+{
+    (void)len;
+    (void)seq;
+    switch (op) {
     case X11_OP_CHANGE_PROPERTY: {
         uint8_t mode = req[1];
         uint32_t win_id = xw_u32(req + 4);
@@ -2053,9 +2085,33 @@ static void dispatch_atom(int c, const uint8_t *req, uint32_t len, uint8_t op, u
     }
 }
 
+static void send_event_request(int c, const uint8_t *req, uint32_t len)
+{
+    uint32_t dest = xw_u32(req + 4);
+    uint32_t mask = xw_u32(req + 8);
+    const uint8_t *ev = req + 12;
+    struct x11_window *w;
+    (void)c;
+    if (len < 44U)
+        return;
+    if (dest == 1U)
+        dest = x11_focus_window;
+    if (dest == X11_ROOT_WINDOW) {
+        for (int i = 0; i < X11_MAX_CLIENTS; i++) {
+            if (x11_clients[i].used)
+                emit_to_client(i, ev);
+        }
+        return;
+    }
+    w = x11_window_at(dest);
+    if (w != NULL && w->client >= 0 && (mask == 0U || (w->event_mask & mask) != 0U))
+        emit_to_client(w->client, ev);
+}
+
 static void dispatch_sel(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
 {
     (void)len;
+    (void)seq;
     switch (op) {
     case X11_OP_SET_SELECTION_OWNER:
         x11_selection_set_owner(xw_u32(req + 8), xw_u32(req + 4));
@@ -2072,30 +2128,9 @@ static void dispatch_sel(int c, const uint8_t *req, uint32_t len, uint8_t op, ui
         x11_selection_convert(xw_u32(req + 4), xw_u32(req + 8), xw_u32(req + 12),
                               xw_u32(req + 16), xw_u32(req + 20));
         break;
-    case X11_OP_SEND_EVENT: {
-        uint32_t dest = xw_u32(req + 4);
-        uint32_t mask = xw_u32(req + 8);
-        const uint8_t *ev = req + 12;
-        if (len >= 44U) {
-            if (dest == 1U) { /* PointerRoot */
-                dest = x11_focus_window;
-            }
-            if (dest == X11_ROOT_WINDOW) {
-                int i;
-                for (i = 0; i < X11_MAX_CLIENTS; i++) {
-                    if (x11_clients[i].used)
-                        emit_to_client(i, ev);
-                }
-            } else {
-                struct x11_window *w = x11_window_at(dest);
-                if (w != NULL && w->client >= 0) {
-                    if (mask == 0U || (w->event_mask & mask) != 0U)
-                        emit_to_client(w->client, ev);
-                }
-            }
-        }
+    case X11_OP_SEND_EVENT:
+        send_event_request(c, req, len);
         break;
-    }
     default:
         break;
     }
@@ -2104,6 +2139,7 @@ static void dispatch_sel(int c, const uint8_t *req, uint32_t len, uint8_t op, ui
 static void dispatch_input(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
 {
     (void)len;
+    (void)seq;
     switch (op) {
     case X11_OP_GRAB_POINTER: {
         uint8_t rep[32];
@@ -2232,6 +2268,7 @@ static void dispatch_input(int c, const uint8_t *req, uint32_t len, uint8_t op, 
 static void dispatch_res(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
 {
     (void)len;
+    (void)seq;
     switch (op) {
     case X11_OP_OPEN_FONT:
     case X11_OP_CLOSE_FONT:
@@ -2306,9 +2343,141 @@ static void dispatch_res(int c, const uint8_t *req, uint32_t len, uint8_t op, ui
     }
 }
 
+static int hex_val(char ch)
+{
+    if (ch >= '0' && ch <= '9')
+        return ch - '0';
+    if (ch >= 'a' && ch <= 'f')
+        return ch - 'a' + 10;
+    if (ch >= 'A' && ch <= 'F')
+        return ch - 'A' + 10;
+    return 0;
+}
+
+static void parse_hex_color(const char *name, uint32_t n, uint16_t *r, uint16_t *g, uint16_t *b)
+{
+    unsigned int hex = 0;
+    if (name[0] != '#' || n < 4U)
+        return;
+    for (uint32_t i = 1U; i < n && i < 7U; i++)
+        hex = hex * 16U + (unsigned int)hex_val(name[i]);
+    if (n == 7U) {
+        *r = (uint16_t)(((hex >> 16) & 0xffU) * 257U);
+        *g = (uint16_t)(((hex >> 8) & 0xffU) * 257U);
+        *b = (uint16_t)((hex & 0xffU) * 257U);
+    } else {
+        *r = (uint16_t)(((hex >> 8) & 0xfU) * 4369U);
+        *g = (uint16_t)(((hex >> 4) & 0xfU) * 4369U);
+        *b = (uint16_t)((hex & 0xfU) * 4369U);
+    }
+}
+
+static void parse_named_color(const char *name, uint16_t *r, uint16_t *g, uint16_t *b)
+{
+    if (strcmp(name, "white") == 0) {
+        *r = 0xffffU;
+        *g = 0xffffU;
+        *b = 0xffffU;
+    } else if (strcmp(name, "black") == 0) {
+        *r = 0;
+        *g = 0;
+        *b = 0;
+    } else if (strcmp(name, "red") == 0) {
+        *r = 0xffffU;
+    } else if (strcmp(name, "green") == 0) {
+        *g = 0xffffU;
+    } else if (strcmp(name, "blue") == 0) {
+        *b = 0xffffU;
+    }
+}
+
+static void handle_lookup_color(int c, const uint8_t *req, uint32_t len)
+{
+    uint32_t n = xw_u16(req + 8);
+    char name[32];
+    uint16_t r = 0;
+    uint16_t g = 0;
+    uint16_t b = 0;
+    uint8_t rep[32];
+    if (n >= sizeof(name)) n = sizeof(name) - 1U;
+    if (12U + n > len) n = len > 12U ? len - 12U : 0U;
+    memcpy(name, req + 12, n);
+    name[n] = '\0';
+    if (name[0] == '#')
+        parse_hex_color(name, n, &r, &g, &b);
+    else
+        parse_named_color(name, &r, &g, &b);
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    xw_put16(rep + 8, r);
+    xw_put16(rep + 10, g);
+    xw_put16(rep + 12, b);
+    xw_put16(rep + 16, r);
+    xw_put16(rep + 18, g);
+    xw_put16(rep + 20, b);
+    x11_send_reply_raw(c, rep);
+}
+
+static void find_extension(const char *name, uint8_t *present, uint8_t *major,
+                           uint8_t *ev, uint8_t *err)
+{
+    if (strcmp(name, "SHAPE") == 0) {
+        *present = 1; *major = X11_EXT_SHAPE_OPCODE;
+        *ev = X11_EXT_SHAPE_EVENT_BASE; *err = X11_EXT_SHAPE_ERROR_BASE;
+    } else if (strcmp(name, "RANDR") == 0) {
+        *present = 1; *major = X11_EXT_RANDR_OPCODE;
+        *ev = X11_EXT_RANDR_EVENT_BASE; *err = X11_EXT_RANDR_ERROR_BASE;
+    } else if (strcmp(name, "RENDER") == 0) {
+        *present = 1; *major = X11_EXT_RENDER_OPCODE;
+        *ev = X11_EXT_RENDER_EVENT_BASE; *err = X11_EXT_RENDER_ERROR_BASE;
+    }
+}
+
+static void handle_query_extension(int c, const uint8_t *req, uint32_t len)
+{
+    uint32_t n = xw_u16(req + 4);
+    char name[32];
+    uint8_t rep[32];
+    uint8_t present = 0;
+    uint8_t major = 0;
+    uint8_t ev = 0;
+    uint8_t err = 0;
+    if (n >= sizeof(name)) n = sizeof(name) - 1U;
+    if (8U + n > len) n = len > 8U ? len - 8U : 0U;
+    memcpy(name, req + 8, n);
+    name[n] = '\0';
+    find_extension(name, &present, &major, &ev, &err);
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    rep[1] = present;
+    rep[8] = major;
+    rep[9] = ev;
+    rep[10] = err;
+    x11_send_reply_raw(c, rep);
+}
+
+static void handle_list_extensions(int c)
+{
+    static const char *const exts[] = { "SHAPE", "RANDR", "RENDER" };
+    uint8_t rep[64];
+    uint32_t off = 32U;
+    memset(rep, 0, sizeof(rep));
+    rep[0] = 1;
+    rep[1] = 3U;
+    for (uint32_t i = 0; i < 3U; i++) {
+        uint32_t n = (uint32_t)strlen(exts[i]);
+        rep[off++] = (uint8_t)n;
+        memcpy(rep + off, exts[i], n);
+        off += xw_pad4(n);
+    }
+    xw_put32(rep + 4, (off - 32U) / 4U);
+    x11_send_reply(c, rep, off);
+}
+
 static void dispatch_misc_a(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
 {
     (void)len;
+    (void)seq;
     switch (op) {
     case X11_OP_FREE_COLORMAP:
     case X11_OP_FREE_COLORS:
@@ -2327,110 +2496,15 @@ static void dispatch_misc_a(int c, const uint8_t *req, uint32_t len, uint8_t op,
         break;
     }
     case X11_OP_ALLOC_NAMED_COLOR:
-    case X11_OP_LOOKUP_COLOR: {
-        uint32_t n = xw_u16(req + 8);
-        char name[32];
-        uint16_t r = 0;
-        uint16_t g = 0;
-        uint16_t b = 0;
-        uint8_t rep[32];
-        if (n >= sizeof(name)) n = sizeof(name) - 1U;
-        if (12U + n > len) n = len > 12U ? len - 12U : 0U;
-        memcpy(name, req + 12, n);
-        name[n] = '\0';
-        if (name[0] == '#' && n >= 4U) {
-            unsigned int hex = 0;
-            uint32_t i;
-            for (i = 1U; i < n && i < 7U; i++) {
-                char ch = name[i];
-                unsigned int d = 0;
-                if (ch >= '0' && ch <= '9') d = (unsigned int)(ch - '0');
-                else if (ch >= 'a' && ch <= 'f') d = (unsigned int)(ch - 'a' + 10);
-                else if (ch >= 'A' && ch <= 'F') d = (unsigned int)(ch - 'A' + 10);
-                hex = hex * 16U + d;
-            }
-            if (n >= 7U && n == 7U) {
-                r = (uint16_t)(((hex >> 16) & 0xffU) * 257U);
-                g = (uint16_t)(((hex >> 8) & 0xffU) * 257U);
-                b = (uint16_t)((hex & 0xffU) * 257U);
-            } else {
-                r = (uint16_t)(((hex >> 8) & 0xfU) * 4369U);
-                g = (uint16_t)(((hex >> 4) & 0xfU) * 4369U);
-                b = (uint16_t)((hex & 0xfU) * 4369U);
-            }
-        } else if (strcmp(name, "white") == 0) {
-            r = g = b = 0xffffU;
-        } else if (strcmp(name, "black") == 0) {
-            r = g = b = 0;
-        } else if (strcmp(name, "red") == 0) {
-            r = 0xffffU;
-        } else if (strcmp(name, "green") == 0) {
-            g = 0xffffU;
-        } else if (strcmp(name, "blue") == 0) {
-            b = 0xffffU;
-        }
-        memset(rep, 0, sizeof(rep));
-        rep[0] = 1;
-        xw_put16(rep + 8, r);
-        xw_put16(rep + 10, g);
-        xw_put16(rep + 12, b);
-        xw_put16(rep + 16, r);
-        xw_put16(rep + 18, g);
-        xw_put16(rep + 20, b);
-        x11_send_reply_raw(c, rep);
+    case X11_OP_LOOKUP_COLOR:
+        handle_lookup_color(c, req, len);
         break;
-    }
-    case X11_OP_QUERY_EXTENSION: {
-        uint32_t n = xw_u16(req + 4);
-        char name[32];
-        uint8_t rep[32];
-        uint8_t present = 0;
-        uint8_t major = 0;
-        uint8_t ev = 0;
-        uint8_t err = 0;
-        if (n >= sizeof(name)) n = sizeof(name) - 1U;
-        if (8U + n > len) n = len > 8U ? len - 8U : 0U;
-        memcpy(name, req + 8, n);
-        name[n] = '\0';
-        if (strcmp(name, "SHAPE") == 0) {
-            present = 1; major = X11_EXT_SHAPE_OPCODE;
-            ev = X11_EXT_SHAPE_EVENT_BASE; err = X11_EXT_SHAPE_ERROR_BASE;
-        } else if (strcmp(name, "RANDR") == 0) {
-            present = 1; major = X11_EXT_RANDR_OPCODE;
-            ev = X11_EXT_RANDR_EVENT_BASE; err = X11_EXT_RANDR_ERROR_BASE;
-        } else if (strcmp(name, "RENDER") == 0) {
-            present = 1; major = X11_EXT_RENDER_OPCODE;
-            ev = X11_EXT_RENDER_EVENT_BASE; err = X11_EXT_RENDER_ERROR_BASE;
-        }
-        memset(rep, 0, sizeof(rep));
-        rep[0] = 1;
-        rep[1] = present;
-        rep[8] = major;
-        rep[9] = ev;
-        rep[10] = err;
-        x11_send_reply_raw(c, rep);
+    case X11_OP_QUERY_EXTENSION:
+        handle_query_extension(c, req, len);
         break;
-    }
-    case X11_OP_LIST_EXTENSIONS: {
-        static const char *const exts[] = { "SHAPE", "RANDR", "RENDER" };
-        uint8_t rep[64];
-        uint32_t off = 32U;
-        memset(rep, 0, sizeof(rep));
-        rep[0] = 1;
-        rep[1] = 3U;
-        {
-            uint32_t i;
-            for (i = 0; i < 3U; i++) {
-                uint32_t n = (uint32_t)strlen(exts[i]);
-                rep[off++] = (uint8_t)n;
-                memcpy(rep + off, exts[i], n);
-                off += xw_pad4(n);
-            }
-        }
-        xw_put32(rep + 4, (off - 32U) / 4U);
-        x11_send_reply(c, rep, off);
+    case X11_OP_LIST_EXTENSIONS:
+        handle_list_extensions(c);
         break;
-    }
     default:
         break;
     }
@@ -2439,6 +2513,7 @@ static void dispatch_misc_a(int c, const uint8_t *req, uint32_t len, uint8_t op,
 static void dispatch_misc_b(int c, const uint8_t *req, uint32_t len, uint8_t op, uint32_t seq)
 {
     (void)len;
+    (void)seq;
     switch (op) {
     case X11_OP_NO_OPERATION:
     case X11_OP_BELL:
@@ -2499,12 +2574,18 @@ static void handle_request(int c, const uint8_t *req, uint32_t len)
 
     x11_clients[c].seq++;
     seq = x11_clients[c].seq;
-    if (op >= 1 && op <= 7)
-        dispatch_win_a(c, req, len, op, seq);
-    else if (op >= 8 && op <= 15)
-        dispatch_win_b(c, req, len, op, seq);
-    else if (op >= 16 && op <= 21)
-        dispatch_atom(c, req, len, op, seq);
+    if (op >= 1 && op <= 4)
+        dispatch_win_create(c, req, len, op, seq);
+    else if (op >= 5 && op <= 7)
+        dispatch_win_change(c, req, len, op, seq);
+    else if (op >= 8 && op <= 11)
+        dispatch_win_mapops(c, req, len, op, seq);
+    else if (op >= 12 && op <= 15)
+        dispatch_win_props(c, req, len, op, seq);
+    else if (op >= 16 && op <= 17)
+        dispatch_atom_names(c, req, len, op, seq);
+    else if (op >= 18 && op <= 21)
+        dispatch_atom_props(c, req, len, op, seq);
     else if (op >= 22 && op <= 25)
         dispatch_sel(c, req, len, op, seq);
     else if (op >= 26 && op <= 44)
