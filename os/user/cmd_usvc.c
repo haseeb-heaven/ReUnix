@@ -208,7 +208,7 @@ static int parse_service_line(char *line, struct svc *s)
     }
     s->name[i] = '\0';
     while (*tok) {
-        char *kv = tok;
+        const char *kv = tok;
 
         while (*tok && *tok != ' ' && *tok != '\t')
             tok++;
